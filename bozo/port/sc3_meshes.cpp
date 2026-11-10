@@ -122,6 +122,12 @@ namespace sc3
             std::map<uint64_t, uint64_t> textureMisses;
         };
 
+        bool traceLists()
+        {
+            static const bool on = std::getenv("SC3_MESH_TRACE_LISTS") != nullptr;
+            return on;
+        }
+
         struct State
         {
             uint8_t *rdram = nullptr, *scratchpad = nullptr;
@@ -336,7 +342,7 @@ namespace sc3
         void relocate(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            if (std::getenv("SC3_MESH_TRACE_LISTS"))
+            if (traceLists())
             {
                 const uint32_t offset = getRegU32(ctx, 6);
                 for (uint32_t at = getRegU32(ctx, 4) & kRamMask, n = 0; n < 65536u; ++n)
@@ -1280,7 +1286,7 @@ namespace sc3
             if (!object || object->kind != kRawPartKind || object->attribute<uint32_t>(0) != qwc * 16u)
             {
                 ++s.stats.notInPack;
-                if (std::getenv("SC3_MESH_TRACE_LISTS") && s.tracedLists.insert(address).second)
+                if (traceLists() && s.tracedLists.insert(address).second)
                     std::fprintf(stderr, "[sc3:mesh] raw part not in the pack: %#x %s +%#x qwc %u flags %#x ra %#x object %s kind %u size %u\n", address, image.file ? image.file->name.c_str() : "(no leaf)", address - image.base, qwc, flags,
                                  getRegU32(ctx, 31), object ? "yes" : "no", object ? object->kind : 0u, object ? object->attribute<uint32_t>(0) : 0u);
                 return loaded ? dropPart(rdram, ctx, runtime, 1u) : false;
@@ -1479,7 +1485,7 @@ namespace sc3
             if (!batches || batches->size < 8u)
             {
                 ++s.stats.chainNotInPack;
-                if (std::getenv("SC3_MESH_TRACE_LISTS") && s.tracedLists.insert(list).second)
+                if (traceLists() && s.tracedLists.insert(list).second)
                 {
                     const auto base = s.listBases.find(list);
                     std::fprintf(stderr, "[sc3:mesh] chain list not in the pack: %#x %s +%#x%s, model base %s%#x, chain object %s kind %u\n", list, image.file ? image.file->name.c_str() : "(no leaf)", list - image.base,
