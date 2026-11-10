@@ -134,6 +134,7 @@ ShadowDarken           0x001F6C48 0x001F73E0 0x001F7500
 ShadowSetup            0x001F70E0 0x001F7878 0x001F7998
 ShadowResolve          0x001F7530 0x001F7CC8 0x001F7DE8
 ShadowVolumes          0x001F8598 0x001F8D70 0x001F8E90 reviewed=pal,kor  # PAL: its own body only relocated; the function before it in the same block changed; KOR: the same, its body relocated word for word
+MovieFullScreenDraw    0x00217458 0x00218710 0x00218200  # a full-screen movie picture's sprite (pixels, width, height, packets), placed as 0x216860 places it
 MovieCopy              0x00217E28 0x002190E0 0x00218BD0 reviewed=pal  # the movie task's copy of a picture into a texture file's pixels (handle, frame, pixels, flags); PAL: the same prologue; PAL adds a block on its early return
 MovieTaskEnd           0x00218600 0x00219918 0x002193A8 reviewed=pal  # PAL: the same prologue and body
 MwPlyDecoderSettings[] 0x003A8A98 0x003AE030 0x003AE168
