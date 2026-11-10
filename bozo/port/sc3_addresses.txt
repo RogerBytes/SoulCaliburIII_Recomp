@@ -238,6 +238,7 @@ ShadowFighter1         0x004B487C 0x004BA07C 0x004BA43C
 Fighter1Light          0x004B6954 0x004BC154 0x004BC514  # a float the shadow pass compares with -1 to pick the light slot: ShadowFighter1 + 0x20D8
 ShadowFighter2         0x004D1FFC 0x004D77FC 0x004D7BBC
 Fighter2Light          0x004D40D4 0x004D98D4 0x004D9C94  # the same field: ShadowFighter2 + 0x20D8
+Scene                  0x004EE008 0x004F3808 0x004F3BC8  # the scene the game changes to, written by 0x1975E8
 ShadowWanted           0x004F8402 0x004FDC02 0x004FDFC2
 ShadowFlags            0x004F8403 0x004FDC03 0x004FDFC3
 MwPlySlots             0x0054D6C4 0x0054E714 0x0054E9D4
