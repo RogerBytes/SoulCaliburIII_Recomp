@@ -25,7 +25,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # BozoEngine's tree (the pinned release beside launcher/): its PNG writer only.
 set(LAUNCHER_BOZO_DIR "" CACHE PATH "BozoEngine's source tree (default: the release cmake/bozo_engine.json pins)")
-if(NOT LAUNCHER_BOZO_DIR)
+if(NOT LAUNCHER_BOZO_DIR OR LAUNCHER_BOZO_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/../BozoEngine")
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/bozo_engine_fetch.cmake")
     set(LAUNCHER_BOZO_DIR "${bozo_engine_tree}")
 endif()
