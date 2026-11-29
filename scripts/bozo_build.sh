@@ -5,7 +5,7 @@
 source "$(dirname "$0")/common.sh"
 out="$ROOT/build/bozo"
 window=ON
-engine="$ROOT/BozoEngine"
+engine=
 type=Release
 targets=()
 while [ $# -gt 0 ]; do
@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -f "$engine/CMakeLists.txt" ] || { echo "no BozoEngine at $engine (git submodule update --init BozoEngine, or --engine)" >&2; exit 1; }
+[ -z "$engine" ] || [ -f "$engine/CMakeLists.txt" ] || { echo "no BozoEngine at $engine" >&2; exit 1; }
 cmake -S "$ROOT" -B "$out" -G Ninja -DCMAKE_BUILD_TYPE="$type" -DBOZO_ENGINE_DIR="$engine" \
     -DSC3_ELF="$(realpath "${SC3_ELF:-$ELF}")" -DSC3_WINDOW="$window" -DSC3_ISO="${SC3_ISO:+$(realpath "$SC3_ISO")}" \
     -DSC3_SYMBOL_MAP="${SC3_SYMBOL_MAP:+$(realpath "$SC3_SYMBOL_MAP")}" || exit 1

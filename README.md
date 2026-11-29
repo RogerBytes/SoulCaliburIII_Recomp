@@ -114,7 +114,7 @@ and run `SoulCaliburIII_Recomp/sc3-launcher`; the disc picker uses your desktop'
 zenity. From a clone instead:
 
 ```bash
-git clone --recurse-submodules https://github.com/TheBozos/SoulCaliburIII_Recomp.git
+git clone https://github.com/TheBozos/SoulCaliburIII_Recomp.git
 cd SoulCaliburIII_Recomp
 python3 scripts/sc3_build.py --disc "/path/to/Soulcalibur III (USA).iso" --out ~/sc3-build
 ~/sc3-build/SC3/play_sc3.sh
@@ -157,8 +157,12 @@ card layout, as the PS2Recomp build's.
 
 ## Build (developers)
 
+The engine is a [BozoEngine release](https://github.com/TheBozos/BozoEngine/releases): `cmake/bozo_engine.json` pins its
+version and SHA-256, and configuring fetches it into `BozoEngine/` (or `cmake -P cmake/bozo_engine_fetch.cmake` alone).
+To move to another release, change both in that file. To build on a local engine checkout, pass
+`-DBOZO_ENGINE_DIR=<checkout>` (`scripts/bozo_build.sh --engine <checkout>`).
+
 ```bash
-git submodule update --init BozoEngine
 cmake -S . -B build/bozo -G Ninja -DSC3_ELF=<SLUS_212.16, SCES_533.12 or SCKA_200.59> -DSC3_ISO=<disc image>
 cmake --build build/bozo                      # sc3, sc3-headless, sc3-check, sc3-irx-check
 cmake --build build/bozo --target sc3_packs   # build/bozo/packs: textures, meshes, 2D
@@ -170,7 +174,7 @@ are read from `IRX/` beside the ELF (`SC3_IRX_DIR`), the packs' inputs from the 
 
 | CMake option | |
 |---|---|
-| `BOZO_ENGINE_DIR` | Another BozoEngine tree (default: the submodule) |
+| `BOZO_ENGINE_DIR` | Another BozoEngine tree (default: the release `cmake/bozo_engine.json` pins, in `BozoEngine/`) |
 | `SC3_REGION` | `NTSC`, `PAL` or `KOR`: the release `SC3_ELF` is (default: from its SHA-1) |
 | `SC3_SYMBOL_MAP` | The library names of the stripped ELF (default `recomp/sc3_symbols.txt`, `recomp/pal/sc3_symbols.txt` for PAL, `recomp/kor/sc3_symbols.txt` for KOR) |
 | `SC3_EXTERNALS` | An externals list to generate with (`bozo-calllog-tool externals`: what `sc3-check --pinned` needs) |
@@ -281,7 +285,7 @@ your disc ──► sc3_build.py / CMake
 
 | Path | Contents |
 |---|---|
-| `BozoEngine/` | The engine (git submodule, at a merged engine commit) |
+| `BozoEngine/` | The engine, fetched: the release `cmake/bozo_engine.json` pins (not committed) |
 | `CMakeLists.txt`, `cmake/` | The build (`bozo.cmake`), the sound modules (`sc3_audio.cmake`), the Windows cross build |
 | `bozo/` | The programs (`sc3_window.cpp`, `sc3_headless.cpp`, `sc3_check.cpp`), the port (`port/`), sound (`sound/`) |
 | `recomp/` | The recompiler's inputs: symbol map, stubs, entries, patches; `pal/`, `kor/`: the European and Korean discs', and their address maps |

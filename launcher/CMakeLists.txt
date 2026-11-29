@@ -23,10 +23,14 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# BozoEngine's tree (the submodule beside launcher/): its PNG writer only.
-set(LAUNCHER_BOZO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../BozoEngine" CACHE PATH "BozoEngine's source tree")
+# BozoEngine's tree (the pinned release beside launcher/): its PNG writer only.
+set(LAUNCHER_BOZO_DIR "" CACHE PATH "BozoEngine's source tree (default: the release cmake/bozo_engine.json pins)")
+if(NOT LAUNCHER_BOZO_DIR OR LAUNCHER_BOZO_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/../BozoEngine")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/bozo_engine_fetch.cmake")
+    set(LAUNCHER_BOZO_DIR "${bozo_engine_tree}")
+endif()
 if(NOT EXISTS "${LAUNCHER_BOZO_DIR}/runtime/app/png.cpp")
-    message(FATAL_ERROR "No BozoEngine at ${LAUNCHER_BOZO_DIR} (git submodule update --init BozoEngine)")
+    message(FATAL_ERROR "No BozoEngine at ${LAUNCHER_BOZO_DIR}")
 endif()
 
 include(FetchContent)

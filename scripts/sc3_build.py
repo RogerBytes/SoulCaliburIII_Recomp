@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """sc3_build: from the player's own Soulcalibur III disc (USA, SLUS-21216, Europe, SCES-53312, or Korea, SCKA-20059)
 to a game folder that runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated
-code, the packs and the executable are all made here, on the player's PC. The game is built on BozoEngine (the BozoEngine submodule, at the
-commit this code pins; --engine <dir> for another tree).
+code, the packs and the executable are all made here, on the player's PC. The game is built on BozoEngine (in BozoEngine/, the release
+cmake/bozo_engine.json pins; --engine <dir> for another tree).
 
   python scripts/sc3_build.py --disc "Soulcalibur III (USA).iso" --out D:/SC3
   python scripts/sc3_build.py --disc D:/SC3/disc_files --out D:/SC3          (an extracted disc folder, its .iso beside it)
@@ -117,14 +117,18 @@ def emit(*parts):
 
 
 def load_engine(path=None):
-    """BozoEngine's tree (--engine, else the submodule) and its disc reader."""
+    """BozoEngine's tree (--engine, else the pinned release, fetched in a git checkout) and its disc reader."""
     global ENGINE, ps2_disc
     if path:
         ENGINE = os.path.abspath(path)
     tools = os.path.join(ENGINE, 'tools', 'native_pack')
+    fetch = os.path.join(ROOT, 'cmake', 'bozo_engine_fetch.cmake')
+    if (not path and not os.path.isfile(os.path.join(tools, 'ps2_disc.py')) and os.path.exists(os.path.join(ROOT, '.git'))
+            and shutil.which('cmake')):
+        subprocess.run([shutil.which('cmake'), '-P', fetch], check=False)
     if not os.path.isfile(os.path.join(tools, 'ps2_disc.py')):
         raise SystemExit('ERROR verify BozoEngine is missing (%s): the release is incomplete, or in a git checkout run '
-                         '"git submodule update --init BozoEngine"' % ENGINE)
+                         '"cmake -P cmake/bozo_engine_fetch.cmake"' % ENGINE)
     sys.path.insert(0, tools)
     import ps2_disc as module  # noqa: E402
     ps2_disc = module
@@ -968,7 +972,7 @@ def main():
     ap.add_argument('--game', help='the game folder to stage (default: <out>/SC3)')
     ap.add_argument('--check', action='store_true', help='only check the disc (no work folder): OK <message> or '
                     'ERROR verify <message>')
-    ap.add_argument('--engine', help='BozoEngine\'s source tree (default: the BozoEngine submodule)')
+    ap.add_argument('--engine', help='BozoEngine\'s source tree (default: BozoEngine/, the release cmake/bozo_engine.json pins)')
     ap.add_argument('--kit', help='the build kit folder (default: <SoulCaliburIII_Recomp>/kit or <its parent>/kit if present)')
     ap.add_argument('--no-kit', action='store_true', help='do not use a build kit even if one is found')
     ap.add_argument('--toolchain', help='compiler folder (with bin/g++, cmake, ninja), default: the kit, PATH, '

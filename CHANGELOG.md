@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Changed
+- BozoEngine is no longer a git submodule: `cmake/bozo_engine.json` pins one of its releases (0.1.0, the same code as
+  before), and configuring fetches it into `BozoEngine/`. A clone needs no `--recurse-submodules`; a checkout that has
+  the old submodule's `BozoEngine/` must move it away once. `source\BozoEngine` in the download is unchanged.
+
 ### Added
 - The Korean disc, SCKA-20059 (v1.00): built from it as from the USA and European discs, by `sc3_build.py`, the
   launcher and CMake (`SC3_REGION=KOR` from the ELF's SHA-1). It runs at 60 frames a second with its Korean menus and

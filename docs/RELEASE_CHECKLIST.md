@@ -27,7 +27,7 @@ The draft assets were checked locally:
 
 ## Source and CI
 
-- [x] The only runtime submodule is `BozoEngine`, pinned to a reviewed commit on its `master`.
+- [x] BozoEngine is a release of the engine, pinned by version and SHA-256 in `cmake/bozo_engine.json`.
 - [x] No PS2Recomp gitlink, CMake target or runner script remains.
 - [x] Release-tool CI passes on Windows and Linux; the tagged release build passes.
 - [x] The USA route (`reference/scripts/route_frames.txt`, 9,000 frames) is identical to the previous `master` after

@@ -28,3 +28,7 @@ mc1/
 *.log
 runs/
 __pycache__/
+
+# The BozoEngine release cmake/bozo_engine.json pins (cmake/bozo_engine_fetch.cmake)
+/BozoEngine/
+/.BozoEngine-unpack/

@@ -21,9 +21,11 @@
 # names the game's addresses (bozo/port/sc3_addresses.txt, one column a disc; sc3_region.h); a PAL or KOR build takes
 # recomp/pal/'s or recomp/kor/'s inputs.
 
-set(BOZO_ENGINE_DIR "" CACHE PATH "BozoEngine's source tree (default: the BozoEngine submodule)")
-if(NOT BOZO_ENGINE_DIR AND EXISTS "${CMAKE_SOURCE_DIR}/BozoEngine/CMakeLists.txt")
-    set(BOZO_ENGINE_DIR "${CMAKE_SOURCE_DIR}/BozoEngine" CACHE PATH "BozoEngine's source tree (default: the BozoEngine submodule)" FORCE)
+set(BOZO_ENGINE_DIR "" CACHE PATH "BozoEngine's source tree (default: the release cmake/bozo_engine.json pins, in BozoEngine/)")
+if(NOT BOZO_ENGINE_DIR OR BOZO_ENGINE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/BozoEngine")
+    include("${CMAKE_CURRENT_LIST_DIR}/bozo_engine_fetch.cmake")
+    set(BOZO_ENGINE_DIR "${bozo_engine_tree}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bozo_engine.json")
 endif()
 set(SC3_ELF "" CACHE FILEPATH "SC3's executable (SLUS_212.16, SCES_533.12 or SCKA_200.59), from the disc")
 foreach(boot SLUS_212.16 SCES_533.12 SCKA_200.59)
@@ -40,7 +42,7 @@ set(SC3_GEN_FILES 32 CACHE STRING "How many .cpp files the generated code is spl
 set(SC3_GEN_OPT "-O1" CACHE STRING "Optimisation of the generated code")
 option(SC3_WINDOW "Build sc3, the game in a window (BozoEngine's bozo_app: SDL3, OpenGL 3.3)" ON)
 if(NOT BOZO_ENGINE_DIR OR NOT EXISTS "${BOZO_ENGINE_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR "SC3: set BOZO_ENGINE_DIR to BozoEngine's source tree (or git submodule update --init BozoEngine)")
+    message(FATAL_ERROR "SC3: no BozoEngine at ${BOZO_ENGINE_DIR}")
 endif()
 if(NOT SC3_ELF OR NOT EXISTS "${SC3_ELF}")
     message(FATAL_ERROR "SC3: set SC3_ELF to the game's executable (SLUS_212.16, SCES_533.12 or SCKA_200.59)")
