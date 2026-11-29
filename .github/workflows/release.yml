@@ -74,9 +74,6 @@ jobs:
           ref: ${{ env.TAG != '' && format('refs/tags/{0}', env.TAG) || '' }}
           persist-credentials: false
 
-      - name: The BozoEngine submodule at its recorded commit
-        run: git submodule update --init BozoEngine
-
       - name: Python
         uses: actions/setup-python@v5
         with:
@@ -180,9 +177,6 @@ jobs:
         with:
           ref: ${{ env.TAG != '' && format('refs/tags/{0}', env.TAG) || '' }}
           persist-credentials: false
-
-      - name: The BozoEngine submodule at its recorded commit
-        run: git submodule update --init BozoEngine
 
       - name: Python
         uses: actions/setup-python@v5

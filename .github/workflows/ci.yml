@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: BozoEngine (the disc reader the build driver's check uses)
-        run: git submodule update --init --depth 1 BozoEngine
+        run: cmake -P cmake/bozo_engine_fetch.cmake
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
