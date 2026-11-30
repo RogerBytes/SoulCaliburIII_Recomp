@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ccc_check.sh: Custom Character Creation on ccc_frames.txt (no movies), from boot to its sub-screens: the SAVE dialog over
 # the CHARACTERS list, the "continue anyway" prompt, the slot list, the edit screen (the model in the arch), the "All"
-# preset list open and its confirmation.
+# preset list open and its confirmation, then (No) the edit screen's Face tab (the eyes).
 #
 #   ccc_check.sh headless BUILD_DIR                  sc3-headless over the route: no FAULT, LOST 0, no 2D page dropped,
 #                                                    [sc3:acknowledged] 0, the frame limit reached
@@ -16,8 +16,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 SCRIPT="$HERE/ccc_frames.txt"
-FRAMES=6800
-STILLS=3400,3600,4200,5400,5850,6600
+FRAMES=7200
+STILLS=3400,3600,4200,5400,5850,6600,7150
 ELF="${SC3_ELF:-$ROOT/game/SLUS_212.16}"
 iso=()
 [ -z "${SC3_ISO:-}" ] || iso=(--iso "$SC3_ISO")
