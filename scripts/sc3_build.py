@@ -602,6 +602,8 @@ class Build:
     def extract_files(self, src):
         """Only what the build reads: the ELF, ROOT.OLK and the sound modules (resumable: finished files stay)."""
         os.makedirs(self.disc_dir, exist_ok=True)
+        if os.path.isfile(self.elf()) and sha1_file(self.elf()) != self.release().sha1:
+            os.remove(self.elf())
         if os.path.isdir(src):
             files = []
             for dirpath, _dirs, names in os.walk(src):
