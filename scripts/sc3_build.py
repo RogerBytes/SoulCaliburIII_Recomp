@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""sc3_build: from the player's own Soulcalibur III disc (USA, SLUS-21216, Europe, SCES-53312, or Korea, SCKA-20059)
-to a game folder that runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated
+"""sc3_build: from the player's own Soulcalibur III disc (USA, SLUS-21216, Europe, SCES-53312, or Korea, SCKA-20059, or
+the Arcade Edition fan mod v1.20) to a game folder that runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated
 code, the packs and the executable are all made here, on the player's PC. The game is built on BozoEngine (in BozoEngine/, the release
 cmake/bozo_engine.json pins; --engine <dir> for another tree).
 
@@ -10,6 +10,7 @@ cmake/bozo_engine.json pins; --engine <dir> for another tree).
 Steps (each skipped when an earlier run finished it with the same inputs; --redo <step> runs it and the ones after
 again; within a step CMake and Ninja rebuild only what changed):
   verify     the disc image or folder: ISO9660 (.iso, .bin/.cue), SYSTEM.CNF's boot file (SLUS_212.16, SCES_533.12 or SCKA_200.59), its SHA-1
+             (the release: the Arcade Edition mod boots a SLUS_212.16 of its own)
   extract    the files the build reads into <out>/disc: the boot ELF, ROOT.OLK (the packs' input) and the three sound
              modules IRX/CRI_ADXI.IRX, NUSOUND.IRX, SDRDRV.IRX (translated at build time), no outside tool (BozoEngine's tools/native_pack/ps2_disc.py); and the image itself as <game>/disc.iso (the
              game reads the disc from it): a hard link to the .iso on the same drive, else a copy (a .bin / .cue
@@ -92,8 +93,10 @@ RELEASES = (
     Release('SLUS_212.16', '9bbb67a70137052931bc245855eedeee6bbe5b49', 'USA disc (SLUS-21216)', 'recomp'),
     Release('SCES_533.12', '8c79c1db3395e72ada118860433de6638ccf9401', 'European disc (SCES-53312)', os.path.join('recomp', 'pal')),
     Release('SCKA_200.59', 'b9f3958b154d468105d3351e62057634645cec2a', 'Korean disc (SCKA-20059)', os.path.join('recomp', 'kor')),
+    Release('SLUS_212.16', '0c7e6998157f697f47a5d239869f21d80ee01663', 'Arcade Edition v1.20 (SLUS-21216, a fan mod)', 'recomp'),
 )
-SUPPORTED = 'the USA disc (SLUS-21216), the European disc (SCES-53312) or the Korean disc (SCKA-20059)'
+SUPPORTED = ('the USA disc (SLUS-21216), the European disc (SCES-53312), the Korean disc (SCKA-20059) or the Arcade '
+             'Edition fan mod v1.20')
 # The disc's files the build reads besides the ELF: the packs' input and the sound modules (cmake/sc3_audio.cmake).
 DISC_FILES = ('ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX')
 STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'packs', 'compile', 'stage']
@@ -986,7 +989,8 @@ def check_disc(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Builds Soulcalibur III (USA, Europe or Korea) as a native PC game from your own disc.')
+    ap = argparse.ArgumentParser(description='Builds Soulcalibur III (USA, Europe, Korea or the Arcade Edition mod) as a native PC game '
+                                             'from your own disc.')
     ap.add_argument('--disc', required=True, help='the disc image (.iso, .bin, .cue) or an extracted disc folder')
     ap.add_argument('--out', default='sc3_build', help='the work folder; the game ends up in <out>/SC3')
     ap.add_argument('--game', help='the game folder to stage (default: <out>/SC3)')

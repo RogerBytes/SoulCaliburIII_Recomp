@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Extracts the files of your own Soulcalibur III disc image (NTSC-U SLUS-21216, PAL SCES-53312 or Korea SCKA-20059) into game/.
+# Extracts the files of your own Soulcalibur III disc image (NTSC-U SLUS-21216, PAL SCES-53312, Korea SCKA-20059 or the
+# Arcade Edition fan mod v1.20) into game/.
 # Usage: scripts/extract_iso.sh <image.iso>
 source "$(dirname "$0")/common.sh"
 [ $# -eq 1 ] && [ -f "$1" ] || { echo "usage: $0 <image.iso>"; exit 1; }
@@ -18,5 +19,6 @@ else
     echo "no SLUS_212.16, SCES_533.12 or SCKA_200.59 in $1: not a Soulcalibur III disc the port supports?"; exit 1
 fi
 actual=$(sha1sum "$ELF" | cut -d' ' -f1)
+[ "$actual" = 0c7e6998157f697f47a5d239869f21d80ee01663 ] && expected=$actual
 [ "$actual" = "$expected" ] || echo "warning: $(basename "$ELF") SHA-1 is $actual, the port is built against $expected"
 echo "Disc files in $GAME_DIR"
