@@ -183,6 +183,9 @@ jobs:
         with:
           python-version: '3.14'
 
+      - name: BozoEngine (the build kit reads the FetchContent pins in its CMake files)
+        run: cmake -P cmake/bozo_engine_fetch.cmake
+
       - name: The changelog has this version
         if: env.TEST_BUILD == ''
         run: python scripts/make_release.py --check-changelog --version "$VERSION"
