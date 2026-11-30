@@ -18,6 +18,7 @@ elif [ -f "$GAME_DIR/SCKA_200.59" ]; then
 else
     echo "no SLUS_212.16, SCES_533.12 or SCKA_200.59 in $1: not a Soulcalibur III disc the port supports?"; exit 1
 fi
+touch "$ELF"
 actual=$(sha1sum "$ELF" | cut -d' ' -f1)
 [ "$actual" = 0c7e6998157f697f47a5d239869f21d80ee01663 ] && expected=$actual
 [ "$actual" = "$expected" ] || echo "warning: $(basename "$ELF") SHA-1 is $actual, the port is built against $expected"
