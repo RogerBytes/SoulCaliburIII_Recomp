@@ -1,7 +1,7 @@
 # SC3 on BozoEngine:
 #
 #   cmake -S . -B build/bozo -G Ninja -DSC3_ELF=<SLUS_212.16, SCES_533.12 or SCKA_200.59> [-DSC3_ISO=<the disc image>]
-#         [-DBOZO_ENGINE_DIR=<BozoEngine>] [-DSC3_SYMBOL_MAP=<sc3_symbols.txt>] [-DSC3_WINDOW=OFF] [-DSC3_REGION=NTSC|PAL|KOR]
+#         [-DBOZO_ENGINE_DIR=<BozoEngine>] [-DSC3_SYMBOL_MAP=<sc3_symbols.txt>] [-DSC3_WINDOW=OFF] [-DSC3_REGION=NTSC|PAL|KOR|AE]
 #
 # Targets:
 # - sc3-irx-check: SC3's sound modules started natively with no game (SC3_NATIVE_SOUND, cmake/sc3_audio.cmake).
@@ -17,9 +17,11 @@
 # recomp/sc3_stubs.txt, SC3's override list (scripts/sc3_overrides_list.py, from bozo/port/*.cpp) and the symbol map
 # SC3_SYMBOL_MAP (default recomp/sc3_symbols.txt, once BOZO_ENGINE_DIR's engine reads symbol maps).
 #
-# SC3_REGION, from SC3_ELF's SHA-1 by default: NTSC (SLUS_212.16), PAL (SCES_533.12) or KOR (SCKA_200.59). The port
-# names the game's addresses (bozo/port/sc3_addresses.txt, one column a disc; sc3_region.h); a PAL or KOR build takes
-# recomp/pal/'s or recomp/kor/'s inputs.
+# SC3_REGION, from SC3_ELF's SHA-1 by default: NTSC (SLUS_212.16), PAL (SCES_533.12), KOR (SCKA_200.59) or AE (the
+# Arcade Edition fan mod v1.20, a SLUS_212.16 of its own). The port names the game's addresses
+# (bozo/port/sc3_addresses.txt, one column a disc; sc3_region.h); a PAL or KOR build takes recomp/pal/'s or recomp/kor/'s
+# inputs, an AE build the USA disc's (its code sits where the USA disc's does) with its own save state tag and memory
+# card folder.
 
 set(BOZO_ENGINE_DIR "" CACHE PATH "BozoEngine's source tree (default: the release cmake/bozo_engine.json pins, in BozoEngine/)")
 if(NOT BOZO_ENGINE_DIR OR BOZO_ENGINE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/BozoEngine")
@@ -33,7 +35,7 @@ foreach(boot SLUS_212.16 SCES_533.12 SCKA_200.59)
         set(SC3_ELF "${CMAKE_SOURCE_DIR}/game/${boot}" CACHE FILEPATH "SC3's executable (SLUS_212.16, SCES_533.12 or SCKA_200.59), from the disc" FORCE)
     endif()
 endforeach()
-set(SC3_REGION "" CACHE STRING "The release SC3_ELF is: NTSC, PAL or KOR (empty: from its SHA-1)")
+set(SC3_REGION "" CACHE STRING "The release SC3_ELF is: NTSC, PAL, KOR or AE (empty: from its SHA-1)")
 set(SC3_ISO "" CACHE FILEPATH "SC3's disc image, the default of the programs' --iso")
 set(SC3_SYMBOL_MAP "" CACHE FILEPATH "Names of the stripped ELF's library functions (name 0xADDR lines), given to bozo-externals and bozo-recomp --symbols and to the free host")
 set(SC3_EXTERNALS "" CACHE FILEPATH "An externals list to generate with instead of bozo-externals' (bozo-calllog-tool externals: a pinned check needs the reference's stubs)")
@@ -47,13 +49,19 @@ endif()
 if(NOT SC3_ELF OR NOT EXISTS "${SC3_ELF}")
     message(FATAL_ERROR "SC3: set SC3_ELF to the game's executable (SLUS_212.16, SCES_533.12 or SCKA_200.59)")
 endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${SC3_ELF}")
+file(SHA1 "${SC3_ELF}" sc3_elf_sha1)
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/sc3_elf.sha1" CONTENT "${sc3_elf_sha1}\n")
+set(sc3_elf_stamp "${CMAKE_BINARY_DIR}/sc3_elf.sha1")
 set(sc3_region "${SC3_REGION}")
+set(sc3_header_release)
 if(NOT sc3_region)
-    file(SHA1 "${SC3_ELF}" sc3_elf_sha1)
     if(sc3_elf_sha1 STREQUAL "8c79c1db3395e72ada118860433de6638ccf9401")
         set(sc3_region PAL)
     elseif(sc3_elf_sha1 STREQUAL "b9f3958b154d468105d3351e62057634645cec2a")
         set(sc3_region KOR)
+    elseif(sc3_elf_sha1 STREQUAL "0c7e6998157f697f47a5d239869f21d80ee01663")
+        set(sc3_region AE)
     else()
         set(sc3_region NTSC)
     endif()
@@ -68,13 +76,19 @@ elseif(sc3_region STREQUAL "KOR")
     set(sc3_title "Soulcalibur III (Korea)")
     set(sc3_boot SCKA_200.59)
     set(sc3_column kor)
+elseif(sc3_region STREQUAL "AE")
+    set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp")
+    set(sc3_title "Soulcalibur III: Arcade Edition")
+    set(sc3_boot SLUS_212.16)
+    set(sc3_column ntsc)
+    set(sc3_header_release --serial SLUS-21216-AE --card-folder arcade-edition)
 elseif(sc3_region STREQUAL "NTSC")
     set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp")
     set(sc3_title "Soulcalibur III (USA)")
     set(sc3_boot SLUS_212.16)
     set(sc3_column ntsc)
 else()
-    message(FATAL_ERROR "SC3: SC3_REGION is NTSC, PAL or KOR, not ${sc3_region}")
+    message(FATAL_ERROR "SC3: SC3_REGION is NTSC, PAL, KOR or AE, not ${sc3_region}")
 endif()
 message(STATUS "SC3: ${sc3_title}, ${sc3_boot}")
 if(SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/sc3_symbols.txt" OR SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/pal/sc3_symbols.txt"
@@ -137,13 +151,13 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E make_directory ${region_dir}
     COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/scripts/sc3_region_map.py" header ${region_dir}/sc3_region.h
             --title "${sc3_title}" --elf ${sc3_boot} --table "${port_dir}/sc3_addresses.txt" --column ${sc3_column}
-            ${sc3_header_symbols} --sources "${CMAKE_SOURCE_DIR}/bozo"
+            ${sc3_header_release} ${sc3_header_symbols} --sources "${CMAKE_SOURCE_DIR}/bozo"
     DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_region_map.py" ${sc3_named_sources} "${port_dir}/sc3_addresses.txt" ${SC3_SYMBOL_MAP}
     COMMENT "SC3's addresses in ${sc3_boot}"
     VERBATIM)
 add_custom_target(sc3_region DEPENDS ${region_dir}/sc3_region.h)
 set(externals_args --overrides ${overrides_list} --stubs "${CMAKE_SOURCE_DIR}/recomp/sc3_stubs.txt")
-set(externals_depends ${overrides_list} "${CMAKE_SOURCE_DIR}/recomp/sc3_stubs.txt")
+set(externals_depends ${overrides_list} "${CMAKE_SOURCE_DIR}/recomp/sc3_stubs.txt" ${sc3_elf_stamp})
 if(SC3_SYMBOL_MAP)
     list(APPEND externals_args --symbols "${SC3_SYMBOL_MAP}")
     list(APPEND externals_depends "${SC3_SYMBOL_MAP}")
@@ -174,7 +188,7 @@ foreach(i RANGE ${last})
 endforeach()
 set(sc3_patches "${sc3_recomp_dir}/sc3_patches.txt")
 set(recomp_args --prefix sc3 --files ${SC3_GEN_FILES} --no-comments --externals ${externals} --patches ${sc3_patches})
-set(recomp_depends ${sc3_recomp_tool} ${externals} ${SC3_ELF} ${sc3_patches})
+set(recomp_depends ${sc3_recomp_tool} ${externals} ${SC3_ELF} ${sc3_elf_stamp} ${sc3_patches})
 if(SC3_SYMBOL_MAP)
     list(APPEND recomp_args --symbols "${SC3_SYMBOL_MAP}")
     list(APPEND recomp_depends "${SC3_SYMBOL_MAP}")

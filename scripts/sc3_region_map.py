@@ -494,6 +494,8 @@ def header(argv):
     ap.add_argument('out')
     ap.add_argument('--title', required=True)
     ap.add_argument('--elf', required=True)
+    ap.add_argument('--serial', help="the save states' tag (default: the boot ELF's serial)")
+    ap.add_argument('--card-folder', default='', help="the memory cards' folder inside the user folder (default: none)")
     ap.add_argument('--table', required=True)
     ap.add_argument('--column', choices=Addresses.COLUMNS, default='ntsc')
     ap.add_argument('--symbols', help='the symbol map bozo-recomp names the functions with')
@@ -533,12 +535,13 @@ def header(argv):
             'namespace sc3::region\n{\n'
             '    inline constexpr const char *kTitle = "%s";\n'
             '    inline constexpr const char *kBootElf = "%s";\n'
-            '    inline constexpr const char *kSerial = "%s";\n}\n\n'
+            '    inline constexpr const char *kSerial = "%s";\n'
+            '    inline constexpr const char *kCardFolder = "%s";\n}\n\n'
             'namespace sc3::addr\n{\n%s}\n\n'
             'namespace sc3::fn\n{\n'
             '    using GuestFunction = void (*)(uint8_t *, R5900Context *, Runtime *);\n%s}\n'
-            % (Path(args.out).name, args.elf, Path(args.table).name, args.title, args.elf, serial(args.elf), ''.join(rows),
-               functions))
+            % (Path(args.out).name, args.elf, Path(args.table).name, args.title, args.elf,
+               args.serial or serial(args.elf), args.card_folder, ''.join(rows), functions))
     out = Path(args.out)
     if not out.exists() or out.read_text(encoding='utf-8') != text:
         out.write_text(text, encoding='utf-8', newline='\n')

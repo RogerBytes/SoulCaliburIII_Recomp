@@ -1,7 +1,7 @@
 # Recompilation notes
 
-How *Soulcalibur III* (SLUS-21216, the European SCES-53312 and the Korean SCKA-20059) runs on BozoEngine: how the stripped ELF is bound, what SC3's port code answers
-and why, how each piece was checked, and what is still open. Build steps are in the [README](README.md). The earlier
+How *Soulcalibur III* (SLUS-21216, the European SCES-53312, the Korean SCKA-20059 and the Arcade Edition fan mod)
+runs on BozoEngine: how the stripped ELF is bound, what SC3's port code answers and why, how each piece was checked, and what is still open. Build steps are in the [README](README.md). The earlier
 PS2Recomp build is summarised at the end.
 
 Golden rule: no emulation. The build has no GS, VIF, VU, GIF, DMAC, IOP machine or SPU2 model, and no interpreter.
@@ -200,6 +200,33 @@ are Korean whatever the console language, so `SC3_LANGUAGE` is not passed to it.
   change to the port: on the route (booted with a card, 11,700 frames headless) 0 mesh parts lost, 0 2D pages dropped,
   and the same one lost icon draw (0x1280F8, no cause counted) as the USA disc on the same route.
 - Saves go to `BKSCKA-20059SC3`; a save state is tagged with `SCKA-20059`, so it does not load into another disc's build.
+
+## The Arcade Edition fan mod (v1.20)
+
+*Soulcalibur III: Arcade Edition* (released as *Definitive Edition* too: the two images are the same file, SHA-1
+`9851c479...`) is the USA disc patched: its `SYSTEM.CNF` still boots `SLUS_212.16`, so the build tells it apart by the
+ELF's SHA-1 (`0c7e6998...`), not by its name. Of the disc's files only that ELF and `ROOT.OLK` differ.
+
+- The ELF keeps its size and every section where it was: 195 bytes differ, 15 instruction words (call arguments at
+  0x18FBAC to 0x19013C, character select's layout constants at 0x1A6738 to 0x1AB098, a branch register at 0x28ED84,
+  and at 0x2D8E70 a `jal 0x11B328` replaced by the constant 2.0) and some read-only data (two fighters' names, the
+  roster tables at 0x5A4A90 and on). `sc3_region_map.py build` on the two finds every offset +0 and 3 of 8,715
+  functions changed beyond their relocated fields.
+- None of those words is a port override, a patch of `recomp/sc3_patches.txt` or a row of `sc3_addresses.txt`, so an AE
+  build takes the USA disc's recomp inputs and address column unchanged. Its generated code differs from the USA disc's
+  only at the mod's instructions.
+- `ROOT.OLK` has 48 leaves changed and 161 added (sub-archive 0 goes from 1 leaf to 162). The packs are made from the
+  disc as for any other: with the USA disc's packs, about 60 of the mod's leaves are "not the image the pack was made
+  from" and their parts are not drawn.
+- The game's own code writes its saves to `BASLUS-21216SC3`, as the USA disc's does: an AE build keeps its memory cards
+  in `arcade-edition/` in the user folder (`kCardFolder`) and tags its save states `SLUS-21216-AE`, so neither mixes with
+  the USA disc's.
+- Checked: the route, 11,700 frames headless (0 mesh parts lost, 0 2D pages dropped, the USA disc's one lost icon draw,
+  0 device registers touched), and in a window the character select with the mod's extra roster slot. The data-only
+  way (the USA disc's code on the mod's ELF and disc) runs the route too, but without the mod's 15 instructions:
+  that roster slot is missing.
+- Only v1.20 is pinned; a later version is another SHA-1 to check (and to map with `sc3_region_map.py` if its code
+  moves).
 
 ## Checks and how they are run
 

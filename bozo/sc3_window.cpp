@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 int main(int argc, char **argv)
 {
@@ -137,7 +138,10 @@ int main(int argc, char **argv)
         opt.elf = found.string();
     }
     if (opt.cardDir.empty() && !bozo::app::userDirectory().empty())
-        opt.cardDir = bozo::app::userDirectory().string();
+    {
+        const std::string_view folder = sc3::region::kCardFolder;
+        opt.cardDir = (folder.empty() ? bozo::app::userDirectory() : bozo::app::userDirectory() / folder).string();
+    }
     if (opt.iso.empty())
         opt.iso = sc3::findDiscImage(opt.elf);
     if (opt.iso.empty())

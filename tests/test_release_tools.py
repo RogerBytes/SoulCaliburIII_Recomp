@@ -156,11 +156,15 @@ class BuildTests(unittest.TestCase):
         build.args, build.state, build.disc_dir = SimpleNamespace(disc=folder), {}, str(Path(folder) / 'work')
         return build
 
+    @staticmethod
+    def releases_with(what, digest):
+        return tuple(r._replace(sha1=digest) if what in (r.boot, r.what) else r for r in sc3_build.RELEASES)
+
     def test_verify_takes_the_european_disc_and_its_recomp_inputs(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCES_533.12')
             digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
-            releases = dict(sc3_build.RELEASES, **{'SCES_533.12': (digest,) + sc3_build.RELEASES['SCES_533.12'][1:]})
+            releases = self.releases_with('SCES_533.12', digest)
             with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
                 self.assertEqual(build.step_verify(), 'SCES_533.12')
                 self.assertEqual(build.boot(), 'SCES_533.12')
@@ -173,7 +177,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCKA_200.59')
             digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
-            releases = dict(sc3_build.RELEASES, **{'SCKA_200.59': (digest,) + sc3_build.RELEASES['SCKA_200.59'][1:]})
+            releases = self.releases_with('SCKA_200.59', digest)
             with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
                 self.assertEqual(build.step_verify(), 'SCKA_200.59')
                 self.assertEqual(build.boot(), 'SCKA_200.59')
@@ -182,6 +186,55 @@ class BuildTests(unittest.TestCase):
                 self.assertTrue(build.wanted('SCKA_200.59'))
                 self.assertFalse(build.wanted('SLUS_212.16'))
                 self.assertFalse(build.wanted('SCES_533.12'))
+
+    def test_verify_tells_the_arcade_edition_from_the_usa_disc(self):
+        digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
+        for patched, what in (('Arcade Edition v1.20 (SLUS-21216, a fan mod)', 'Arcade Edition'),
+                              ('USA disc (SLUS-21216)', 'USA disc')):
+            with tempfile.TemporaryDirectory() as folder, self.subTest(what):
+                build = self.disc_folder(folder, 'SLUS_212.16')
+                with patch.object(sc3_build, 'RELEASES', self.releases_with(patched, digest)), \
+                        redirect_stdout(io.StringIO()):
+                    self.assertEqual(build.step_verify(), 'SLUS_212.16')
+                    self.assertEqual(build.state['elf_sha1'], digest)
+                    self.assertIn(what, build.release().what)
+                    self.assertEqual(build.symbol_map(), str(ROOT / 'recomp' / 'sc3_symbols.txt'))
+
+    def test_a_work_folder_verified_before_releases_had_a_sha1_builds_the_usa_disc(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16')
+            build.state = {'boot': 'SLUS_212.16'}
+            self.assertEqual(build.release().what, 'USA disc (SLUS-21216)')
+
+    def test_check_answers_the_arcade_edition_by_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'SLUS_212.16').write_bytes(b'elf')
+            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
+                                          sc3_build.hashlib.sha1(b'elf').hexdigest())
+            with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(sc3_build.check_disc(folder), 0)
+            self.assertIn('OK Arcade Edition v1.20', printed.getvalue())
+
+    def test_extract_replaces_the_other_releases_elf_of_the_same_size(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16', b'elf')
+            work = Path(build.disc_dir)
+            work.mkdir()
+            (work / 'SLUS_212.16').write_bytes(b'usa')
+            build.state = {'boot': 'SLUS_212.16', 'elf_sha1': sc3_build.hashlib.sha1(b'elf').hexdigest()}
+            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
+                                          sc3_build.hashlib.sha1(b'elf').hexdigest())
+            with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
+                build.extract_files(folder)
+            self.assertEqual((work / 'SLUS_212.16').read_bytes(), b'elf')
+
+    def test_verify_names_the_usa_disc_for_a_slus_neither_release_has(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16')
+            with self.assertRaises(sc3_build.BuildError) as raised:
+                build.step_verify()
+            self.assertIn('expected 9bbb67a70137052931bc245855eedeee6bbe5b49', str(raised.exception))
+            self.assertIn('USA disc (SLUS-21216)', str(raised.exception))
 
     def test_verify_names_the_disc_a_damaged_copy_should_be(self):
         with tempfile.TemporaryDirectory() as folder:
