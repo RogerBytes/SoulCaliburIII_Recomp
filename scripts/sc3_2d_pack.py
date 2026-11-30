@@ -103,30 +103,30 @@ def image_uploads(data):
     return out
 
 
-def page_lists(rest, start, lists, registers):
+def page_lists(rest, start, lists, registers, played):
     """{leaf offset of a page's block: the number of its CALL list} for a texture file whose CALL table splits its page
-    table among its lists: entry i (20 bytes: the list's offset, at +8 its length) owns the next `length` pages, and the
-    list's entry j uploads its page j, an indexed one, texels and CLUT. Files of other layouts give {}."""
+    table among its lists: entry i (20 bytes: the list's offset, at +8 its length) owns the next `length` pages,
+    and the list's entry j uploads its page j, an indexed one, texels and CLUT (`played`: each unit's image uploads).
+    Files of other layouts give {}."""
     if len(rest) < 0x10 or struct.unpack_from('<I', rest, 0)[0] != MODEL_MAGIC:
         return {}
-    calls, pages = rest[4], rest[5] + rest[7] * 256
+    calls, count = rest[4], rest[5] + rest[7] * 256
     call_table, page_table = struct.unpack_from('<II', rest, 8)
-    if calls < 2 or call_table + 20 * calls > len(rest) or page_table + 4 * pages > len(rest):
+    if calls < 2 or call_table + 20 * calls > len(rest) or page_table + 4 * count > len(rest):
         return {}
     numbers = {entries[0][0]: k + 1 for k, entries in enumerate(lists) if entries[0][1] is not None}
     owners = [struct.unpack_from('<IIH', rest, call_table + 20 * c)[::2] for c in range(calls)]
-    if sum(n for _, n in owners) != pages or any(at not in numbers or len(lists[numbers[at] - 1]) != n for at, n in owners):
+    if sum(n for _, n in owners) != count or any(at not in numbers or len(lists[numbers[at] - 1]) != n for at, n in owners):
         return {}
-    pages = [start + (struct.unpack_from('<I', rest, page_table + 4 * p)[0] & ~0xF) for p in range(pages)]
+    pages = [start + (struct.unpack_from('<I', rest, page_table + 4 * p)[0] & ~0xF) for p in range(count)]
     out = {}
     for at, n in owners:
         for (_, target), block in zip(lists[numbers[at] - 1], pages[:n]):
             regs = dict(registers.get(block, ()))
             tex0 = regs.get(0x07, regs.get(0x06))
-            chain = walk_chain(rest, target)
-            if tex0 is None or chain is None or (tex0 >> 20) & 0x3F not in INDEXED:
+            if tex0 is None or target not in played or (tex0 >> 20) & 0x3F not in INDEXED:
                 return {}
-            if not {tex0 & 0x3FFF, (tex0 >> 37) & 0x3FFF} <= {u[0] for u in image_uploads(chain[0])}:
+            if not {tex0 & 0x3FFF, (tex0 >> 37) & 0x3FFF} <= {u[0] for u in played[target][2]}:
                 return {}
             out[block] = numbers[at]
         pages = pages[n:]
@@ -148,8 +148,8 @@ def page_textures(d, blocks):
         gs = GsMemory()
         cluts = set()
         streams = []
+        played = {}
         lists = call_lists(m, units)
-        owners = page_lists(d[start:], start, lists, registers)
         try:
             for k, entries in enumerate(lists):
                 for _, target in entries:
@@ -162,8 +162,10 @@ def page_textures(d, blocks):
                         play_gif(gs, data, qwords)
                         cluts |= clut_uploads(data)
                         streams.append((k + 1, chain, image_uploads(data)))
+                        played[target] = streams[-1]
         except Unsupported:
             continue
+        owners = page_lists(rest, start, lists, registers, played)
         for q, writes in blocks:
             if not start <= q < end:
                 continue
