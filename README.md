@@ -230,6 +230,7 @@ mid-run.
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
 | `SC3_TRACE_CD=1`, `SC3_MESH_DUMP=<frame>`, `SC3_MESH_TRACE_LISTS=1` | Disc reads, one frame's mesh draws, model list relocations, in the log |
 | `SC3_STATS=1` | The 2D, mesh, texture, offscreen and ordering-table counters every 250 frames, in the log |
+| `SC3_TRACE_SCENE=1`, `SC3_TRACE_CLOCKS=<addr>,...` | Each scene the game changes to and each start of those counters, with the frame, in the log (the PCSX2 comparison's anchors, `reference/pcsx2`) |
 | `PS2X_USER_DIR=<dir>` | Another user folder |
 | `PS2X_LOG_FILE=<file>` | The log there (`0`: no log file) |
 | `PS2X_NO_DIALOGS=1` | Errors in the log only, no message box |

@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   colour again instead of taking its sash's on the chest.
 - **Prepare the game** no longer stops at "Preparing the recompiler" with `build.ninja still dirty after 100 tries` when
   the download was unzipped behind UTC soon after its release: the build sets files dated in the future to now.
+- Full-screen movies (the Namco intro, the opening) were black: they are now drawn in the frame where the game draws
+  them, in its 16:9 band on a 4:3 screen, and the display copy is drawn only on the frames the game builds it for.
 
 ## [0.1.1] - 2026-11-25
 
