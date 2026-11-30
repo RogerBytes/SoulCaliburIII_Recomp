@@ -25,8 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   middle of the screen (#26). The character select's weapon preview sits above its panel again (#27).
 - Custom Character Creation: a male character's face list shows the male portraits (blue), not the female ones
   (red) for 03, 04 and 06 (#34). The 2D pack is rebuilt by the next **Prepare the game**.
-- Custom characters' eyes have their iris and the colour picked in Custom Character Creation, in the editor, on the
-  character select and loading screens and in battle, instead of a flat smear (#33). The "All" list's Monk vest is one
+- Custom characters' eyes have their iris and the colour picked in Custom Character Creation instead of a flat smear,
+  in the editor, before fights and in battle (#33). The "All" list's Monk vest is one
   colour again instead of taking its sash's on the chest.
 - **Prepare the game** no longer stops at "Preparing the recompiler" with `build.ninja still dirty after 100 tries` when
   the download was unzipped behind UTC soon after its release: the build sets files dated in the future to now.

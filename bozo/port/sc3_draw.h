@@ -33,6 +33,8 @@ namespace sc3
         // The in-order lists: the GIF list (0x10EF78's) and the VIF1 list (0x10EF08's).
         bool appendGif(uint8_t *rdram, Draw draw);
         bool appendVif(uint8_t *rdram, Draw draw);
+        // 0x10EA38's selector: the VIF1 list appendVif adds to now.
+        uint32_t selectedVif(const uint8_t *rdram);
         // A place in the GIF list whose draw comes later (filled while the frame is built; empty: nothing).
         std::shared_ptr<Draw> gifSlot(uint8_t *rdram);
         // The draws of the frame the game kicks now, in its order, into the Renderer, and the frame published.
