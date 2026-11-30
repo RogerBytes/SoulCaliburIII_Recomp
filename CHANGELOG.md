@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   the old submodule's `BozoEngine/` must move it away once. `source\BozoEngine` in the download is unchanged.
 
 ### Added
+- The *Arcade Edition* fan mod v1.20 (also released as *Definitive Edition*), from an image of it you provide: built by
+  `sc3_build.py`, the launcher and CMake (`SC3_REGION=AE` from its `SLUS_212.16`'s SHA-1) with the USA disc's recomp
+  inputs, as the mod moves no code. Its memory cards are in `arcade-edition/` in the user folder and its save states
+  tagged `SLUS-21216-AE`, apart from the USA disc's.
 - The Korean disc, SCKA-20059 (v1.00): built from it as from the USA and European discs, by `sc3_build.py`, the
   launcher and CMake (`SC3_REGION=KOR` from the ELF's SHA-1). It runs at 60 frames a second with its Korean menus and
   text; its saves are its own (`BKSCKA-20059SC3`).
