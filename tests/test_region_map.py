@@ -223,6 +223,19 @@ class RegionMapTest(unittest.TestCase):
             for line in expected + ('kSerial = "%s";' % elf.replace('_', '-').replace('.', ''),):
                 self.assertIn(line, text)
 
+    def test_header_carries_the_serial_and_card_folder_a_build_sets(self):
+        table = self.write_table('F2 0x00100028 0x0010002C\n')
+        out = self.folder / 'sc3_region.h'
+        code, _ = self.call(region.header, out, '--title', 'T', '--elf', 'SLUS_212.16', '--table', table)
+        self.assertEqual(code, 0)
+        self.assertIn('kSerial = "SLUS-21216";', out.read_text())
+        self.assertIn('kCardFolder = "";', out.read_text())
+        code, _ = self.call(region.header, out, '--title', 'T', '--elf', 'SLUS_212.16', '--table', table,
+                           '--serial', 'SLUS-21216-AE', '--card-folder', 'arcade-edition')
+        self.assertEqual(code, 0)
+        self.assertIn('kSerial = "SLUS-21216-AE";', out.read_text())
+        self.assertIn('kCardFolder = "arcade-edition";', out.read_text())
+
     def test_header_refuses_a_call_the_table_does_not_name(self):
         table = self.write_table('F2 0x00100028 0x0010002C\n')
         port = self.folder / 'port'

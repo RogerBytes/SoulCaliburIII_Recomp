@@ -187,6 +187,42 @@ class BuildTests(unittest.TestCase):
                 self.assertFalse(build.wanted('SLUS_212.16'))
                 self.assertFalse(build.wanted('SCES_533.12'))
 
+    def test_verify_tells_the_arcade_edition_from_the_usa_disc(self):
+        digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
+        for patched, what in (('Arcade Edition v1.20 (SLUS-21216, a fan mod)', 'Arcade Edition'),
+                              ('USA disc (SLUS-21216)', 'USA disc')):
+            with tempfile.TemporaryDirectory() as folder, self.subTest(what):
+                build = self.disc_folder(folder, 'SLUS_212.16')
+                with patch.object(sc3_build, 'RELEASES', self.releases_with(patched, digest)), \
+                        redirect_stdout(io.StringIO()):
+                    self.assertEqual(build.step_verify(), 'SLUS_212.16')
+                    self.assertEqual(build.state['elf_sha1'], digest)
+                    self.assertIn(what, build.release().what)
+                    self.assertEqual(build.symbol_map(), str(ROOT / 'recomp' / 'sc3_symbols.txt'))
+
+    def test_a_work_folder_verified_before_releases_had_a_sha1_builds_the_usa_disc(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16')
+            build.state = {'boot': 'SLUS_212.16'}
+            self.assertEqual(build.release().what, 'USA disc (SLUS-21216)')
+
+    def test_check_answers_the_arcade_edition_by_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'SLUS_212.16').write_bytes(b'elf')
+            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
+                                          sc3_build.hashlib.sha1(b'elf').hexdigest())
+            with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(sc3_build.check_disc(folder), 0)
+            self.assertIn('OK Arcade Edition v1.20', printed.getvalue())
+
+    def test_verify_names_the_usa_disc_for_a_slus_neither_release_has(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16')
+            with self.assertRaises(sc3_build.BuildError) as raised:
+                build.step_verify()
+            self.assertIn('expected 9bbb67a70137052931bc245855eedeee6bbe5b49', str(raised.exception))
+            self.assertIn('USA disc (SLUS-21216)', str(raised.exception))
+
     def test_verify_names_the_disc_a_damaged_copy_should_be(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCES_533.12')
