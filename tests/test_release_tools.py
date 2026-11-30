@@ -215,6 +215,19 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(sc3_build.check_disc(folder), 0)
             self.assertIn('OK Arcade Edition v1.20', printed.getvalue())
 
+    def test_extract_replaces_the_other_releases_elf_of_the_same_size(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SLUS_212.16', b'elf')
+            work = Path(build.disc_dir)
+            work.mkdir()
+            (work / 'SLUS_212.16').write_bytes(b'usa')
+            build.state = {'boot': 'SLUS_212.16', 'elf_sha1': sc3_build.hashlib.sha1(b'elf').hexdigest()}
+            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
+                                          sc3_build.hashlib.sha1(b'elf').hexdigest())
+            with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
+                build.extract_files(folder)
+            self.assertEqual((work / 'SLUS_212.16').read_bytes(), b'elf')
+
     def test_verify_names_the_usa_disc_for_a_slus_neither_release_has(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SLUS_212.16')
