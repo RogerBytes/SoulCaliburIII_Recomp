@@ -68,8 +68,6 @@ namespace sc3::ot
             uint64_t kicks = 0, drawsSinceReport = 0, batchesSinceReport = 0, emptyKicks = 0;
         } g_state;
 
-        uint32_t selectedVif(const uint8_t *rdram) { return word(rdram, addr::Renderer + 0x8Cu) & 1u; }
-
         FrameMirror &building(const uint8_t *rdram) { return g_state.frames[word(rdram, addr::Renderer + 0x38u) & 1u]; }
 
         bozo::render::Screen screen()
@@ -162,6 +160,8 @@ namespace sc3::ot
             frame.vif[1].reset();
         }
     }
+
+    uint32_t selectedVif(const uint8_t *rdram) { return word(rdram, addr::Renderer + 0x8Cu) & 1u; }
 
     bool linkBucket(uint8_t *rdram, int bucket, Draw draw)
     {

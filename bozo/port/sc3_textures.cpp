@@ -23,6 +23,7 @@ namespace sc3::textures
         {
             const TextureKeys::Entry *entry = nullptr;
             uint32_t target = 0;
+            uint32_t vifList = 0;
             TextureKeys::GameData game;
         };
 
@@ -119,6 +120,7 @@ namespace sc3::textures
             const uint32_t target = callTarget(ctx, ra);
             Group group;
             group.target = target;
+            group.vifList = ot::selectedVif(g_rdram);
             group.entry = entryAt(target, &group.game);
             g_building.push_back(group);
             ++g_calls;
@@ -193,20 +195,23 @@ namespace sc3::textures
         g_unknownCalls.clear();
     }
 
+    // Two CALLed lists can fill the same GS pages, one for the parts of each VIF1 list.
     TexturePtr atHook(uint64_t tex0, uint32_t width, uint32_t height, uint32_t part)
     {
+        const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         for (const bool ownOnly : {true, false})
         {
             if (ownOnly && part == 0u)
                 continue;
-            for (size_t g = g_building.size(); g-- > 0;)
-            {
-                Group &group = g_building[g];
-                if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)))
-                    continue;
-                if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
-                    return texture;
-            }
+            for (const bool sameList : {true, false})
+                for (size_t g = g_building.size(); g-- > 0;)
+                {
+                    Group &group = g_building[g];
+                    if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
+                        continue;
+                    if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
+                        return texture;
+                }
         }
         return nullptr;
     }

@@ -82,6 +82,13 @@ disc, never read from packets at run time.
   the list's place in `ROOT.OLK` and the material's TEX0 (`.keys`). Stage materials carry the game's own mip levels
   (589 materials, MXL 1-3), sampled with the game's TEX1 (BozoEngine #71); `SC3_MIPMAPS=0` turns them off.
   Characters, weapons and menus are LCM 1, K 0, MXL 0: bilinear, as on the GS.
+- **Two lists on the same pages.** A part takes the newest CALLed list whose record matches its TEX0, CALLed for its own
+  VIF1 list first (0x10EA38's selector, Renderer + 0x8C, when the CALL is noted and when the part is drawn). Custom
+  Character Creation's faces (`/5/143`, `/5/131`) have two lists, one per VIF1 list, that fill overlapping pages: the
+  second's 32x32 CT32 block at 0x2C48 covers the eyes' PSMT8 texels at 0x2C49. The newest list alone gave the eyes the
+  second list's texels and kept the eye colour's CLUT out (#33). `/5/736`'s two lists are two colours of one 0x2C44
+  texture; the vest took the sash's. On the route no part changes texture; on the CCC route only those three models'
+  parts do.
 - **Pack misses.** A 2D page or mesh part the packs lack is built natively and its draw dropped (`[sc3:2d] ... pages
   dropped`, `[sc3:mesh] ... dropped for the packs`); the game's builders run only for structural refusals. So the game
   state does not depend on the packs: a headless route with older packs (7,397 2D pages dropped) and with the current
@@ -209,9 +216,9 @@ are Korean whatever the console language, so `SC3_LANGUAGE` is not passed to it.
   exit. Exit loops (3 boots and a route) have 0 aborts since the shutdown order fix (players stopped before the
   renderer goes).
 - **Custom Character Creation.** The nine modes only enter Character Creation. `reference/scripts/ccc_check.sh` runs
-  `ccc_frames.txt` through its sub-screens headless (the route's checks) and compares six held stills (the SAVE
-  dialog, its prompt, the slot list, the edit screen, the "All" list and its confirmation) with a local baseline; the
-  fixed build was checked against PCSX2 on those screens.
+  `ccc_frames.txt` through its sub-screens headless (the route's checks) and compares seven held stills (the SAVE
+  dialog, its prompt, the slot list, the edit screen, the "All" list and its confirmation, the Face tab) with a local
+  baseline; the fixed build was checked against PCSX2 on the first six.
 - **Windows.** A Windows 11 VM (4 cores, Mesa llvmpipe) ran the cross-built and the kit-built game: game state equal
   to Linux on every frame of the route and the boot, WAVs byte-identical headless, window sound against Linux max
   0.02 to 2.14 dB per 10 s window, stills within Linux's own floor, 12 of 12 exits clean.
