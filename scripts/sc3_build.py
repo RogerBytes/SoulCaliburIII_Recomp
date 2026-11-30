@@ -55,6 +55,7 @@ Output for a launcher, one line each on stdout (everything else goes to <out>/lo
 Standard library only (Python 3.8+): runs on a bundled Windows embeddable Python.
 """
 import argparse
+import collections
 import glob
 import hashlib
 import json
@@ -86,15 +87,27 @@ def configure_gcc_paths(env, compiler_bin):
 ENGINE = os.path.join(ROOT, 'BozoEngine')  # --engine replaces it
 ps2_disc = None  # BozoEngine's tools/native_pack/ps2_disc.py, imported by load_engine()
 
-RELEASES = {
-    'SLUS_212.16': ('9bbb67a70137052931bc245855eedeee6bbe5b49', 'USA disc (SLUS-21216)', 'recomp'),
-    'SCES_533.12': ('8c79c1db3395e72ada118860433de6638ccf9401', 'European disc (SCES-53312)', os.path.join('recomp', 'pal')),
-    'SCKA_200.59': ('b9f3958b154d468105d3351e62057634645cec2a', 'Korean disc (SCKA-20059)', os.path.join('recomp', 'kor')),
-}
+Release = collections.namedtuple('Release', 'boot sha1 what recomp')
+RELEASES = (
+    Release('SLUS_212.16', '9bbb67a70137052931bc245855eedeee6bbe5b49', 'USA disc (SLUS-21216)', 'recomp'),
+    Release('SCES_533.12', '8c79c1db3395e72ada118860433de6638ccf9401', 'European disc (SCES-53312)', os.path.join('recomp', 'pal')),
+    Release('SCKA_200.59', 'b9f3958b154d468105d3351e62057634645cec2a', 'Korean disc (SCKA-20059)', os.path.join('recomp', 'kor')),
+)
 SUPPORTED = 'the USA disc (SLUS-21216), the European disc (SCES-53312) or the Korean disc (SCKA-20059)'
 # The disc's files the build reads besides the ELF: the packs' input and the sound modules (cmake/sc3_audio.cmake).
 DISC_FILES = ('ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX')
 STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'packs', 'compile', 'stage']
+
+
+def boots():
+    return list(dict.fromkeys(r.boot for r in RELEASES))
+
+
+def release_of(boot, sha1=None):
+    """The release of a boot ELF: the one with that SHA-1, else (no SHA-1 given) the first that boots it."""
+    return next((r for r in RELEASES if r.boot == boot and sha1 in (None, r.sha1)), None)
+
+
 # FetchContent sources (BozoEngine's runtime/CMakeLists.txt): <name>-src in the kit's deps/.
 FETCH_NAMES = ['sdl3', 'imgui']
 GAME_EXE = 'sc3'
@@ -397,18 +410,23 @@ class Build:
     def boot(self):
         """The boot ELF of the disc this work folder builds: the one verify found, else the extracted one."""
         boot = self.state.get('boot') if hasattr(self, 'state') else None
-        if boot in RELEASES:
+        if boot in boots():
             return boot
-        for name in RELEASES:
+        for name in boots():
             if os.path.isfile(os.path.join(self.disc_dir, name)):
                 return name
         return 'SLUS_212.16'
+
+    def release(self):
+        """The release this work folder builds: the boot ELF verify found, with the SHA-1 it found."""
+        sha1 = self.state.get('elf_sha1') if hasattr(self, 'state') else None
+        return release_of(self.boot(), sha1) or release_of(self.boot())
 
     def elf(self):
         return os.path.join(self.disc_dir, self.boot())
 
     def recomp_dir(self):
-        return os.path.join(ROOT, RELEASES[self.boot()][2])
+        return os.path.join(ROOT, self.release().recomp)
 
     # -- steps
 
@@ -449,16 +467,17 @@ class Build:
         raise AssertionError(step)
 
     def step_verify(self):
-        boot = self.disc_boot()
+        release = self.disc_release()
         if hasattr(self, 'state'):
-            self.state['boot'] = boot
-        return boot
+            self.state['boot'] = release.boot
+            self.state['elf_sha1'] = release.sha1
+        return release.boot
 
-    def disc_boot(self):
-        """The supported boot ELF of the disc the player gave, its SHA-1 checked."""
+    def disc_release(self):
+        """The supported release of the disc the player gave: its boot ELF, by its SHA-1."""
         src = self.disc_input()
         if os.path.isdir(src):
-            boot = next((n for n in RELEASES if os.path.isfile(os.path.join(src, n))), None)
+            boot = next((n for n in boots() if os.path.isfile(os.path.join(src, n))), None)
             if not boot:
                 others = [n for n in os.listdir(src) if re.match(r'S[CL][A-Z]{2}_\d{3}\.\d{2}$', n, re.I)]
                 raise BuildError(self.wrong_disc(others[0] if others else None, src))
@@ -470,18 +489,19 @@ class Build:
                 raise BuildError('%s: %s' % (os.path.basename(src), e))
             try:
                 boot = (disc.boot_elf() or '').upper()
-                if boot not in RELEASES:
+                if boot not in boots():
                     raise BuildError(self.wrong_disc(boot, src))
                 digest = hashlib.sha1(disc.read(boot)).hexdigest()
             finally:
                 disc.close()
-        sha1, what, _ = RELEASES[boot]
-        if digest != sha1:
+        release = release_of(boot, digest)
+        if not release:
+            expected = release_of(boot)
             raise BuildError('%s on this disc is not the one SoulCaliburIII_Recomp supports (SHA-1 %s, expected %s): a '
                              'different printing or a modified or damaged image. Make a fresh 1:1 copy of your disc '
-                             '(%s).' % (boot, digest, sha1, what))
-        emit('INFO', 'verify', '%s, %s SHA-1 ok' % (what, boot))
-        return boot
+                             '(%s).' % (boot, digest, expected.sha1, expected.what))
+        emit('INFO', 'verify', '%s, %s SHA-1 ok' % (release.what, boot))
+        return release
 
     @staticmethod
     def wrong_disc(boot, src):
@@ -503,10 +523,10 @@ class Build:
         if os.path.exists(marker):
             os.remove(marker)
         self.extract_files(src)
-        for other in RELEASES:
+        for other in boots():
             if other != self.boot() and os.path.exists(os.path.join(self.disc_dir, other)):
                 os.remove(os.path.join(self.disc_dir, other))
-        if sha1_file(self.elf()) != RELEASES[self.boot()][0]:
+        if sha1_file(self.elf()) != self.release().sha1:
             raise BuildError("the extracted %s differs from the disc's (disk error?)" % self.boot())
         # The packs' inputs are ready (cmake/bozo.cmake's SC3_DISC_DIR).
         with open(marker, 'w') as f:
@@ -527,7 +547,7 @@ class Build:
                 try:
                     boot = self.boot()
                     if (disc.boot_elf() or '').upper() == boot and \
-                            hashlib.sha1(disc.read(boot)).hexdigest() == RELEASES[boot][0]:
+                            hashlib.sha1(disc.read(boot)).hexdigest() == self.release().sha1:
                         return os.path.join(d, name)
                 finally:
                     disc.close()
@@ -727,7 +747,7 @@ class Build:
             for dll in runtime_dlls(exe, [os.path.dirname(exe), self.find_toolchain()]):
                 shutil.copy2(dll, os.path.join(self.game, os.path.basename(dll)))
                 staged.append(dll)
-        for other in RELEASES:
+        for other in boots():
             if os.path.exists(os.path.join(self.game, other)):
                 os.remove(os.path.join(self.game, other))
         boot = self.boot()
@@ -757,7 +777,7 @@ class Build:
                         % (name, boot))
             os.chmod(sh, 0o755)
         with open(os.path.join(self.game, 'sc3_build.json'), 'w') as f:
-            json.dump({'built': time.strftime('%Y-%m-%d %H:%M:%S'), 'engine': 'BozoEngine', 'elf': boot, 'elf_sha1': RELEASES[boot][0],
+            json.dump({'built': time.strftime('%Y-%m-%d %H:%M:%S'), 'engine': 'BozoEngine', 'elf': boot, 'elf_sha1': self.release().sha1,
                        'build_type': self.args.build_type, 'debug_info': self.args.debug_info,
                        'toolchain': self.find_toolchain(), 'kit': self.kit, 'exe': name,
                        'files': [os.path.basename(p) for p in staged]}, f, indent=1)
@@ -954,14 +974,14 @@ def check_disc(path):
     b = Build.__new__(Build)
     b.args = argparse.Namespace(disc=path)
     try:
-        boot = b.disc_boot()
+        release = b.disc_release()
     except BuildError as e:
         emit('ERROR', 'verify', e)
         return 1
     except Exception as e:  # noqa: BLE001 (an unreadable file: still one line)
         emit('ERROR', 'verify', '%s: %s' % (os.path.basename(path), e))
         return 1
-    emit('OK', RELEASES[boot][1])
+    emit('OK', release.what)
     return 0
 
 

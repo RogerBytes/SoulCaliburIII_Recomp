@@ -156,11 +156,15 @@ class BuildTests(unittest.TestCase):
         build.args, build.state, build.disc_dir = SimpleNamespace(disc=folder), {}, str(Path(folder) / 'work')
         return build
 
+    @staticmethod
+    def releases_with(what, digest):
+        return tuple(r._replace(sha1=digest) if what in (r.boot, r.what) else r for r in sc3_build.RELEASES)
+
     def test_verify_takes_the_european_disc_and_its_recomp_inputs(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCES_533.12')
             digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
-            releases = dict(sc3_build.RELEASES, **{'SCES_533.12': (digest,) + sc3_build.RELEASES['SCES_533.12'][1:]})
+            releases = self.releases_with('SCES_533.12', digest)
             with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
                 self.assertEqual(build.step_verify(), 'SCES_533.12')
                 self.assertEqual(build.boot(), 'SCES_533.12')
@@ -173,7 +177,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCKA_200.59')
             digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
-            releases = dict(sc3_build.RELEASES, **{'SCKA_200.59': (digest,) + sc3_build.RELEASES['SCKA_200.59'][1:]})
+            releases = self.releases_with('SCKA_200.59', digest)
             with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
                 self.assertEqual(build.step_verify(), 'SCKA_200.59')
                 self.assertEqual(build.boot(), 'SCKA_200.59')
