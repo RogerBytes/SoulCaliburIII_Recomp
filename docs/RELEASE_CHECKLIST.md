@@ -4,6 +4,15 @@ Use a scratch user folder for every automated run. Keep game data and generated 
 A successful build is not a publication: this checklist records what was actually verified, and the owner publishes the
 draft by hand.
 
+v0.2.0 was published on 2026-11-30 (`a60c82e`, engine BozoEngine 0.1.0; run 46367267317). The first tag of it failed
+in the Windows job: since BozoEngine stopped being a submodule the build kit had no `BozoEngine/` to read its pins from,
+and the workflow now fetches it first (#42, checked by a test build of the branch). Its draft assets were checked locally:
+- the zip, the sources zip and the Linux archive pass their SHA-256 checks, and both player downloads pass
+  `make_release.py --verify-zip`; the zip holds 8,498 files and its `source/release.ini` is stamped 0.2.0, `a60c82e`
+  and BozoEngine 0.1.0;
+- `sc3-launcher` from the downloaded archive, extracted under `Jérôme Games/`, prints version 0.2.0 and the release
+  commit and passes `--self-check` on a file of zeros; it needs only libc and libm;
+- the release notes are CHANGELOG.md's 0.2.0 section, with the Linux section and the three hashes.
 v0.1.1 was published on 2026-11-25 (`0bc2a91`, engine `eca63e5`; run 45547629075), the first with a Linux download.
 Its draft assets were checked locally before publication:
 - the zip, the sources zip and `SoulCaliburIII_Recomp-0.1.1-linux.tar.gz` pass their SHA-256 checks, and both player
