@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Changed
 - BozoEngine is no longer a git submodule: `cmake/bozo_engine.json` pins one of its releases (0.1.0, the same code as
   before), and configuring fetches it into `BozoEngine/`. A clone needs no `--recurse-submodules`; a checkout that has
