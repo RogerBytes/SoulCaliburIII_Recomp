@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Custom Character Creation: dialogs and lists no longer show the menus under them through (the memory card dialog
   over the CHARACTERS list, the "All" list over the edit list), and the character stands in the arch instead of the
   middle of the screen (#26). The character select's weapon preview sits above its panel again (#27).
+- Custom Character Creation: a male character's face list shows the male portraits (blue), not the female ones
+  (red) for 03, 04 and 06 (#34). The 2D pack is rebuilt by the next **Prepare the game**.
 - **Prepare the game** no longer stops at "Preparing the recompiler" with `build.ninja still dirty after 100 tries` when
   the download was unzipped behind UTC soon after its release: the build sets files dated in the future to now.
 

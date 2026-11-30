@@ -15,7 +15,9 @@ leaf: a 03 04 04 00 header) is played into one offline GS memory model (scripts/
 texture is decoded from it at its used size into <out without extension>_textures.pack (PS2XTEX1, one file per leaf
 named as the leaf, a texel record and for an indexed texture a CT32 palette record, alpha 0x80 = 1.0). The page's block
 then carries the records' numbers as registers 0x101 (texels) and 0x102 (palette, 0xFFFFFFFF none); a page whose
-texels or CLUT the file does not upload itself has neither.
+texels or CLUT the file does not upload itself has neither. When the file's CALL table splits its page table among its
+lists, each entry of a list uploading one indexed page, a page's own list is played last: the game uploads one of them,
+and the others may write the same TBPs (Custom Character Creation's male and female face portraits).
 
 An indexed page's other colours: the game may draw it with another CLUT the file uploads (a TEX2 write changing CBP: the
 text renderer's colours are the font's 16 CLUTs); each CLUT block the file's lists write besides the page's own gets
@@ -45,13 +47,15 @@ for _tools in (os.environ.get('BOZO_ENGINE_TOOLS', ''), os.path.join(HERE, '..',
 sys.path.insert(0, HERE)
 from native_pack import mesh, texture  # noqa: E402
 from sc3_mesh_pack import register_blocks  # noqa: E402
-from sc3_texture_pack import (MODEL_MAGIC, PSM_CT32, GsMemory, Unsupported, call_lists, clut_ct32, decode,  # noqa: E402
-                              dma_tag, olk_leaves, play_gif, texture_units, walk_chain)
+from sc3_texture_pack import (MODEL_MAGIC, PSM_CT32, PSM_T4, PSM_T4HH, PSM_T4HL, PSM_T8, PSM_T8H, GsMemory,  # noqa: E402
+                              Unsupported, call_lists, clut_ct32, decode, dma_tag, olk_leaves, play_gif, texture_units,
+                              walk_chain)
 
 TEXELS_REG = 0x101
 PALETTE_REG = 0x102
 CLUT_REG = 0x103
 NO_RECORD = 0xFFFFFFFF
+INDEXED = (PSM_T8, PSM_T4, PSM_T8H, PSM_T4HL, PSM_T4HH)
 ELF_COLUMNS = {'SLUS_212.16': 'ntsc', 'SCES_533.12': 'pal', 'SCKA_200.59': 'kor'}
 ADDRESSES = os.path.join(HERE, '..', 'bozo', 'port', 'sc3_addresses.txt')
 
@@ -99,9 +103,40 @@ def image_uploads(data):
     return out
 
 
+def page_lists(rest, start, lists, registers, played):
+    """{leaf offset of a page's block: the number of its CALL list} for a texture file whose CALL table splits its page
+    table among its lists: entry i (20 bytes: the list's offset, at +8 its length) owns the next `length` pages,
+    and the list's entry j uploads its page j, an indexed one, texels and CLUT (`played`: each unit's image uploads).
+    Files of other layouts give {}."""
+    if len(rest) < 0x10 or struct.unpack_from('<I', rest, 0)[0] != MODEL_MAGIC:
+        return {}
+    calls, count = rest[4], rest[5] + rest[7] * 256
+    call_table, page_table = struct.unpack_from('<II', rest, 8)
+    if calls < 2 or call_table + 20 * calls > len(rest) or page_table + 4 * count > len(rest):
+        return {}
+    numbers = {entries[0][0]: k + 1 for k, entries in enumerate(lists) if entries[0][1] is not None}
+    owners = [struct.unpack_from('<IIH', rest, call_table + 20 * c)[::2] for c in range(calls)]
+    if sum(n for _, n in owners) != count or any(at not in numbers or len(lists[numbers[at] - 1]) != n for at, n in owners):
+        return {}
+    pages = [start + (struct.unpack_from('<I', rest, page_table + 4 * p)[0] & ~0xF) for p in range(count)]
+    out = {}
+    for at, n in owners:
+        for (_, target), block in zip(lists[numbers[at] - 1], pages[:n]):
+            regs = dict(registers.get(block, ()))
+            tex0 = regs.get(0x07, regs.get(0x06))
+            if tex0 is None or target not in played or (tex0 >> 20) & 0x3F not in INDEXED:
+                return {}
+            if not {tex0 & 0x3FFF, (tex0 >> 37) & 0x3FFF} <= {u[0] for u in played[target][2]}:
+                return {}
+            out[block] = numbers[at]
+        pages = pages[n:]
+    return out
+
+
 def page_textures(d, blocks):
     """{block offset: (psm, w, h, texels, palette)} for the blocks whose texture the leaf's own upload lists write."""
     starts = sorted({0} | {q for q in range(0, len(d) - 4, 16) if struct.unpack_from('<I', d, q)[0] == MODEL_MAGIC})
+    registers = dict(blocks)
     out = {}
     for i, start in enumerate(starts):
         end = starts[i + 1] if i + 1 < len(starts) else len(d)
@@ -113,8 +148,10 @@ def page_textures(d, blocks):
         gs = GsMemory()
         cluts = set()
         streams = []
+        played = {}
+        lists = call_lists(m, units)
         try:
-            for k, entries in enumerate(call_lists(m, units)):
+            for k, entries in enumerate(lists):
                 for _, target in entries:
                     if target is None:
                         continue
@@ -125,8 +162,10 @@ def page_textures(d, blocks):
                         play_gif(gs, data, qwords)
                         cluts |= clut_uploads(data)
                         streams.append((k + 1, chain, image_uploads(data)))
+                        played[target] = streams[-1]
         except Unsupported:
             continue
+        owners = page_lists(rest, start, lists, registers, played)
         for q, writes in blocks:
             if not start <= q < end:
                 continue
@@ -153,6 +192,10 @@ def page_textures(d, blocks):
                         play_gif(gs, *chain)
                 for entry, chain, uploads in streams:
                     if any(u[0] == cbp and u[2] == PSM_CT32 for u in uploads) and (tbp, tbw, tpsm) not in uploads:
+                        gs.entry = entry
+                        play_gif(gs, *chain)
+                for entry, chain, _ in streams:
+                    if entry == owners.get(q):
                         gs.entry = entry
                         play_gif(gs, *chain)
             except Unsupported:
