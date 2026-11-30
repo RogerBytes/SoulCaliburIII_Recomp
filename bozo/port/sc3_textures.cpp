@@ -23,6 +23,7 @@ namespace sc3::textures
         {
             const TextureKeys::Entry *entry = nullptr;
             uint32_t target = 0;
+            uint32_t vifList = 0;
             TextureKeys::GameData game;
         };
 
@@ -53,6 +54,9 @@ namespace sc3::textures
             std::memcpy(&value, g_rdram + (address & 0x01FFFFFFu & ~3u), 4);
             return value;
         }
+
+        // 0x10EA38's selector: the VIF1 list the parts built now go to.
+        uint32_t vifList() { return peek32(addr::Renderer + 0x8Cu) & 1u; }
 
         // The pack entry a texture CALL's target is: the ROOT.OLK bytes the game read where it sits, in a packed leaf.
         // `game` gets where the game holds that leaf: the reads around it that continue it in RDRAM and in ROOT.OLK.
@@ -119,6 +123,7 @@ namespace sc3::textures
             const uint32_t target = callTarget(ctx, ra);
             Group group;
             group.target = target;
+            group.vifList = vifList();
             group.entry = entryAt(target, &group.game);
             g_building.push_back(group);
             ++g_calls;
@@ -193,20 +198,24 @@ namespace sc3::textures
         g_unknownCalls.clear();
     }
 
+    // A model can CALL two lists that fill the same GS pages, one for the parts of each VIF1 list (Custom Character
+    // Creation's faces: the eyes and skin are list 0's); a part takes the upload CALLed for its own list first.
     TexturePtr atHook(uint64_t tex0, uint32_t width, uint32_t height, uint32_t part)
     {
+        const uint32_t list = g_rdram ? vifList() : 0u;
         for (const bool ownOnly : {true, false})
         {
             if (ownOnly && part == 0u)
                 continue;
-            for (size_t g = g_building.size(); g-- > 0;)
-            {
-                Group &group = g_building[g];
-                if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)))
-                    continue;
-                if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
-                    return texture;
-            }
+            for (const bool sameList : {true, false})
+                for (size_t g = g_building.size(); g-- > 0;)
+                {
+                    Group &group = g_building[g];
+                    if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
+                        continue;
+                    if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
+                        return texture;
+                }
         }
         return nullptr;
     }
