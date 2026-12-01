@@ -57,6 +57,9 @@ namespace sc3
         LiveStats takeLiveStats();
         // Every key's texture decoded with its pack palette and handed to texture_dump::write (SC3_TEXTURE_EXPORT), none kept.
         void exportAll() const;
+        // SC3_TEXTURE_PRELOAD: the upload lists of the leaves the game reads in ROOT.OLK bytes [begin, end), each once, decoded
+        // on the prefetch thread and their replacements asked for (sc3_prefetch.h).
+        void prefetch(uint64_t begin, uint64_t end);
         void forgetLive();
 
         struct Key
@@ -103,5 +106,6 @@ namespace sc3
         std::unordered_map<uint64_t, TexturePtr> m_changed; // by content
         LiveStats m_liveStats;
         std::mutex m_mutex;
+        std::vector<bool> m_prefetched; // by list index
     };
 }
