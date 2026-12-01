@@ -12,6 +12,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <initializer_list>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -250,6 +251,7 @@ namespace sc3::texture_dump
         }
 
         thread_local bool t_exporting = false;
+        thread_local std::string t_subfolder;
         std::atomic<bool> g_stopping{false};
 
         struct Dumper
@@ -275,12 +277,13 @@ namespace sc3::texture_dump
                 std::error_code error;
                 std::filesystem::create_directories(std::filesystem::path(folder), error);
                 // What is already in the folder is not written again (a dump grows over several sessions).
-                for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder), error))
-                {
-                    const std::string name = entry.path().filename().string();
-                    if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
-                        seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
-                }
+                for (const char *sub : {"", "2d", "3d"})
+                    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                    {
+                        const std::string name = entry.path().filename().string();
+                        if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
+                            seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                    }
                 std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
                              exportAll ? ", every texture of the packs exported" : "");
                 // A worker per core but one (at least one): the export decodes faster than one thread compresses.
@@ -344,7 +347,7 @@ namespace sc3::texture_dump
             d.room.wait(lock, [&] { return d.jobs.size() < Dumper::kExportQueue || g_stopping.load(); });
         char name[24];
         std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
-        d.jobs.push_back({(std::filesystem::path(d.folder) / name).string(), texture.width, texture.height, texture.rgba});
+        d.jobs.push_back({(std::filesystem::path(d.folder) / t_subfolder / name).string(), texture.width, texture.height, texture.rgba});
         d.wake.notify_one();
     }
 
@@ -354,16 +357,19 @@ namespace sc3::texture_dump
         return !d.folder.empty() && d.exportAll;
     }
 
-    void startExport(const char *what, std::function<void()> work)
+    void startExport(const char *what, const char *subfolder, std::function<void()> work)
     {
         if (!exportWanted())
             return;
         Dumper &d = dumper();
-        const std::string name = what;
+        const std::string name = what, sub = subfolder;
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(d.folder) / sub, error);
         std::lock_guard<std::mutex> lock(d.mutex);
-        d.exports.emplace_back([name, work = std::move(work)]
+        d.exports.emplace_back([name, sub, work = std::move(work)]
         {
             t_exporting = true;
+            t_subfolder = sub;
             std::fprintf(stderr, "[sc3:dump] export of %s started\n", name.c_str());
             work();
             std::fprintf(stderr, "[sc3:dump] export of %s %s\n", name.c_str(), g_stopping.load() ? "stopped" : "done");

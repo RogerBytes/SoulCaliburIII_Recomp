@@ -243,7 +243,7 @@ namespace sc3::textures
         std::fprintf(stderr, "[sc3:textures] %s, %zu upload lists, %zu entries, %zu records\n", path, g_pack.lists(), g_pack.entries(), g_pack.records());
         g_ready = true;
         runtime.registerFunction(addr::GifPacketClose, &gifPacketClose);
-        texture_dump::startExport("the 3D texture pack", [] { g_pack.exportAll(); });
+        texture_dump::startExport("the 3D texture pack", "3d", [] { g_pack.exportAll(); });
     }
 
     void shutdown()

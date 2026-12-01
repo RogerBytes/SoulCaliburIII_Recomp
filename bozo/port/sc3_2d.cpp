@@ -364,8 +364,8 @@ namespace sc3
             return true;
         }
 
-        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it, with the palette its TEX0
-        // names and each other CLUT the file uploads (a page drawn with another CBP takes that one), none kept.
+        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it with the palette its TEX0
+        // names, none kept. A page the game draws with another CLUT the file uploads is dumped when it is drawn.
         void exportPages()
         {
             const State &s = g_state;
@@ -381,15 +381,12 @@ namespace sc3
                         return;
                     uint64_t texels = kNoRecord, palette = kNoRecord;
                     uint32_t width = 0, height = 0;
-                    std::vector<uint64_t> palettes;
                     for (const auto &[reg, value] : block.writes)
                     {
                         if (reg == kTexelsReg)
                             texels = value;
                         if (reg == kPaletteReg)
                             palette = value;
-                        if (reg == kClutReg)
-                            palettes.push_back(value & 0xFFFFFFFFu);
                         if (reg == kTagRegs)
                         {
                             width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
@@ -398,22 +395,14 @@ namespace sc3
                     }
                     if (texels >= records->size())
                         continue;
-                    palettes.insert(palettes.begin(), palette);
-                    std::sort(palettes.begin() + 1, palettes.end());
-                    palettes.erase(std::unique(palettes.begin() + 1, palettes.end()), palettes.end());
                     const packs::TextureRecord &t = (*records)[texels];
-                    for (const uint64_t p : palettes)
-                    {
-                        bozo::render::Texture image;
-                        uint32_t colours[256] = {};
-                        if (p < records->size())
-                            std::memcpy(colours, (*records)[p].texels.data(), std::min<size_t>(sizeof(colours), (*records)[p].texels.size()));
-                        packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
-                        texture_dump::write(image);
-                        ++pages;
-                        if (!packs::psmIndexed(t.psm))
-                            break; // direct colour: no palette to vary
-                    }
+                    bozo::render::Texture image;
+                    uint32_t colours[256] = {};
+                    if (palette < records->size())
+                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
+                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                    texture_dump::write(image);
+                    ++pages;
                 }
             }
             std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
@@ -4259,7 +4248,7 @@ namespace sc3
             std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());
             return;
         }
-        texture_dump::startExport("the 2D pack", [] { exportPages(); });
+        texture_dump::startExport("the 2D pack", "2d", [] { exportPages(); });
         runtime.registerFunction(addr::GameStart, &gameStart);
         runtime.registerFunction(addr::Labels, &hooked<labels>);
         runtime.registerFunction(addr::Triangle, &hooked<triangle>);
