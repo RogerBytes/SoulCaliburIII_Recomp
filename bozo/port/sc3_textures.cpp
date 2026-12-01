@@ -7,7 +7,6 @@
 
 #include "bozo/render/texture_replace.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -60,79 +59,10 @@ namespace sc3::textures
             return value;
         }
 
-        void noteRead(uint32_t buffer, uint32_t end, uint64_t olk);
-
-        bool covered(uint32_t address)
-        {
-            auto read = g_reads.upper_bound(address);
-            return read != g_reads.begin() && address < std::prev(read)->second.end;
-        }
-
-        // A list outside every read: the game copied a file it read to another place by a way the reads and noteCopy do
-        // not follow (R-AE's added characters, Talim's first costume, Tales of Souls' made-up fighters), and fixed up its
-        // pointers there. Its bytes are found again in a buffer the game read from ROOT.OLK: a 64-byte window near the list
-        // (pointers differ, texels and GIF tags do not), at most 4 KB after it, matched in every read buffer. The packed leaf
-        // it is in is then taken as copied as a whole to the place the window was found (a read noted there), so the list and
-        // its neighbours resolve. At most 8 windows an address, tried again a minute later.
-        bool relocate(uint32_t address)
-        {
-            static std::map<uint32_t, uint64_t> tried;
-            uint64_t &last = tried[address];
-            if (last != 0u && g_frames - last < 3000u)
-                return false;
-            last = g_frames + 1u;
-            if (!g_rdram)
-                return false;
-            int windows = 0;
-            for (uint32_t k = 0; k < 4096u && windows < 8; k += 16u)
-            {
-                const uint32_t at = address + k;
-                if (covered(at))
-                    break;
-                const uint8_t *window = g_rdram + (at & 0x01FFFFFFu);
-                uint8_t seen[256] = {};
-                int distinct = 0;
-                for (int i = 0; i < 64; ++i)
-                    distinct += seen[window[i]]++ == 0 ? 1 : 0;
-                if (distinct < 12)
-                    continue;
-                ++windows;
-                uint64_t head;
-                std::memcpy(&head, window, 8);
-                for (const auto &[begin, r] : g_reads)
-                {
-                    const uint8_t *from = g_rdram + (begin & 0x01FFFFFFu);
-                    const uint32_t bytes = r.end > begin ? r.end - begin : 0u;
-                    for (uint32_t off = 0; bytes >= 64u && off + 64u <= bytes; off += 16u)
-                    {
-                        uint64_t word;
-                        std::memcpy(&word, from + off, 8);
-                        if (word != head || std::memcmp(from + off, window, 64) != 0)
-                            continue;
-                        // Only the packed leaf the window is in is taken as copied (the read may hold more).
-                        const uint64_t olk = r.olk + off;
-                        uint64_t leaf = 0;
-                        uint32_t size = 0;
-                        if (!g_pack.leafAt(olk, leaf, size))
-                            continue;
-                        const uint64_t first = std::max<uint64_t>(leaf, r.olk), stop = std::min<uint64_t>(leaf + size, r.olk + bytes);
-                        const uint32_t to = at - static_cast<uint32_t>(olk - first);
-                        statsLine("[sc3:textures] list %#x: its bytes at %#x are ROOT.OLK %#llx (read at %#x), the leaf %#llx copied to %#x\n", address,
-                                  at, static_cast<unsigned long long>(olk), begin + off, static_cast<unsigned long long>(leaf), to);
-                        noteRead(to, to + static_cast<uint32_t>(stop - first), first);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         // The pack entry a texture CALL's target is: the ROOT.OLK bytes the game read where it sits, in a packed leaf.
         // `game` gets where the game holds that leaf: the reads around it that continue it in RDRAM and in ROOT.OLK.
         const TextureKeys::Entry *entryAt(uint32_t address, TextureKeys::GameData *game = nullptr)
         {
-            if (!covered(address) && !relocate(address))
-                return nullptr;
             auto read = g_reads.upper_bound(address);
             if (read == g_reads.begin())
                 return nullptr;

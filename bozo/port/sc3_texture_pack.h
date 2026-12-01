@@ -35,8 +35,6 @@ namespace sc3
         size_t records() const { return m_pack.recordCount(); }
         // The CALL list entry starting `archiveOffset` bytes into ROOT.OLK, or null; `leafOffset` gets its leaf's.
         const Entry *entryAt(uint64_t archiveOffset, uint64_t *leafOffset = nullptr) const;
-        // The packed leaf holding ROOT.OLK byte `archiveOffset` (any byte of it, not only an entry): its offset and size.
-        bool leafAt(uint64_t archiveOffset, uint64_t &offset, uint32_t &size) const;
         // Where the game holds the leaf of a texture's CALL list: RDRAM, the EE address leaf byte 0 is at, the EE bytes
         // [lo, hi) that hold what the game read of it, and a frame number (the game's data is compared once a frame).
         struct GameData

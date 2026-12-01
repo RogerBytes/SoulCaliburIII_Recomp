@@ -146,20 +146,6 @@ namespace sc3
         return true;
     }
 
-    bool TextureKeys::leafAt(uint64_t archiveOffset, uint64_t &offset, uint32_t &size) const
-    {
-        const auto leaf = std::upper_bound(m_leaves.begin(), m_leaves.end(), archiveOffset,
-                                           [](uint64_t at, const Leaf &l) { return at < l.offset; });
-        if (leaf == m_leaves.begin())
-            return false;
-        const Leaf &found = *std::prev(leaf);
-        if (archiveOffset >= found.offset + found.size)
-            return false;
-        offset = found.offset;
-        size = found.size;
-        return true;
-    }
-
     const TextureKeys::Entry *TextureKeys::entryAt(uint64_t archiveOffset, uint64_t *leafOffset) const
     {
         const auto leaf = std::upper_bound(m_leaves.begin(), m_leaves.end(), archiveOffset,
