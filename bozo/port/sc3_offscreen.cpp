@@ -8,6 +8,7 @@
 #include "sc3_draw.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <map>
@@ -125,6 +126,13 @@ namespace sc3::offscreen
                 wholeTarget(renderer, targetCopy(kQuarter, kBlur), kWhite, -texelU, texelV);
             }
             wholeTarget(renderer, targetCopy(kHalf, kQuarter), kWhite, 0.0f, 0.0f);
+            // SC3_NO_GLOW=1: the chain is still built (the 2D reads its half picture), only its blur over the frame is left out.
+            static const bool noGlow = [] {
+                const char *v = std::getenv("SC3_NO_GLOW");
+                return v != nullptr && *v != '\0' && *v != '0';
+            }();
+            if (noGlow)
+                return;
             bozo::render::Material add = targetCopy(0u, kHalf);
             const uint32_t code = glow.mode == 0x44u ? 0x64u : glow.mode == 0x42u ? 0x62u : glow.mode == 0x48u ? 0x68u : 0x0Au;
             if (code != 0x0Au)
