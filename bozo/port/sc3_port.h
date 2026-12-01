@@ -66,7 +66,13 @@ namespace sc3
         void drawMovie(uint8_t *rdram, float x0, float y0, float x1, float y1);
         void shutdown();
     }
-    namespace twoD { void install(Registry &runtime); void shutdown(); }
+    namespace twoD
+    {
+        void install(Registry &runtime);
+        void shutdown();
+        // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on.
+        bool screenWide();
+    }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
