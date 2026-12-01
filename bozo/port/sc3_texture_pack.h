@@ -55,6 +55,8 @@ namespace sc3
         TexturePtr texture(const Entry &entry, uint64_t tex0, uint32_t width, uint32_t height,
                                                    const GameData *game = nullptr);
         LiveStats takeLiveStats();
+        // Every key's texture decoded with its pack palette and handed to texture_dump::write (SC3_TEXTURE_EXPORT), none kept.
+        void exportAll() const;
         void forgetLive();
 
         struct Key

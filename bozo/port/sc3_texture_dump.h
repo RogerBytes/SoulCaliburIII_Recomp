@@ -1,7 +1,12 @@
 // SC3_TEXTURE_DUMP=<folder>: each texture asset the port decodes is written once as <identity>.png, the name BozoEngine's
 // texture replacements look for (bozo::render::textureIdentity, docs/texture-replace.md). A player's tool for making a
 // texture pack from their own disc: an upscaler, hand edits or a converted pack then fill the texture_pack folder.
+// With SC3_TEXTURE_EXPORT=1 as well, every texture the packs hold is written at start, on background threads, without
+// playing: the 3D texture pack's keys and the 2D pack's pages with each palette they upload. The textures the game
+// builds while it runs (a costume's edited colours) are written as they are drawn, as without it.
 #pragma once
+
+#include <functional>
 
 namespace bozo::render
 {
@@ -10,6 +15,16 @@ namespace bozo::render
 
 namespace sc3::texture_dump
 {
-    // Queues the texture's level 0 for writing (once per identity) when SC3_TEXTURE_DUMP is set; returns at once.
+    // Queues the texture's level 0 for writing (once per identity) when SC3_TEXTURE_DUMP is set; returns at once
+    // (an export thread waits while the queue is long).
     void write(const bozo::render::Texture &texture);
+
+    // SC3_TEXTURE_DUMP and SC3_TEXTURE_EXPORT=1 are both set.
+    bool exportWanted();
+    // Runs `work` on its own thread (when exportWanted()); `what` names it in the log.
+    void startExport(const char *what, std::function<void()> work);
+    // True once the port is shutting down: an export's loop stops.
+    bool exportStopping();
+    // Stops the exports and waits for them (before the packs they read are released).
+    void stopExports();
 }

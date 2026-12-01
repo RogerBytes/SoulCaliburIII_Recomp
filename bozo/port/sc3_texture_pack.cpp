@@ -270,6 +270,28 @@ namespace sc3
         return live.texture = changed->second->rgba.empty() ? nullptr : changed->second;
     }
 
+    void TextureKeys::exportAll() const
+    {
+        uint64_t keys = 0;
+        for (const List &list : m_lists)
+        {
+            if (!list.records)
+                continue;
+            for (const Key &key : list.keys)
+            {
+                if (texture_dump::exportStopping())
+                    return;
+                if (key.texels >= list.records->size())
+                    continue;
+                uint32_t palette[256];
+                texture_keys::packPalette(*list.records, key.palette, palette);
+                texture_keys::decodeInto(key, (*list.records)[key.texels], palette, 0u);
+                ++keys;
+            }
+        }
+        std::fprintf(stderr, "[sc3:dump] 3D textures: %llu keys decoded\n", static_cast<unsigned long long>(keys));
+    }
+
     void TextureKeys::forgetLive()
     {
         std::lock_guard<std::mutex> lock(m_mutex);
