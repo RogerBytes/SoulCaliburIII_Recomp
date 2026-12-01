@@ -215,7 +215,42 @@ namespace sc3::textures
                           static_cast<unsigned long long>(read->second.olk), packed ? " in a packed leaf" : "");
             }
             else
-                statsLine("[sc3:textures]   not in the pack: list %#x x%llu, no disc read there\n", target, static_cast<unsigned long long>(calls));
+            {
+                // Where its first 64 bytes also are in a buffer the game read from ROOT.OLK (copied by a way the reads above
+                // do not follow), and the bytes themselves, once a list.
+                static std::map<uint32_t, bool> told;
+                std::string where;
+                if (g_rdram && !told[target])
+                {
+                    told[target] = true;
+                    const uint8_t *probe = g_rdram + (target & 0x01FFFFFFu);
+                    for (const auto &[begin, r] : g_reads)
+                    {
+                        const uint8_t *from = g_rdram + (begin & 0x01FFFFFFu);
+                        const size_t bytes = r.end > begin ? r.end - begin : 0u;
+                        for (size_t at = 0; bytes >= 64u && at + 64u <= bytes; at += 16u)
+                            if (std::memcmp(from + at, probe, 64) == 0 && (begin + at) != target)
+                            {
+                                char item[96];
+                                std::snprintf(item, sizeof(item), " also at %#x = ROOT.OLK %#llx;", static_cast<unsigned>(begin + at),
+                                              static_cast<unsigned long long>(r.olk + at));
+                                where += item;
+                                break;
+                            }
+                    }
+                    where += " bytes";
+                    for (int i = 0; i < 64; i += 4)
+                    {
+                        char word[12];
+                        uint32_t w = 0;
+                        std::memcpy(&w, probe + i, 4);
+                        std::snprintf(word, sizeof(word), " %08x", w);
+                        where += word;
+                    }
+                }
+                statsLine("[sc3:textures]   not in the pack: list %#x x%llu, no disc read there%s\n", target, static_cast<unsigned long long>(calls),
+                          where.c_str());
+            }
         }
         g_calls = g_packed = 0;
         g_unknownCalls.clear();
