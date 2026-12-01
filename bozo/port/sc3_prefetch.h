@@ -18,6 +18,9 @@ namespace sc3::prefetch
     void post(std::function<void()> job);
     // Asks BozoEngine's replacements for this texture's (queued on their workers when there is one).
     void ask(const std::shared_ptr<const bozo::render::Texture> &texture);
+    // SC3_STATS: the game draws this texture; on its first draw, counts whether its replacement was already loaded
+    // (ready) or not yet (drawn as it is meanwhile: a pop-in). Logged every 10 s.
+    void noteDraw(const std::shared_ptr<const bozo::render::Texture> &texture);
     // Drops the jobs not started and waits for the one running (before the packs they read are released).
     void stop();
 }

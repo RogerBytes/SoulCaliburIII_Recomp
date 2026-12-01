@@ -219,7 +219,10 @@ namespace sc3::textures
                     if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
                         continue;
                     if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
+                    {
+                        prefetch::noteDraw(texture);
                         return texture;
+                    }
                 }
         }
         return nullptr;

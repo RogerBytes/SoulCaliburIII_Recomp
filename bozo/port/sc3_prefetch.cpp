@@ -8,7 +8,9 @@
 #include <cstdlib>
 #include <deque>
 #include <mutex>
+#include <chrono>
 #include <thread>
+#include <unordered_set>
 
 namespace sc3::prefetch
 {
@@ -82,6 +84,41 @@ namespace sc3::prefetch
             w.jobs.push_back(std::move(job));
         }
         w.wake.notify_one();
+    }
+
+    void noteDraw(const std::shared_ptr<const bozo::render::Texture> &texture)
+    {
+        static const bool stats = []
+        {
+            const char *v = std::getenv("SC3_STATS");
+            return v != nullptr && *v != '\0' && *v != '0';
+        }();
+        if (!stats || !texture || texture->rgba.empty())
+            return;
+        static std::mutex mutex;
+        static std::unordered_set<const bozo::render::Texture *> seen;
+        static uint64_t ready = 0, late = 0, none = 0, readyAll = 0, lateAll = 0;
+        static auto last = std::chrono::steady_clock::now();
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!seen.insert(texture.get()).second)
+            return;
+        bool loading = false;
+        if (bozo::render::TextureReplacements::instance().find(texture, loading))
+            ++ready, ++readyAll;
+        else if (loading)
+            ++late, ++lateAll;
+        else
+            ++none;
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last >= std::chrono::seconds(10))
+        {
+            last = now;
+            std::fprintf(stderr, "[sc3:preload] first draws, last 10 s: %llu HD ready, %llu HD still loading (pop-in), %llu without HD; "
+                                 "since start: %llu ready, %llu pop-in\n",
+                         static_cast<unsigned long long>(ready), static_cast<unsigned long long>(late), static_cast<unsigned long long>(none),
+                         static_cast<unsigned long long>(readyAll), static_cast<unsigned long long>(lateAll));
+            ready = late = none = 0;
+        }
     }
 
     void stop()

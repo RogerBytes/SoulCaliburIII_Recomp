@@ -539,6 +539,7 @@ namespace sc3
                 if (!it->second->rgba.empty())
                 {
                     out.texture = it->second;
+                    prefetch::noteDraw(it->second);
                     return true;
                 }
             }
