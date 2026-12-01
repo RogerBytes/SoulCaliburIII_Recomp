@@ -88,3 +88,8 @@
 # 16:9 (El_Patas' widescreen code for SCES-53312): the 3D's width scale in the game's 16:9 setting, 0.8036 to 0.75 (4:3 in 16:9).
 0x12a120 0x3c013f4d 0x3c013f40
 0x12a124 0x3421b9cc 0x34210000
+# PAL60 at boot without asking (SCES-53312's display dialog, 0x203B88 / 0x203EE8 and its pages at 0x509EC8): every page
+# waits 1 s instead of its own time (none on the PAL50 / PAL60 choice, 30 s on the checks after it), and the dialog
+# always takes its second choice: PAL60 on the first page, then "keep" on the check that follows.
+0x203bfc 0x8643000a 0x24030001
+0x204138 0x00021040 0x24020002
