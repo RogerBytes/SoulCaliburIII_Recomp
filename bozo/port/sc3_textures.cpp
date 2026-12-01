@@ -200,6 +200,23 @@ namespace sc3::textures
             return;
         statsLine("[sc3:textures] 250 frames: %llu upload lists called, %llu in the pack, %zu not;\n", static_cast<unsigned long long>(g_calls),
                   static_cast<unsigned long long>(g_packed), g_unknownCalls.size());
+        // Each list not in the pack: its address, calls, and where the reads put it (the ROOT.OLK byte the game read there
+        // and the pack's nearest leaf), or that no read covers it.
+        for (const auto &[target, calls] : g_unknownCalls)
+        {
+            auto read = g_reads.upper_bound(target);
+            if (read != g_reads.begin() && target < (--read)->second.end)
+            {
+                const uint64_t olk = read->second.olk + (target - read->first);
+                uint64_t leaf = 0;
+                const bool packed = g_pack.entryAt(olk, &leaf) != nullptr;
+                statsLine("[sc3:textures]   not in the pack: list %#x x%llu, read from ROOT.OLK %#llx (read %#x..%#x from %#llx)%s\n", target,
+                          static_cast<unsigned long long>(calls), static_cast<unsigned long long>(olk), read->first, read->second.end,
+                          static_cast<unsigned long long>(read->second.olk), packed ? " in a packed leaf" : "");
+            }
+            else
+                statsLine("[sc3:textures]   not in the pack: list %#x x%llu, no disc read there\n", target, static_cast<unsigned long long>(calls));
+        }
         g_calls = g_packed = 0;
         g_unknownCalls.clear();
     }
