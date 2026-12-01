@@ -2,6 +2,7 @@
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_draw.h"
 #include "sc3_state.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -467,6 +468,7 @@ namespace sc3
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
+                    texture_dump::write(*it->second);
                 }
                 if (!it->second->rgba.empty())
                 {

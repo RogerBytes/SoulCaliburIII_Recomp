@@ -1,4 +1,5 @@
 #include "sc3_texture_pack.h"
+#include "sc3_texture_dump.h"
 
 
 #include <algorithm>
@@ -182,6 +183,7 @@ namespace sc3
             auto image = std::make_shared<bozo::render::Texture>();
             bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
             image->key = id;
+            texture_dump::write(*image);
             return image;
         }
     }
