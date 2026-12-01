@@ -4256,6 +4256,14 @@ namespace sc3
             cdReadAfter(rdram, ctx, runtime);
     }
 
+    bool twoD::screenWide()
+    {
+        if (!g_state.ready || g_state.rdram == nullptr)
+            return false;
+        const uint32_t mode = peek32(addr::ScreenMode);
+        return mode != 0u && peek32(mode + 0x50u) != 0u;
+    }
+
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }
 
     bool twoD::drawsMovie(uint32_t handle)
