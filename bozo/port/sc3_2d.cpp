@@ -2,6 +2,7 @@
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_draw.h"
 #include "sc3_state.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -363,6 +364,50 @@ namespace sc3
             return true;
         }
 
+        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it with the palette its TEX0
+        // names, none kept. A page the game draws with another CLUT the file uploads is dumped when it is drawn.
+        void exportPages()
+        {
+            const State &s = g_state;
+            uint64_t pages = 0;
+            for (const packs::MeshFile &file : s.pack.files())
+            {
+                const std::vector<packs::TextureRecord> *records = s.textures.file(file.name);
+                if (!records)
+                    continue;
+                for (const packs::RegisterBlock &block : file.blocks)
+                {
+                    if (texture_dump::exportStopping())
+                        return;
+                    uint64_t texels = kNoRecord, palette = kNoRecord;
+                    uint32_t width = 0, height = 0;
+                    for (const auto &[reg, value] : block.writes)
+                    {
+                        if (reg == kTexelsReg)
+                            texels = value;
+                        if (reg == kPaletteReg)
+                            palette = value;
+                        if (reg == kTagRegs)
+                        {
+                            width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
+                            height = static_cast<uint32_t>((value >> 48) & 0xFFFFu);
+                        }
+                    }
+                    if (texels >= records->size())
+                        continue;
+                    const packs::TextureRecord &t = (*records)[texels];
+                    bozo::render::Texture image;
+                    uint32_t colours[256] = {};
+                    if (palette < records->size())
+                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
+                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                    texture_dump::write(image);
+                    ++pages;
+                }
+            }
+            std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+        }
+
         // A register block inside a loaded leaf, as the 2D pack has it (a page's TEX0 / TEX1 / CLAMP and its texture).
         bool blockPage(uint32_t block, Page &out, BuilderStats &stats, uint32_t cbp)
         {
@@ -467,6 +512,7 @@ namespace sc3
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
+                    texture_dump::write(*it->second);
                 }
                 if (!it->second->rgba.empty())
                 {
@@ -4142,7 +4188,11 @@ namespace sc3
     }
     }
 
-    void twoD::shutdown() { g_owner.reset(); }
+    void twoD::shutdown()
+    {
+        texture_dump::stopExports();
+        g_owner.reset();
+    }
 
     void twoD::state(bozo::state::Archive &a, Runtime *runtime)
     {
@@ -4198,6 +4248,7 @@ namespace sc3
             std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());
             return;
         }
+        texture_dump::startExport("the 2D pack", "2d", [] { exportPages(); });
         runtime.registerFunction(addr::GameStart, &gameStart);
         runtime.registerFunction(addr::Labels, &hooked<labels>);
         runtime.registerFunction(addr::Triangle, &hooked<triangle>);
