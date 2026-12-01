@@ -1,6 +1,5 @@
 #include "sc3_texture_pack.h"
 #include "sc3_texture_dump.h"
-#include "sc3_prefetch.h"
 
 
 #include <algorithm>
@@ -291,47 +290,6 @@ namespace sc3
             }
         }
         std::fprintf(stderr, "[sc3:dump] 3D textures: %llu keys decoded\n", static_cast<unsigned long long>(keys));
-    }
-
-    void TextureKeys::prefetch(uint64_t begin, uint64_t end)
-    {
-        std::vector<const List *> lists;
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            if (m_prefetched.size() != m_lists.size())
-                m_prefetched.assign(m_lists.size(), false);
-            auto leaf = std::upper_bound(m_leaves.begin(), m_leaves.end(), begin, [](uint64_t offset, const Leaf &l) { return offset < l.offset; });
-            if (leaf != m_leaves.begin())
-                --leaf;
-            for (; leaf != m_leaves.end() && leaf->offset < end; ++leaf)
-            {
-                if (leaf->offset + leaf->size <= begin)
-                    continue;
-                for (const auto &[at, entry] : leaf->entries)
-                {
-                    const List *list = entry.list;
-                    if (list && list->records && !m_prefetched[list->index])
-                    {
-                        m_prefetched[list->index] = true;
-                        lists.push_back(list);
-                    }
-                }
-            }
-        }
-        if (lists.empty())
-            return;
-        prefetch::post([lists]
-        {
-            for (const List *list : lists)
-                for (const Key &key : list->keys)
-                {
-                    if (key.texels >= list->records->size())
-                        continue;
-                    uint32_t palette[256];
-                    texture_keys::packPalette(*list->records, key.palette, palette);
-                    prefetch::ask(texture_keys::decodeInto(key, (*list->records)[key.texels], palette, 0u));
-                }
-        });
     }
 
     void TextureKeys::forgetLive()
