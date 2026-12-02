@@ -27,16 +27,6 @@ namespace sc3::loads
             static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
             if (trace)
                 std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
-            // SC3_CD_TIMED=1 (test): the drive's time no longer charged to sceCdRead's caller at once, the read completes
-            // when that time has passed (BozoEngine's CdState::timedCompletion). Charged at once, each fighter the character
-            // select loads (about 1 MB, 200 ms of drive time) moved the game's clock ahead of real time, and the music
-            // (timed on the game's clock) ran about three times too fast while the cursor moved.
-            static const bool timed = [] { const char *v = std::getenv("SC3_CD_TIMED"); return v && *v && *v != '0'; }();
-            if (timed && !bozo::port::libraries(runtime).cd.timedCompletion)
-            {
-                bozo::port::libraries(runtime).cd.timedCompletion = true;
-                std::fprintf(stderr, "[sc3:cd] reads complete after the drive's time (SC3_CD_TIMED)\n");
-            }
             const R5900Context arguments = *ctx;
             using clock = std::chrono::steady_clock;
             const auto ms = [](clock::time_point from, clock::time_point to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
@@ -45,7 +35,25 @@ namespace sc3::loads
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);
             const auto t1 = clock::now();
+            // SC3_CD_INSTANT=1 (test): the read charges no drive time to the game's clock (as a pinned point of 0 cycles:
+            // Libraries::callCycles). The library charges each read its drive's time at once: a fighter the character select
+            // loads (about 1 MB, 200 ms) moved the game's clock that far ahead of real time, and the music, timed on that
+            // clock, ran about 2.5 times too fast while the cursor moved. The read stays synchronous: it cannot be left
+            // unfinished when the cursor moves on (the drive's own time, CdState::timedCompletion, could, and the port then
+            // lost fighters whose loads the game had dropped).
+            static const bool instant = [] { const char *v = std::getenv("SC3_CD_INSTANT"); return v && *v && *v != '0'; }();
+            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
+            const bozo::libs::Pin saved = libraries.pin;
+            if (instant && !saved.active)
+            {
+                libraries.pin = bozo::libs::Pin{};
+                libraries.pin.active = true;
+                libraries.pin.cycles = 0;
+                libraries.pin.nativeCycles = false;
+                libraries.pin.waits = false;
+            }
             bozo::port::callLibrary(runtime, ctx, addr::CdRead);
+            libraries.pin = saved;
             const auto t2 = clock::now();
             meshes::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments));
             twoD::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments), runtime);
