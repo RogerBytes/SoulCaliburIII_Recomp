@@ -91,6 +91,8 @@ elseif(sc3_region STREQUAL "RAE")
     # The mod's routine past .text (0x467290-0x46730C, over .vutext's first words): code for the recompiler
     # (scripts/sc3_rae_code.py).
     set(sc3_rae_code_end 0x467310)
+    # Where the mod's routines in .rodata (made as overrides: bozo/port/sc3_rae.cpp) go back to.
+    set(sc3_rae_entries "${CMAKE_SOURCE_DIR}/recomp/rae/sc3_entries.txt")
 elseif(sc3_region STREQUAL "AE")
     set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp")
     set(sc3_title "Soulcalibur III: Arcade Edition")
@@ -230,9 +232,13 @@ if(SC3_SYMBOL_MAP)
     list(APPEND recomp_args --symbols "${SC3_SYMBOL_MAP}")
     list(APPEND recomp_depends "${SC3_SYMBOL_MAP}")
 endif()
-if(SC3_ENTRIES)
-    list(APPEND recomp_args --entries "${SC3_ENTRIES}")
-    list(APPEND recomp_depends "${SC3_ENTRIES}")
+set(sc3_entries "${SC3_ENTRIES}")
+if(sc3_rae_entries AND SC3_ENTRIES STREQUAL "${CMAKE_SOURCE_DIR}/recomp/sc3_entries.txt")
+    set(sc3_entries "${sc3_rae_entries}") # the default file has no entries (comments only)
+endif()
+if(sc3_entries)
+    list(APPEND recomp_args --entries "${sc3_entries}")
+    list(APPEND recomp_depends "${sc3_entries}")
 endif()
 add_custom_command(
     OUTPUT ${gen_files}
