@@ -7,7 +7,6 @@
 
 #include "bozo/render/texture_replace.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -203,24 +202,9 @@ namespace sc3::textures
         const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
         if (size >= kModelCopyMin && size < 0x2000000u)
         {
-            // The copied bytes may span several reads that continue each other in RDRAM and in ROOT.OLK (the game reads a
-            // file in pieces), and a model's copy may be rounded up past what was read (character select's and creation's
-            // parts, as the mesh side's copies): the copy is the file's bytes from the first read on, as far as they go.
             auto read = g_reads.upper_bound(from);
-            if (read == g_reads.begin() || from >= (--read)->second.end)
-                return;
-            const uint64_t olk = read->second.olk + (from - read->first);
-            auto last = read;
-            while (from + size > last->second.end)
-            {
-                const auto next = std::next(last);
-                if (next == g_reads.end() || next->first != last->second.end ||
-                    next->second.olk != last->second.olk + (last->second.end - last->first))
-                    break;
-                last = next;
-            }
-            const uint32_t kept = std::min(size, last->second.end - from);
-            noteRead(to, to + kept, olk);
+            if (read != g_reads.begin() && from + size <= (--read)->second.end)
+                noteRead(to, to + size, read->second.olk + (from - read->first));
         }
     }
 
