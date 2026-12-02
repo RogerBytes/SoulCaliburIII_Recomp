@@ -194,6 +194,11 @@ namespace sc3
     namespace loads
     {
         void install(Registry &runtime);
+        // Diagnostic (SC3_AUDIO_STATS): the time a game frame spends in what the port does for the game's loads (disc
+        // reads and the notes around them, copies, texture decodes); a frame over 25 ms is logged with its share.
+        enum class Work { DiscRead, ReadNotes, Copy, TextureDecode, FrameEnd, Count };
+        void addTime(Work work, double ms);
+        void frameDone(uint32_t frame);
     }
 
     namespace offscreen

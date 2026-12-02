@@ -292,6 +292,7 @@ namespace sc3::textures
                     const auto began = std::chrono::steady_clock::now();
                     TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game);
                     const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+                    loads::addTime(loads::Work::TextureDecode, took);
                     if (took >= 15.0) // diagnostic: a slow texture decode on the game's thread is a hitch
                         std::fprintf(stderr, "[sc3:slow] texture %#llx %ux%u from the pack: %.1f ms\n", static_cast<unsigned long long>(tex0), width, height, took);
                     if (texture)

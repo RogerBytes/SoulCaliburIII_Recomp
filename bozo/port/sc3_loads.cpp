@@ -39,6 +39,8 @@ namespace sc3::loads
             twoD::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments), runtime);
             const auto t3 = clock::now();
             // Diagnostic: the game waits for this call; a slow one is a hitch (and the sound starves).
+            addTime(Work::ReadNotes, ms(t0, t1) + ms(t2, t3));
+            addTime(Work::DiscRead, ms(t1, t2));
             if (ms(t0, t3) >= 15.0)
                 std::fprintf(stderr, "[sc3:slow] disc read, %u sectors at %#x: %.1f ms (notes before %.1f, read %.1f, notes after %.1f)\n",
                              getRegU32(&arguments, 5), getRegU32(&arguments, 4), ms(t0, t3), ms(t0, t1), ms(t1, t2), ms(t2, t3));
@@ -52,9 +54,50 @@ namespace sc3::loads
             meshes::noteCopy(rdram, ctx);
             fn::Copy(rdram, ctx, runtime);
             const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            addTime(Work::Copy, took);
             if (took >= 15.0)
                 std::fprintf(stderr, "[sc3:slow] copy of %u bytes: %.1f ms\n", bytes, took);
         }
+    }
+
+    namespace
+    {
+        double g_spent[static_cast<int>(Work::Count)] = {};
+        uint32_t g_calls[static_cast<int>(Work::Count)] = {};
+        std::chrono::steady_clock::time_point g_frameStart;
+        bool on()
+        {
+            static const bool yes = [] { const char *v = std::getenv("SC3_AUDIO_STATS"); return v && *v && *v != '0'; }();
+            return yes;
+        }
+    }
+
+    void addTime(Work work, double ms)
+    {
+        g_spent[static_cast<int>(work)] += ms;
+        ++g_calls[static_cast<int>(work)];
+    }
+
+    void frameDone(uint32_t frame)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (on() && g_frameStart.time_since_epoch().count() != 0)
+        {
+            const double total = std::chrono::duration<double, std::milli>(now - g_frameStart).count();
+            if (total >= 25.0)
+            {
+                double port = 0.0;
+                for (double t : g_spent)
+                    port += t;
+                std::fprintf(stderr, "[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
+                                     "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
+                                     "code and the port's drawing hooks) %.1f ms\n",
+                             frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
+            }
+        }
+        g_frameStart = now;
+        for (int i = 0; i < static_cast<int>(Work::Count); ++i)
+            g_spent[i] = 0.0, g_calls[i] = 0;
     }
 
     void install(Registry &runtime)

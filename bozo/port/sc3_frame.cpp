@@ -2,9 +2,11 @@
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_port.h"
+#include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -95,11 +97,13 @@ namespace sc3::frame
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
+            loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             g_pacer.setPaced(bozo::port::realTime(runtime));
+            const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
@@ -109,6 +113,7 @@ namespace sc3::frame
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
+            loads::addTime(loads::Work::FrameEnd, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count());
             noteField(rdram, runtime);
         }
 
