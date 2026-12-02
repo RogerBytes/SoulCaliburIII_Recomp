@@ -16,7 +16,6 @@
 #ifdef SC3_HAVE_FFMPEG
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -152,19 +151,15 @@ namespace sc3::movies
                 updateEndLocked();
             }
 
-            // Mixes up to `count` frames of its soundtrack into `out` at `gain` (mwPlySetOutVol's); the frames it had.
-            size_t mixAudio(int32_t *out, size_t count, float gain)
+            // Mixes up to `count` frames of its soundtrack into `out`; the frames it had.
+            size_t mixAudio(int32_t *out, size_t count)
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 if (!m_active)
                     return 0;
                 const size_t available = std::min(count, m_audio.size() / 2u);
-                if (gain >= 1.0f)
-                    for (size_t i = 0; i < available * 2u; ++i)
-                        out[i] += m_audio[i];
-                else if (gain > 0.0f)
-                    for (size_t i = 0; i < available * 2u; ++i)
-                        out[i] += static_cast<int32_t>(std::lround(m_audio[i] * gain));
+                for (size_t i = 0; i < available * 2u; ++i)
+                    out[i] += m_audio[i];
                 m_audio.erase(m_audio.begin(), m_audio.begin() + static_cast<std::ptrdiff_t>(available * 2u));
                 updateEndLocked();
                 m_wake.notify_all();
@@ -484,19 +479,6 @@ namespace sc3::movies
         };
 
         std::map<uint32_t, std::shared_ptr<SfdPlayer>> g_players;
-        // mwPlySetOutVol's volume a handle (0.1 dB; 0 full, -960 or less silent): the game silences some movies' soundtracks
-        // (0x2194DC: -960) and sets others from the options' volume.
-        std::map<uint32_t, int32_t> g_volumes;
-
-        float gainOf(uint32_t handle)
-        {
-            const auto it = g_volumes.find(handle);
-            if (it == g_volumes.end() || it->second >= 0)
-                return 1.0f;
-            if (it->second <= -960)
-                return 0.0f;
-            return static_cast<float>(std::pow(10.0, it->second / 200.0));
-        }
         uint64_t g_audioTicks = 0, g_audioPushed = 0;
 
         std::shared_ptr<SfdPlayer> find(uint32_t handle)
@@ -517,7 +499,7 @@ namespace sc3::movies
             std::vector<int32_t> sum(count * 2u, 0);
             size_t frames = 0;
             for (const auto &entry : g_players)
-                frames = std::max(frames, entry.second->mixAudio(sum.data(), count, gainOf(entry.first)));
+                frames = std::max(frames, entry.second->mixAudio(sum.data(), count));
             std::vector<int16_t> pcm(frames * 2u);
             for (size_t i = 0; i < pcm.size(); ++i)
                 pcm[i] = static_cast<int16_t>(std::clamp(sum[i], -32768, 32767));
@@ -648,13 +630,6 @@ namespace sc3::movies
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
-        // mwPlySetOutVol(handle, volume): kept for the handle's soundtrack.
-        void setOutVol(uint8_t *, R5900Context *ctx, PS2Runtime *)
-        {
-            g_volumes[getRegU32(ctx, 4)] = static_cast<int32_t>(getRegU32(ctx, 5));
-            ctx->pc = getRegU32(ctx, 31);
-        }
-
         // 0x217458 (pixels, width, height, packets): the picture's sprite as 0x216860 places it, a 16:9 band on a 4:3
         // screen unless the display settings' +0x50 is set.
         void fullScreenDraw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -703,7 +678,6 @@ namespace sc3::movies
                 if (used == 1u)
                     continue;
                 std::memset(rdram + handle, 0, kMwPlySlotSize);
-                g_volumes.erase(handle);
                 std::memcpy(rdram + handle + kMwPlyParameters, rdram + parameters, kMwPlyParametersSize);
                 const uint32_t usedNow = 1u, noEntry = ~0u;
                 std::memcpy(rdram + handle, &usedNow, 4);
@@ -718,7 +692,6 @@ namespace sc3::movies
         {
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
-            g_volumes.erase(handle);
             if (handle != 0u)
                 std::memset(rdram + handle, 0, kMwPlySlotSize);
             ctx->pc = getRegU32(ctx, 31);
@@ -775,7 +748,6 @@ namespace sc3::movies
 #ifdef SC3_HAVE_FFMPEG
         while (!g_players.empty())
             stopPlayer(g_players.begin()->first);
-        g_volumes.clear();
         g_audioTicks = g_audioPushed = 0;
 #endif
     }
@@ -822,7 +794,6 @@ namespace sc3::movies
         runtime.registerFunction(addr::MwPlyIsPause, &isPause);
         for (uint32_t setting : addr::MwPlyDecoderSettings)
             runtime.registerFunction(setting, &answered);
-        runtime.registerFunction(addr::MwPlySetOutVol, &setOutVol);
         runtime.registerFunction(addr::MwPlyGetCurFrm, &getCurFrm);
         runtime.registerFunction(addr::MovieFullScreenDraw, &fullScreenDraw);
         runtime.registerFunction(addr::MwPlyRelCurFrm, &answered);

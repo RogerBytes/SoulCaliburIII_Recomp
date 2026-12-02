@@ -156,8 +156,8 @@ CriFromScratchpad      0x003AE058 0x003B35F0 0x003B3728
 CriToScratchpad        0x003AE130 0x003B36C8 0x003B3800
 MoviePlayStat          0x003AE988 0x003B3F20 0x003B4058
 MwPlyGetStat           0x003AE9F8 0x003B3F90 0x003B40C8
-MwPlySetOutVol         0x003AEF20 0x003B44B8 0x003B45F0  # a handle's soundtrack volume (0.1 dB, -960 silent)
-MwPlyDecoderSettings[] 0x003B0178 0x003B5710 0x003B5848  # set on a decoder the game never gets: an output setting, a memory area, a frame's information
+MwPlyDecoderSettings[] 0x003AEF20 0x003B44B8 0x003B45F0  # set on a decoder the game never gets: its volume, an output setting, a memory area, a frame's information
+MwPlyDecoderSettings[] 0x003B0178 0x003B5710 0x003B5848
 MwPlyStarts[]          0x003B1328 0x003B68C0 0x003B69F8
 MwPlyStarts[]          0x003B1428 0x003B69C0 0x003B6AF8
 MwPlyStarts[]          0x003B1698 0x003B6C30 0x003B6D68
