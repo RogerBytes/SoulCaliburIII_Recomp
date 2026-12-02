@@ -1,6 +1,7 @@
 // SC3's texture pack at the game's per-part hooks: which upload lists the frame being built has CALLed, from the game's own
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
 #include "sc3_draw.h"
+#include "sc3_meshes.h"
 #include "sc3_textures.h"
 #include "sc3_texture_dump.h"
 
@@ -47,7 +48,7 @@ namespace sc3::textures
         std::map<uint32_t, Read> g_reads;
         std::vector<Group> g_building;
         uint64_t g_frames = 0;
-        uint64_t g_calls = 0, g_packed = 0;
+        uint64_t g_calls = 0, g_packed = 0, g_inModels = 0;
         std::map<uint32_t, uint64_t> g_unknownCalls;
 
         void io(bozo::state::Archive &a, Read &read) { bozo::state::fields(a, read.end, read.olk); }
@@ -59,20 +60,42 @@ namespace sc3::textures
             return value;
         }
 
+        // A target no read covers, in a model the mesh side found where the game put it (a copy of a loaded leaf's model,
+        // made at character select and in creation: the mesh side binds those).
+        const TextureKeys::Entry *entryInModel(uint32_t address, TextureKeys::GameData *game)
+        {
+            uint64_t olk = 0, leaf = 0;
+            uint32_t lo = 0, hi = 0;
+            if (!meshes::leafBytesAt(address, olk, lo, hi))
+                return nullptr;
+            const TextureKeys::Entry *entry = g_pack.entryAt(olk, &leaf);
+            if (entry && game)
+            {
+                game->rdram = g_rdram;
+                game->leaf = address - static_cast<uint32_t>(olk - leaf);
+                game->lo = lo;
+                game->hi = hi;
+                game->frame = g_frames;
+            }
+            if (entry)
+                ++g_inModels;
+            return entry;
+        }
+
         // The pack entry a texture CALL's target is: the ROOT.OLK bytes the game read where it sits, in a packed leaf.
         // `game` gets where the game holds that leaf: the reads around it that continue it in RDRAM and in ROOT.OLK.
         const TextureKeys::Entry *entryAt(uint32_t address, TextureKeys::GameData *game = nullptr)
         {
             auto read = g_reads.upper_bound(address);
-            if (read == g_reads.begin())
-                return nullptr;
+            if (read == g_reads.begin() || address >= std::prev(read)->second.end)
+                return entryInModel(address, game);
             --read;
-            if (address >= read->second.end)
-                return nullptr;
             const uint64_t olk = read->second.olk + (address - read->first);
             uint64_t leaf = 0;
             const TextureKeys::Entry *entry = g_pack.entryAt(olk, &leaf);
-            if (entry && game)
+            if (!entry)
+                return entryInModel(address, game); // what was read there may have been overwritten since
+            if (game)
             {
                 game->rdram = g_rdram;
                 game->leaf = address - static_cast<uint32_t>(olk - leaf);
@@ -208,8 +231,9 @@ namespace sc3::textures
         g_building.clear();
         if (++g_frames % 250u != 0u)
             return;
-        statsLine("[sc3:textures] 250 frames: %llu upload lists called, %llu in the pack, %zu not;\n", static_cast<unsigned long long>(g_calls),
-                  static_cast<unsigned long long>(g_packed), g_unknownCalls.size());
+        statsLine("[sc3:textures] 250 frames: %llu upload lists called, %llu in the pack (%llu found in models the mesh side bound), %zu not;\n",
+                  static_cast<unsigned long long>(g_calls), static_cast<unsigned long long>(g_packed), static_cast<unsigned long long>(g_inModels),
+                  g_unknownCalls.size());
         // Each list not in the pack: its address, calls, and where the reads put it (the ROOT.OLK byte the game read there
         // and the pack's nearest leaf), or that no read covers it.
         for (const auto &[target, calls] : g_unknownCalls)
@@ -262,7 +286,7 @@ namespace sc3::textures
                           where.c_str());
             }
         }
-        g_calls = g_packed = 0;
+        g_calls = g_packed = g_inModels = 0;
         g_unknownCalls.clear();
     }
 
