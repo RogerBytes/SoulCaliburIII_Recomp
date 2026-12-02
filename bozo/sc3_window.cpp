@@ -30,8 +30,14 @@
 #include <string>
 #include <string_view>
 
+#include <atomic>
+#include <chrono>
+#include <new>
+#include <thread>
+
 #if defined(_WIN32)
 #include <windows.h>
+#include <psapi.h>
 #endif
 
 // A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
@@ -77,6 +83,183 @@ namespace
     }
 }
 
+// SC3_MEM_STATS=1 (diagnostic: the game killed for want of memory, 8.5-9 GB, during the Tales of Souls credits). Every
+// C++ allocation carries a 16-byte header (its size and who made it: three return addresses); every 2 s the log gets the
+// process's memory and the ten call sites holding the most, as offsets in sc3.exe (addr2line -f -C -e sc3.exe 0x140000000+offset).
+namespace memstats
+{
+    constexpr uint32_t kBuckets = 1u << 14;
+    struct Bucket
+    {
+        std::atomic<uint64_t> key{0};
+        std::atomic<int64_t> live{0};
+        std::atomic<int64_t> count{0};
+        void *frames[3]{};
+    };
+    Bucket g_buckets[kBuckets];
+    std::atomic<int64_t> g_other{0}; // before the switch, or a full table
+    std::atomic<bool> g_on{false};
+
+    struct Header
+    {
+        uint64_t size;
+        uint32_t bucket; // 0: g_other
+        uint32_t pad;
+    };
+    static_assert(sizeof(Header) == 16);
+
+    uint32_t bucketOf()
+    {
+#if defined(_WIN32)
+        void *frames[3]{};
+        const USHORT got = RtlCaptureStackBackTrace(2, 3, frames, nullptr);
+        uint64_t key = 0xcbf29ce484222325ull;
+        for (USHORT i = 0; i < got; ++i)
+            key = (key ^ reinterpret_cast<uint64_t>(frames[i])) * 0x100000001b3ull;
+        key |= 1;
+        for (uint32_t probe = 0, i = static_cast<uint32_t>(key >> 20) & (kBuckets - 1); probe < 64; ++probe, i = (i + 1) & (kBuckets - 1))
+        {
+            if (i == 0)
+                continue;
+            uint64_t k = g_buckets[i].key.load(std::memory_order_acquire);
+            if (k == key)
+                return i;
+            if (k == 0)
+            {
+                uint64_t expected = 0;
+                if (g_buckets[i].key.compare_exchange_strong(expected, 2, std::memory_order_acq_rel))
+                {
+                    for (int f = 0; f < 3; ++f)
+                        g_buckets[i].frames[f] = frames[f];
+                    g_buckets[i].key.store(key, std::memory_order_release);
+                    return i;
+                }
+                if (expected == key)
+                    return i;
+            }
+        }
+#endif
+        return 0;
+    }
+
+    void *allocate(size_t size)
+    {
+        auto *h = static_cast<Header *>(std::malloc(size + sizeof(Header)));
+        if (!h)
+            return nullptr;
+        h->size = size;
+        h->bucket = g_on.load(std::memory_order_relaxed) ? bucketOf() : 0;
+        if (h->bucket)
+        {
+            g_buckets[h->bucket].live.fetch_add(static_cast<int64_t>(size), std::memory_order_relaxed);
+            g_buckets[h->bucket].count.fetch_add(1, std::memory_order_relaxed);
+        }
+        else
+            g_other.fetch_add(static_cast<int64_t>(size), std::memory_order_relaxed);
+        return h + 1;
+    }
+
+    void release(void *p)
+    {
+        if (!p)
+            return;
+        Header *h = static_cast<Header *>(p) - 1;
+        if (h->bucket)
+        {
+            g_buckets[h->bucket].live.fetch_sub(static_cast<int64_t>(h->size), std::memory_order_relaxed);
+            g_buckets[h->bucket].count.fetch_sub(1, std::memory_order_relaxed);
+        }
+        else
+            g_other.fetch_sub(static_cast<int64_t>(h->size), std::memory_order_relaxed);
+        std::free(h);
+    }
+
+    void start()
+    {
+        const char *v = std::getenv("SC3_MEM_STATS");
+        if (!v || !*v || *v == '0')
+            return;
+        g_on.store(true);
+        std::thread([] {
+#if defined(_WIN32)
+            const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+#else
+            const uintptr_t base = 0;
+#endif
+            for (;;)
+            {
+                std::this_thread::sleep_for(std::chrono::seconds(2));
+                uint64_t privateMb = 0, workingMb = 0;
+#if defined(_WIN32)
+                using Query = BOOL(WINAPI *)(HANDLE, PROCESS_MEMORY_COUNTERS *, DWORD);
+                static const Query query = reinterpret_cast<Query>(
+                    reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo")));
+                PROCESS_MEMORY_COUNTERS_EX pmc{};
+                if (query && query(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pmc), sizeof(pmc)))
+                {
+                    privateMb = pmc.PrivateUsage >> 20;
+                    workingMb = pmc.WorkingSetSize >> 20;
+                }
+#endif
+                int64_t tracked = 0;
+                uint32_t top[10]{};
+                for (uint32_t i = 1; i < kBuckets; ++i)
+                {
+                    const int64_t live = g_buckets[i].live.load(std::memory_order_relaxed);
+                    if (live <= 0)
+                        continue;
+                    tracked += live;
+                    for (int t = 0; t < 10; ++t)
+                        if (!top[t] || live > g_buckets[top[t]].live.load(std::memory_order_relaxed))
+                        {
+                            for (int u = 9; u > t; --u)
+                                top[u] = top[u - 1];
+                            top[t] = i;
+                            break;
+                        }
+                }
+                std::string line = "[sc3:mem] private " + std::to_string(privateMb) + " MB, working set " + std::to_string(workingMb) +
+                                   " MB; C++ new: " + std::to_string(tracked >> 20) + " MB by call site, " +
+                                   std::to_string(g_other.load() >> 20) + " MB from startup\n";
+                for (int t = 0; t < 10 && top[t]; ++t)
+                {
+                    const Bucket &b = g_buckets[top[t]];
+                    char buf[200];
+                    std::snprintf(buf, sizeof buf, "[sc3:mem]   %6lld MB in %lld blocks at +%#llx +%#llx +%#llx\n",
+                                  static_cast<long long>(b.live.load() >> 20), static_cast<long long>(b.count.load()),
+                                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(b.frames[0]) - base),
+                                  static_cast<unsigned long long>(b.frames[1] ? reinterpret_cast<uintptr_t>(b.frames[1]) - base : 0),
+                                  static_cast<unsigned long long>(b.frames[2] ? reinterpret_cast<uintptr_t>(b.frames[2]) - base : 0));
+                    line += buf;
+                }
+                std::fputs(line.c_str(), stderr);
+                std::fflush(stderr);
+            }
+        }).detach();
+    }
+}
+
+void *operator new(size_t n)
+{
+    if (void *p = memstats::allocate(n))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new[](size_t n)
+{
+    if (void *p = memstats::allocate(n))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new(size_t n, const std::nothrow_t &) noexcept { return memstats::allocate(n); }
+void *operator new[](size_t n, const std::nothrow_t &) noexcept { return memstats::allocate(n); }
+void operator delete(void *p) noexcept { memstats::release(p); }
+void operator delete[](void *p) noexcept { memstats::release(p); }
+void operator delete(void *p, size_t) noexcept { memstats::release(p); }
+void operator delete[](void *p, size_t) noexcept { memstats::release(p); }
+void operator delete(void *p, const std::nothrow_t &) noexcept { memstats::release(p); }
+void operator delete[](void *p, const std::nothrow_t &) noexcept { memstats::release(p); }
+
 int main(int argc, char **argv)
 {
     bozo::app::Identity identity;
@@ -88,6 +271,7 @@ int main(int argc, char **argv)
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
     bozo::app::installCrashHandler();
+    memstats::start();
     std::set_terminate(onTerminate);
     std::signal(SIGABRT, onAbort);
 #if defined(_WIN32)
