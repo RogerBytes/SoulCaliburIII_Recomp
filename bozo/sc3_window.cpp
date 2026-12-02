@@ -337,14 +337,14 @@ namespace memstats
 }
 
 // SC3_PROFILE=1 (diagnostic: scenes where the game's thread takes 25-30 ms a frame, the game then slower than 60 frames/s):
-// the thread running the game sampled every millisecond (its address and 16 return addresses), every 10 s the most seen
+// the thread running the game sampled every millisecond (its address, and the code addresses on its stack's top 8 KB), every 10 s the most seen
 // in the log as offsets in sc3.exe ("self": where it was, "in": the functions it was inside), for nm to name.
 namespace profile
 {
 #if defined(_WIN32)
     HANDLE g_thread = nullptr;
     std::atomic<bool> g_on{false};
-    constexpr int kDepth = 16;
+    constexpr int kDepth = 48;
 
     void begin()
     {
@@ -364,49 +364,46 @@ namespace profile
             uint64_t samples = 0;
             auto last = std::chrono::steady_clock::now();
             DWORD64 frames[kDepth];
+            static DWORD64 stack[1024]; // 8 KB
+            const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+            const auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+            const DWORD64 textBegin = base + nt->OptionalHeader.BaseOfCode;
+            const DWORD64 textEnd = textBegin + nt->OptionalHeader.SizeOfCode;
             for (;;)
             {
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                int got = 0;
+                // Suspended: only its registers and a copy of its stack's top taken (no unwinding there, whose
+                // lookups take locks the game's thread may hold: the game froze, then this thread faulted in ntdll).
                 if (SuspendThread(g_thread) == static_cast<DWORD>(-1))
                     break;
                 CONTEXT c{};
-                c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-                if (GetThreadContext(g_thread, &c))
-                {
-                    // Nothing allocated while it is suspended (it may hold the heap's lock).
-                    for (; got < kDepth && c.Rip; ++got)
-                    {
-                        frames[got] = c.Rip;
-                        DWORD64 imageBase = 0;
-                        PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(c.Rip, &imageBase, nullptr);
-                        if (fn)
-                        {
-                            void *handlerData = nullptr;
-                            DWORD64 establisher = 0;
-                            RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, c.Rip, fn, &c, &handlerData, &establisher, nullptr);
-                        }
-                        else
-                        {
-                            c.Rip = *reinterpret_cast<DWORD64 *>(c.Rsp);
-                            c.Rsp += 8;
-                        }
-                    }
-                }
+                c.ContextFlags = CONTEXT_CONTROL;
+                const bool have = GetThreadContext(g_thread, &c) != 0;
+                SIZE_T copied = 0;
+                if (have)
+                    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(c.Rsp), stack, sizeof stack, &copied);
                 ResumeThread(g_thread);
-                if (got)
+                if (!have)
+                    continue;
+                ++samples;
+                ++self[c.Rip];
+                // "in": every word of the stack's top that points into sc3.exe's code (return addresses, and now and
+                // then a stale one), each counted once a sample.
+                int got = 0;
+                frames[got++] = c.Rip;
+                for (size_t i = 0; i < copied / 8 && got < kDepth; ++i)
                 {
-                    ++samples;
-                    ++self[frames[0]];
-                    for (int i = 0; i < got; ++i)
-                    {
-                        bool seen = false;
-                        for (int j = 0; j < i; ++j)
-                            seen |= frames[j] == frames[i];
-                        if (!seen)
-                            ++in[frames[i]];
-                    }
+                    const DWORD64 v = stack[i];
+                    if (v < textBegin || v >= textEnd)
+                        continue;
+                    bool seen = false;
+                    for (int j = 0; j < got; ++j)
+                        seen |= frames[j] == v;
+                    if (!seen)
+                        frames[got++] = v;
                 }
+                for (int i = 0; i < got; ++i)
+                    ++in[frames[i]];
                 const auto now = std::chrono::steady_clock::now();
                 if (now - last < std::chrono::seconds(10))
                     continue;
