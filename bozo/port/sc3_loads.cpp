@@ -4,11 +4,16 @@
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
 
+#include "bozo/ee/kernel.h"
+#include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
+#include <string>
+#include <cstring>
 
 namespace sc3::loads
 {
@@ -20,6 +25,41 @@ namespace sc3::loads
             meshes::noteRequest(ctx);
             twoD::noteRequest(rdram, ctx, runtime);
             fn::FileRequest(rdram, ctx, runtime);
+        }
+
+        // sceCdRead(lbn, sectors, buffer, mode) with no drive time (SC3_CD_INSTANT): 1, 0 when the disc cannot be read.
+        void readInstant(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+        {
+            bozo::libs::Libraries &l = bozo::port::libraries(runtime);
+            bozo::libs::CdState &cd = l.cd;
+            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6);
+            bool ok = true;
+            if (!cd.disc.isOpen())
+            {
+                std::string error;
+                ok = !cd.imagePath.empty() && cd.disc.open(cd.imagePath, error);
+            }
+            const size_t bytes = static_cast<size_t>(n) * bozo::libs::kSectorBytes;
+            const uint32_t at = to & 0x01FFFFFFu;
+            std::vector<uint8_t> data(bytes);
+            ok = ok && at + bytes <= 0x02000000u && cd.disc.read(lbn, n, data.data());
+            if (ok)
+                std::memcpy(rdram + at, data.data(), bytes);
+            cd.error = ok ? 0 : -1;
+            cd.readBytes = ok ? static_cast<uint32_t>(bytes) : 0u;
+            cd.readEnd = bozo::port::now(runtime);
+            if (ok && cd.callback && l.dispatcher())
+            {
+                bozo::ee::QueuedHandler h;
+                h.kind = bozo::ee::kInvokeLibraryCall;
+                h.pc = cd.callback;
+                h.gp = cd.callbackGp;
+                h.sp = cd.callbackStack;
+                h.a[0] = 1; // SCECdFuncRead
+                l.queueHandler(h, bozo::libs::Resume{});
+            }
+            setReturnS32(ctx, ok ? 1 : 0);
+            ctx->pc = getRegU32(ctx, 31);
         }
 
         void cdRead(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
@@ -35,25 +75,17 @@ namespace sc3::loads
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);
             const auto t1 = clock::now();
-            // SC3_CD_INSTANT=1 (test): the read charges no drive time to the game's clock (as a pinned point of 0 cycles:
-            // Libraries::callCycles). The library charges each read its drive's time at once: a fighter the character select
-            // loads (about 1 MB, 200 ms) moved the game's clock that far ahead of real time, and the music, timed on that
-            // clock, ran about 2.5 times too fast while the cursor moved. The read stays synchronous: it cannot be left
-            // unfinished when the cursor moves on (the drive's own time, CdState::timedCompletion, could, and the port then
-            // lost fighters whose loads the game had dropped).
+            // SC3_CD_INSTANT=1 (test): the read made here as BozoEngine's sceCdRead makes it (cd.cpp: the sectors copied,
+            // the callback queued), but with no drive time. The library charges each read its drive's time to the game's
+            // clock at once (114400 EE cycles a sector): a fighter the character select loads (about 1 MB, 200 ms) moved
+            // the clock that far ahead of real time, the sound of that leap was skipped (FreeHost::frameSound), and the
+            // music ran about 2.5 times too fast while the cursor moved. Still synchronous: the read is never left
+            // unfinished when the cursor moves on (CdState::timedCompletion could be, and the port lost fighters then).
             static const bool instant = [] { const char *v = std::getenv("SC3_CD_INSTANT"); return v && *v && *v != '0'; }();
-            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
-            const bozo::libs::Pin saved = libraries.pin;
-            if (instant && !saved.active)
-            {
-                libraries.pin = bozo::libs::Pin{};
-                libraries.pin.active = true;
-                libraries.pin.cycles = 0;
-                libraries.pin.nativeCycles = false;
-                libraries.pin.waits = false;
-            }
-            bozo::port::callLibrary(runtime, ctx, addr::CdRead);
-            libraries.pin = saved;
+            if (instant)
+                readInstant(rdram, ctx, runtime);
+            else
+                bozo::port::callLibrary(runtime, ctx, addr::CdRead);
             const auto t2 = clock::now();
             meshes::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments));
             twoD::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments), runtime);
