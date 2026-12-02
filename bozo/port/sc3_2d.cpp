@@ -3,6 +3,7 @@
 #include "sc3_draw.h"
 #include "sc3_state.h"
 #include "sc3_texture_dump.h"
+#include "sc3_prefetch.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -20,6 +21,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -244,6 +246,8 @@ namespace sc3
             return olk < it->offset + it->size ? &*it : nullptr;
         }
 
+        void prefetchFile(const packs::MeshFile *file);
+
         void noteRead(uint32_t buffer, uint64_t olk, uint32_t bytes)
         {
             State &s = g_state;
@@ -268,6 +272,7 @@ namespace sc3
                 {
                     const packs::LoadedImages::Bound bound = s.loaded.bind(s.pack, s.rdram, leaf->name, base, leaf->size, false);
                     leaf->bound = true;
+                    prefetchFile(bound.image.file);
                     if (bound.image.file)
                         ++s.bound;
                     else
@@ -364,48 +369,65 @@ namespace sc3
             return true;
         }
 
-        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it with the palette its TEX0
-        // names, none kept. A page the game draws with another CLUT the file uploads is dumped when it is drawn.
+        // Every page of a 2D file decoded as imagePage decodes it with the palette its TEX0 names, handed to `use`, none kept.
+        // A page the game draws with another CLUT the file uploads is decoded when it is drawn.
+        template <typename Use>
+        uint64_t decodePages(const packs::MeshFile &file, const std::vector<packs::TextureRecord> &records, Use &&use)
+        {
+            uint64_t pages = 0;
+            for (const packs::RegisterBlock &block : file.blocks)
+            {
+                if (texture_dump::exportStopping())
+                    break;
+                uint64_t texels = kNoRecord, palette = kNoRecord;
+                uint32_t width = 0, height = 0;
+                for (const auto &[reg, value] : block.writes)
+                {
+                    if (reg == kTexelsReg)
+                        texels = value;
+                    if (reg == kPaletteReg)
+                        palette = value;
+                    if (reg == kTagRegs)
+                    {
+                        width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
+                        height = static_cast<uint32_t>((value >> 48) & 0xFFFFu);
+                    }
+                }
+                if (texels >= records.size())
+                    continue;
+                const packs::TextureRecord &t = records[texels];
+                auto image = std::make_shared<bozo::render::Texture>();
+                uint32_t colours[256] = {};
+                if (palette < records.size())
+                    std::memcpy(colours, records[palette].texels.data(), std::min<size_t>(sizeof(colours), records[palette].texels.size()));
+                packs::decodeRecord(*image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                use(std::shared_ptr<const bozo::render::Texture>(std::move(image)));
+                ++pages;
+            }
+            return pages;
+        }
+
+        // SC3_TEXTURE_EXPORT: every 2D file's pages to the dump.
         void exportPages()
         {
             const State &s = g_state;
             uint64_t pages = 0;
             for (const packs::MeshFile &file : s.pack.files())
-            {
-                const std::vector<packs::TextureRecord> *records = s.textures.file(file.name);
-                if (!records)
-                    continue;
-                for (const packs::RegisterBlock &block : file.blocks)
-                {
-                    if (texture_dump::exportStopping())
-                        return;
-                    uint64_t texels = kNoRecord, palette = kNoRecord;
-                    uint32_t width = 0, height = 0;
-                    for (const auto &[reg, value] : block.writes)
-                    {
-                        if (reg == kTexelsReg)
-                            texels = value;
-                        if (reg == kPaletteReg)
-                            palette = value;
-                        if (reg == kTagRegs)
-                        {
-                            width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
-                            height = static_cast<uint32_t>((value >> 48) & 0xFFFFu);
-                        }
-                    }
-                    if (texels >= records->size())
-                        continue;
-                    const packs::TextureRecord &t = (*records)[texels];
-                    bozo::render::Texture image;
-                    uint32_t colours[256] = {};
-                    if (palette < records->size())
-                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
-                    texture_dump::write(image);
-                    ++pages;
-                }
-            }
+                if (const std::vector<packs::TextureRecord> *records = s.textures.file(file.name))
+                    pages += decodePages(file, *records, [](const std::shared_ptr<const bozo::render::Texture> &image) { texture_dump::write(*image); });
             std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+        }
+
+        // SC3_TEXTURE_PRELOAD: a 2D file the game has loaded, its pages' replacements asked for on the prefetch thread (once).
+        void prefetchFile(const packs::MeshFile *file)
+        {
+            static std::set<const packs::MeshFile *> done;
+            if (!file || !prefetch::on() || !done.insert(file).second)
+                return;
+            const std::vector<packs::TextureRecord> *records = g_state.textures.file(file->name);
+            if (!records)
+                return;
+            prefetch::post([file, records] { decodePages(*file, *records, [](const std::shared_ptr<const bozo::render::Texture> &image) { prefetch::ask(image); }); });
         }
 
         // A register block inside a loaded leaf, as the 2D pack has it (a page's TEX0 / TEX1 / CLAMP and its texture).
@@ -517,6 +539,7 @@ namespace sc3
                 if (!it->second->rgba.empty())
                 {
                     out.texture = it->second;
+                    prefetch::noteDraw(it->second);
                     return true;
                 }
             }
@@ -4190,6 +4213,7 @@ namespace sc3
 
     void twoD::shutdown()
     {
+        prefetch::stop();
         texture_dump::stopExports();
         g_owner.reset();
     }
