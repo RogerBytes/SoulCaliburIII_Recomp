@@ -50,6 +50,9 @@ int main(int argc, char **argv)
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
+    // SC3_AUDIO_STATS=1: every 2 s in the log, the sound queue (level, ratio, underruns, dropped frames).
+    if (const char *v = std::getenv("SC3_AUDIO_STATS"); v && *v && *v != '0')
+        audio.stats = true;
     bool sound = true;
     std::string wavPath;
     int width = 0, height = 0;
