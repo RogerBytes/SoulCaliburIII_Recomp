@@ -50,6 +50,13 @@ int main(int argc, char **argv)
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
+    // A slow disc read on the host (50 ms seen when the character select loads a fighter) stalls a frame; the frame after
+    // charges that time and the sound of it comes at once. With the engine's 32 ms target and 64 ms limit the queue ran
+    // dry during the stall (a crackle), then went past the limit and the sound pushed after it was dropped (the music
+    // jumped ahead) while the ratio played it 1 % fast (a higher pitch). A 64 ms target rides out such a stall, and a
+    // 250 ms limit keeps the burst: the ratio brings the queue back without anything dropped.
+    audio.latencyMs = 64.0;
+    audio.maxQueueMs = 250.0;
     // SC3_AUDIO_STATS=1: every 2 s in the log, the sound queue (level, ratio, underruns, dropped frames).
     if (const char *v = std::getenv("SC3_AUDIO_STATS"); v && *v && *v != '0')
         audio.stats = true;
