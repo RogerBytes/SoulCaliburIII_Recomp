@@ -20,6 +20,7 @@
 #include "bozo/app/window.h"
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
+#include "bozo/host/free_host.h"
 #include "bozo/render/gl.h"
 
 #include <csignal>
@@ -104,6 +105,8 @@ namespace memstats
     Bucket g_buckets[kBuckets];
     std::atomic<int64_t> g_other{0}; // before the switch, or a full table
     std::atomic<bool> g_on{false};
+    // The host's skipped sound (FreeHost::leapFrames), set once the host exists: the EE clock ahead of real time.
+    std::atomic<const bozo::host::FreeHost *> g_host{nullptr};
 
     struct Header
     {
@@ -329,6 +332,16 @@ namespace memstats
                     line += buf;
                 }
                 line += glstats::line();
+                if (const bozo::host::FreeHost *host = g_host.load())
+                {
+                    static uint64_t last = 0;
+                    const uint64_t leaps = host->leapFrames();
+                    char buf[160];
+                    std::snprintf(buf, sizeof buf, "[sc3:mem] sound skipped (EE clock ahead of real time): %.0f ms in 2 s, %.1f s in all\n",
+                                  (leaps - last) / 48.0, leaps / 48000.0);
+                    last = leaps;
+                    line += buf;
+                }
                 std::fputs(line.c_str(), stderr);
                 std::fflush(stderr);
             }
@@ -612,6 +625,7 @@ int main(int argc, char **argv)
     };
 #ifdef SC3_NATIVE_SOUND
     sc3::audio::attach(host.libraries());
+    memstats::g_host.store(&host);
 #endif
     bozo::ee::Dispatcher d(host);
     sc3::addStateSection(host, &d.runtime());
@@ -663,5 +677,7 @@ int main(int argc, char **argv)
         window.aspect = sc3::twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f;
         return host.framesEnded();
     };
-    return bozo::app::runWindow(window, game, &pad);
+    const int result = bozo::app::runWindow(window, game, &pad);
+    memstats::g_host.store(nullptr);
+    return result;
 }
