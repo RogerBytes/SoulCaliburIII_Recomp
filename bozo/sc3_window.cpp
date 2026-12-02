@@ -21,12 +21,61 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <sstream>
 #include <string>
 #include <string_view>
+
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+// A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
+// the unhandled-exception filter, no report, the log cut mid-line (seen at the end of a Tales of Souls ending). Both
+// name what happened on stderr, then raise an exception the filter does catch: a report with the stack, in crashes/.
+namespace
+{
+    [[noreturn]] void reportAndRaise()
+    {
+        std::fflush(stderr);
+#if defined(_WIN32)
+        RaiseException(0xE0530301u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+#endif
+        std::_Exit(3);
+    }
+
+    void onTerminate()
+    {
+        std::string what = "no exception";
+        if (const std::exception_ptr current = std::current_exception())
+        {
+            try
+            {
+                std::rethrow_exception(current);
+            }
+            catch (const std::exception &e)
+            {
+                what = std::string("std::exception: ") + e.what();
+            }
+            catch (...)
+            {
+                what = "an exception that is no std::exception";
+            }
+        }
+        std::fprintf(stderr, "\nsc3: std::terminate (%s)\n", what.c_str());
+        reportAndRaise();
+    }
+
+    void onAbort(int)
+    {
+        std::fprintf(stderr, "\nsc3: abort()\n");
+        reportAndRaise();
+    }
+}
 
 int main(int argc, char **argv)
 {
@@ -39,6 +88,11 @@ int main(int argc, char **argv)
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
     bozo::app::installCrashHandler();
+    std::set_terminate(onTerminate);
+    std::signal(SIGABRT, onAbort);
+#if defined(_WIN32)
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
 
     bozo::host::FreeOptions opt;
     opt.profileIo = true;
