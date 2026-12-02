@@ -160,7 +160,7 @@ def model_starts(d):
     count = struct.unpack_from('<I', d, 0)[0] if len(d) >= 4 else 0
     if 0 < count < 64 and len(d) >= 4 + 4 * count:
         offsets = struct.unpack_from('<%dI' % count, d, 4)
-        if all(0 < o < len(d) and o % 16 == 0 for o in offsets) and list(offsets) == sorted(offsets):
+        if all(0 < o <= len(d) and o % 16 == 0 for o in offsets) and list(offsets) == sorted(offsets):
             starts.update(offsets)
     starts.update(q for q in range(0, len(d) - 4, 16) if struct.unpack_from('<I', d, q)[0] in (MODEL_MAGIC, CHARACTER_MAGIC))
     return sorted(starts)
