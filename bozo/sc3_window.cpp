@@ -20,6 +20,7 @@
 #include "bozo/app/window.h"
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
+#include "bozo/render/gl.h"
 
 #include <csignal>
 #include <cstdio>
@@ -174,6 +175,96 @@ namespace memstats
         std::free(h);
     }
 
+
+    // The GL side (the driver's memory is no C++ allocation): the calls that make GPU memory, wrapped once the table is
+    // loaded, counted per 2 s.
+    namespace glstats
+    {
+        using namespace bozo::render::gl;
+        Api g_real;
+        std::atomic<bool> g_wrapped{false};
+        std::atomic<int64_t> texCalls{0}, texBytes{0}, texLargest{0}, rbCalls{0}, rbBytes{0}, bufCalls{0}, bufBytes{0};
+        std::atomic<int64_t> texLive{0}, fboLive{0}, bufLive{0}, rbLive{0};
+        std::atomic<int32_t> largestW{0}, largestH{0};
+
+        void BOZO_GL_CALL texImage(GLenum t, GLint level, GLint f, GLsizei w, GLsizei h, GLint b, GLenum fmt, GLenum type, const void *px)
+        {
+            const int64_t bytes = int64_t(w) * h * 4;
+            texCalls.fetch_add(1);
+            texBytes.fetch_add(bytes);
+            if (bytes > texLargest.load())
+            {
+                texLargest.store(bytes);
+                largestW.store(w);
+                largestH.store(h);
+            }
+            g_real.TexImage2D(t, level, f, w, h, b, fmt, type, px);
+        }
+        void BOZO_GL_CALL rbStorage(GLenum t, GLenum f, GLsizei w, GLsizei h)
+        {
+            rbCalls.fetch_add(1);
+            rbBytes.fetch_add(int64_t(w) * h * 4);
+            g_real.RenderbufferStorage(t, f, w, h);
+        }
+        void BOZO_GL_CALL rbStorageMs(GLenum t, GLsizei n, GLenum f, GLsizei w, GLsizei h)
+        {
+            rbCalls.fetch_add(1);
+            rbBytes.fetch_add(int64_t(w) * h * 4 * n);
+            g_real.RenderbufferStorageMultisample(t, n, f, w, h);
+        }
+        void BOZO_GL_CALL bufferData(GLenum t, GLsizeiptr size, const void *data, GLenum usage)
+        {
+            bufCalls.fetch_add(1);
+            bufBytes.fetch_add(static_cast<int64_t>(size));
+            g_real.BufferData(t, size, data, usage);
+        }
+        void BOZO_GL_CALL genTextures(GLsizei n, GLuint *ids) { texLive.fetch_add(n); g_real.GenTextures(n, ids); }
+        void BOZO_GL_CALL deleteTextures(GLsizei n, const GLuint *ids) { texLive.fetch_sub(n); g_real.DeleteTextures(n, ids); }
+        void BOZO_GL_CALL genFramebuffers(GLsizei n, GLuint *ids) { fboLive.fetch_add(n); g_real.GenFramebuffers(n, ids); }
+        void BOZO_GL_CALL deleteFramebuffers(GLsizei n, const GLuint *ids) { fboLive.fetch_sub(n); g_real.DeleteFramebuffers(n, ids); }
+        void BOZO_GL_CALL genBuffers(GLsizei n, GLuint *ids) { bufLive.fetch_add(n); g_real.GenBuffers(n, ids); }
+        void BOZO_GL_CALL deleteBuffers(GLsizei n, const GLuint *ids) { bufLive.fetch_sub(n); g_real.DeleteBuffers(n, ids); }
+        void BOZO_GL_CALL genRenderbuffers(GLsizei n, GLuint *ids) { rbLive.fetch_add(n); g_real.GenRenderbuffers(n, ids); }
+        void BOZO_GL_CALL deleteRenderbuffers(GLsizei n, const GLuint *ids) { rbLive.fetch_sub(n); g_real.DeleteRenderbuffers(n, ids); }
+
+        // From the stats thread: once the table is loaded, its pointers swapped for the counting ones.
+        void wrap()
+        {
+            if (g_wrapped.load() || !loaded())
+                return;
+            Api &api = const_cast<Api &>(bozo::render::gl::api());
+            g_real = api;
+            api.TexImage2D = texImage;
+            api.RenderbufferStorage = rbStorage;
+            api.RenderbufferStorageMultisample = rbStorageMs;
+            api.BufferData = bufferData;
+            api.GenTextures = genTextures;
+            api.DeleteTextures = deleteTextures;
+            api.GenFramebuffers = genFramebuffers;
+            api.DeleteFramebuffers = deleteFramebuffers;
+            api.GenBuffers = genBuffers;
+            api.DeleteBuffers = deleteBuffers;
+            api.GenRenderbuffers = genRenderbuffers;
+            api.DeleteRenderbuffers = deleteRenderbuffers;
+            g_wrapped.store(true);
+        }
+
+        std::string line()
+        {
+            char buf[400];
+            std::snprintf(buf, sizeof buf,
+                          "[sc3:mem] GL (2 s): textures %lld made (%lld MB, largest %dx%d), renderbuffers %lld (%lld MB), buffers %lld (%lld MB); "
+                          "alive since wrapped: textures %+lld, framebuffers %+lld, renderbuffers %+lld, buffers %+lld\n",
+                          static_cast<long long>(texCalls.exchange(0)), static_cast<long long>(texBytes.exchange(0) >> 20),
+                          largestW.exchange(0), largestH.exchange(0), static_cast<long long>(rbCalls.exchange(0)),
+                          static_cast<long long>(rbBytes.exchange(0) >> 20), static_cast<long long>(bufCalls.exchange(0)),
+                          static_cast<long long>(bufBytes.exchange(0) >> 20), static_cast<long long>(texLive.load()),
+                          static_cast<long long>(fboLive.load()), static_cast<long long>(rbLive.load()), static_cast<long long>(bufLive.load()));
+            texLargest.store(0);
+            return g_wrapped.load() ? std::string(buf) : std::string();
+        }
+    }
+
     void start()
     {
         const char *v = std::getenv("SC3_MEM_STATS");
@@ -189,6 +280,7 @@ namespace memstats
             for (;;)
             {
                 std::this_thread::sleep_for(std::chrono::seconds(2));
+                glstats::wrap();
                 uint64_t privateMb = 0, workingMb = 0;
 #if defined(_WIN32)
                 using Query = BOOL(WINAPI *)(HANDLE, PROCESS_MEMORY_COUNTERS *, DWORD);
@@ -232,6 +324,7 @@ namespace memstats
                                   static_cast<unsigned long long>(b.frames[2] ? reinterpret_cast<uintptr_t>(b.frames[2]) - base : 0));
                     line += buf;
                 }
+                line += glstats::line();
                 std::fputs(line.c_str(), stderr);
                 std::fflush(stderr);
             }
