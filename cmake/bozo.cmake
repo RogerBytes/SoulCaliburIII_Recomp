@@ -88,6 +88,9 @@ elseif(sc3_region STREQUAL "RAE")
     # R-AE's own fixes, over the PAL ones: recomp/rae/sc3_patches.txt (appended to PAL's) and SC3_RAE in the port's code.
     set(sc3_extra_patches "${CMAKE_SOURCE_DIR}/recomp/rae/sc3_patches.txt")
     set(sc3_port_defines SC3_RAE=1)
+    # The mod's routine past .text (0x467290-0x46730C, over .vutext's first words): code for the recompiler
+    # (scripts/sc3_rae_code.py).
+    set(sc3_rae_code_end 0x467310)
 elseif(sc3_region STREQUAL "AE")
     set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp")
     set(sc3_title "Soulcalibur III: Arcade Edition")
@@ -140,6 +143,19 @@ add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+# The ELF the recompiler and the externals writer read: the disc's, or for R-AE a copy whose .text takes in the mod's
+# code past it (the same loaded bytes; the game runs the disc's ELF).
+set(sc3_code_elf "${SC3_ELF}")
+if(sc3_rae_code_end)
+    set(sc3_code_elf "${CMAKE_BINARY_DIR}/sc3_rae_code/${sc3_boot}")
+    add_custom_command(
+        OUTPUT ${sc3_code_elf}
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/sc3_rae_code"
+        COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/scripts/sc3_rae_code.py" ${SC3_ELF} ${sc3_code_elf} ${sc3_rae_code_end}
+        DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_rae_code.py" ${SC3_ELF}
+        COMMENT "R-AE's code past .text")
+endif()
+
 set(gen_dir "${CMAKE_BINARY_DIR}/sc3_gen")
 set(region_dir "${CMAKE_BINARY_DIR}/sc3_region")
 set(overrides_list "${gen_dir}/sc3_overrides.txt")
@@ -179,9 +195,9 @@ if(SC3_EXTERNALS)
 else()
     add_custom_command(
         OUTPUT ${externals}
-        COMMAND ${sc3_externals_tool} ${SC3_ELF} ${externals}.base ${externals_args}
+        COMMAND ${sc3_externals_tool} ${sc3_code_elf} ${externals}.base ${externals_args}
         COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/scripts/sc3_externals_all_transfers.py" ${externals}.base ${externals}
-        DEPENDS ${sc3_externals_tool} ${externals_depends} ${SC3_ELF} "${CMAKE_SOURCE_DIR}/scripts/sc3_externals_all_transfers.py"
+        DEPENDS ${sc3_externals_tool} ${externals_depends} ${sc3_code_elf} "${CMAKE_SOURCE_DIR}/scripts/sc3_externals_all_transfers.py"
         COMMENT "Writing the externals list")
 endif()
 
@@ -209,7 +225,7 @@ if(sc3_extra_patches)
     set(sc3_patches "${sc3_patches_all}")
 endif()
 set(recomp_args --prefix sc3 --files ${SC3_GEN_FILES} --no-comments --externals ${externals} --patches ${sc3_patches})
-set(recomp_depends ${sc3_recomp_tool} ${externals} ${SC3_ELF} ${sc3_elf_stamp} ${sc3_patches})
+set(recomp_depends ${sc3_recomp_tool} ${externals} ${sc3_code_elf} ${sc3_elf_stamp} ${sc3_patches})
 if(SC3_SYMBOL_MAP)
     list(APPEND recomp_args --symbols "${SC3_SYMBOL_MAP}")
     list(APPEND recomp_depends "${SC3_SYMBOL_MAP}")
@@ -220,7 +236,7 @@ if(SC3_ENTRIES)
 endif()
 add_custom_command(
     OUTPUT ${gen_files}
-    COMMAND ${sc3_recomp_tool} ${SC3_ELF} ${gen_dir} ${recomp_args}
+    COMMAND ${sc3_recomp_tool} ${sc3_code_elf} ${gen_dir} ${recomp_args}
     DEPENDS ${recomp_depends}
     COMMENT "Recompiling SC3")
 add_custom_target(sc3_recompile DEPENDS ${gen_files})
