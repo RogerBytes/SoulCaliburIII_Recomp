@@ -179,9 +179,21 @@ namespace sc3::textures
         const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
         if (size >= kModelCopyMin && size < 0x2000000u)
         {
+            // The copied bytes may span several reads that continue each other in RDRAM and in ROOT.OLK (the game reads a
+            // file in pieces): the copy is the file's bytes from the first one on.
             auto read = g_reads.upper_bound(from);
-            if (read != g_reads.begin() && from + size <= (--read)->second.end)
-                noteRead(to, to + size, read->second.olk + (from - read->first));
+            if (read == g_reads.begin() || from >= (--read)->second.end)
+                return;
+            const uint64_t olk = read->second.olk + (from - read->first);
+            for (auto last = read; from + size > last->second.end;)
+            {
+                const auto next = std::next(last);
+                if (next == g_reads.end() || next->first != last->second.end ||
+                    next->second.olk != last->second.olk + (last->second.end - last->first))
+                    return;
+                last = next;
+            }
+            noteRead(to, to + size, olk);
         }
     }
 
