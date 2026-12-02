@@ -4,7 +4,6 @@
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
 #include "sc3_texture_dump.h"
-#include "sc3_prefetch.h"
 
 #include "bozo/render/texture_replace.h"
 
@@ -194,12 +193,7 @@ namespace sc3::textures
         if (g_olkLbn < 0 && g_requestPending && buffer == (g_requestDest & kRamMask) && (g_requestPos % kSector) == 0u)
             g_olkLbn = static_cast<int64_t>(lbn) - g_requestPos / kSector;
         if (g_olkLbn >= 0 && lbn >= g_olkLbn && sectors != 0u)
-        {
-            const uint64_t olk = static_cast<uint64_t>(lbn - g_olkLbn) * kSector;
-            noteRead(buffer, buffer + sectors * kSector, olk);
-            if (prefetch::on())
-                g_pack.prefetch(olk, olk + uint64_t{sectors} * kSector);
-        }
+            noteRead(buffer, buffer + sectors * kSector, static_cast<uint64_t>(lbn - g_olkLbn) * kSector);
     }
 
     void noteCopy(uint8_t *rdram, R5900Context *ctx)
@@ -295,10 +289,7 @@ namespace sc3::textures
                     if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
                         continue;
                     if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
-                    {
-                        prefetch::noteDraw(texture);
                         return texture;
-                    }
                 }
         }
         return nullptr;
@@ -346,7 +337,6 @@ namespace sc3::textures
 
     void shutdown()
     {
-        prefetch::stop();
         texture_dump::stopExports();
         g_ready = false;
         g_building.clear();
