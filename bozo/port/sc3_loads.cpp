@@ -75,14 +75,14 @@ namespace sc3::loads
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);
             const auto t1 = clock::now();
-            // SC3_CD_INSTANT=1 (test): the read made here as BozoEngine's sceCdRead makes it (cd.cpp: the sectors copied,
+            // The read made here as BozoEngine's sceCdRead makes it (cd.cpp: the sectors copied,
             // the callback queued), but with no drive time. The library charges each read its drive's time to the game's
             // clock at once (114400 EE cycles a sector): a fighter the character select loads (about 1 MB, 200 ms) moved
             // the clock that far ahead of real time, the sound of that leap was skipped (FreeHost::frameSound), and the
             // music ran about 2.5 times too fast while the cursor moved. Still synchronous: the read is never left
             // unfinished when the cursor moves on (CdState::timedCompletion could be, and the port lost fighters then).
-            static const bool instant = [] { const char *v = std::getenv("SC3_CD_INSTANT"); return v && *v && *v != '0'; }();
-            if (instant)
+            // In real time only: a headless or pinned run keeps the library's drive time (its checks against the reference).
+            if (bozo::port::realTime(runtime))
                 readInstant(rdram, ctx, runtime);
             else
                 bozo::port::callLibrary(runtime, ctx, addr::CdRead);
