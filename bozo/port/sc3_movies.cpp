@@ -16,6 +16,7 @@
 #ifdef SC3_HAVE_FFMPEG
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
@@ -525,7 +526,9 @@ namespace sc3::movies
         void startFromAfs(R5900Context *ctx, PS2Runtime *runtime, bool loop)
         {
             const uint32_t handle = getRegU32(ctx, 4);
+            const auto began = std::chrono::steady_clock::now();
             stopPlayer(handle);
+            const auto stopped = std::chrono::steady_clock::now();
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
             if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots))
             {
@@ -536,6 +539,12 @@ namespace sc3::movies
                     std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
             }
+            // Diagnostic: the game waits for this call; a slow one is a hitch (and the sound starves).
+            const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
+            const auto ended = std::chrono::steady_clock::now();
+            if (ms(began, ended) >= 15.0)
+                std::fprintf(stderr, "[sc3:slow] movie start, file %u: %.1f ms (stopping the previous one %.1f ms)\n", getRegU32(ctx, 6),
+                             ms(began, ended), ms(began, stopped));
             ctx->pc = getRegU32(ctx, 31);
         }
 

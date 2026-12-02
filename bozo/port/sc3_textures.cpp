@@ -7,6 +7,7 @@
 
 #include "bozo/render/texture_replace.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -288,7 +289,12 @@ namespace sc3::textures
                     Group &group = g_building[g];
                     if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
                         continue;
-                    if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game))
+                    const auto began = std::chrono::steady_clock::now();
+                    TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game);
+                    const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+                    if (took >= 15.0) // diagnostic: a slow texture decode on the game's thread is a hitch
+                        std::fprintf(stderr, "[sc3:slow] texture %#llx %ux%u from the pack: %.1f ms\n", static_cast<unsigned long long>(tex0), width, height, took);
+                    if (texture)
                         return texture;
                 }
         }
