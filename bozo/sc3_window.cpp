@@ -32,6 +32,10 @@
 #include <string_view>
 
 #include <atomic>
+#include <functional>
+#include <vector>
+#include <unordered_map>
+#include <algorithm>
 #include <chrono>
 #include <new>
 #include <thread>
@@ -332,6 +336,111 @@ namespace memstats
     }
 }
 
+// SC3_PROFILE=1 (diagnostic: scenes where the game's thread takes 25-30 ms a frame, the game then slower than 60 frames/s):
+// the thread running the game sampled every millisecond (its address and 16 return addresses), every 10 s the most seen
+// in the log as offsets in sc3.exe ("self": where it was, "in": the functions it was inside), for nm to name.
+namespace profile
+{
+#if defined(_WIN32)
+    HANDLE g_thread = nullptr;
+    std::atomic<bool> g_on{false};
+    constexpr int kDepth = 16;
+
+    void begin()
+    {
+        const char *v = std::getenv("SC3_PROFILE");
+        if (!v || !*v || *v == '0')
+            return;
+        g_thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
+        if (!g_thread)
+            return;
+        g_on.store(true);
+        std::thread([] {
+            using Proc = UINT(WINAPI *)(UINT);
+            if (const auto period = reinterpret_cast<Proc>(reinterpret_cast<void *>(GetProcAddress(LoadLibraryW(L"winmm.dll"), "timeBeginPeriod"))))
+                period(1);
+            const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+            std::unordered_map<uintptr_t, uint32_t> self, in;
+            uint64_t samples = 0;
+            auto last = std::chrono::steady_clock::now();
+            DWORD64 frames[kDepth];
+            for (;;)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                int got = 0;
+                if (SuspendThread(g_thread) == static_cast<DWORD>(-1))
+                    break;
+                CONTEXT c{};
+                c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+                if (GetThreadContext(g_thread, &c))
+                {
+                    // Nothing allocated while it is suspended (it may hold the heap's lock).
+                    for (; got < kDepth && c.Rip; ++got)
+                    {
+                        frames[got] = c.Rip;
+                        DWORD64 imageBase = 0;
+                        PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(c.Rip, &imageBase, nullptr);
+                        if (fn)
+                        {
+                            void *handlerData = nullptr;
+                            DWORD64 establisher = 0;
+                            RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, c.Rip, fn, &c, &handlerData, &establisher, nullptr);
+                        }
+                        else
+                        {
+                            c.Rip = *reinterpret_cast<DWORD64 *>(c.Rsp);
+                            c.Rsp += 8;
+                        }
+                    }
+                }
+                ResumeThread(g_thread);
+                if (got)
+                {
+                    ++samples;
+                    ++self[frames[0]];
+                    for (int i = 0; i < got; ++i)
+                    {
+                        bool seen = false;
+                        for (int j = 0; j < i; ++j)
+                            seen |= frames[j] == frames[i];
+                        if (!seen)
+                            ++in[frames[i]];
+                    }
+                }
+                const auto now = std::chrono::steady_clock::now();
+                if (now - last < std::chrono::seconds(10))
+                    continue;
+                last = now;
+                auto dump = [&](const char *what, std::unordered_map<uintptr_t, uint32_t> &m, size_t n) {
+                    std::vector<std::pair<uint32_t, uintptr_t>> v;
+                    v.reserve(m.size());
+                    for (const auto &[a, k] : m)
+                        v.emplace_back(k, a);
+                    std::partial_sort(v.begin(), v.begin() + std::min(n, v.size()), v.end(), std::greater<>());
+                    std::string line = std::string("[sc3:prof] ") + what + ":";
+                    char buf[40];
+                    for (size_t i = 0; i < std::min(n, v.size()); ++i)
+                    {
+                        std::snprintf(buf, sizeof buf, " %llx=%u", static_cast<unsigned long long>(v[i].second - base), v[i].first);
+                        line += buf;
+                    }
+                    line += "\n";
+                    std::fputs(line.c_str(), stderr);
+                    m.clear();
+                };
+                std::fprintf(stderr, "[sc3:prof] %llu samples in 10 s\n", static_cast<unsigned long long>(samples));
+                dump("self", self, 400);
+                dump("in", in, 400);
+                std::fflush(stderr);
+                samples = 0;
+            }
+        }).detach();
+    }
+#else
+    void begin() {}
+#endif
+}
+
 void *operator new(size_t n)
 {
     if (void *p = memstats::allocate(n))
@@ -540,6 +649,7 @@ int main(int argc, char **argv)
 
     bozo::app::Game game;
     game.run = [&] {
+        profile::begin();
         const uint64_t frames = host.run();
         device.close();
         wav.close();
