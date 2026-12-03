@@ -375,10 +375,11 @@ namespace profile
     std::atomic<bool> g_on{false};
     constexpr int kDepth = 48;
 
-    void begin()
+    // SC3_PROFILE=1: the game's thread; SC3_PROFILE=window: the window's (the presents, the textures sent to the GPU).
+    void begin(bool window)
     {
         const char *v = std::getenv("SC3_PROFILE");
-        if (!v || !*v || *v == '0')
+        if (!v || !*v || *v == '0' || (std::string_view(v) == "window") != window)
             return;
         g_thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
         if (!g_thread)
@@ -463,7 +464,7 @@ namespace profile
         }).detach();
     }
 #else
-    void begin() {}
+    void begin(bool) {}
 #endif
 }
 
@@ -676,7 +677,7 @@ int main(int argc, char **argv)
 
     bozo::app::Game game;
     game.run = [&] {
-        profile::begin();
+        profile::begin(false);
         const uint64_t frames = host.run();
         device.close();
         wav.close();
@@ -693,6 +694,7 @@ int main(int argc, char **argv)
         window.aspect = sc3::twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f;
         return host.framesEnded();
     };
+    profile::begin(true);
     const int result = bozo::app::runWindow(window, game, &pad);
     memstats::g_host.store(nullptr);
     return result;
