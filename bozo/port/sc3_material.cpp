@@ -609,8 +609,11 @@ namespace sc3::draw
             return;
         }
         // A draw running out of the 4:3 screen at a side (a title bar's ends, a page's background, bars scrolling under a
-        // frame's edge): left stretched, what the game put off the screen stays off it.
-        if (x0 < kLeft - 1.0f || x1 > kRight + 1.0f)
+        // frame's edge), or a flat piece within 8 pixels of a side (the rest of such a frame: the screen position page's
+        // bars, top and bottom, their pieces in and out of the screen kept together): left stretched, what the game put
+        // off the screen stays off it.
+        if (x0 < kLeft - 1.0f || x1 > kRight + 1.0f ||
+            (!textured && y1 - y0 < 200.0f && (x0 <= kLeft + 8.0f || x1 >= kRight - 8.0f)))
             return;
         // About the screen's centre, so that a frame and its corners, a box and its text stay together (menus, a fight's
         // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
