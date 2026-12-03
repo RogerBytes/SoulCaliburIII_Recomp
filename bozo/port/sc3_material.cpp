@@ -1,5 +1,6 @@
 // A rewritten builder's GS draw in the Renderer's terms: the registers it computed become a Material, its sprites and lines
 // triangles.
+#include <cstdio>
 #include "sc3_draw.h"
 #include "sc3_texture_dump.h"
 
@@ -289,6 +290,25 @@ namespace sc3::draw
                 m.frameHeight = gs.sourceHeight;
                 map.scaleU = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)) / static_cast<float>(gs.sourceWidth);
                 map.scaleV = static_cast<float>(1u << std::min(gs.tex0.th, 10u)) / static_cast<float>(gs.sourceHeight);
+                // Diagnostic (the fade into a fight shows the glow page in a quarter of the screen): what draws that page,
+                // in texels and in screen pixels.
+                static int s_logged = 0;
+                if (s_logged < 400 && count > 0u)
+                {
+                    ++s_logged;
+                    float x0 = in[0].x, x1 = in[0].x, y0 = in[0].y, y1 = in[0].y, s0 = in[0].s / in[0].q, s1 = s0, t0 = in[0].t / in[0].q, t1 = t0;
+                    for (uint32_t i = 1; i < count; ++i)
+                    {
+                        x0 = std::min(x0, in[i].x), x1 = std::max(x1, in[i].x), y0 = std::min(y0, in[i].y), y1 = std::max(y1, in[i].y);
+                        const float si = in[i].s / in[i].q, ti = in[i].t / in[i].q;
+                        s0 = std::min(s0, si), s1 = std::max(s1, si), t0 = std::min(t0, ti), t1 = std::max(t1, ti);
+                    }
+                    const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+                    std::fprintf(stderr, "[sc3:glowpage] source %d %ux%u: tbp %#x tbw %u tw %u th %u prim %u, %u vertices, x %.1f..%.1f y %.1f..%.1f, "
+                                         "texels u %.1f..%.1f v %.1f..%.1f, rgba %#x\n",
+                                 gs.frameSource, gs.sourceWidth, gs.sourceHeight, gs.tex0.tbp, gs.tex0.tbw, gs.tex0.tw, gs.tex0.th, gs.prim.type, count,
+                                 x0, x1, y0, y1, s0 * tw, s1 * tw, t0 * th, t1 * th, in[0].rgba);
+                }
             }
         }
         else if (m.textured)
