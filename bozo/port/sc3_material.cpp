@@ -542,7 +542,7 @@ namespace sc3::draw
                     return;
                 }
         if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
-            x1 - x0 >= 300.0f && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
+            x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
         {
             // The character (and arena) select's wall (two halves, each against a side): kept across the whole width and
             // made as much taller, its top where the game had it (y 274), its foot below the screen; the portraits, the
