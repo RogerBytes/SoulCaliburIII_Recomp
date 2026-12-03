@@ -529,12 +529,13 @@ namespace sc3::draw
         // bands at the sides.
         if (fullWidth)
             return;
-        if (scene == kFight)
         {
             // A fight's bars and the timer (their frame and the timer's at the 2D's greatest depth, 16.09 M: the pause
             // menus and the move list drawn before them at 16.1 M and more are not), and the names, the timer's digits and
             // the bars' fill by their place, while the bars are on (the practice's info box is not moved).
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd;
+            // Also the options' copy of them (the screen position and interface pages show the bars at the top). Their frame
+            // by its depth, at the screen's top only (the copy's bottom bar has its icons at that depth).
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f;
             if (frame)
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
@@ -552,7 +553,7 @@ namespace sc3::draw
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
-            if (!textured && !g_barsBefore && !g_barsNow)
+            if (scene == kFight && !textured && !g_barsBefore && !g_barsNow)
                 return;
         }
         // The mode menu's dark bands under Solo, Combat VS... (long, thin, drawn far behind the text): one running out at a
