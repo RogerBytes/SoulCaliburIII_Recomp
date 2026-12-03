@@ -896,9 +896,7 @@ namespace sc3
             return texture;
         }
 
-        // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
-        // the header and material the game sent last. False: nothing drawn, the reason counted.
-        // The backdrop of a 2D screen in 16:9: the character select's sky and the layers far behind with it (Tales of Souls':
+        // The backdrop of the character select in 16:9: its sky and the layers far behind with it (Tales of Souls':
         // a 512 x 512 sky, a second sky layer, cloud strips, all at the same depth). Made for 4:3, it falls short of the sides
         // once the 16:9 setting widens the view: a black band at one side or both, by how far each sky is placed off centre.
         // The sky (an A:0xC18 quad, a few triangles across most of the picture's width) gives the zoom that makes it reach
@@ -910,7 +908,10 @@ namespace sc3
 
         void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
         {
-            if (triangles.empty() || !twoD::screenWide())
+            // The character select only (scene 0x7, for every mode): an arena's sky is far too, and zoomed it moved as the
+            // camera turned (the zoom read from its quads changed with the view).
+            constexpr uint32_t kCharacterSelect = 0x7u;
+            if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect)
                 return;
             const uint64_t frame = g_state.frames;
             if (frame != g_backdropFrame)
@@ -938,6 +939,8 @@ namespace sc3
             }
         }
 
+        // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
+        // the header and material the game sent last. False: nothing drawn, the reason counted.
         bool drawVertices(uint32_t routine, const Material &part, const Shade &mode, const uint32_t tag[4], const std::vector<In> &in, const PartSource &source, Sc3Draw &draw,
                           const std::vector<Out> *shaded = nullptr)
         {
