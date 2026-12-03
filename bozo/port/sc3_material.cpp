@@ -3,6 +3,8 @@
 #include "sc3_draw.h"
 #include "sc3_texture_dump.h"
 
+#include "bozo/render/texture_replace.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -925,9 +927,11 @@ namespace sc3::draw
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
                 q0 = std::min(q0, vertices[i].q), q1 = std::max(q1, vertices[i].q), z0 = std::min(z0, vertices[i].z), z1 = std::max(z1, vertices[i].z);
             }
-            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u n %u tex %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
+            // id: the texture's identity, its file's name in the texture pack and the dump folder.
+            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u n %u tex %016llx id %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
                          y0 - kTop, y1 - kTop, z0, z1, q0, q1, static_cast<unsigned>(material.prim.type), count,
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
+                         static_cast<unsigned long long>(material.texture ? bozo::render::textureIdentity(*material.texture) : 0u),
                          material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
         }
     }
