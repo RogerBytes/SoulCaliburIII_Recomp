@@ -908,9 +908,9 @@ namespace sc3
 
         void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
         {
-            // The character select only (scene 0x7, for every mode): an arena's sky is far too, and zoomed it moved as the
-            // camera turned (the zoom read from its quads changed with the view).
-            constexpr uint32_t kCharacterSelect = 0x7u;
+            // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
+            // too, and zoomed it moved as the camera turned (the zoom read from its quads changed with the view).
+            constexpr uint32_t kCharacterSelect = 0xBu;
             if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect)
                 return;
             const uint64_t frame = g_state.frames;
