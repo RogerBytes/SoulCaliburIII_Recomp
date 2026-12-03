@@ -468,6 +468,10 @@ namespace sc3::draw
         std::vector<Band> g_bandsNow, g_bandsBefore, g_bandsLast;
         // The depths of the flat frames touching a side: this frame's, the last's.
         std::vector<uint32_t> g_edgeNow, g_edgeBefore;
+        // The mode menu's description box (its picture) and the lines of text in it, as the game placed them: this frame's
+        // and the last's (the lines sit at the box's top whatever their count).
+        Help g_descBoxNow, g_descBoxBefore, g_descTextNow, g_descTextBefore;
+        float g_descBoxX0 = 0.0f, g_descBoxX1 = 0.0f;
     }
 
     bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
@@ -635,6 +639,25 @@ namespace sc3::draw
         // options page's frames and lines, drawn at other depths, are neither bands nor labels.
         if (scene == kModeMenu)
         {
+            // The description box under the books (a picture 480 x 98 behind everything, 5.1 M) and its lines: the lines
+            // centred in it as a block, one, two or three of them alike.
+            if (textured && zBack < kLowDepth + 200000u && zBack > kLowDepth && x1 - x0 >= 400.0f && y1 - y0 >= 80.0f && y1 - y0 <= 120.0f)
+            {
+                g_descBoxNow = {y0, y1};
+                g_descBoxX0 = x0, g_descBoxX1 = x1;
+            }
+            const Help &box = g_descBoxBefore.y1 > g_descBoxBefore.y0 ? g_descBoxBefore : g_descBoxNow;
+            if (textured && box.y1 > box.y0 && x0 >= g_descBoxX0 && x1 <= g_descBoxX1 && y0 >= box.y0 + 10.0f && y1 <= box.y1 - 2.0f)
+            {
+                g_descTextNow.y0 = std::min(g_descTextNow.y0, y0);
+                g_descTextNow.y1 = std::max(g_descTextNow.y1, y1);
+                const Help &text = g_descTextBefore.y1 > g_descTextBefore.y0 ? g_descTextBefore : g_descTextNow;
+                const float down = (box.y0 + box.y1) * 0.5f - (text.y0 + text.y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y += down;
+                aboutCentre();
+                return;
+            }
             constexpr float kOut = 1.0f;
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
             {
@@ -736,6 +759,8 @@ namespace sc3::draw
         g_listNow = false;
         if (!g_bandsNow.empty())
             g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
+        g_descBoxBefore = g_descBoxNow, g_descBoxNow = Help{};
+        g_descTextBefore = g_descTextNow, g_descTextNow = Help{};
         g_edgeBefore.swap(g_edgeNow);
         g_edgeNow.clear();
         g_bandsBefore.swap(g_bandsNow);
