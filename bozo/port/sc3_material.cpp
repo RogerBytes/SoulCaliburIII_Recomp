@@ -410,16 +410,11 @@ namespace sc3::draw
         float g_zoomIn = 0.0f;
     }
 
-    void wideScene(GsVertex *vertices, size_t count)
+    float cameraZoom()
     {
-        const float zoom = 1.0f + (twoD::wideZoom() - 1.0f) * g_zoomIn;
-        if (zoom <= 1.0f || count == 0u || !twoD::screenWide() || twoD::scene() != kFight)
-            return;
-        for (size_t i = 0; i < count; ++i)
-        {
-            vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * zoom;
-            vertices[i].y = kCentreY + (vertices[i].y - kCentreY) * zoom;
-        }
+        if (!twoD::screenWide() || twoD::scene() != kFight)
+            return 1.0f;
+        return 1.0f + (twoD::wideZoom() - 1.0f) * g_zoomIn;
     }
 
     namespace
@@ -598,24 +593,26 @@ namespace sc3::draw
         {
             wide.assign(vertices, vertices + count);
             // Placed in the 3D scene (an effect, or a draw the projection left a depth on: the water's reflections, the
-            // streaks near the horizon): zoomed with the meshes; else the 2D's rules.
+            // streaks near the horizon): left as the game projected it; else the 2D's rules.
             bool depth = material.sceneSpace;
             for (uint32_t i = 0; i < count && !depth; ++i)
                 depth = wide[i].q < 0.999f || wide[i].q > 1.001f;
             if (depth)
-                wideScene(wide.data(), wide.size());
+            {
+                // The game's camera zooms them (cameraZoom): as projected.
+            }
             else
             {
                 wide2d(wide.data(), wide.size(), material.texture != nullptr);
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
-                // it and sampled half a texel inside, so the smoothing does not blend in the transparent texels beyond it.
+                // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth &&
                     twoD::scene() == kFight)
                     for (int i = 0; i < 2; ++i)
                         if (std::fabs(wide[i].x - kCentreX) < 1.5f && std::fabs(wide[1 - i].x - kCentreX) > 4.0f)
                         {
                             wide[i].x = kCentreX; // within a pixel of the centre: on it (no gap between the halves)
-                            const float texel = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                            const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                             wide[i].s += wide[i].s > wide[1 - i].s ? -texel : texel;
                         }
             }

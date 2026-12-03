@@ -999,7 +999,6 @@ namespace sc3
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
             widenBackdrop(routine, triangles);
-            wideScene(triangles.data(), triangles.size());
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;

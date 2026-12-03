@@ -91,10 +91,10 @@ namespace sc3
             bool sceneSpace = false; // projected from the 3D scene (an effect), not 2D laid out on the screen
         };
 
-        // 16:9 (twoD::wideZoom, twoD::wide2d): the 3D's zoom in a fight, about the screen's centre (meshes, and the
-        // 2D draws placed in the scene); and the 2D's proportions brought back. Both changed in place, nothing when the
-        // game is in 4:3.
-        void wideScene(GsVertex *vertices, size_t count);
+        // 16:9 (twoD::wide2d): the 2D's proportions brought back, changed in place, nothing when the game is in 4:3.
+        // The camera's zoom the game applies in 16:9 (recomp/pal/sc3_patches.txt): SC3_WIDE_ZOOM in a fight once the bars are
+        // on (eased), else 1.
+        float cameraZoom();
         void wide2d(GsVertex *vertices, size_t count, bool textured);
         // SC3_2D_DUMP's frames (two seconds, ten and thirty into a scene): the meshes write theirs too.
         bool dumping2d();
