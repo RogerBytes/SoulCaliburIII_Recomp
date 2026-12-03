@@ -400,7 +400,7 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
-        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u;
     }
 
     void wideScene(GsVertex *vertices, size_t count)
@@ -423,20 +423,38 @@ namespace sc3::draw
         bool g_dumping = false;
     }
 
-    void wide2d(GsVertex *vertices, size_t count)
+    void wide2d(GsVertex *vertices, size_t count, bool textured)
     {
         const float amount = twoD::wide2d();
         if (amount <= 0.0f || count == 0u || !twoD::screenWide())
             return;
-        // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
         float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
         for (size_t i = 1; i < count; ++i)
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+        const uint32_t scene = twoD::scene();
+        // The help line at the bottom of the menus (its black band, its words and buttons): its text a tenth lower, the
+        // capitals stood out of the band; in the mode menu (0x7) the whole line ten pixels lower, off the box above it.
+        if ((scene == kModeMenu || scene == kCharacterSelect) && y0 - kTop >= 405.0f)
+        {
+            const float centre = kTop + (scene == kModeMenu ? 420.0f : 435.0f), down = scene == kModeMenu ? 10.0f : 0.0f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y = (textured ? centre + (vertices[i].y - centre) * 0.9f : vertices[i].y) + down;
+        }
+        // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
         if (x1 - x0 >= 576.0f)
             return;
         // The stretch is 4/3 across: `amount` of it taken back across.
         const float across = std::pow(0.75f, amount);
-        if (twoD::scene() == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f)
+        if (scene == kModeMenu && y0 - kTop >= 170.0f && y1 - kTop <= 310.0f)
+        {
+            // The mode menu's labels (Solo, Combat VS...) and the dark bands under them, each about its own centre: a label
+            // stays centred on its band as the game drew it.
+            const float about = (x0 + x1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = about + (vertices[i].x - about) * across;
+            return;
+        }
+        if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f)
         {
             // The character (and arena) select's lower band (its wall, pillars, portraits, the name above them): one block
             // kept across the whole width and made as much taller, standing on the help line (y 420) and growing upwards
@@ -465,7 +483,7 @@ namespace sc3::draw
             g_scene = scene;
             g_sceneSince = g_frames;
         }
-        g_dumping = twoD::dump2d() && (g_frames == g_sceneSince + 120u || g_frames == g_sceneSince + 600u);
+        g_dumping = twoD::dump2d() && (g_frames == g_sceneSince + 120u || g_frames == g_sceneSince + 600u || g_frames == g_sceneSince + 1800u);
         if (g_dumping)
             std::fprintf(stderr, "[sc3:2ddump] scene 0x%x, frame %llu (16:9 %d)\n", scene, static_cast<unsigned long long>(g_frames),
                          twoD::screenWide() ? 1 : 0);
@@ -506,10 +524,15 @@ namespace sc3::draw
         if (twoD::screenWide() && material.frameSource < 0)
         {
             wide.assign(vertices, vertices + count);
-            if (material.sceneSpace)
+            // Placed in the 3D scene (an effect, or a draw the projection left a depth on: the water's reflections, the
+            // streaks near the horizon): zoomed with the meshes; else the 2D's rules.
+            bool depth = material.sceneSpace;
+            for (uint32_t i = 0; i < count && !depth; ++i)
+                depth = wide[i].q < 0.999f || wide[i].q > 1.001f;
+            if (depth)
                 wideScene(wide.data(), wide.size());
             else
-                wide2d(wide.data(), wide.size());
+                wide2d(wide.data(), wide.size(), material.texture != nullptr);
             vertices = wide.data();
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);

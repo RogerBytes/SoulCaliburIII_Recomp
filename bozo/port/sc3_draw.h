@@ -95,7 +95,7 @@ namespace sc3
         // 2D draws placed in the scene); and the 2D's proportions brought back. Both changed in place, nothing when the
         // game is in 4:3.
         void wideScene(GsVertex *vertices, size_t count);
-        void wide2d(GsVertex *vertices, size_t count);
+        void wide2d(GsVertex *vertices, size_t count, bool textured);
 
         // A builder's batches, kept by a key until the game's link call says where they go (or discard).
         void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count);
