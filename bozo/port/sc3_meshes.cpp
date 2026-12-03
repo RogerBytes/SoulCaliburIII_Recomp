@@ -906,7 +906,7 @@ namespace sc3
         float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
         uint64_t g_backdropFrame = ~0ull;
 
-        // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a third of
+        // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a sixth of
         // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
         // view keeps them where they were, the names spread out with the 2D). Placed by the last frame's models: a model
         // is its loaded leaf (or its copy, for a fighter against himself); the body the largest on its side; a model
@@ -958,7 +958,7 @@ namespace sc3
                     if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
                         area = a, body = c;
                 }
-                g_versusShift[side] = body / 3.0f;
+                g_versusShift[side] = body / 6.0f;
                 g_versusShiftSet[side] = true;
             }
             const float shift = g_versusShift[side];
