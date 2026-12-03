@@ -601,11 +601,15 @@ namespace sc3::draw
                                                          : kCentreX;
                 // Its lines (one or two) centred on the band as a block: the game put them a few pixels high on some
                 // bands, centred on others. A button (22 high, its top on the line's) centred on its line's words (20).
-                float top = y0, foot = y1;
+                // By the lines' tops (a line of words carries unseen letters far below the screen: its foot says
+                // nothing), a line 22 high.
+                constexpr float kLine = 22.0f;
+                float top = y0, last = y0;
                 const std::vector<HelpItem> &items = g_helpItemsBefore.empty() ? g_helpItemsNow : g_helpItemsBefore;
                 for (const HelpItem &h : items)
                     if (h.textured)
-                        top = std::min(top, h.y0), foot = std::max(foot, h.y1);
+                        top = std::min(top, h.y0), last = std::max(last, h.y0);
+                const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
                 for (size_t i = 0; i < count; ++i)
                 {
@@ -735,7 +739,15 @@ namespace sc3::draw
                         {
                             // Its middle on the band's visible part (its picture's upper two thirds; the labels sat at their
                             // bands' tops, each a little apart).
-                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f + 0.5f, own = (y0 + y1) * 0.5f;
+                            // Each a little higher, as measured against its band (16:9, 1440 lines): Solo and Combat VS 3
+                            // pixels, Magasin 1.5, Options 5.5 (the bands one under the other, 30 or 31 apart).
+                            constexpr float kRaise[4] = {0.95f, 0.95f, 0.5f, 1.7f};
+                            float first = b.y0;
+                            for (const std::vector<Band> *all : {&g_bandsNow, &g_bandsBefore, &g_bandsLast})
+                                for (const Band &o : *all)
+                                    first = std::min(first, o.y0);
+                            const int row = std::clamp(static_cast<int>((b.y0 - first) / 30.67f + 0.5f), 0, 3);
+                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f + 0.5f - kRaise[row], own = (y0 + y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
                             {
                                 vertices[i].x = b.side + (vertices[i].x - b.side) * across;
@@ -963,14 +975,15 @@ namespace sc3::draw
                     wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
                 }
                 // A controller button (its page holds them side by side and in rows): sampled half a texel inside its
-                // cell on every side, the HD art's neighbours bled in (a line under the triangle, a ring's edge doubled).
+                // cell at its sides and foot, the HD art's neighbours bled in (a line under the triangle, a ring's edge
+                // doubled); its top as it is.
                 if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE)
                 {
                     const float ds = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                     const float dt = 0.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
                     const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
                     wide[left].s += ds, wide[1 - left].s -= ds;
-                    wide[high].t += dt, wide[1 - high].t -= dt;
+                    wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
                 }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
