@@ -910,17 +910,26 @@ namespace sc3
         // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
         // view keeps them where they were, the names spread out with the 2D). Placed by the last frame's models: a model
         // is its loaded leaf (or its copy, for a fighter against himself); the body the largest on its side; a model
-        // across the centre (within 40 pixels) stays.
+        // across the centre (within 40 pixels) stays. Each side's shift is taken once, the first frame its body is seen, and
+        // kept for the rest of the VS screen: read again every frame it followed the camera's own drift and the fighters
+        // slid sideways.
         struct VersusModel
         {
             float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
         };
         std::map<uint32_t, VersusModel> g_versusNow, g_versusBefore;
         uint64_t g_versusFrame = ~0ull;
+        float g_versusShift[2] = {0.0f, 0.0f};
+        bool g_versusShiftSet[2] = {false, false};
 
         void widenVersus(uint32_t model, std::vector<GsVertex> &triangles)
         {
-            if (triangles.empty() || !versusScreen())
+            if (!versusScreen())
+            {
+                g_versusShiftSet[0] = g_versusShiftSet[1] = false;
+                return;
+            }
+            if (triangles.empty())
                 return;
             const uint64_t frame = g_state.frames;
             if (frame != g_versusFrame)
@@ -939,14 +948,20 @@ namespace sc3
             const float centre = (self->second.x0 + self->second.x1) * 0.5f - kCentreX;
             if (std::fabs(centre) < kAcross)
                 return;
-            float body = 0.0f, area = 0.0f;
-            for (const auto &[key, other] : g_versusBefore)
+            const int side = centre < 0.0f ? 0 : 1;
+            if (!g_versusShiftSet[side])
             {
-                const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
-                if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
-                    area = a, body = c;
+                float body = 0.0f, area = 0.0f;
+                for (const auto &[key, other] : g_versusBefore)
+                {
+                    const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                    if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
+                        area = a, body = c;
+                }
+                g_versusShift[side] = body / 3.0f;
+                g_versusShiftSet[side] = true;
             }
-            const float shift = body / 3.0f;
+            const float shift = g_versusShift[side];
             for (GsVertex &v : triangles)
                 v.x += shift;
         }
