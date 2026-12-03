@@ -999,6 +999,7 @@ namespace sc3
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
             widenBackdrop(routine, triangles);
+            wideScene(triangles.data(), triangles.size());
             s.stats.triangles += triangles.size() / 3u;
             material.prim.type = GS_PRIM_TRIANGLE;
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);

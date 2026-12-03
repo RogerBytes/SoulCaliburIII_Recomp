@@ -75,6 +75,14 @@ namespace sc3
         void shutdown();
         // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on.
         bool screenWide();
+        // The scene the game is in (*(Scene)): 0xB the character select, 0x8 a fight; ~0 before the game runs.
+        uint32_t scene();
+        // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about
+        // the centre in a fight, 1 none (the 16:9 view shows more at the sides: a little zoom brings the fighters back
+        // towards them). SC3_WIDE_2D: the 2D the window stretches to 16:9 brought back towards its own proportions, 0 none,
+        // 1 its 4:3 shape (half narrower, half taller); full-width pictures (backgrounds, fades) stay stretched.
+        float wideZoom();
+        float wide2d();
     }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }

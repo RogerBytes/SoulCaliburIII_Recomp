@@ -88,7 +88,14 @@ namespace sc3
             int8_t frameSource = -1;
             uint16_t sourceWidth = 0, sourceHeight = 0;
             bool dropped = false; // its page is not in the packs: linked as built, nothing drawn
+            bool sceneSpace = false; // projected from the 3D scene (an effect), not 2D laid out on the screen
         };
+
+        // 16:9 (twoD::wideZoom, twoD::wide2d): the 3D's zoom in a fight, about the screen's centre (meshes, and the
+        // 2D draws placed in the scene); and the 2D's proportions brought back. Both changed in place, nothing when the
+        // game is in 4:3.
+        void wideScene(GsVertex *vertices, size_t count);
+        void wide2d(GsVertex *vertices, size_t count);
 
         // A builder's batches, kept by a key until the game's link call says where they go (or discard).
         void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count);

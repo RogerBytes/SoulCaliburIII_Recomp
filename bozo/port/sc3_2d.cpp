@@ -2978,6 +2978,7 @@ namespace sc3
                 m.prim.abe = d.abe;
                 m.alpha = d.alpha;
                 m.test = d.test;
+                m.sceneSpace = true; // placed in the 3D scene: zoomed with the meshes in 16:9, never brought back as 2D
                 drawKeyed(key, m, d.vertices.data(), static_cast<uint32_t>(d.vertices.size()));
             }
         }
@@ -4368,6 +4369,37 @@ namespace sc3
             return false;
         const uint32_t mode = peek32(addr::ScreenMode);
         return mode != 0u && peek32(mode + 0x50u) != 0u;
+    }
+
+    uint32_t twoD::scene()
+    {
+        if (!g_state.ready || g_state.rdram == nullptr)
+            return ~0u;
+        return peek32(addr::Scene);
+    }
+
+    namespace
+    {
+        float wideSetting(const char *name, float fallback, float low, float high)
+        {
+            const char *text = std::getenv(name);
+            if (!text || !*text)
+                return fallback;
+            const float value = std::strtof(text, nullptr);
+            return value >= low && value <= high ? value : fallback;
+        }
+    }
+
+    float twoD::wideZoom()
+    {
+        static const float zoom = wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f);
+        return zoom;
+    }
+
+    float twoD::wide2d()
+    {
+        static const float amount = wideSetting("SC3_WIDE_2D", 0.0f, 0.0f, 1.0f);
+        return amount;
     }
 
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }

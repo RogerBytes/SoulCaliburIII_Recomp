@@ -390,6 +390,45 @@ namespace sc3::draw
 
     void frameStart() { g_secondDepthMasked = false; }
 
+    namespace
+    {
+        constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
+        constexpr uint32_t kFight = 0x8u;
+    }
+
+    void wideScene(GsVertex *vertices, size_t count)
+    {
+        const float zoom = twoD::wideZoom();
+        if (zoom <= 1.0f || count == 0u || !twoD::screenWide() || twoD::scene() != kFight)
+            return;
+        for (size_t i = 0; i < count; ++i)
+        {
+            vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * zoom;
+            vertices[i].y = kCentreY + (vertices[i].y - kCentreY) * zoom;
+        }
+    }
+
+    void wide2d(GsVertex *vertices, size_t count)
+    {
+        const float amount = twoD::wide2d();
+        if (amount <= 0.0f || count == 0u || !twoD::screenWide())
+            return;
+        // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
+        float x0 = vertices[0].x, x1 = x0;
+        for (size_t i = 1; i < count; ++i)
+            x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
+        if (x1 - x0 >= 576.0f)
+            return;
+        // The stretch is 4/3 across: `amount` of it taken back, half as narrower, half as taller (the 2D keeps about its
+        // size on the screen).
+        const float ratio = std::pow(0.75f, amount), across = std::sqrt(ratio), down = 1.0f / across;
+        for (size_t i = 0; i < count; ++i)
+        {
+            vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
+            vertices[i].y = kCentreY + (vertices[i].y - kCentreY) * down;
+        }
+    }
+
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
     {
         if (material.dropped)
@@ -399,6 +438,16 @@ namespace sc3::draw
         }
         KeyedBatch batch;
         GsMaterial gs = material;
+        static std::vector<GsVertex> wide;
+        if (twoD::screenWide() && material.frameSource < 0)
+        {
+            wide.assign(vertices, vertices + count);
+            if (material.sceneSpace)
+                wideScene(wide.data(), wide.size());
+            else
+                wide2d(wide.data(), wide.size());
+            vertices = wide.data();
+        }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
