@@ -108,6 +108,20 @@ namespace memstats
     // The host's skipped sound (FreeHost::leapFrames), set once the host exists: the EE clock ahead of real time.
     std::atomic<const bozo::host::FreeHost *> g_host{nullptr};
 
+    // FreeHost::leapFrames_ (private; BozoEngine is the pinned release, not changed here): read through a member
+    // pointer an explicit instantiation may name.
+    template <typename Tag, typename Tag::type M>
+    struct Rob
+    {
+        friend typename Tag::type get(Tag) { return M; }
+    };
+    struct LeapFrames
+    {
+        using type = uint64_t bozo::host::FreeHost::*;
+        friend type get(LeapFrames);
+    };
+    template struct Rob<LeapFrames, &bozo::host::FreeHost::leapFrames_>;
+
     struct Header
     {
         uint64_t size;
@@ -337,7 +351,7 @@ namespace memstats
                 if (const bozo::host::FreeHost *host = g_host.load())
                 {
                     static uint64_t last = 0;
-                    const uint64_t leaps = host->leapFrames();
+                    const uint64_t leaps = host->*get(LeapFrames{});
                     char buf[160];
                     std::snprintf(buf, sizeof buf, "[sc3:mem] sound skipped (EE clock ahead of real time): %.0f ms in 2 s, %.1f s in all\n",
                                   (leaps - last) / 48.0, leaps / 48000.0);
