@@ -2,7 +2,7 @@
 // texture replacements look for (bozo::render::textureIdentity, docs/texture-replace.md). A player's tool for making a
 // texture pack from their own disc: an upscaler, hand edits or a converted pack then fill the texture_pack folder.
 // With SC3_TEXTURE_EXPORT=1 as well, every texture the packs hold is written at start, on background threads, without
-// playing: the 3D texture pack's keys (in 3d/) and the 2D pack's pages with the palette their TEX0 names and each other CLUT their file uploads (in 2d/). The textures the game
+// playing: the 3D texture pack's keys (in 3d/) and the 2D pack's pages with the palette their TEX0 names (in 2d/). The textures the game
 // builds while it runs (a costume's edited colours) are written as they are drawn, as without it.
 #pragma once
 
