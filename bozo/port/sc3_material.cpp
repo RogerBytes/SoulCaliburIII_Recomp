@@ -453,6 +453,7 @@ namespace sc3::draw
         struct Help
         {
             float y0 = 1e9f, y1 = -1e9f;
+            uint32_t z = ~0u; // the help band's depth (its nearest piece's back): its words and buttons are drawn at it or in front
         };
         Help g_helpNow, g_helpBefore;
         // The band's words and buttons, as the game placed them: this frame's and the last's (a button's side is the side
@@ -585,6 +586,7 @@ namespace sc3::draw
         {
             g_helpNow.y0 = std::min(g_helpNow.y0, y0);
             g_helpNow.y1 = std::max(g_helpNow.y1, y1);
+            g_helpNow.z = std::min(g_helpNow.z, zBack);
         }
         const Help &help = g_helpBefore.y1 > g_helpBefore.y0 ? g_helpBefore
                            : g_helpNow.y1 > g_helpNow.y0 ? g_helpNow
@@ -598,7 +600,9 @@ namespace sc3::draw
                     vertices[i].y += down;
                 return;
             }
-            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f)
+            // Not what passes behind the band (a fight's sparks and dust near the screen's foot, under the slow motion's
+            // bars: taken for its words, they moved the line about).
+            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && zBack >= help.z)
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured});
