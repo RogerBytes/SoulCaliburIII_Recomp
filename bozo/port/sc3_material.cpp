@@ -407,7 +407,6 @@ namespace sc3::draw
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu;
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
-        constexpr float kHelpLower = 1.5f; // and how much lower (they sat above the band's middle)
     }
 
     namespace
@@ -456,6 +455,7 @@ namespace sc3::draw
         struct HelpItem
         {
             float x0, x1, y0, y1;
+            bool textured;
         };
         std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
         // The character select's weapon row backdrop (against a side, above the wall), per side: this frame's, the last's.
@@ -487,7 +487,7 @@ namespace sc3::draw
 
     namespace
     {
-        void wideRules(GsVertex *vertices, size_t count, bool textured);
+        void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture);
     }
 
     // The controller's buttons (their texture page: circle, cross, triangle, square, R1...), wherever drawn: after their
@@ -495,10 +495,12 @@ namespace sc3::draw
     constexpr uint64_t kButtonsPage = 0x001341d718000180ull;
     // A 4:3 pixel's height against its width, once brought in (across): 448 lines over 640 columns, on 16:9.
     constexpr float kSquare = 448.0f / 640.0f * 16.0f / 9.0f;
+    // The bars' block drawn this much wider than its height says (its round won markers, drawn a little tall, round).
+    constexpr float kHudRound = 1.13f;
 
     void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
-        wideRules(vertices, count, textured);
+        wideRules(vertices, count, textured, texture);
         if (texture != kButtonsPage || count == 0u || twoD::wide2d() <= 0.0f || !twoD::screenWide())
             return;
         float y0 = vertices[0].y, y1 = y0;
@@ -511,7 +513,7 @@ namespace sc3::draw
 
     namespace
     {
-    void wideRules(GsVertex *vertices, size_t count, bool textured)
+    void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
         const float amount = twoD::wide2d();
         if (amount <= 0.0f || count == 0u || !twoD::screenWide())
@@ -571,7 +573,7 @@ namespace sc3::draw
             if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f)
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
-                g_helpItemsNow.push_back({x0, x1, y0, y1});
+                g_helpItemsNow.push_back({x0, x1, y0, y1, textured});
                 // Its side: the screen's side its line reaches (a word or button against it, or joined to one by others
                 // at most 16 pixels apart on the same line: the X and O before Confirmer), else the middle.
                 constexpr float kReach = 64.0f, kGap = 16.0f;
@@ -597,12 +599,20 @@ namespace sc3::draw
                                   : reaches(true)        ? kRight - 8.0f
                                   : reaches(false)       ? kLeft + 8.0f
                                                          : kCentreX;
+                // Its lines (one or two) centred on the band as a block: the game put them a few pixels high on some
+                // bands, centred on others. A button (22 high, its top on the line's) centred on its line's words (20).
+                float top = y0, foot = y1;
+                const std::vector<HelpItem> &items = g_helpItemsBefore.empty() ? g_helpItemsNow : g_helpItemsBefore;
+                for (const HelpItem &h : items)
+                    if (h.textured)
+                        top = std::min(top, h.y0), foot = std::max(foot, h.y1);
+                const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
                 for (size_t i = 0; i < count; ++i)
                 {
                     if (textured)
                     {
                         vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
-                        vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize + kHelpLower;
+                        vertices[i].y = middle + (vertices[i].y + centring - middle) * kHelpSize;
                     }
                     vertices[i].y += down;
                 }
@@ -629,7 +639,8 @@ namespace sc3::draw
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
                 // ornaments at the top of the timer's background cut by the screen's edge. Its height as on a square
                 // pixel screen (round: the PS2's pixels are taller than wide, its round won markers were ovals).
-                const float wider = (1.0f + across) * 0.5f, taller = wider / across * square;
+                const float size = (1.0f + across) * 0.5f, taller = size / across * square;
+                const float wider = std::min(1.0f, size * kHudRound);
                 for (size_t i = 0; i < count; ++i)
                 {
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
@@ -950,6 +961,16 @@ namespace sc3::draw
                     const int top = wide[0].y < wide[1].y ? 0 : 1;
                     const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
                     wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
+                }
+                // A controller button (its page holds them side by side and in rows): sampled half a texel inside its
+                // cell on every side, the HD art's neighbours bled in (a line under the triangle, a ring's edge doubled).
+                if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE)
+                {
+                    const float ds = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                    const float dt = 0.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                    const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
+                    wide[left].s += ds, wide[1 - left].s -= ds;
+                    wide[high].t += dt, wide[1 - high].t -= dt;
                 }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
