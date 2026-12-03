@@ -485,7 +485,33 @@ namespace sc3::draw
 
     bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
 
-    void wide2d(GsVertex *vertices, size_t count, bool textured)
+    namespace
+    {
+        void wideRules(GsVertex *vertices, size_t count, bool textured);
+    }
+
+    // The controller's buttons (their texture page: circle, cross, triangle, square, R1...), wherever drawn: after their
+    // rule, made as high as wide on the screen (the PS2's pixels are taller than wide: they were ovals).
+    constexpr uint64_t kButtonsPage = 0x001341d718000180ull;
+    // A 4:3 pixel's height against its width, once brought in (across): 448 lines over 640 columns, on 16:9.
+    constexpr float kSquare = 448.0f / 640.0f * 16.0f / 9.0f;
+
+    void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
+    {
+        wideRules(vertices, count, textured);
+        if (texture != kButtonsPage || count == 0u || twoD::wide2d() <= 0.0f || !twoD::screenWide())
+            return;
+        float y0 = vertices[0].y, y1 = y0;
+        for (size_t i = 1; i < count; ++i)
+            y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+        const float middle = (y0 + y1) * 0.5f, square = std::pow(0.75f, twoD::wide2d()) * kSquare;
+        for (size_t i = 0; i < count; ++i)
+            vertices[i].y = middle + (vertices[i].y - middle) * square;
+    }
+
+    namespace
+    {
+    void wideRules(GsVertex *vertices, size_t count, bool textured)
     {
         const float amount = twoD::wide2d();
         if (amount <= 0.0f || count == 0u || !twoD::screenWide())
@@ -513,7 +539,7 @@ namespace sc3::draw
         if (zBack > 0u && zFront < kLowDepth)
             g_lowNow = true;
         // The stretch is 4/3 across: `amount` of it taken back across.
-        const float across = std::pow(0.75f, amount);
+        const float across = std::pow(0.75f, amount), square = across * kSquare;
         const auto aboutCentre = [&]() {
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
@@ -601,8 +627,9 @@ namespace sc3::draw
             {
                 // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
-                // ornaments at the top of the timer's background cut by the screen's edge.
-                const float wider = (1.0f + across) * 0.5f, taller = wider / across;
+                // ornaments at the top of the timer's background cut by the screen's edge. Its height as on a square
+                // pixel screen (round: the PS2's pixels are taller than wide, its round won markers were ovals).
+                const float wider = (1.0f + across) * 0.5f, taller = wider / across * square;
                 for (size_t i = 0; i < count; ++i)
                 {
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
@@ -621,8 +648,18 @@ namespace sc3::draw
                 // 16.5 M): brought in, then made smaller about its foot until its top (the tabs) clears the bars.
                 // By its depth alone (its backdrop is not drawn every frame: going by it, the list jumped between its two
                 // sizes). The pause menu's help band and words at 16.15 M are placed above, as every help band.
-                if (zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseDepth && y1 - kTop <= 30.0f))
+                // Pause J1 / J2's words are at 16.44 M; the list's top corners and ornament (16.41 M) are the list's.
+                constexpr uint32_t kPauseWords = 16430000u;
+                if (zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
                 {
+                    // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
+                    // the last row, on a backdrop that is not black): not drawn.
+                    if (!textured && x1 - x0 >= 400.0f && y1 - y0 <= 16.0f && y0 - kTop >= 340.0f && y1 - kTop <= 400.0f)
+                    {
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                        return;
+                    }
                     constexpr float kFoot = 432.0f, kHead = 24.0f, kClear = 80.0f;
                     const float smaller = (kFoot - kClear) / (kFoot - kHead), foot = kTop + kFoot;
                     for (size_t i = 0; i < count; ++i)
@@ -634,7 +671,7 @@ namespace sc3::draw
                     return;
                 }
                 // Pause J1 / J2 (at the screen's top, 16.4 M): it sat behind the bars, put under the fighter's name.
-                if (textured && zBack >= kPauseDepth && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
+                if (textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
                 {
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += 54.0f;
@@ -773,6 +810,8 @@ namespace sc3::draw
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
 
+    } // namespace
+
     bool dumping2d() { return g_dumping; }
 
     void noteWipe(uint32_t z) { g_wipeNow = z; }
@@ -900,7 +939,7 @@ namespace sc3::draw
                 if (!material.texture && (material.prim.type == GS_PRIM_LINE || material.prim.type == GS_PRIM_LINESTRIP))
                     noteWipe(wide[0].z);
                 else
-                    wide2d(wide.data(), wide.size(), material.texture != nullptr);
+                    wide2d(wide.data(), wide.size(), material.texture != nullptr, material.texture ? material.texture->key : 0u);
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
                 // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
                 // The mode menu's bands (Combat VS, Options): their top row sampled a texel and a half inside, its light

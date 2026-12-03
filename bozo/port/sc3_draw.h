@@ -95,7 +95,7 @@ namespace sc3
         // The camera's zoom the game applies in 16:9 (recomp/pal/sc3_patches.txt): SC3_WIDE_ZOOM in a fight once the bars are
         // on (eased), else 1.
         float cameraZoom();
-        void wide2d(GsVertex *vertices, size_t count, bool textured);
+        void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture);
         // SC3_2D_DUMP's frames (two seconds, ten and thirty into a scene): the meshes write theirs too.
         bool dumping2d();
         // The VS screen in 16:9: the fighters are moved out towards the sides (sc3_meshes.cpp).
