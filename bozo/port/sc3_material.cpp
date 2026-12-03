@@ -342,8 +342,33 @@ namespace sc3::draw
         switch (gs.prim.type)
         {
         case GS_PRIM_SPRITE:
+        {
+            // Diagnostic (the character select's sky leaves a black band at one side or both in 16:9): the large 2D
+            // sprites, their screen span and texture, every few seconds.
+            static uint64_t s_calls = 0;
+            static int s_lines = 0;
+            ++s_calls;
+            if (s_lines < 600 && count >= 2u && m.textured)
+            {
+                float x0 = in[0].x, x1 = in[0].x, y0 = in[0].y, y1 = in[0].y;
+                for (uint32_t i = 1; i < count; ++i)
+                    x0 = std::min(x0, in[i].x), x1 = std::max(x1, in[i].x), y0 = std::min(y0, in[i].y), y1 = std::max(y1, in[i].y);
+                static uint64_t s_lastKey = 0, s_lastAt = 0;
+                const uint64_t key = (static_cast<uint64_t>(gs.tex0.tbp) << 32) ^ static_cast<uint64_t>(x0 * 7.0f + y0 * 13.0f + x1 * 3.0f);
+                if (x1 - x0 >= 120.0f && y1 - y0 >= 80.0f && (key != s_lastKey || s_calls - s_lastAt > 20000u))
+                {
+                    s_lastKey = key;
+                    s_lastAt = s_calls;
+                    ++s_lines;
+                    std::fprintf(stderr, "[sc3:bigsprite] %u vertices, x %.1f..%.1f (%.1f wide) y %.1f..%.1f, tbp %#x tw %u th %u, image %ux%u, s %.3f..%.3f, rgba %#x\n",
+                                 count, x0, x1, x1 - x0, y0, y1, gs.tex0.tbp, gs.tex0.tw, gs.tex0.th,
+                                 gs.texture ? gs.texture->width : 0u, gs.texture ? gs.texture->height : 0u,
+                                 std::min(in[0].s, in[count - 1].s), std::max(in[0].s, in[count - 1].s), in[0].rgba);
+                }
+            }
             sprites(in, count, map, out);
             break;
+        }
         case GS_PRIM_LINE:
             for (uint32_t i = 0; i + 1u < count; i += 2u)
                 line(in[i], in[i + 1u], shaded, map, out);
