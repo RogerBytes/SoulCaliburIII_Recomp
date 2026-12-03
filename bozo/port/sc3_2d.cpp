@@ -4367,6 +4367,11 @@ namespace sc3
     {
         if (!g_state.ready || g_state.rdram == nullptr)
             return false;
+        // The start-up screens, before the save (and its setting) is read (scenes 0x0, 0x1, the memory card's 0x22 and
+        // 0x23): in 16:9, whatever the setting turns out to be (in 4:3 they sat between bars of another black).
+        const uint32_t scene = peek32(addr::Scene);
+        if (scene <= 0x1u || scene == 0x22u || scene == 0x23u)
+            return true;
         const uint32_t mode = peek32(addr::ScreenMode);
         return mode != 0u && peek32(mode + 0x50u) != 0u;
     }
