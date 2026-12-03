@@ -679,6 +679,22 @@ namespace sc3::draw
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
                     vertices[i].y = kTop + (kHudTimerTop - 5.0f) * taller - 12.0f + (vertices[i].y - kTop - kHudTimerTop) * taller * kHudFlatter;
                 }
+                // The timer's digits (words, in front of the bars, within the timer's background): smaller about their
+                // middle, they filled their ring and ran out of it at the top.
+                if (textured && zFront < kBarsDepth && x0 >= kLeft + 280.0f && x1 <= kLeft + 360.0f && y0 >= kTop + 5.0f &&
+                    y1 <= kTop + 55.0f)
+                {
+                    constexpr float kTimerDigits = 0.78f;
+                    float cx = 0.0f, cy = 0.0f;
+                    for (size_t i = 0; i < count; ++i)
+                        cx += vertices[i].x, cy += vertices[i].y;
+                    cx /= static_cast<float>(count), cy /= static_cast<float>(count);
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        vertices[i].x = cx + (vertices[i].x - cx) * kTimerDigits;
+                        vertices[i].y = cy + (vertices[i].y - cy) * kTimerDigits;
+                    }
+                }
                 return;
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
