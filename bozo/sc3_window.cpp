@@ -89,7 +89,7 @@ namespace
     }
 }
 
-// SC3_MEM_STATS=1 (diagnostic: the game killed for want of memory, 8.5-9 GB, during the Tales of Souls credits). Every
+// SC3_MEM_STATS=1 or 2 (diagnostic: the game killed for want of memory, 8.5-9 GB, during the Tales of Souls credits). Every
 // C++ allocation carries a 16-byte header (its size and who made it: three return addresses); every 2 s the log gets the
 // process's memory and the ten call sites holding the most, as offsets in sc3.exe (addr2line -f -C -e sc3.exe 0x140000000+offset).
 namespace memstats
@@ -277,7 +277,9 @@ namespace memstats
         const char *v = std::getenv("SC3_MEM_STATS");
         if (!v || !*v || *v == '0')
             return;
-        g_on.store(true);
+        // 2: each allocation's call site too (its stack taken at every allocation: the game far slower, and once
+        // stopped by the watchdog at its first fight); 1: the totals, OpenGL and the clock only.
+        g_on.store(*v == '2');
         std::thread([] {
 #if defined(_WIN32)
             const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
