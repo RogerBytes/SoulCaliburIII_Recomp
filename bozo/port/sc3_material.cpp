@@ -464,7 +464,7 @@ namespace sc3::draw
         const float across = std::pow(0.75f, amount);
         if (scene == kFight)
         {
-            // A fight's bars and the timer, five pixels higher (the timer's picture is transparent at its top: its points
+            // A fight's bars and the timer, seven pixels higher (the timer's picture is transparent at its top: its points
             // stood seven pixels below the screen's top). The bars' frame by its depth; the names, the timer's digits and
             // the bars' fill by their place, only while the bars are on (the practice's info box is not moved).
             uint32_t z0 = vertices[0].z;
@@ -476,7 +476,7 @@ namespace sc3::draw
             if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
             {
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y -= 5.0f;
+                    vertices[i].y -= 7.0f;
             }
             // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
             // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
@@ -491,12 +491,16 @@ namespace sc3::draw
             if (!textured && !g_barsBefore && !g_barsNow)
                 return;
         }
-        // A band running out at a side: held against that side (as much of it off the screen as the game had), and the
-        // text on it held against the same side, 30 % lower (its capitals stood out of the band).
+        // The mode menu's dark bands under Solo, Combat VS... (long, thin, drawn far behind the text): one running out at a
+        // side held against that side (as much of it off the screen as the game had), the others about the centre; the
+        // text on a band brought in with it, 30 % lower (its capitals stood out of the band).
         constexpr float kOut = 1.0f;
-        if (textured && y1 - y0 <= 60.0f && (x0 < kLeft - kOut || x1 > kRight + kOut))
+        uint32_t zFront = vertices[0].z;
+        for (size_t i = 1; i < count; ++i)
+            zFront = std::max(zFront, vertices[i].z);
+        if (scene == kModeMenu && textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
         {
-            const float side = x0 < kLeft - kOut ? kLeft : kRight;
+            const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
             g_bandsNow.push_back({x0, x1, y0, y1, side});
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = side + (vertices[i].x - side) * across;
