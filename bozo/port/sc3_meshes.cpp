@@ -906,6 +906,51 @@ namespace sc3
         float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
         uint64_t g_backdropFrame = ~0ull;
 
+        // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a third of
+        // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
+        // view keeps them where they were, the names spread out with the 2D). Placed by the last frame's models: a model
+        // is its loaded leaf (or its copy, for a fighter against himself); the body the largest on its side; a model
+        // across the centre (within 40 pixels) stays.
+        struct VersusModel
+        {
+            float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+        };
+        std::map<uint32_t, VersusModel> g_versusNow, g_versusBefore;
+        uint64_t g_versusFrame = ~0ull;
+
+        void widenVersus(uint32_t model, std::vector<GsVertex> &triangles)
+        {
+            if (triangles.empty() || !versusScreen())
+                return;
+            const uint64_t frame = g_state.frames;
+            if (frame != g_versusFrame)
+            {
+                g_versusBefore.swap(g_versusNow);
+                g_versusNow.clear();
+                g_versusFrame = frame;
+            }
+            VersusModel &m = g_versusNow[model];
+            for (const GsVertex &v : triangles)
+                m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
+            const auto self = g_versusBefore.find(model);
+            if (self == g_versusBefore.end())
+                return;
+            constexpr float kCentreX = 2048.0f, kAcross = 40.0f;
+            const float centre = (self->second.x0 + self->second.x1) * 0.5f - kCentreX;
+            if (std::fabs(centre) < kAcross)
+                return;
+            float body = 0.0f, area = 0.0f;
+            for (const auto &[key, other] : g_versusBefore)
+            {
+                const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
+                    area = a, body = c;
+            }
+            const float shift = body / 3.0f;
+            for (GsVertex &v : triangles)
+                v.x += shift;
+        }
+
         void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
         {
             // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
@@ -999,6 +1044,7 @@ namespace sc3
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
             widenBackdrop(routine, triangles);
+            widenVersus(source.object - source.offset, triangles);
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;

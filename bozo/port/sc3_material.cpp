@@ -425,6 +425,8 @@ namespace sc3::draw
         bool g_dumping = false;
         // A fight's bars (their frame and the timer's, drawn at the 2D's greatest depth) seen in this frame / the last.
         bool g_barsNow = false, g_barsBefore = false;
+        // The VS screen (a fight's scene before the bars, its full-screen picture behind the fighters) seen in this frame / the last.
+        bool g_versusNow = false, g_versusBefore = false;
         constexpr uint32_t kBarsDepth = 16000000u;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
@@ -435,6 +437,8 @@ namespace sc3::draw
         std::vector<Band> g_bandsNow, g_bandsBefore;
     }
 
+    bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
+
     void wide2d(GsVertex *vertices, size_t count, bool textured)
     {
         const float amount = twoD::wide2d();
@@ -444,6 +448,8 @@ namespace sc3::draw
         for (size_t i = 1; i < count; ++i)
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
         const uint32_t scene = twoD::scene();
+        if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f)
+            g_versusNow = true; // the VS screen's picture (the fight itself draws none)
         // The help line at the bottom of the menus (its black band, its words and buttons): its text a tenth lower, the
         // capitals stood out of the band; in the mode menu (0x7) the whole line ten pixels lower, off the box above it.
         if ((scene == kModeMenu || scene == kCharacterSelect) && y0 - kTop >= 405.0f)
@@ -477,9 +483,10 @@ namespace sc3::draw
             // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
             if (textured && y0 - kTop >= 380.0f && y1 - y0 <= 60.0f)
             {
-                const float middle = (y0 + y1) * 0.5f;
+                // Its description on the left (Fermer cette fenetre) a further eight pixels down: it sat at the band's top.
+                const float middle = (y0 + y1) * 0.5f, down = x1 <= kCentreX ? 12.0f : 4.0f;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f + 4.0f;
+                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f + down;
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
@@ -542,6 +549,8 @@ namespace sc3::draw
         ++g_frames;
         g_barsBefore = g_barsNow;
         g_barsNow = false;
+        g_versusBefore = g_versusNow;
+        g_versusNow = false;
         g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();

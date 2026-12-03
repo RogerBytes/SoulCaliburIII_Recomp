@@ -98,6 +98,8 @@ namespace sc3
         void wide2d(GsVertex *vertices, size_t count, bool textured);
         // SC3_2D_DUMP's frames (two seconds, ten and thirty into a scene): the meshes write theirs too.
         bool dumping2d();
+        // The VS screen in 16:9: the fighters are moved out towards the sides (sc3_meshes.cpp).
+        bool versusScreen();
 
         // A builder's batches, kept by a key until the game's link call says where they go (or discard).
         void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count);
