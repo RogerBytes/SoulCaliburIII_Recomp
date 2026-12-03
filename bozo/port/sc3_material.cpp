@@ -404,7 +404,7 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
-        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu;
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
 
@@ -438,7 +438,10 @@ namespace sc3::draw
         bool g_lowNow = false, g_lowBefore = false;
         // The frame each of these was last seen in: a screen's first frames draw some of its parts before the ones that
         // tell what it is, held half a second they do not jump (help band, bars, an options page, the mode menu's bands).
-        uint64_t g_lowLast = 0, g_barsLast = 0, g_bandsLastFrame = 0;
+        uint64_t g_lowLast = 0, g_barsLast = 0, g_bandsLastFrame = 0, g_listLast = 0;
+        // A fight's move list (its backdrop, 16.15 M) seen in this frame.
+        bool g_listNow = false;
+        constexpr uint32_t kListDepth = 16150000u, kListDepthEnd = 16160000u, kPauseDepth = 16400000u, kPauseDepthEnd = 16500000u;
         constexpr uint64_t kHold = 30u;
         // The help band at a screen's foot, as the game placed it (its strips joined): this frame's and the last's.
         struct Help
@@ -446,6 +449,13 @@ namespace sc3::draw
             float y0 = 1e9f, y1 = -1e9f;
         };
         Help g_helpNow, g_helpBefore;
+        // The band's words and buttons, as the game placed them: this frame's and the last's (a button's side is the side
+        // of the line it belongs to).
+        struct HelpItem
+        {
+            float x0, x1, y0, y1;
+        };
+        std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
         // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
         Help g_helpLast;
         uint64_t g_helpLastFrame = 0;
@@ -511,7 +521,32 @@ namespace sc3::draw
             if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f)
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
-                const float end = x0 < kCentreX && x1 > kCentreX ? kCentreX : x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
+                g_helpItemsNow.push_back({x0, x1, y0, y1});
+                // Its side: the screen's side its line reaches (a word or button against it, or joined to one by others
+                // at most 16 pixels apart on the same line: the X and O before Confirmer), else the middle.
+                constexpr float kReach = 64.0f, kGap = 16.0f;
+                const auto reaches = [&](bool right) {
+                    float edge = right ? x1 : x0;
+                    for (int pass = 0; pass < 8; ++pass)
+                    {
+                        if (right ? edge >= kRight - kReach : edge <= kLeft + kReach)
+                            return true;
+                        bool grown = false;
+                        for (const std::vector<HelpItem> *list : {&g_helpItemsBefore, &g_helpItemsNow})
+                            for (const HelpItem &h : *list)
+                                if (h.y0 < y1 && h.y1 > y0 &&
+                                    (right ? h.x0 <= edge + kGap && h.x1 > edge : h.x1 >= edge - kGap && h.x0 < edge))
+                                    edge = right ? h.x1 : h.x0, grown = true;
+                        if (!grown)
+                            return false;
+                    }
+                    return false;
+                };
+                const float end = x1 >= kRight - kReach ? kRight - 8.0f
+                                  : x0 <= kLeft + kReach ? kLeft + 8.0f
+                                  : reaches(true)        ? kRight - 8.0f
+                                  : reaches(false)       ? kLeft + 8.0f
+                                                         : kCentreX;
                 for (size_t i = 0; i < count; ++i)
                 {
                     if (textured)
@@ -555,13 +590,41 @@ namespace sc3::draw
             // wipe's black bars brought in left the screen half uncovered.
             if (scene == kFight && !textured && !g_barsBefore && !g_barsNow)
                 return;
+            if (scene == kFight)
+            {
+                // The move list (a backdrop near the screen's height, 16.15 M, its frame and tabs in front of it up to
+                // 16.5 M): brought in, then made smaller about its foot until its top (the tabs) clears the bars.
+                if (!textured && zBack >= kListDepth && zFront < kListDepthEnd && x1 - x0 >= 400.0f && y1 - y0 >= 300.0f)
+                    g_listNow = true;
+                const bool list = g_listNow || g_frames <= g_listLast + kHold;
+                if (list && zBack >= kListDepth && zFront < kPauseDepthEnd && !(zBack >= kPauseDepth && y1 - kTop <= 30.0f))
+                {
+                    constexpr float kFoot = 432.0f, kHead = 24.0f, kClear = 80.0f;
+                    const float smaller = (kFoot - kClear) / (kFoot - kHead), foot = kTop + kFoot;
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        const float x = kCentreX + (vertices[i].x - kCentreX) * across;
+                        vertices[i].x = kCentreX + (x - kCentreX) * smaller;
+                        vertices[i].y = foot + (vertices[i].y - foot) * smaller;
+                    }
+                    return;
+                }
+                // Pause J1 / J2 (at the screen's top, 16.4 M): it sat behind the bars, put under the fighter's name.
+                if (textured && zBack >= kPauseDepth && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].y += 54.0f;
+                    aboutCentre();
+                    return;
+                }
+            }
         }
         // The mode menu's dark bands under Solo, Combat VS... (long, thin, drawn far behind the text): one running out at a
         // side held against that side (as much of it off the screen as the game had), the others about the centre; the
         // label on a band (in front of everything, 16.7 M) brought in with it, 30 % lower (its capitals stood out of the
-        // band). On the mode menu itself only: an options page or a mode's book drawn over it (far behind the bands) leaves
-        // them alone, its own frames and lines would be taken for bands or labels.
-        if (scene == kModeMenu && !g_lowNow && g_frames > g_lowLast + kHold)
+        // band). A label lies within its band (2 pixels either way): a book's line over a band (VS CPU) is not one; an
+        // options page's frames and lines, drawn at other depths, are neither bands nor labels.
+        if (scene == kModeMenu)
         {
             constexpr float kOut = 1.0f;
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
@@ -572,11 +635,10 @@ namespace sc3::draw
                     vertices[i].x = side + (vertices[i].x - side) * across;
                 return;
             }
-            const float midY = (y0 + y1) * 0.5f;
             if (textured && zBack >= kLabelDepth)
                 for (const std::vector<Band> *list : {&g_bandsNow, g_frames <= g_bandsLastFrame + kHold ? &g_bandsLast : &g_bandsBefore})
                     for (const Band &b : *list)
-                        if (midY >= b.y0 && midY <= b.y1 && x0 >= b.x0 && x1 <= b.x1)
+                        if (y0 >= b.y0 - 2.0f && y1 <= b.y1 + 2.0f && x0 >= b.x0 && x1 <= b.x1)
                         {
                             const float centre = (b.y0 + b.y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
@@ -599,6 +661,15 @@ namespace sc3::draw
                 vertices[i].y = kWallTop + (vertices[i].y - kWallTop) * taller;
             return;
         }
+        if (scene == kMissionSelect && y0 - kTop >= 200.0f && x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
+        {
+            // The mission select's wall (two halves, each against a side), as the character select's: across the whole
+            // width, as much taller, its top where the game had it, its foot below the screen.
+            const float taller = 1.0f / across;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y = y0 + (vertices[i].y - y0) * taller;
+            return;
+        }
         if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f &&
             (x1 <= kCentreX - 20.0f || x0 >= kCentreX + 20.0f))
         {
@@ -609,12 +680,19 @@ namespace sc3::draw
                 vertices[i].x = side + (vertices[i].x - side) * across;
             return;
         }
-        // A draw running out of the 4:3 screen at a side (a title bar's ends, a page's background, bars scrolling under a
-        // frame's edge), or a flat piece within 8 pixels of a side (the rest of such a frame: the screen position page's
-        // bars, top and bottom, their pieces in and out of the screen kept together): left stretched, what the game put
-        // off the screen stays off it.
-        if (x0 < kLeft - 1.0f || x1 > kRight + 1.0f ||
-            (!textured && y1 - y0 < 200.0f && (x0 <= kLeft + 8.0f || x1 >= kRight - 8.0f)))
+        // A flat draw at a side of the 4:3 screen (within 8 pixels of it, or running out of it: a title bar and its ends,
+        // the masks either side of a frame that hide what scrolls under its edges, the screen position page's bars): its
+        // corners at the screen's sides kept there, the others brought in like the rest; what the game put off the screen
+        // stays off it, a mask still reaches the frame it borders. A picture running out of the screen (a page's
+        // background) left stretched.
+        if (!textured && y1 - y0 < 200.0f && (x0 <= kLeft + 8.0f || x1 >= kRight - 8.0f))
+        {
+            for (size_t i = 0; i < count; ++i)
+                if (vertices[i].x > kLeft + 8.0f && vertices[i].x < kRight - 8.0f)
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
+            return;
+        }
+        if (x0 < kLeft - 1.0f || x1 > kRight + 1.0f)
             return;
         // About the screen's centre, so that a frame and its corners, a box and its text stay together (menus, a fight's
         // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
@@ -639,6 +717,9 @@ namespace sc3::draw
             g_barsLast = g_frames;
         if (g_lowNow)
             g_lowLast = g_frames;
+        if (g_listNow)
+            g_listLast = g_frames;
+        g_listNow = false;
         if (!g_bandsNow.empty())
             g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
         g_bandsBefore.swap(g_bandsNow);
@@ -646,6 +727,8 @@ namespace sc3::draw
         g_lowBefore = g_lowNow;
         g_lowNow = false;
         g_helpBefore = g_helpNow;
+        g_helpItemsBefore.swap(g_helpItemsNow);
+        g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
             g_helpLast = g_helpNow, g_helpLastFrame = g_frames;
         g_helpNow = Help{};
