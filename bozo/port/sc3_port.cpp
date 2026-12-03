@@ -8,6 +8,11 @@
 #include <cstdlib>
 #include <cstring>
 
+namespace sc3::rae
+{
+    void install(Registry &runtime); // sc3_rae.cpp
+}
+
 namespace
 {
     void applySc3(sc3::Registry &runtime)
@@ -24,6 +29,7 @@ namespace
         sc3::audio::install(runtime);
         sc3::cheats::install(runtime);
         sc3::tutorial::install(runtime);
+        sc3::rae::install(runtime);
     }
 }
 
