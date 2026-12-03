@@ -1,0 +1,560 @@
+diff --git a/BozoEngine/runtime/include/bozo/render/gl.h b/BozoEngine/runtime/include/bozo/render/gl.h
+index b8a06c3..cf7efd0 100644
+--- a/BozoEngine/runtime/include/bozo/render/gl.h
++++ b/BozoEngine/runtime/include/bozo/render/gl.h
+@@ -55,6 +55,8 @@ namespace bozo::render::gl
+     constexpr GLenum kTextureMagFilter = 0x2800, kTextureMinFilter = 0x2801, kTextureWrapS = 0x2802, kTextureWrapT = 0x2803;
+     constexpr GLenum kNearest = 0x2600, kLinear = 0x2601, kRepeat = 0x2901, kClampToEdge = 0x812F;
+     constexpr GLenum kRgb = 0x1907, kRgba = 0x1908, kRgba8 = 0x8058;
++    // BC7 (GL 4.2 core, ARB_texture_compression_bptc before): texture replacements read from DDS files.
++    constexpr GLenum kCompressedRgbaBptcUnorm = 0x8E8C;
+     constexpr GLenum kDepthComponent = 0x1902, kDepthComponent24 = 0x81A6;
+     constexpr GLenum kArrayBuffer = 0x8892, kPixelPackBuffer = 0x88EB;
+     constexpr GLenum kStreamDraw = 0x88E0, kStreamRead = 0x88E1, kDynamicDraw = 0x88E8;
+@@ -137,6 +139,8 @@ namespace bozo::render::gl
+     X(void, ActiveTexture, (GLenum texture))                                                                           \
+     X(void, TexImage2D, (GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, \
+                          GLenum format, GLenum type, const void *pixels))                                              \
++    X(void, CompressedTexImage2D, (GLenum target, GLint level, GLenum internalFormat, GLsizei width, GLsizei height,    \
++                                   GLint border, GLsizei imageSize, const void *data))                                 \
+     X(void, TexParameteri, (GLenum target, GLenum name, GLint param))                                                  \
+     X(void, TexParameterf, (GLenum target, GLenum pname, GLfloat param))                                               \
+     X(void, GenerateMipmap, (GLenum target))                                                                         \
+diff --git a/BozoEngine/runtime/include/bozo/render/texture.h b/BozoEngine/runtime/include/bozo/render/texture.h
+index ee6def4..0f95894 100644
+--- a/BozoEngine/runtime/include/bozo/render/texture.h
++++ b/BozoEngine/runtime/include/bozo/render/texture.h
+@@ -6,6 +6,7 @@
+ // cache itself is emulation and stays behind, phase4-inventory.md section 2.1).
+ #pragma once
+ 
++#include <cstddef>
+ #include <cstdint>
+ #include <utility>
+ #include <vector>
+@@ -25,8 +26,24 @@ namespace bozo::render
+         // Decoded from the game's own texture data (a pack, the disc), not a picture made at run time: texture upscaling may
+         // scale it (bozo/render/texture_upscale.h).
+         bool asset = false;
++        // A compressed copy (a texture replacement read from a DDS file, bozo/render/texture_replace.h): its GL internal
++        // format (0: none, rgba and levels hold the texels) and its blocks level by level, level 0 first, each level
++        // max(1, width >> n) x max(1, height >> n) down to 1 x 1. rgba and levels stay empty.
++        uint32_t compressedFormat = 0;
++        std::vector<std::vector<uint8_t>> blocks;
+     };
+ 
++    // The texture's texels in bytes, its levels and blocks included.
++    inline size_t textureBytes(const Texture &texture)
++    {
++        size_t bytes = texture.rgba.size() * sizeof(uint32_t);
++        for (const std::vector<uint32_t> &level : texture.levels)
++            bytes += level.size() * sizeof(uint32_t);
++        for (const std::vector<uint8_t> &level : texture.blocks)
++            bytes += level.size();
++        return bytes;
++    }
++
+     // Index of palette entry `index` in a CSM1 palette stored as a 16-pixel-wide CT32 / CT16 image: (x, y).
+     inline void csm1Position(uint32_t index, uint32_t &x, uint32_t &y)
+     {
+diff --git a/BozoEngine/runtime/include/bozo/render/texture_replace.h b/BozoEngine/runtime/include/bozo/render/texture_replace.h
+index 192b9e1..d2a650a 100644
+--- a/BozoEngine/runtime/include/bozo/render/texture_replace.h
++++ b/BozoEngine/runtime/include/bozo/render/texture_replace.h
+@@ -11,6 +11,10 @@
+ //   1..k-1 halved from it, level k the texture's level 0 as it is, then its own levels; the present side moves a level
+ //   the game chose k levels down.
+ // - Texels: as the port's Texture holds them (alpha as the port decoded it: the GS's 0x80 is 1.0 for a PS2 game's).
++// - DDS: <identity>.dds, BC7 blocks (DX10 header, DXGI_FORMAT_BC7_UNORM) with the whole mip chain down to 1 x 1, is
++//   taken over a PNG of the same texture: no decode (the GPU takes the blocks as they are), a quarter of the memory on
++//   the CPU and the GPU. Its levels are its own (the texture's are not used); the same sizes as a PNG's. Used only where
++//   the driver takes BC7 (GL 4.2, or ARB_texture_compression_bptc).
+ // - Loading: worker threads read and decode the files; until a replacement is ready the texture is drawn as it is (or
+ //   from its upscaled copy). Nothing waits for a file on the thread that draws.
+ // - A replacement takes precedence over texture upscaling.
+@@ -33,7 +37,7 @@ namespace bozo::render
+     public:
+         static TextureReplacements &instance();
+ 
+-        // The folder of <identity>.png files (empty: none). Its files are listed now; set again to list them again.
++        // The folder of <identity>.png / .dds files (empty: none). Its files are listed now; set again to list them again.
+         void setFolder(const std::string &folder);
+         std::string folder() const;
+         bool active() const;
+diff --git a/BozoEngine/runtime/render/present_gl.cpp b/BozoEngine/runtime/render/present_gl.cpp
+index 3829455..69f2214 100644
+--- a/BozoEngine/runtime/render/present_gl.cpp
++++ b/BozoEngine/runtime/render/present_gl.cpp
+@@ -319,10 +319,13 @@ void main()
+ in vec2 vUv;
+ in vec4 vCol;
+ uniform sampler2D uTex;
++uniform float uTexAlpha; // 255 / 128 for a texture whose alpha is still the GS's (a compressed replacement), else 1
+ out vec4 fragColor;
+ void main()
+ {
+-    fragColor = texture(uTex, vUv) * vCol;
++    vec4 t = texture(uTex, vUv);
++    t.a = min(t.a * uTexAlpha, 1.0);
++    fragColor = t * vCol;
+ }
+ )";
+ 
+@@ -423,7 +426,7 @@ void main()
+         gl::GLuint vao = 0, vbo = 0;
+         size_t vboBytes = 0;
+         gl::GLuint flatShader = 0;
+-        gl::GLint locViewport = -1, locFlatTex = -1;
++        gl::GLint locViewport = -1, locFlatTex = -1, locFlatTexAlpha = -1;
+         // Material::depthFromTexture's program and its uniforms.
+         gl::GLuint depthImageShader = 0;
+         struct
+@@ -564,6 +567,7 @@ void main()
+             const Texture *shared = nullptr; // a larger copy's: the GPU texture is sharedCopies' (not this slot's own)
+             int anisotropy = 1;      // the texture's anisotropic filtering as last set (texture smoothing)
+             double lastUsed = 0.0;   // the present that last drew it (presentNow): unused slots are let go (sweepTextures)
++            bool compressed = false; // holds a compressed replacement's blocks (no generated levels; the overlay scales its alpha)
+         };
+         // Larger copies (replacements, upscaled copies) on the GPU, by the copy (the same object for the same texels: the
+         // replacements' and the upscaler's caches give it back): a slot whose key changed for the same texture (a game's
+@@ -596,9 +600,7 @@ void main()
+         size_t largeUploads = 0;
+         void sent(GpuTexture &slot, const Texture &image)
+         {
+-            size_t bytes = image.rgba.size() * sizeof(uint32_t);
+-            for (const std::vector<uint32_t> &level : image.levels)
+-                bytes += level.size() * sizeof(uint32_t);
++            const size_t bytes = render::textureBytes(image);
+             textureBytes += bytes - slot.bytes;
+             slot.bytes = bytes;
+             ++uploads;
+@@ -651,6 +653,32 @@ void main()
+             return id;
+         }
+ 
++        // A compressed replacement's texture (Texture::blocks), every level of it: the GPU takes the blocks as they are.
++        // compressedOk: the driver took BC7 when init() tried it (else such a replacement is never used).
++        bool compressedOk = false;
++        gl::GLuint makeCompressedTexture(const Texture &image, gl::GLenum wrap, int &levels)
++        {
++            const gl::Api &g = gl::api();
++            gl::GLuint id = 0;
++            g.GenTextures(1, &id);
++            g.BindTexture(gl::kTexture2D, id);
++            levels = -1;
++            for (size_t n = 0; n < image.blocks.size(); ++n)
++            {
++                const int width = std::max(1, static_cast<int>(image.width >> n)), height = std::max(1, static_cast<int>(image.height >> n));
++                g.CompressedTexImage2D(gl::kTexture2D, static_cast<gl::GLint>(n), image.compressedFormat, width, height, 0,
++                                       static_cast<gl::GLsizei>(image.blocks[n].size()), image.blocks[n].data());
++                levels = static_cast<int>(n);
++            }
++            levels = std::max(levels, 0);
++            g.TexParameteri(gl::kTexture2D, gl::kTextureMaxLevel, levels);
++            g.TexParameteri(gl::kTexture2D, gl::kTextureMagFilter, static_cast<gl::GLint>(gl::kLinear));
++            g.TexParameteri(gl::kTexture2D, gl::kTextureMinFilter, static_cast<gl::GLint>(gl::kLinear));
++            g.TexParameteri(gl::kTexture2D, gl::kTextureWrapS, static_cast<gl::GLint>(wrap));
++            g.TexParameteri(gl::kTexture2D, gl::kTextureWrapT, static_cast<gl::GLint>(wrap));
++            return id;
++        }
++
+         // Whether the slot's GPU copy must be sent again: another texture, other upscaling, or its scaled copy made since.
+         // `scaled`: that copy (null: the texture as it is).
+         bool stale(GpuTexture &slot, const std::shared_ptr<const Texture> &source, TextureUpscale upscale, bool wrapU, bool wrapV,
+@@ -665,6 +693,8 @@ void main()
+             bool loading = false;
+             if (source->asset)
+                 scaled = replacements.find(source, loading);
++            if (scaled && scaled->compressedFormat != 0u && !compressedOk)
++                scaled.reset(); // a BC7 replacement the driver cannot take: the texture as it is
+             uint8_t wanted = scaled ? 2u : 0u;
+             // No upscaled copy for a texture whose replacement is being read: the workers would make one only to drop it.
+             if (!scaled && !loading && upscale.on())
+@@ -675,9 +705,7 @@ void main()
+             if (scaled && !(same && wanted <= slot.holds) && !sharedCopies.count(scaled.get()))
+             {
+                 // A larger copy to send: within this present's upload budget, else at a later present (drawn as it was).
+-                size_t bytes = scaled->rgba.size() * sizeof(uint32_t);
+-                for (const std::vector<uint32_t> &level : scaled->levels)
+-                    bytes += level.size() * sizeof(uint32_t);
++                const size_t bytes = render::textureBytes(*scaled);
+                 if (largeUploads + bytes > kLargeUploadBytes && largeUploads != 0u)
+                 {
+                     scaled.reset();
+@@ -706,7 +734,8 @@ void main()
+             return true;
+         }
+ 
+-        gl::GLuint overlayTexture(const std::shared_ptr<const Texture> &source, TextureUpscale upscale)
++        // compressed: set when the texture holds a compressed replacement (its alpha still the GS's: drawn scaled).
++        gl::GLuint overlayTexture(const std::shared_ptr<const Texture> &source, TextureUpscale upscale, bool &compressed)
+         {
+             GpuTexture &slot = overlayTextures[source->key != 0u ? source->key : reinterpret_cast<uintptr_t>(source.get())];
+             slot.lastUsed = now;
+@@ -716,13 +745,25 @@ void main()
+                 if (slot.id != 0)
+                     gl::api().DeleteTextures(1, &slot.id);
+                 const Texture &image = scaled ? *scaled : *source;
+-                std::vector<uint32_t> rgba(image.rgba);
+-                for (uint32_t &c : rgba)
+-                    c = (c & 0xffffffu) | (std::min<uint32_t>(255u, ((c >> 24) * 255u + 64u) / 128u) << 24);
+-                slot.id = makeTexture(rgba.data(), static_cast<int>(image.width), static_cast<int>(image.height), gl::kClampToEdge);
++                slot.compressed = image.compressedFormat != 0u;
++                if (slot.compressed)
++                {
++                    // Its alpha scaled as it is drawn (flushFlat's texAlpha): the blocks cannot be changed here.
++                    int levels = 0;
++                    slot.id = makeCompressedTexture(image, gl::kClampToEdge, levels);
++                    gl::api().TexParameteri(gl::kTexture2D, gl::kTextureMaxLevel, 0);
++                }
++                else
++                {
++                    std::vector<uint32_t> rgba(image.rgba);
++                    for (uint32_t &c : rgba)
++                        c = (c & 0xffffffu) | (std::min<uint32_t>(255u, ((c >> 24) * 255u + 64u) / 128u) << 24);
++                    slot.id = makeTexture(rgba.data(), static_cast<int>(image.width), static_cast<int>(image.height), gl::kClampToEdge);
++                }
+                 slot.source = source;
+                 sent(slot, image);
+             }
++            compressed = slot.compressed;
+             return slot.id;
+         }
+ 
+@@ -824,11 +865,28 @@ void main()
+                         slot.shared = scaled.get();
+                         slot.source = source;
+                         slot.levels = c.levels;
+-                        slot.generated = false;
++                        slot.compressed = scaled->compressedFormat != 0u;
++                        slot.generated = slot.compressed;
+                         return slot.id;
+                     }
+                 }
+                 const Texture &image = scaled ? *scaled : *source;
++                slot.compressed = image.compressedFormat != 0u;
++                if (slot.compressed)
++                {
++                    // Its whole chain from the file; nothing generated (the GPU cannot for a compressed texture).
++                    slot.id = makeCompressedTexture(image, gl::kRepeat, slot.levels);
++                    slot.source = source;
++                    sent(slot, image);
++                    slot.generated = true;
++                    if (scaled)
++                    {
++                        SharedCopy &c = sharedCopies[scaled.get()];
++                        c = SharedCopy{slot.id, scaled, slot.levels, slot.bytes, 1, {}};
++                        slot.shared = scaled.get();
++                    }
++                    return slot.id;
++                }
+                 slot.id = makeTexture(image.rgba.data(), static_cast<int>(image.width), static_cast<int>(image.height), gl::kRepeat);
+                 slot.source = source;
+                 sent(slot, image);
+@@ -862,7 +920,7 @@ void main()
+         void generateLevels(GpuTexture &slot)
+         {
+             const gl::Api &g = gl::api();
+-            if (slot.levels != slot.shift || slot.generated || !slot.source || !slot.source->levels.empty())
++            if (slot.levels != slot.shift || slot.generated || slot.compressed || !slot.source || !slot.source->levels.empty())
+                 return;
+             if (slot.shift != 0)
+                 g.TexParameteri(gl::kTexture2D, gl::kTextureBaseLevel, slot.shift);
+@@ -999,6 +1057,7 @@ void main()
+             locLodBias = g.GetUniformLocation(shader, "uLodBias");
+             locViewport = g.GetUniformLocation(flatShader, "uViewport");
+             locFlatTex = g.GetUniformLocation(flatShader, "uTex");
++            locFlatTexAlpha = g.GetUniformLocation(flatShader, "uTexAlpha");
+             g.GenVertexArrays(1, &vao);
+             g.GenVertexArrays(1, &flatVao);
+             g.GenBuffers(1, &flatVbo);
+@@ -1013,6 +1072,23 @@ void main()
+             g.BindVertexArray(0);
+             const uint32_t opaqueWhite = 0xffffffffu;
+             white = makeTexture(&opaqueWhite, 1, 1, gl::kClampToEdge);
++            // BC7 (texture replacements from DDS files): one 4 x 4 block tried; a driver that refuses it never gets one.
++            {
++                while (g.GetError() != 0u)
++                {
++                }
++                Texture probe;
++                probe.width = probe.height = 4;
++                probe.compressedFormat = gl::kCompressedRgbaBptcUnorm;
++                probe.blocks.assign(3, std::vector<uint8_t>(16, 0));
++                probe.blocks[0][0] = 0x40; // mode 6, everything else zero: a valid block
++                int levels = 0;
++                gl::GLuint id = makeCompressedTexture(probe, gl::kClampToEdge, levels);
++                compressedOk = g.GetError() == 0u;
++                g.DeleteTextures(1, &id);
++                if (!compressedOk)
++                    std::fprintf(stderr, "[render] BC7 textures not supported by this driver: DDS texture replacements are not used\n");
++            }
+             return true;
+         }
+ 
+@@ -1115,7 +1191,7 @@ void main()
+         }
+ 
+         // The gathered 2D, drawn with `textureId` under `blend` onto the current framebuffer (viewport w x h).
+-        void flushFlat(gl::GLuint textureId, FlatBlend blend, int viewportWidth, int viewportHeight)
++        void flushFlat(gl::GLuint textureId, FlatBlend blend, int viewportWidth, int viewportHeight, float texAlpha = 1.0f)
+         {
+             if (flat.empty())
+                 return;
+@@ -1132,6 +1208,7 @@ void main()
+             g.UseProgram(flatShader);
+             g.Uniform2f(locViewport, static_cast<float>(viewportWidth), static_cast<float>(viewportHeight));
+             g.Uniform1i(locFlatTex, 0);
++            g.Uniform1f(locFlatTexAlpha, texAlpha);
+             g.ActiveTexture(gl::kTexture0);
+             g.BindTexture(gl::kTexture2D, textureId);
+             setFlatBlend(blend);
+@@ -1358,6 +1435,7 @@ void main()
+         const TextureUpscale upscale = textureUpscale();
+         gl::GLuint texture = 0;
+         FlatBlend blend = FlatBlend::Alpha;
++        float texAlpha = 1.0f;
+         for (const Batch &batch : overlay.batches)
+         {
+             const Material &m = batch.material;
+@@ -1366,13 +1444,15 @@ void main()
+                 m.blend==Material::Blend::DestinationBySource ? FlatBlend::DestinationBySource :
+                 m.blend==Material::Blend::AlphaOnly ? FlatBlend::AlphaOnly :
+                 m.blend==Material::Blend::Opaque ? FlatBlend::Replace : FlatBlend::Alpha;
++            bool compressed = false;
+             const gl::GLuint id = m.textured && batch.texture ?
+-                gpu.overlayTexture(batch.texture, batch.texture->asset ? upscale : TextureUpscale{}) : gpu.white;
++                gpu.overlayTexture(batch.texture, batch.texture->asset ? upscale : TextureUpscale{}, compressed) : gpu.white;
+             if (id != texture || want != blend)
+             {
+-                gpu.flushFlat(texture, blend, viewport[2], viewport[3]);
++                gpu.flushFlat(texture, blend, viewport[2], viewport[3], texAlpha);
+                 texture = id;
+                 blend = want;
++                texAlpha = compressed ? 255.0f / 128.0f : 1.0f;
+             }
+             const auto put = [&](const Vertex &v)
+             {
+@@ -1410,7 +1490,7 @@ void main()
+                 i += 3u;
+             }
+         }
+-        gpu.flushFlat(texture, blend, viewport[2], viewport[3]);
++        gpu.flushFlat(texture, blend, viewport[2], viewport[3], texAlpha);
+         g.ColorMask(gl::kTrue,gl::kTrue,gl::kTrue,gl::kTrue);
+     }
+ 
+diff --git a/BozoEngine/runtime/render/texture_replace.cpp b/BozoEngine/runtime/render/texture_replace.cpp
+index 4b1c1e5..eb12321 100644
+--- a/BozoEngine/runtime/render/texture_replace.cpp
++++ b/BozoEngine/runtime/render/texture_replace.cpp
+@@ -14,7 +14,9 @@
+ #include <condition_variable>
+ #include <cstdio>
+ #include <deque>
++#include <cstring>
+ #include <filesystem>
++#include <fstream>
+ #include <list>
+ #include <mutex>
+ #include <thread>
+@@ -59,7 +61,7 @@ namespace bozo::render
+         bool identityName(const std::filesystem::path &file, uint64_t &identity)
+         {
+             const std::string stem = file.stem().string(), ext = file.extension().string();
+-            if (stem.size() != 16u || (ext != ".png" && ext != ".PNG"))
++            if (stem.size() != 16u || (ext != ".png" && ext != ".PNG" && ext != ".dds" && ext != ".DDS"))
+                 return false;
+             identity = 0;
+             for (char c : stem)
+@@ -71,6 +73,63 @@ namespace bozo::render
+             }
+             return true;
+         }
++
++        bool isDds(const std::string &path)
++        {
++            return path.size() >= 4u && (path.compare(path.size() - 4u, 4u, ".dds") == 0 || path.compare(path.size() - 4u, 4u, ".DDS") == 0);
++        }
++
++        // A DDS file of BC7 blocks (the DX10 header's DXGI_FORMAT_BC7_UNORM, 98, or _SRGB, 99, read as UNORM: the texels
++        // are the game's, as its PNG would hold them) with its whole mip chain, level 0 down to 1 x 1: the GPU takes the
++        // blocks as they are (no decode) and cannot make levels for a compressed texture. Anything else is refused.
++        bool readDds(const std::string &path, uint32_t &width, uint32_t &height, std::vector<std::vector<uint8_t>> &blocks,
++                     std::string &why)
++        {
++            std::ifstream in(path, std::ios::binary);
++            uint8_t head[148];
++            if (!in.read(reinterpret_cast<char *>(head), sizeof(head)))
++            {
++                why = "not a DDS file (too short)";
++                return false;
++            }
++            const auto word = [&](size_t at) { uint32_t v; std::memcpy(&v, head + at, 4); return v; };
++            if (std::memcmp(head, "DDS ", 4) != 0 || word(4) != 124u || word(76) != 32u)
++            {
++                why = "not a DDS file";
++                return false;
++            }
++            constexpr uint32_t kFourCc = 0x4u, kDx10 = 0x30315844u; // DDPF_FOURCC, "DX10"
++            if (!(word(80) & kFourCc) || word(84) != kDx10 || (word(128) != 98u && word(128) != 99u) || word(132) != 3u || word(140) != 1u)
++            {
++                why = "not BC7 (a DX10 header with DXGI_FORMAT_BC7_UNORM, one 2D image)";
++                return false;
++            }
++            height = word(12);
++            width = word(16);
++            const uint32_t count = std::max(1u, word(28));
++            uint32_t chain = 1;
++            for (uint32_t side = std::max(width, height); side > 1u; side >>= 1)
++                ++chain;
++            if (width == 0u || height == 0u || count != chain)
++            {
++                char text[120];
++                std::snprintf(text, sizeof(text), "%ux%u with %u mip levels (it needs its whole chain, %u, down to 1x1)", width, height, count, chain);
++                why = text;
++                return false;
++            }
++            blocks.assign(count, {});
++            for (uint32_t n = 0; n < count; ++n)
++            {
++                const size_t w = std::max(1u, width >> n), h = std::max(1u, height >> n);
++                blocks[n].resize(((w + 3u) / 4u) * ((h + 3u) / 4u) * 16u);
++                if (!in.read(reinterpret_cast<char *>(blocks[n].data()), static_cast<std::streamsize>(blocks[n].size())))
++                {
++                    why = "cut short (fewer blocks than its mip levels need)";
++                    return false;
++                }
++            }
++            return true;
++        }
+     }
+ 
+     struct TextureReplacements::State
+@@ -156,7 +215,7 @@ namespace bozo::render
+                 drop(recent.back());
+         }
+ 
+-        // The folder's <identity>.png files; true when the list differs from the one before (entries of changed files
++        // The folder's <identity>.png / .dds files (a DDS over a PNG); true when the list differs from the one before (entries of changed files
+         // dropped).
+         bool list()
+         {
+@@ -170,7 +229,10 @@ namespace bozo::render
+                         continue;
+                     std::error_code fe;
+                     File f{it->path().string(), it->last_write_time(fe), it->file_size(fe)};
+-                    now.emplace(identity, std::move(f));
++                    // A DDS file over a PNG of the same texture (made from it: the GPU takes its blocks as they are).
++                    const auto [at, added] = now.emplace(identity, f);
++                    if (!added && isDds(f.path) && !isDds(at->second.path))
++                        at->second = std::move(f);
+                 }
+             bool changed = now.size() != files.size();
+             for (const auto &[identity, f] : files)
+@@ -194,7 +256,9 @@ namespace bozo::render
+         {
+             uint32_t width = 0, height = 0;
+             std::vector<uint32_t> rgba;
+-            if (!readPng(job.path, width, height, rgba, &why))
++            std::vector<std::vector<uint8_t>> blocks;
++            const bool dds = isDds(job.path);
++            if (dds ? !readDds(job.path, width, height, blocks, why) : !readPng(job.path, width, height, rgba, &why))
+                 return nullptr;
+             const Texture &source = *job.source;
+             const uint32_t factor = source.width ? width / source.width : 0u;
+@@ -214,6 +278,12 @@ namespace bozo::render
+             copy->version = source.version;
+             copy->pages = source.pages;
+             copy->asset = true;
++            if (dds)
++            {
++                copy->compressedFormat = 0x8E8Cu; // GL_COMPRESSED_RGBA_BPTC_UNORM
++                copy->blocks = std::move(blocks);
++                return copy;
++            }
+             if (factor == 1u)
+                 copy->levels = source.levels;
+             else
+@@ -260,9 +330,7 @@ namespace bozo::render
+                         Entry &e = it->second;
+                         e.status = Status::Ready;
+                         e.copy = copy;
+-                        e.bytes = copy->rgba.size() * sizeof(uint32_t);
+-                        for (const std::vector<uint32_t> &level : copy->levels)
+-                            e.bytes += level.size() * sizeof(uint32_t);
++                        e.bytes = textureBytes(*copy);
+                         recent.push_front(job.identity);
+                         e.recent = recent.begin();
+                         stats.bytes += e.bytes;
+diff --git a/BozoEngine/tests/render/texture_replace_tests.cpp b/BozoEngine/tests/render/texture_replace_tests.cpp
+index 97b9e9d..7671092 100644
+--- a/BozoEngine/tests/render/texture_replace_tests.cpp
++++ b/BozoEngine/tests/render/texture_replace_tests.cpp
+@@ -116,6 +116,34 @@ namespace
+         return text;
+     }
+ 
++    // A DDS file of BC7 blocks (DX10 header), `levels` mip levels of w x h, each block filled with `fill`.
++    void writeDds(const std::filesystem::path &path, uint32_t w, uint32_t h, uint32_t levels, uint8_t fill, uint32_t dxgi = 98)
++    {
++        uint8_t head[148] = {};
++        const auto put = [&](size_t at, uint32_t v) { std::memcpy(head + at, &v, 4); };
++        std::memcpy(head, "DDS ", 4);
++        put(4, 124);
++        put(8, 0x1u | 0x2u | 0x4u | 0x1000u | 0x20000u);
++        put(12, h);
++        put(16, w);
++        put(28, levels);
++        put(76, 32);
++        put(80, 0x4u);
++        std::memcpy(head + 84, "DX10", 4);
++        put(108, 0x1000u | 0x400000u | 0x8u);
++        put(128, dxgi);
++        put(132, 3);
++        put(140, 1);
++        std::ofstream out(path, std::ios::binary);
++        out.write(reinterpret_cast<const char *>(head), sizeof(head));
++        for (uint32_t n = 0; n < levels; ++n)
++        {
++            const uint32_t lw = std::max(1u, w >> n), lh = std::max(1u, h >> n);
++            const std::vector<char> blocks(((lw + 3u) / 4u) * ((lh + 3u) / 4u) * 16u, static_cast<char>(fill));
++            out.write(blocks.data(), static_cast<std::streamsize>(blocks.size()));
++        }
++    }
++
+     std::shared_ptr<const Texture> waitFor(const std::shared_ptr<const Texture> &source, bool &loading)
+     {
+         TextureReplacements &r = TextureReplacements::instance();
+@@ -194,10 +222,30 @@ int main()
+         check(copy && copy->rgba[0] == rgba(200, 0, 0, 0x80), "the changed file is read again");
+         std::filesystem::remove(folder / name(textureIdentity(*b)));
+         check(r.rescan() && !r.find(b, loading) && !loading, "a removed file is no replacement");
++        // ---- DDS (BC7) ----
++        {
++            const auto d = asset(4, 4, 21), e = asset(8, 8, 22), f = asset(4, 4, 23), g = asset(4, 4, 24);
++            const auto stem = [&](const std::shared_ptr<const Texture> &t) { return name(textureIdentity(*t)).substr(0, 16); };
++            writeDds(folder / (stem(d) + ".dds"), 16, 16, 5, 0x40);                                   // 4x, whole chain
++            writePng(folder / (stem(d) + ".png"), 16, 16, big);                                        // the DDS wins
++            writeDds(folder / (stem(e) + ".dds"), 16, 16, 1, 0x40);                                   // no chain: refused
++            writeDds(folder / (stem(f) + ".dds"), 16, 16, 5, 0x40, 71);                               // BC1: refused
++            writeDds(folder / (stem(g) + ".dds"), 12, 12, 4, 0x40);                                   // 3x: refused
++            check(r.rescan(), "DDS files seen");
++            const auto copyD = waitFor(d, loading);
++            check(copyD && copyD->compressedFormat == 0x8E8Cu && copyD->width == 16u && copyD->height == 16u && copyD->rgba.empty() &&
++                      copyD->levels.empty() && copyD->blocks.size() == 5u && copyD->blocks[0].size() == 256u && copyD->blocks[2].size() == 16u &&
++                      copyD->blocks[4].size() == 16u && copyD->blocks[0][0] == 0x40,
++                  "a BC7 DDS read over the PNG, its whole chain");
++            check(textureBytes(*copyD) == 256u + 64u + 16u + 16u + 16u, "its bytes");
++            const uint64_t refused = r.stats().refused;
++            check(!waitFor(e, loading) && !waitFor(f, loading) && !waitFor(g, loading) && r.stats().refused == refused + 3u,
++                  "a DDS without its chain, not BC7, or 3x: refused");
++        }
+         r.setFolder("");
+         check(!r.active() && !r.find(a, loading), "off with no folder");
+         std::filesystem::remove_all(folder);
+-        std::puts("png reader (dynamic/fixed/stored, 5 filters, 5 colour types) and texture replacements (4x levels, same size, refusal, non-assets, rescan) passed");
++        std::puts("png reader (dynamic/fixed/stored, 5 filters, 5 colour types) and texture replacements (4x levels, same size, refusal, non-assets, rescan, BC7 DDS) passed");
+         return 0;
+     }
+     catch (const std::exception &e)
