@@ -684,7 +684,8 @@ namespace sc3::draw
                 if (textured && zFront < kBarsDepth && x0 >= kLeft + 280.0f && x1 <= kLeft + 360.0f && y0 >= kTop + 5.0f &&
                     y1 <= kTop + 55.0f)
                 {
-                    constexpr float kTimerDigits = 0.78f;
+                    // And a little higher: half the gap above them (15 pixels of 1440) taken off.
+                    constexpr float kTimerDigits = 0.78f, kTimerRaise = 2.3f;
                     float cx = 0.0f, cy = 0.0f;
                     for (size_t i = 0; i < count; ++i)
                         cx += vertices[i].x, cy += vertices[i].y;
@@ -692,7 +693,7 @@ namespace sc3::draw
                     for (size_t i = 0; i < count; ++i)
                     {
                         vertices[i].x = cx + (vertices[i].x - cx) * kTimerDigits;
-                        vertices[i].y = cy + (vertices[i].y - cy) * kTimerDigits;
+                        vertices[i].y = cy + (vertices[i].y - cy) * kTimerDigits - kTimerRaise;
                     }
                 }
                 return;
