@@ -464,7 +464,7 @@ namespace sc3::draw
         const float across = std::pow(0.75f, amount);
         if (scene == kFight)
         {
-            // A fight's bars and the timer, seven pixels higher (the timer's picture is transparent at its top: its points
+            // A fight's bars and the timer, five pixels higher (the timer's picture is transparent at its top: its points
             // stood seven pixels below the screen's top). The bars' frame by its depth; the names, the timer's digits and
             // the bars' fill by their place, only while the bars are on (the practice's info box is not moved).
             uint32_t z0 = vertices[0].z;
@@ -476,7 +476,7 @@ namespace sc3::draw
             if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
             {
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y -= 7.0f;
+                    vertices[i].y -= 5.0f;
             }
             // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
             // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
