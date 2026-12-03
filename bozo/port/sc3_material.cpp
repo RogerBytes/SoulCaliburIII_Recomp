@@ -393,6 +393,7 @@ namespace sc3::draw
     void setSecondDepthMasked(bool masked) { g_secondDepthMasked = masked; }
 
     void wideFrame();
+    void noteWipe(uint32_t z);
     bool dumpKeyDown(); // sc3_dump_key.cpp
 
     void frameStart()
@@ -471,6 +472,10 @@ namespace sc3::draw
         // The mode menu's description box (its picture) and the lines of text in it, as the game placed them: this frame's
         // and the last's (the lines sit at the box's top whatever their count).
         Help g_descBoxNow, g_descBoxBefore, g_descTextNow, g_descTextBefore;
+        // A screen wipe's depth (its lines'), this frame's and the last's (0: none).
+        uint32_t g_wipeNow = 0, g_wipeBefore = 0;
+        // The VS screen's picture last seen (its wipe and black bars follow it).
+        uint64_t g_versusLast = 0;
         float g_descBoxX0 = 0.0f, g_descBoxX1 = 0.0f;
     }
 
@@ -489,6 +494,8 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
+        if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
+            return;
         // The VS screen's picture (the fight itself draws none): the screen's size, within it (the character viewer, the
         // fight's scene too, draws a larger backdrop that turns with the camera: not the VS screen).
         if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f && x0 >= kLeft - 8.0f && x1 <= kRight + 8.0f &&
@@ -601,7 +608,8 @@ namespace sc3::draw
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
-            if (scene == kFight && !textured && !g_barsBefore && !g_barsNow && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
+            if (scene == kFight && !textured && !g_barsBefore && !g_barsNow && (g_versusNow || g_frames <= g_versusLast + kHold) &&
+                (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
                 return;
             if (scene == kFight)
             {
@@ -745,13 +753,19 @@ namespace sc3::draw
 
     bool dumping2d() { return g_dumping; }
 
+    void noteWipe(uint32_t z) { g_wipeNow = z; }
+
     void wideFrame()
     {
         ++g_frames;
         g_barsBefore = g_barsNow;
         g_barsNow = false;
+        if (g_versusNow)
+            g_versusLast = g_frames;
         g_versusBefore = g_versusNow;
         g_versusNow = false;
+        g_wipeBefore = g_wipeNow;
+        g_wipeNow = 0;
         g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
         if (g_barsBefore)
             g_barsLast = g_frames;
@@ -857,7 +871,12 @@ namespace sc3::draw
             }
             else
             {
-                wide2d(wide.data(), wide.size(), material.texture != nullptr);
+                // A screen wipe (black bands whose ragged edge is drawn as lines): all of it left stretched, as a full
+                // screen picture; its lines say which depth it is drawn at.
+                if (!material.texture && (material.prim.type == GS_PRIM_LINE || material.prim.type == GS_PRIM_LINESTRIP))
+                    noteWipe(wide[0].z);
+                else
+                    wide2d(wide.data(), wide.size(), material.texture != nullptr);
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
                 // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
                 // The mode menu's bands (Combat VS, Options): their top row sampled a texel and a half inside, its light
