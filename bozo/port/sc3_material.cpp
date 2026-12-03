@@ -431,6 +431,9 @@ namespace sc3::draw
         uint64_t g_frames = 0, g_sceneSince = 0;
         uint32_t g_scene = ~0u;
         bool g_dumping = false;
+        // After a relevé, two seconds of the buttons' places frame by frame (as the game put them, as drawn), and of the
+        // help band's: what moves when they shake.
+        uint64_t g_traceUntil = 0;
         // A fight's bars (their frame and the timer's, drawn at the 2D's greatest depth) seen in this frame / the last.
         bool g_barsNow = false, g_barsBefore = false;
         // The VS screen (a fight's scene before the bars, its full-screen picture behind the fighters) seen in this frame / the last.
@@ -505,7 +508,18 @@ namespace sc3::draw
 
     void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
+        float r0 = count ? vertices[0].y : 0.0f, r1 = r0, rx = count ? vertices[0].x : 0.0f;
+        for (size_t i = 1; i < count; ++i)
+            r0 = std::min(r0, vertices[i].y), r1 = std::max(r1, vertices[i].y), rx = std::min(rx, vertices[i].x);
         wideRules(vertices, count, textured, texture);
+        if (g_frames <= g_traceUntil && texture == kButtonsPage && count)
+        {
+            float f0 = vertices[0].y, f1 = f0;
+            for (size_t i = 1; i < count; ++i)
+                f0 = std::min(f0, vertices[i].y), f1 = std::max(f1, vertices[i].y);
+            std::fprintf(stderr, "[sc3:trace]   button x %.1f y %.1f..%.1f -> %.1f..%.1f\n", rx - kLeft, r0 - kTop, r1 - kTop,
+                         f0 - kTop, f1 - kTop);
+        }
         if (texture != kButtonsPage || count == 0u || twoD::wide2d() <= 0.0f || !twoD::screenWide())
             return;
         float y0 = vertices[0].y, y1 = y0;
@@ -919,7 +933,12 @@ namespace sc3::draw
         {
             tag = "F10";
             g_dumping = true;
+            g_traceUntil = g_frames + 120u;
         }
+        if (g_frames <= g_traceUntil)
+            std::fprintf(stderr, "[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",
+                         static_cast<unsigned long long>(g_frames), g_helpBefore.y0 - kTop, g_helpBefore.y1 - kTop,
+                         g_helpLast.y0 - kTop, g_helpLast.y1 - kTop, g_helpItemsBefore.size());
         keyBefore = key;
         if (!g_dumping && twoD::dump2d() && g_frames % 15u == 0u)
         {
