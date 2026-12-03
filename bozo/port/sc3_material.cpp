@@ -499,6 +499,9 @@ namespace sc3::draw
     constexpr float kSquare = 448.0f / 640.0f * 16.0f / 9.0f;
     // The bars' block drawn this much wider than its height says (its round won markers, drawn a little tall, round).
     constexpr float kHudRound = 1.13f;
+    // And this much flatter, about the top of the timer's background (y 2, kept where it was): its won markers, round
+    // in the texture pack, were 10 % taller than wide.
+    constexpr float kHudFlatter = 0.911f, kHudTimerTop = 2.0f;
 
     void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
@@ -508,9 +511,18 @@ namespace sc3::draw
         float y0 = vertices[0].y, y1 = y0;
         for (size_t i = 1; i < count; ++i)
             y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-        const float middle = (y0 + y1) * 0.5f, square = std::pow(0.75f, twoD::wide2d()) * kSquare;
+        float x0 = vertices[0].x, x1 = x0;
+        for (size_t i = 1; i < count; ++i)
+            x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
+        // A tenth larger: the texture pack's buttons are drawn smaller in their cells (a margin round each, so that
+        // none is cut nor shows its neighbour's edge).
+        constexpr float kLarger = 1.1f;
+        const float middle = (y0 + y1) * 0.5f, centre = (x0 + x1) * 0.5f, square = std::pow(0.75f, twoD::wide2d()) * kSquare;
         for (size_t i = 0; i < count; ++i)
-            vertices[i].y = middle + (vertices[i].y - middle) * square;
+        {
+            vertices[i].x = centre + (vertices[i].x - centre) * kLarger;
+            vertices[i].y = middle + (vertices[i].y - middle) * square * kLarger;
+        }
     }
 
     namespace
@@ -651,7 +663,7 @@ namespace sc3::draw
                 for (size_t i = 0; i < count; ++i)
                 {
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
-                    vertices[i].y = kTop + (vertices[i].y - 5.0f - kTop) * taller - 12.0f;
+                    vertices[i].y = kTop + (kHudTimerTop - 5.0f) * taller - 12.0f + (vertices[i].y - kTop - kHudTimerTop) * taller * kHudFlatter;
                 }
                 return;
             }
