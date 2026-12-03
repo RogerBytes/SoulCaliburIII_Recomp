@@ -401,6 +401,7 @@ namespace sc3::draw
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u;
+        constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
 
     namespace
@@ -452,11 +453,17 @@ namespace sc3::draw
             g_versusNow = true; // the VS screen's picture (the fight itself draws none)
         // The help line at the bottom of the menus (its black band, its words and buttons): its text a tenth lower, the
         // capitals stood out of the band; in the mode menu (0x7) the whole line ten pixels lower, off the box above it.
+        // Its words and buttons a fifth smaller (they filled the band), each side held at its end of the line.
         if ((scene == kModeMenu || scene == kCharacterSelect) && y0 - kTop >= 405.0f)
         {
             const float centre = kTop + (scene == kModeMenu ? 420.0f : 435.0f), down = scene == kModeMenu ? 10.0f : 0.0f;
+            const float end = x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
             for (size_t i = 0; i < count; ++i)
-                vertices[i].y = (textured ? centre + (vertices[i].y - centre) * 0.9f : vertices[i].y) + down;
+            {
+                if (textured)
+                    vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
+                vertices[i].y = (textured ? centre + (vertices[i].y - centre) * kHelpSize : vertices[i].y) + down;
+            }
         }
         // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
         if (x1 - x0 >= 576.0f)
@@ -493,8 +500,12 @@ namespace sc3::draw
             {
                 // Its description on the left (Fermer cette fenetre) a further eight pixels down: it sat at the band's top.
                 const float middle = (y0 + y1) * 0.5f, down = x1 <= kCentreX ? 12.0f : 4.0f;
+                const float end = x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f + down;
+                {
+                    vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
+                    vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize + down;
+                }
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
@@ -530,15 +541,16 @@ namespace sc3::draw
                     }
                     return;
                 }
-        if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f)
+        if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
+            x1 - x0 >= 300.0f && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
         {
-            // The character (and arena) select's lower band (its wall, pillars, portraits, the name above them): one block
-            // kept across the whole width and made as much taller, standing on the help line (y 420) and growing upwards
-            // over the 3D: the portraits get their shape back without the band splitting or narrowing.
-            constexpr float kStand = kTop + 420.0f;
+            // The character (and arena) select's wall (two halves, each against a side): kept across the whole width and
+            // made as much taller, its top where the game had it (y 274), its foot below the screen; the portraits, the
+            // cursor and the names on it take the 2D's rule below (their shape back, smaller), the panels above it show.
+            constexpr float kWallTop = kTop + 274.0f;
             const float taller = 1.0f / across;
             for (size_t i = 0; i < count; ++i)
-                vertices[i].y = kStand + (vertices[i].y - kStand) * taller;
+                vertices[i].y = kWallTop + (vertices[i].y - kWallTop) * taller;
             return;
         }
         // About the screen's centre, so that a frame and its corners, a box and its text stay together (menus, a fight's
