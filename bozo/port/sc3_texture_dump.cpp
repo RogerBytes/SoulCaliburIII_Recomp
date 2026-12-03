@@ -263,6 +263,7 @@ namespace sc3::texture_dump
             std::condition_variable wake, room;
             std::deque<Job> jobs;
             std::unordered_set<uint64_t> seen;
+            std::unordered_set<uint64_t> played; // in the folder's root at start: dumped while playing, not by an export
             uint64_t written = 0;
             std::vector<std::thread> exports;
 
@@ -282,7 +283,12 @@ namespace sc3::texture_dump
                     {
                         const std::string name = entry.path().filename().string();
                         if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
-                            seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                        {
+                            const uint64_t identity = std::strtoull(name.substr(0, 16).c_str(), nullptr, 16);
+                            seen.insert(identity);
+                            if (!*sub)
+                                played.insert(identity);
+                        }
                     }
                 std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
                              exportAll ? ", every texture of the packs exported" : "");
@@ -342,7 +348,12 @@ namespace sc3::texture_dump
         const uint64_t identity = bozo::render::textureIdentity(texture);
         std::unique_lock<std::mutex> lock(d.mutex);
         if (!d.seen.insert(identity).second)
+        {
+            // A texture only play had caught, now found by an export: named once (what the export used to miss).
+            if (t_exporting && d.played.erase(identity))
+                std::fprintf(stderr, "[sc3:dump] exported now, dumped while playing before: %016llx.png\n", static_cast<unsigned long long>(identity));
             return;
+        }
         if (t_exporting)
             d.room.wait(lock, [&] { return d.jobs.size() < Dumper::kExportQueue || g_stopping.load(); });
         char name[24];

@@ -368,12 +368,14 @@ namespace sc3
             return true;
         }
 
-        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it with the palette its TEX0
-        // names, none kept. A page the game draws with another CLUT the file uploads is dumped when it is drawn.
+        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it, none kept: with the palette
+        // its TEX0 names, and an indexed page with each other CLUT the file uploads as well (blockPage takes the one whose
+        // CBP the game sets: the title font drawn orange, PARTIE TERMINEE, was missing from an export of the TEX0 palette
+        // alone).
         void exportPages()
         {
             const State &s = g_state;
-            uint64_t pages = 0;
+            uint64_t pages = 0, otherPalettes = 0;
             for (const packs::MeshFile &file : s.pack.files())
             {
                 const std::vector<packs::TextureRecord> *records = s.textures.file(file.name);
@@ -385,12 +387,15 @@ namespace sc3
                         return;
                     uint64_t texels = kNoRecord, palette = kNoRecord;
                     uint32_t width = 0, height = 0;
+                    std::vector<uint64_t> palettes;
                     for (const auto &[reg, value] : block.writes)
                     {
                         if (reg == kTexelsReg)
                             texels = value;
                         if (reg == kPaletteReg)
                             palette = value;
+                        if (reg == kClutReg)
+                            palettes.push_back(value & 0xFFFFFFFFu);
                         if (reg == kTagRegs)
                         {
                             width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
@@ -400,16 +405,31 @@ namespace sc3
                     if (texels >= records->size())
                         continue;
                     const packs::TextureRecord &t = (*records)[texels];
-                    bozo::render::Texture image;
-                    uint32_t colours[256] = {};
-                    if (palette < records->size())
-                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
-                    texture_dump::write(image);
-                    ++pages;
+                    // The TEX0 palette first, then the file's other CLUTs (an indexed page only), each once.
+                    std::sort(palettes.begin(), palettes.end());
+                    palettes.erase(std::unique(palettes.begin(), palettes.end()), palettes.end());
+                    palettes.erase(std::remove(palettes.begin(), palettes.end(), palette), palettes.end());
+                    palettes.insert(palettes.begin(), palette);
+                    if (!packs::psmIndexed(t.psm))
+                        palettes.resize(1); // direct colour: no palette to vary
+                    for (size_t i = 0; i < palettes.size(); ++i)
+                    {
+                        const uint64_t p = palettes[i];
+                        if (i != 0u && p >= records->size())
+                            continue;
+                        bozo::render::Texture image;
+                        uint32_t colours[256] = {};
+                        if (p < records->size())
+                            std::memcpy(colours, (*records)[p].texels.data(), std::min<size_t>(sizeof(colours), (*records)[p].texels.size()));
+                        packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                        texture_dump::write(image);
+                        ++pages;
+                        otherPalettes += i != 0u;
+                    }
                 }
             }
-            std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+            std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded (%llu with another CLUT of their file)\n",
+                         static_cast<unsigned long long>(pages), static_cast<unsigned long long>(otherPalettes));
         }
 
         // A register block inside a loaded leaf, as the 2D pack has it (a page's TEX0 / TEX1 / CLAMP and its texture).
