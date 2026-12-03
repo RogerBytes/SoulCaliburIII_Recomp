@@ -407,6 +407,7 @@ namespace sc3::draw
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu;
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
+        constexpr float kHelpLower = 1.5f; // and how much lower (they sat above the band's middle)
     }
 
     namespace
@@ -457,6 +458,9 @@ namespace sc3::draw
             float x0, x1, y0, y1;
         };
         std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
+        // The character select's weapon row backdrop (against a side, above the wall), per side: this frame's, the last's.
+        // Only with it are the row's words held at that side (the Random, memory card and bonus panels sit there too).
+        bool g_rowNow[2] = {}, g_rowBefore[2] = {};
         // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
         Help g_helpLast;
         uint64_t g_helpLastFrame = 0;
@@ -572,7 +576,7 @@ namespace sc3::draw
                     if (textured)
                     {
                         vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
-                        vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize;
+                        vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize + kHelpLower;
                     }
                     vertices[i].y += down;
                 }
@@ -692,6 +696,21 @@ namespace sc3::draw
                             return;
                         }
         }
+        if (textured && zBack >= 16110000u && zFront < kListDepth && x0 >= kLeft + 176.0f && x0 <= kLeft + 190.0f &&
+            x1 - x0 >= 18.0f && x1 - x0 <= 24.0f && y1 - y0 >= 18.0f && y1 - y0 <= 24.0f)
+        {
+            // The controller page's button column (O, X, triangle, square, R1...: 22 high, 19 apart, they overlapped):
+            // each a little smaller about its own middle.
+            constexpr float kButton = 0.85f;
+            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = cx + (vertices[i].x - cx) * kButton;
+                vertices[i].y = cy + (vertices[i].y - cy) * kButton;
+            }
+            aboutCentre();
+            return;
+        }
         if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
             x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
         {
@@ -713,8 +732,12 @@ namespace sc3::draw
                 vertices[i].y = y0 + (vertices[i].y - y0) * taller;
             return;
         }
+        if (scene == kCharacterSelect && textured && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 >= 250.0f &&
+            x1 - x0 < 300.0f && y1 - y0 >= 50.0f && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
+            g_rowNow[x0 <= kLeft + 1.0f ? 0 : 1] = true;
+        const bool rowSide[2] = {g_rowNow[0] || g_rowBefore[0], g_rowNow[1] || g_rowBefore[1]};
         if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f &&
-            (x1 <= kCentreX - 20.0f || x0 >= kCentreX + 20.0f))
+            ((x1 <= kCentreX - 20.0f && rowSide[0]) || (x0 >= kCentreX + 20.0f && rowSide[1])))
         {
             // A player's row above the wall (the weapon's name panel, its dots and arrows, the fighter's name): held against
             // that player's side of the screen, the left one's at the left edge, the right one's at the right.
@@ -783,6 +806,8 @@ namespace sc3::draw
         g_bandsNow.clear();
         g_lowBefore = g_lowNow;
         g_lowNow = false;
+        g_rowBefore[0] = g_rowNow[0], g_rowBefore[1] = g_rowNow[1];
+        g_rowNow[0] = g_rowNow[1] = false;
         g_helpBefore = g_helpNow;
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
