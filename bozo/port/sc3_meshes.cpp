@@ -941,11 +941,12 @@ namespace sc3
             VersusModel &m = g_versusNow[model];
             for (const GsVertex &v : triangles)
                 m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
+            // Its side by the last frame's whole model; a model not seen then (a weapon whose copy is rebuilt every frame
+            // under another address: it stayed put while its fighter moved, the sword out of his hand) by this draw.
             const auto self = g_versusBefore.find(model);
-            if (self == g_versusBefore.end())
-                return;
+            const VersusModel &seen = self != g_versusBefore.end() ? self->second : m;
             constexpr float kCentreX = 2048.0f, kAcross = 40.0f;
-            const float centre = (self->second.x0 + self->second.x1) * 0.5f - kCentreX;
+            const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
             if (std::fabs(centre) < kAcross)
                 return;
             const int side = centre < 0.0f ? 0 : 1;
@@ -958,6 +959,8 @@ namespace sc3
                     if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
                         area = a, body = c;
                 }
+                if (area <= 0.0f)
+                    return; // no body seen yet on this side: nothing to measure the shift by
                 g_versusShift[side] = body / 6.0f;
                 g_versusShiftSet[side] = true;
             }
