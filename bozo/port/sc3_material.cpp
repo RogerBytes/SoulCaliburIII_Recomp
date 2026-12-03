@@ -596,7 +596,8 @@ namespace sc3::draw
                     }
                     return false;
                 };
-                const float end = x1 >= kRight - kReach ? kRight - 8.0f
+                const float end = x0 <= kLeft + kReach && x1 >= kRight - kReach ? kCentreX // a line across (Appuyez sur START)
+                                  : x1 >= kRight - kReach ? kRight - 8.0f
                                   : x0 <= kLeft + kReach ? kLeft + 8.0f
                                   : reaches(true)        ? kRight - 8.0f
                                   : reaches(false)       ? kLeft + 8.0f
@@ -726,12 +727,30 @@ namespace sc3::draw
                 return;
             }
             constexpr float kOut = 1.0f;
+            // The bands one under the other (30 or 31 apart): Solo's 0, Combat VS's 1, Magasin's 2, Options' 3. Each
+            // band's highlight (the chosen mode's, a band drawn 3 lower) and its label a little higher, as measured
+            // against the band (16:9, 1440 lines: the highlight sat 1, 1.5, 0.5 and 2 pixels low; the label centred on it).
+            constexpr float kRaise[4] = {0.3f, 0.47f, 0.16f, 0.62f};
+            const auto bandRow = [&](float top) {
+                float first = top;
+                for (const std::vector<Band> *all : {&g_bandsNow, &g_bandsBefore, &g_bandsLast})
+                    for (const Band &o : *all)
+                        first = std::min(first, o.y0);
+                return std::clamp(static_cast<int>((top - first) / 30.67f + 0.5f), 0, 3);
+            };
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
             {
                 const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
+                float raise = 0.0f;
+                for (const Band &o : g_bandsNow)
+                    if (std::fabs(o.x0 - x0) < 1.0f && y0 - o.y0 >= 2.0f && y0 - o.y0 <= 4.0f)
+                        raise = kRaise[bandRow(o.y0)];
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
+                {
                     vertices[i].x = side + (vertices[i].x - side) * across;
+                    vertices[i].y -= raise;
+                }
                 return;
             }
             if (textured && zBack >= kLabelDepth)
@@ -741,15 +760,8 @@ namespace sc3::draw
                         {
                             // Its middle on the band's visible part (its picture's upper two thirds; the labels sat at their
                             // bands' tops, each a little apart).
-                            // Each a little higher, as measured against its band (16:9, 1440 lines): Solo and Combat VS 3
-                            // pixels, Magasin 1.5, Options 5.5 (the bands one under the other, 30 or 31 apart).
-                            constexpr float kRaise[4] = {0.95f, 0.95f, 0.5f, 1.7f};
-                            float first = b.y0;
-                            for (const std::vector<Band> *all : {&g_bandsNow, &g_bandsBefore, &g_bandsLast})
-                                for (const Band &o : *all)
-                                    first = std::min(first, o.y0);
-                            const int row = std::clamp(static_cast<int>((b.y0 - first) / 30.67f + 0.5f), 0, 3);
-                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f + 0.5f - kRaise[row], own = (y0 + y1) * 0.5f;
+                            // Raised with its band's highlight (above).
+                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f + 0.5f - kRaise[bandRow(b.y0)], own = (y0 + y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
                             {
                                 vertices[i].x = b.side + (vertices[i].x - b.side) * across;
