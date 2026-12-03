@@ -476,8 +476,12 @@ namespace sc3::draw
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
             {
+                // The whole bars' block made as much larger as the screen is wider, about the screen's top: kept across the
+                // full width (as stretched), as much taller (its proportions back).
+                const float taller = 1.0f / across;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y -= 5.0f;
+                    vertices[i].y = kTop + (vertices[i].y - 5.0f - kTop) * taller;
+                return;
             }
             // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
             // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
