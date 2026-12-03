@@ -615,10 +615,9 @@ namespace sc3::draw
             {
                 // The move list (a backdrop near the screen's height, 16.15 M, its frame and tabs in front of it up to
                 // 16.5 M): brought in, then made smaller about its foot until its top (the tabs) clears the bars.
-                if (!textured && zBack >= kListDepth && zFront < kListDepthEnd && x1 - x0 >= 400.0f && y1 - y0 >= 300.0f)
-                    g_listNow = true;
-                const bool list = g_listNow || g_frames <= g_listLast + kHold;
-                if (list && zBack >= kListDepth && zFront < kPauseDepthEnd && !(zBack >= kPauseDepth && y1 - kTop <= 30.0f))
+                // By its depth alone (its backdrop is not drawn every frame: going by it, the list jumped between its two
+                // sizes). The pause menu's help band and words at 16.15 M are placed above, as every help band.
+                if (zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseDepth && y1 - kTop <= 30.0f))
                 {
                     constexpr float kFoot = 432.0f, kHead = 24.0f, kClear = 80.0f;
                     const float smaller = (kFoot - kClear) / (kFoot - kHead), foot = kTop + kFoot;
