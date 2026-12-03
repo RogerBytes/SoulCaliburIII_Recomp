@@ -80,7 +80,7 @@ namespace sc3
         // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about
         // the centre in a fight, 1 none (the 16:9 view shows more at the sides: a little zoom brings the fighters back
         // towards them). SC3_WIDE_2D: the 2D the window stretches to 16:9 brought back towards its own proportions, 0 none,
-        // 1 its 4:3 shape (half narrower, half taller); full-width pictures (backgrounds, fades) stay stretched.
+        // 1 its 4:3 shape (narrower, its height kept); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
     }

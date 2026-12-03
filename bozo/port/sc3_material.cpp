@@ -419,14 +419,11 @@ namespace sc3::draw
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
         if (x1 - x0 >= 576.0f)
             return;
-        // The stretch is 4/3 across: `amount` of it taken back, half as narrower, half as taller (the 2D keeps about its
-        // size on the screen).
-        const float ratio = std::pow(0.75f, amount), across = std::sqrt(ratio), down = 1.0f / across;
+        // The stretch is 4/3 across: `amount` of it taken back across only (made taller as well, menus touching the top and
+        // the bottom were cut off there: CHOIX DU MODE).
+        const float across = std::pow(0.75f, amount);
         for (size_t i = 0; i < count; ++i)
-        {
             vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
-            vertices[i].y = kCentreY + (vertices[i].y - kCentreY) * down;
-        }
     }
 
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
