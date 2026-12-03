@@ -898,6 +898,33 @@ namespace sc3
 
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
         // the header and material the game sent last. False: nothing drawn, the reason counted.
+        // The backdrop of a 2D screen in 16:9 (the character select's sky: a single A:0xC18 quad far behind, two triangles over
+        // nearly the whole picture). Made for 4:3, it falls short of the sides once the 16:9 setting widens the view: a black
+        // band at one side or both, by how far each sky is placed off centre. Zoomed about the picture's centre, the same in
+        // x and y (the sky keeps its shape), just enough that it reaches every edge.
+        void widenBackdrop(std::vector<GsVertex> &triangles)
+        {
+            if (triangles.size() != 6u || !twoD::screenWide())
+                return;
+            constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f, kHalfWidth = 320.0f, kHalfHeight = 224.0f;
+            float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0;
+            for (const GsVertex &v : triangles)
+                x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+            // Only a quad over most of the picture that still contains its centre: other A:0xC18 objects are left alone.
+            if (x1 - x0 < 1.5f * kHalfWidth || y1 - y0 < 1.5f * kHalfHeight || x0 >= kCentreX || x1 <= kCentreX || y0 >= kCentreY ||
+                y1 <= kCentreY)
+                return;
+            const float zoom = std::max({1.0f, kHalfWidth / (kCentreX - x0), kHalfWidth / (x1 - kCentreX), kHalfHeight / (kCentreY - y0),
+                                         kHalfHeight / (y1 - kCentreY)});
+            if (zoom <= 1.0f)
+                return;
+            for (GsVertex &v : triangles)
+            {
+                v.x = kCentreX + (v.x - kCentreX) * zoom;
+                v.y = kCentreY + (v.y - kCentreY) * zoom;
+            }
+        }
+
         bool drawVertices(uint32_t routine, const Material &part, const Shade &mode, const uint32_t tag[4], const std::vector<In> &in, const PartSource &source, Sc3Draw &draw,
                           const std::vector<Out> *shaded = nullptr)
         {
@@ -955,6 +982,8 @@ namespace sc3
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
+            if (routine == 0xC18u)
+                widenBackdrop(triangles);
             s.stats.triangles += triangles.size() / 3u;
             material.prim.type = GS_PRIM_TRIANGLE;
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
