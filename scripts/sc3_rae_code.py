@@ -47,9 +47,30 @@ def main():
     v[3], v[4], v[5] = v[3] + cut, v[4] + cut, v[5] - cut
     for i in (text, vutext):
         struct.pack_into('<10I', data, shoff + i * shentsize, *sections[i])
+    # A loaded, executable segment no section covers (R-AE v0.3: the mod's code at 0x654000, past .bss): a section of
+    # its own, named .text too, so that the recompiler takes it as code. The section headers move to the file's end.
+    phoff, = struct.unpack_from('<I', data, 0x1C)
+    phentsize, phnum = struct.unpack_from('<HH', data, 0x2A)
+    added = []
+    for i in range(phnum):
+        p_type, p_offset, p_vaddr, _, p_filesz, _, p_flags, _ = struct.unpack_from('<8I', data, phoff + i * phentsize)
+        if p_type != 1 or not p_flags & 1 or not p_filesz:
+            continue
+        if any(s[2] & 2 and s[3] < p_vaddr + p_filesz and p_vaddr < s[3] + s[5] for s in sections):
+            continue
+        added.append([t[0], 1, 6, p_vaddr, p_offset, p_filesz, 0, 0, 4, 0])
+    if added:
+        table = b''.join(struct.pack('<10I', *s) for s in sections + added)
+        while len(data) % 4:
+            data.append(0)
+        struct.pack_into('<I', data, 0x20, len(data))
+        struct.pack_into('<H', data, 0x30, shnum + len(added))
+        data += table
     with open(sys.argv[2], 'wb') as out:
         out.write(data)
     print('sc3_rae_code: .text ends at %#x, .vutext starts there' % end)
+    for s in added:
+        print('sc3_rae_code: the segment at %#x (%#x bytes) made code' % (s[3], s[5]))
     return 0
 
 

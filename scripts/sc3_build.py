@@ -103,9 +103,12 @@ RELEASES = (
     # no function moved), so it builds from recomp/pal/ and the PAL column of the address table.
     Release('SCES_533.12', '7a28609667a1b027cc5fb65416d3da12bde9fe4a', 'Resurrected Arcade Edition v0.2 (SCES-53312, a fan mod)',
             os.path.join('recomp', 'pal')),
+    # v0.3a: the same layout, and code of the mod's own in a segment past .bss (0x654000; cmake/bozo.cmake, RAE03).
+    Release('SCES_533.12', '599c029b6951abb32f8e80396cd9a046c4e94613', 'Resurrected Arcade Edition v0.3a (SCES-53312, a fan mod)',
+            os.path.join('recomp', 'rae03')),
 )
 SUPPORTED = ('the USA disc (SLUS-21216), the European disc (SCES-53312), the Korean disc (SCKA-20059) or the Arcade '
-             'Edition fan mod v1.20, or Resurrected Arcade Edition v0.2 (PAL)')
+             'Edition fan mod v1.20, or Resurrected Arcade Edition v0.2 or v0.3a (PAL)')
 # The disc's files the build reads besides the ELF: the packs' input and the sound modules (cmake/sc3_audio.cmake).
 DISC_FILES = ('ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX')
 STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'packs', 'compile', 'stage']
