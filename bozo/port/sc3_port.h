@@ -84,9 +84,6 @@ namespace sc3
         // side of the screen held against it (the pillars); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
-        // SC3_WIDE_HUD: in a fight, the 2D (life bars, timer, pause menu) as one block in its 4:3 shape, made this much
-        // larger (1 the 4:3 size) and held against the top of the screen.
-        float wideHud();
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
         // texture): what the 16:9 rules for a screen are made from.
         bool dump2d();

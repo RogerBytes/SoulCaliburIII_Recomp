@@ -400,7 +400,7 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
-        constexpr uint32_t kFight = 0x8u;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu;
     }
 
     void wideScene(GsVertex *vertices, size_t count)
@@ -429,29 +429,29 @@ namespace sc3::draw
         if (amount <= 0.0f || count == 0u || !twoD::screenWide())
             return;
         // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
-        float x0 = vertices[0].x, x1 = x0;
+        float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
         for (size_t i = 1; i < count; ++i)
-            x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
+            x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
         if (x1 - x0 >= 576.0f)
             return;
         // The stretch is 4/3 across: `amount` of it taken back across.
         const float across = std::pow(0.75f, amount);
-        if (twoD::scene() == kFight)
+        if (twoD::scene() == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f)
         {
-            // A fight's 2D as one block (its pieces stay together): 4:3 across, then larger by SC3_WIDE_HUD both ways,
-            // held against the top (what grows goes down, nothing is cut off).
-            const float size = twoD::wideHud();
+            // The character (and arena) select's lower band (its wall, pillars, portraits, the name above them): one block
+            // kept across the whole width and made as much taller, standing on the help line (y 420) and growing upwards
+            // over the 3D: the portraits get their shape back without the band splitting or narrowing.
+            constexpr float kStand = kTop + 420.0f;
+            const float taller = 1.0f / across;
             for (size_t i = 0; i < count; ++i)
-            {
-                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * size;
-                vertices[i].y = kTop + (vertices[i].y - kTop) * size;
-            }
+                vertices[i].y = kStand + (vertices[i].y - kStand) * taller;
             return;
         }
-        // Menus: about the screen's centre, so that a frame and its corners, a box and its text stay together; a draw
-        // against a side (within 8 pixels) held against it (the pillars at the sides).
-        constexpr float kSide = 8.0f;
-        const float about = x0 <= kLeft + kSide ? kLeft : x1 >= kRight - kSide ? kRight : kCentreX;
+        // About the screen's centre, so that a frame and its corners, a box and its text stay together (menus, a fight's
+        // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
+        constexpr float kSide = 8.0f, kTall = 200.0f;
+        const bool tall = y1 - y0 >= kTall;
+        const float about = tall && x0 <= kLeft + kSide ? kLeft : tall && x1 >= kRight - kSide ? kRight : kCentreX;
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
@@ -465,7 +465,7 @@ namespace sc3::draw
             g_scene = scene;
             g_sceneSince = g_frames;
         }
-        g_dumping = twoD::dump2d() && g_frames == g_sceneSince + 120u;
+        g_dumping = twoD::dump2d() && (g_frames == g_sceneSince + 120u || g_frames == g_sceneSince + 600u);
         if (g_dumping)
             std::fprintf(stderr, "[sc3:2ddump] scene 0x%x, frame %llu (16:9 %d)\n", scene, static_cast<unsigned long long>(g_frames),
                          twoD::screenWide() ? 1 : 0);
@@ -478,11 +478,15 @@ namespace sc3::draw
         {
             if (!g_dumping || count == 0u)
                 return;
-            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0, q0 = vertices[0].q, q1 = q0;
+            uint32_t z0 = vertices[0].z, z1 = z0;
             for (uint32_t i = 1; i < count; ++i)
+            {
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f prim %u n %u tex %016llx%s%s\n", x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop,
-                         static_cast<unsigned>(material.prim.type), count,
+                q0 = std::min(q0, vertices[i].q), q1 = std::max(q1, vertices[i].q), z0 = std::min(z0, vertices[i].z), z1 = std::max(z1, vertices[i].z);
+            }
+            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u n %u tex %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
+                         y0 - kTop, y1 - kTop, z0, z1, q0, q1, static_cast<unsigned>(material.prim.type), count,
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
                          material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
         }
