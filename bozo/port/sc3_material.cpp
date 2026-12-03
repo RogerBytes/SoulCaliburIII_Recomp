@@ -432,7 +432,16 @@ namespace sc3::draw
         bool g_barsNow = false, g_barsBefore = false;
         // The VS screen (a fight's scene before the bars, its full-screen picture behind the fighters) seen in this frame / the last.
         bool g_versusNow = false, g_versusBefore = false;
-        constexpr uint32_t kBarsDepth = 16000000u;
+        constexpr uint32_t kBarsDepth = 16000000u, kBarsDepthEnd = 16100000u;
+        // The mode menu's labels (Solo, Combat VS...: in front, 16.7 M); a screen drawn far behind its bands (below 5 M).
+        constexpr uint32_t kLabelDepth = 16600000u, kLowDepth = 5000000u;
+        bool g_lowNow = false, g_lowBefore = false;
+        // The help band at a screen's foot, as the game placed it (its strips joined): this frame's and the last's.
+        struct Help
+        {
+            float y0 = 1e9f, y1 = -1e9f;
+        };
+        Help g_helpNow, g_helpBefore;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
         struct Band
@@ -450,42 +459,76 @@ namespace sc3::draw
         if (amount <= 0.0f || count == 0u || !twoD::screenWide())
             return;
         float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+        uint32_t zBack = vertices[0].z, zFront = vertices[0].z;
         for (size_t i = 1; i < count; ++i)
+        {
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
+        }
         const uint32_t scene = twoD::scene();
         if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f)
             g_versusNow = true; // the VS screen's picture (the fight itself draws none)
-        // The help line at the bottom of the menus (its black band, its words and buttons): its text a tenth lower, the
-        // capitals stood out of the band; in the mode menu (0x7) the whole line ten pixels lower, off the box above it.
-        // Its words and buttons a fifth smaller (they filled the band), each side held at its end of the line.
-        if ((scene == kModeMenu || scene == kCharacterSelect) && y0 - kTop >= 405.0f)
-        {
-            const float centre = kTop + (scene == kModeMenu ? 420.0f : 435.0f), down = scene == kModeMenu ? 10.0f : 0.0f;
-            const float end = x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
-            for (size_t i = 0; i < count; ++i)
-            {
-                if (textured)
-                    vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
-                vertices[i].y = (textured ? centre + (vertices[i].y - centre) * kHelpSize : vertices[i].y) + down;
-            }
-        }
-        // A full-width picture (a background, a fade) stays stretched: brought in, it would leave bands at the sides.
-        if (x1 - x0 >= 576.0f)
-            return;
+        // A screen drawn far behind the mode menu's bands (an options page, a mode's book): the bands' rule is off.
+        if (zBack > 0u && zFront < kLowDepth)
+            g_lowNow = true;
         // The stretch is 4/3 across: `amount` of it taken back across.
         const float across = std::pow(0.75f, amount);
+        const auto aboutCentre = [&]() {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
+        };
+        const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
+
+        // The help band at the foot of a screen (a flat band across the screen, near its bottom: its strips joined), and
+        // everything on it (the description on one or two lines, the buttons, Confirmer, Retour): the band put on the
+        // screen's bottom edge, its words and buttons a fifth smaller about the band's middle, each side held at its end
+        // of the line (a line across the middle at the middle), then brought in like the rest of the 2D.
+        const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f;
+        if (bandPiece)
+        {
+            g_helpNow.y0 = std::min(g_helpNow.y0, y0);
+            g_helpNow.y1 = std::max(g_helpNow.y1, y1);
+        }
+        const Help &help = g_helpBefore.y1 > g_helpBefore.y0 ? g_helpBefore : g_helpNow;
+        if (help.y1 > help.y0)
+        {
+            const float down = kTop + 448.0f - help.y1;
+            if (bandPiece)
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y += down;
+                return;
+            }
+            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f)
+            {
+                const float middle = (help.y0 + help.y1) * 0.5f;
+                const float end = x0 < kCentreX && x1 > kCentreX ? kCentreX : x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    if (textured)
+                    {
+                        vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
+                        vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize;
+                    }
+                    vertices[i].y += down;
+                }
+                aboutCentre();
+                return;
+            }
+        }
+        // A picture across the whole screen (a background, a fade, a band) stays stretched: brought in, it would leave
+        // bands at the sides.
+        if (fullWidth)
+            return;
         if (scene == kFight)
         {
-            // A fight's bars and the timer, five pixels higher (the timer's picture is transparent at its top: its points
-            // stood seven pixels below the screen's top). The bars' frame by its depth; the names, the timer's digits and
-            // the bars' fill by their place, only while the bars are on (the practice's info box is not moved).
-            uint32_t z0 = vertices[0].z;
-            for (size_t i = 1; i < count; ++i)
-                z0 = std::min(z0, vertices[i].z);
-            const bool frame = z0 >= kBarsDepth;
+            // A fight's bars and the timer (their frame and the timer's at the 2D's greatest depth, 16.09 M: the pause
+            // menus and the move list drawn before them at 16.1 M and more are not), and the names, the timer's digits and
+            // the bars' fill by their place, while the bars are on (the practice's info box is not moved).
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd;
             if (frame)
                 g_barsNow = true;
-            if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
+            if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
             {
                 // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
@@ -498,19 +541,6 @@ namespace sc3::draw
                 }
                 return;
             }
-            // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
-            // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
-            if (textured && y0 - kTop >= 380.0f && y1 - y0 <= 60.0f)
-            {
-                // Its description on the left (Fermer cette fenetre) a further eight pixels down: it sat at the band's top.
-                const float middle = (y0 + y1) * 0.5f, down = x1 <= kCentreX ? 12.0f : 4.0f;
-                const float end = x1 <= kCentreX ? kLeft + 8.0f : kRight - 8.0f;
-                for (size_t i = 0; i < count; ++i)
-                {
-                    vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
-                    vertices[i].y = middle + (vertices[i].y - middle) * kHelpSize + down;
-                }
-            }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
             if (!textured && !g_barsBefore && !g_barsNow)
@@ -518,33 +548,35 @@ namespace sc3::draw
         }
         // The mode menu's dark bands under Solo, Combat VS... (long, thin, drawn far behind the text): one running out at a
         // side held against that side (as much of it off the screen as the game had), the others about the centre; the
-        // text on a band brought in with it, 30 % lower (its capitals stood out of the band).
-        constexpr float kOut = 1.0f;
-        uint32_t zFront = vertices[0].z;
-        for (size_t i = 1; i < count; ++i)
-            zFront = std::max(zFront, vertices[i].z);
-        if (scene == kModeMenu && textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
+        // label on a band (in front of everything, 16.7 M) brought in with it, 30 % lower (its capitals stood out of the
+        // band). On the mode menu itself only: an options page or a mode's book drawn over it (far behind the bands) leaves
+        // them alone, its own frames and lines would be taken for bands or labels.
+        if (scene == kModeMenu && !g_lowNow && !g_lowBefore)
         {
-            const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
-            g_bandsNow.push_back({x0, x1, y0, y1, side});
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].x = side + (vertices[i].x - side) * across;
-            return;
+            constexpr float kOut = 1.0f;
+            if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
+            {
+                const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
+                g_bandsNow.push_back({x0, x1, y0, y1, side});
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = side + (vertices[i].x - side) * across;
+                return;
+            }
+            const float midY = (y0 + y1) * 0.5f;
+            if (textured && zBack >= kLabelDepth)
+                for (const std::vector<Band> *list : {&g_bandsNow, &g_bandsBefore})
+                    for (const Band &b : *list)
+                        if (midY >= b.y0 && midY <= b.y1 && x0 >= b.x0 && x1 <= b.x1)
+                        {
+                            const float centre = (b.y0 + b.y1) * 0.5f;
+                            for (size_t i = 0; i < count; ++i)
+                            {
+                                vertices[i].x = b.side + (vertices[i].x - b.side) * across;
+                                vertices[i].y = centre + (vertices[i].y - centre) * 0.7f;
+                            }
+                            return;
+                        }
         }
-        const float midY = (y0 + y1) * 0.5f;
-        for (const std::vector<Band> *list : {&g_bandsNow, &g_bandsBefore})
-            for (const Band &b : *list)
-                if (midY >= b.y0 && midY <= b.y1 && x0 >= b.x0 && x1 <= b.x1)
-                {
-                    const float centre = (b.y0 + b.y1) * 0.5f;
-                    for (size_t i = 0; i < count; ++i)
-                    {
-                        vertices[i].x = b.side + (vertices[i].x - b.side) * across;
-                        if (textured)
-                            vertices[i].y = centre + (vertices[i].y - centre) * 0.7f;
-                    }
-                    return;
-                }
         if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
             x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
         {
@@ -557,6 +589,20 @@ namespace sc3::draw
                 vertices[i].y = kWallTop + (vertices[i].y - kWallTop) * taller;
             return;
         }
+        if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f &&
+            (x1 <= kCentreX - 20.0f || x0 >= kCentreX + 20.0f))
+        {
+            // A player's row above the wall (the weapon's name panel, its dots and arrows, the fighter's name): held against
+            // that player's side of the screen, the left one's at the left edge, the right one's at the right.
+            const float side = x1 <= kCentreX ? kLeft : kRight;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = side + (vertices[i].x - side) * across;
+            return;
+        }
+        // A draw running out of the 4:3 screen at a side (a title bar's ends, a page's background, bars scrolling under a
+        // frame's edge): left stretched, what the game put off the screen stays off it.
+        if (x0 < kLeft - 1.0f || x1 > kRight + 1.0f)
+            return;
         // About the screen's centre, so that a frame and its corners, a box and its text stay together (menus, a fight's
         // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
         constexpr float kSide = 8.0f, kTall = 200.0f;
@@ -578,6 +624,10 @@ namespace sc3::draw
         g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();
+        g_lowBefore = g_lowNow;
+        g_lowNow = false;
+        g_helpBefore = g_helpNow;
+        g_helpNow = Help{};
         const uint32_t scene = twoD::scene();
         if (scene != g_scene)
         {
@@ -662,7 +712,7 @@ namespace sc3::draw
                 wide2d(wide.data(), wide.size(), material.texture != nullptr);
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
                 // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
-                if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth &&
+                if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
                     for (int i = 0; i < 2; ++i)
                         if (std::fabs(wide[i].x - kCentreX) < 1.5f && std::fabs(wide[1 - i].x - kCentreX) > 4.0f)
