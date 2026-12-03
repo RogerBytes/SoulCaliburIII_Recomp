@@ -692,7 +692,7 @@ namespace sc3::draw
                     y1 <= kTop + 55.0f)
                 {
                     // And higher: half the gap above them (15 pixels of 1440) taken off, clear of the ring's inner horns.
-                    constexpr float kTimerDigits = 0.7f, kTimerRaise = 3.1f;
+                    constexpr float kTimerDigits = 0.65f, kTimerRaise = 3.1f;
                     float cx = 0.0f, cy = 0.0f;
                     for (size_t i = 0; i < count; ++i)
                         cx += vertices[i].x, cy += vertices[i].y;
