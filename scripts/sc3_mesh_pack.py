@@ -265,12 +265,20 @@ def convert_leaf(job):
     for q, n in parts:
         add_raw_part(f, d, q, n)
     raw = {q for q, _ in parts}
-    blocks = set()
+    # One object an offset: a block two lists REF with different lengths (R-AE v0.3a's leaf /6/8) is made once, at
+    # the longest; a list at a raw part's offset is left out.
+    blocks = {}
     for q, batches in chains:
+        if q in raw:
+            continue
         add_chain_part(f, q, batches)
-        blocks.update((at, qwc) for at, qwc in batches if at not in raw)
-    for at, qwc in sorted(blocks):
-        add_vu_block(f, d, at, qwc)
+        for at, qwc in batches:
+            if at not in raw:
+                blocks[at] = max(qwc, blocks.get(at, 0))
+    chained = {q for q, _ in chains}
+    for at, qwc in sorted(blocks.items()):
+        if at not in chained:
+            add_vu_block(f, d, at, qwc)
     for q, writes in register_blocks(d):
         f.add_register_block(q, writes)
     return path, offset, size, f.encode()
