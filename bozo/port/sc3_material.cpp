@@ -442,6 +442,9 @@ namespace sc3::draw
             float y0 = 1e9f, y1 = -1e9f;
         };
         Help g_helpNow, g_helpBefore;
+        // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
+        Help g_helpLast;
+        uint64_t g_helpLastFrame = 0;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
         struct Band
@@ -489,7 +492,9 @@ namespace sc3::draw
             g_helpNow.y0 = std::min(g_helpNow.y0, y0);
             g_helpNow.y1 = std::max(g_helpNow.y1, y1);
         }
-        const Help &help = g_helpBefore.y1 > g_helpBefore.y0 ? g_helpBefore : g_helpNow;
+        const Help &help = g_helpBefore.y1 > g_helpBefore.y0 ? g_helpBefore
+                           : g_helpNow.y1 > g_helpNow.y0 ? g_helpNow
+                           : g_frames <= g_helpLastFrame + 30u ? g_helpLast : g_helpNow;
         if (help.y1 > help.y0)
         {
             const float down = kTop + 448.0f - help.y1;
@@ -627,6 +632,8 @@ namespace sc3::draw
         g_lowBefore = g_lowNow;
         g_lowNow = false;
         g_helpBefore = g_helpNow;
+        if (g_helpNow.y1 > g_helpNow.y0)
+            g_helpLast = g_helpNow, g_helpLastFrame = g_frames;
         g_helpNow = Help{};
         const uint32_t scene = twoD::scene();
         if (scene != g_scene)
