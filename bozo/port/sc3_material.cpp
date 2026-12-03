@@ -5,6 +5,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
 
 #include <algorithm>
 #include <cmath>
@@ -580,10 +583,24 @@ namespace sc3::draw
             g_scene = scene;
             g_sceneSince = g_frames;
         }
-        g_dumping = twoD::dump2d() && (g_frames == g_sceneSince + 120u || g_frames == g_sceneSince + 600u || g_frames == g_sceneSince + 1800u);
+        // SC3_2D_DUMP: one frame's 2D (and meshes) on demand, when a file named releve.txt appears in the current folder
+        // (looked for every 15 frames); its first line names the dump, the file is removed. No dump otherwise.
+        g_dumping = false;
+        std::string tag;
+        if (twoD::dump2d() && g_frames % 15u == 0u)
+        {
+            std::error_code error;
+            const std::filesystem::path request("releve.txt");
+            if (std::filesystem::exists(request, error))
+            {
+                std::ifstream(request) >> tag;
+                std::filesystem::remove(request, error);
+                g_dumping = true;
+            }
+        }
         if (g_dumping)
-            std::fprintf(stderr, "[sc3:2ddump] scene 0x%x, frame %llu (16:9 %d)\n", scene, static_cast<unsigned long long>(g_frames),
-                         twoD::screenWide() ? 1 : 0);
+            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d)\n", tag.c_str(), scene,
+                         static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0);
     }
 
     namespace
