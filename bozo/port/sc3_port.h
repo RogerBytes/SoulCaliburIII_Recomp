@@ -80,12 +80,16 @@ namespace sc3
         // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about
         // the centre in a fight, 1 none (the 16:9 view shows more at the sides: a little zoom brings the fighters back
         // towards them). SC3_WIDE_2D: the 2D the window stretches to 16:9 brought back towards its own proportions, 0 none,
-        // 1 its 4:3 shape (narrower, its height kept); full-width pictures (backgrounds, fades) stay stretched.
+        // 1 its 4:3 shape (narrower, its height kept), about the screen's centre so that pieces stay together, a draw against a
+        // side of the screen held against it (the pillars); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
-        // SC3_WIDE_2D_MODE=1: each 2D draw brought back about its own centre (left where the stretch put it), else about
-        // the screen's centre (the 4:3 layout, pulled in).
-        bool wide2dOwnCentre();
+        // SC3_WIDE_HUD: in a fight, the 2D (life bars, timer, pause menu) as one block in its 4:3 shape, made this much
+        // larger (1 the 4:3 size) and held against the top of the screen.
+        float wideHud();
+        // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
+        // texture): what the 16:9 rules for a screen are made from.
+        bool dump2d();
     }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }

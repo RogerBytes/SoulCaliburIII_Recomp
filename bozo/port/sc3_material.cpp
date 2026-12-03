@@ -3,6 +3,7 @@
 #include "sc3_draw.h"
 #include "sc3_texture_dump.h"
 
+#include <cstdio>
 #include <cstdlib>
 
 #include <algorithm>
@@ -388,7 +389,13 @@ namespace sc3::draw
 
     void setSecondDepthMasked(bool masked) { g_secondDepthMasked = masked; }
 
-    void frameStart() { g_secondDepthMasked = false; }
+    void wideFrame();
+
+    void frameStart()
+    {
+        g_secondDepthMasked = false;
+        wideFrame();
+    }
 
     namespace
     {
@@ -408,6 +415,14 @@ namespace sc3::draw
         }
     }
 
+    namespace
+    {
+        constexpr float kLeft = kCentreX - 320.0f, kRight = kCentreX + 320.0f, kTop = kCentreY - 224.0f;
+        uint64_t g_frames = 0, g_sceneSince = 0;
+        uint32_t g_scene = ~0u;
+        bool g_dumping = false;
+    }
+
     void wide2d(GsVertex *vertices, size_t count)
     {
         const float amount = twoD::wide2d();
@@ -419,14 +434,58 @@ namespace sc3::draw
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
         if (x1 - x0 >= 576.0f)
             return;
-        // The stretch is 4/3 across: `amount` of it taken back across only (made taller as well, menus touching the top and
-        // the bottom were cut off there: CHOIX DU MODE).
-        // About the screen's centre (SC3_WIDE_2D_MODE 0: the 2D's layout as in 4:3, pulled in) or each draw about its own
-        // centre (1: every piece where the stretch put it, the pillars and the life bars kept at the sides, only narrower).
+        // The stretch is 4/3 across: `amount` of it taken back across.
         const float across = std::pow(0.75f, amount);
-        const float about = twoD::wide2dOwnCentre() ? (x0 + x1) * 0.5f : kCentreX;
+        if (twoD::scene() == kFight)
+        {
+            // A fight's 2D as one block (its pieces stay together): 4:3 across, then larger by SC3_WIDE_HUD both ways,
+            // held against the top (what grows goes down, nothing is cut off).
+            const float size = twoD::wideHud();
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * size;
+                vertices[i].y = kTop + (vertices[i].y - kTop) * size;
+            }
+            return;
+        }
+        // Menus: about the screen's centre, so that a frame and its corners, a box and its text stay together; a draw
+        // against a side (within 8 pixels) held against it (the pillars at the sides).
+        constexpr float kSide = 8.0f;
+        const float about = x0 <= kLeft + kSide ? kLeft : x1 >= kRight - kSide ? kRight : kCentreX;
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
+    }
+
+    void wideFrame()
+    {
+        ++g_frames;
+        const uint32_t scene = twoD::scene();
+        if (scene != g_scene)
+        {
+            g_scene = scene;
+            g_sceneSince = g_frames;
+        }
+        g_dumping = twoD::dump2d() && g_frames == g_sceneSince + 120u;
+        if (g_dumping)
+            std::fprintf(stderr, "[sc3:2ddump] scene 0x%x, frame %llu (16:9 %d)\n", scene, static_cast<unsigned long long>(g_frames),
+                         twoD::screenWide() ? 1 : 0);
+    }
+
+    namespace
+    {
+        // SC3_2D_DUMP: one 2D draw as the game placed it (screen pixels, 0..640 x 0..448), before any 16:9 rule.
+        void dumpDraw(const GsMaterial &material, const GsVertex *vertices, uint32_t count)
+        {
+            if (!g_dumping || count == 0u)
+                return;
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f prim %u n %u tex %016llx%s%s\n", x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop,
+                         static_cast<unsigned>(material.prim.type), count,
+                         static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
+                         material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
+        }
     }
 
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
@@ -438,6 +497,7 @@ namespace sc3::draw
         }
         KeyedBatch batch;
         GsMaterial gs = material;
+        dumpDraw(material, vertices, count);
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
