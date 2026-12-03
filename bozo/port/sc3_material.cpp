@@ -652,7 +652,9 @@ namespace sc3::draw
                 g_descTextNow.y0 = std::min(g_descTextNow.y0, y0);
                 g_descTextNow.y1 = std::max(g_descTextNow.y1, y1);
                 const Help &text = g_descTextBefore.y1 > g_descTextBefore.y0 ? g_descTextBefore : g_descTextNow;
-                const float down = (box.y0 + box.y1) * 0.5f - (text.y0 + text.y1) * 0.5f;
+                // The box's inside sits 3 pixels below its picture's middle (its crystal top is thicker), the letters' ink
+                // 3 pixels above their cells' middle.
+                const float down = (box.y0 + box.y1) * 0.5f + 6.0f - (text.y0 + text.y1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
                 aboutCentre();
@@ -672,8 +674,9 @@ namespace sc3::draw
                     for (const Band &b : *list)
                         if (y0 >= b.y0 - 2.0f && y1 <= b.y1 + 2.0f && x0 >= b.x0 && x1 <= b.x1)
                         {
-                            // Its middle on the band's (the labels sat at their bands' tops, each a little apart).
-                            const float centre = (b.y0 + b.y1) * 0.5f, own = (y0 + y1) * 0.5f;
+                            // Its middle on the band's visible part (its picture's upper two thirds; the labels sat at their
+                            // bands' tops, each a little apart).
+                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f, own = (y0 + y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
                             {
                                 vertices[i].x = b.side + (vertices[i].x - b.side) * across;
@@ -857,6 +860,15 @@ namespace sc3::draw
                 wide2d(wide.data(), wide.size(), material.texture != nullptr);
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
                 // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
+                // The mode menu's bands (Combat VS, Options): their top row sampled a texel and a half inside, its light
+                // edge showed as a thin line along the band's top.
+                if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && twoD::scene() == kModeMenu &&
+                    wide[0].z < 10000000u && std::fabs(wide[1].y - wide[0].y) <= 40.0f && std::fabs(wide[1].x - wide[0].x) >= 180.0f)
+                {
+                    const int top = wide[0].y < wide[1].y ? 0 : 1;
+                    const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                    wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
+                }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
                     for (int i = 0; i < 2; ++i)
