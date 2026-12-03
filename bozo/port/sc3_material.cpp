@@ -462,6 +462,7 @@ namespace sc3::draw
         {
             float x0, x1, y0, y1;
             bool textured;
+            size_t count;
         };
         std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
         // The character select's weapon row backdrop (against a side, above the wall), per side: this frame's, the last's.
@@ -605,7 +606,7 @@ namespace sc3::draw
             if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && zBack >= help.z)
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
-                g_helpItemsNow.push_back({x0, x1, y0, y1, textured});
+                g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
                 // Its side: the screen's side its line reaches (a word or button against it, or joined to one by others
                 // at most 16 pixels apart on the same line: the X and O before Confirmer), else the middle.
                 constexpr float kReach = 64.0f, kGap = 16.0f;
@@ -639,8 +640,10 @@ namespace sc3::draw
                 constexpr float kLine = 22.0f;
                 float top = y0, last = y0;
                 const std::vector<HelpItem> &items = g_helpItemsBefore.empty() ? g_helpItemsNow : g_helpItemsBefore;
+                // Words and buttons only: a cell 18 to 26 high, or a line of letters (4 or more sprites: its unseen
+                // letters run its foot anywhere below); not a spark or a flash (a quad, any size) when a fighter appears.
                 for (const HelpItem &h : items)
-                    if (h.textured)
+                    if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u))
                         top = std::min(top, h.y0), last = std::max(last, h.y0);
                 const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
