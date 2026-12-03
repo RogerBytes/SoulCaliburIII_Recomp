@@ -436,6 +436,10 @@ namespace sc3::draw
         // The mode menu's labels (Solo, Combat VS...: in front, 16.7 M); a screen drawn far behind its bands (below 5 M).
         constexpr uint32_t kLabelDepth = 16600000u, kLowDepth = 5000000u;
         bool g_lowNow = false, g_lowBefore = false;
+        // The frame each of these was last seen in: a screen's first frames draw some of its parts before the ones that
+        // tell what it is, held half a second they do not jump (help band, bars, an options page, the mode menu's bands).
+        uint64_t g_lowLast = 0, g_barsLast = 0, g_bandsLastFrame = 0;
+        constexpr uint64_t kHold = 30u;
         // The help band at a screen's foot, as the game placed it (its strips joined): this frame's and the last's.
         struct Help
         {
@@ -451,7 +455,7 @@ namespace sc3::draw
         {
             float x0, x1, y0, y1, side;
         };
-        std::vector<Band> g_bandsNow, g_bandsBefore;
+        std::vector<Band> g_bandsNow, g_bandsBefore, g_bandsLast;
     }
 
     bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
@@ -533,7 +537,7 @@ namespace sc3::draw
             const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd;
             if (frame)
                 g_barsNow = true;
-            if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
+            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
             {
                 // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
@@ -556,7 +560,7 @@ namespace sc3::draw
         // label on a band (in front of everything, 16.7 M) brought in with it, 30 % lower (its capitals stood out of the
         // band). On the mode menu itself only: an options page or a mode's book drawn over it (far behind the bands) leaves
         // them alone, its own frames and lines would be taken for bands or labels.
-        if (scene == kModeMenu && !g_lowNow && !g_lowBefore)
+        if (scene == kModeMenu && !g_lowNow && g_frames > g_lowLast + kHold)
         {
             constexpr float kOut = 1.0f;
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
@@ -569,7 +573,7 @@ namespace sc3::draw
             }
             const float midY = (y0 + y1) * 0.5f;
             if (textured && zBack >= kLabelDepth)
-                for (const std::vector<Band> *list : {&g_bandsNow, &g_bandsBefore})
+                for (const std::vector<Band> *list : {&g_bandsNow, g_frames <= g_bandsLastFrame + kHold ? &g_bandsLast : &g_bandsBefore})
                     for (const Band &b : *list)
                         if (midY >= b.y0 && midY <= b.y1 && x0 >= b.x0 && x1 <= b.x1)
                         {
@@ -627,6 +631,12 @@ namespace sc3::draw
         g_versusBefore = g_versusNow;
         g_versusNow = false;
         g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
+        if (g_barsBefore)
+            g_barsLast = g_frames;
+        if (g_lowNow)
+            g_lowLast = g_frames;
+        if (!g_bandsNow.empty())
+            g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();
         g_lowBefore = g_lowNow;
