@@ -421,6 +421,16 @@ namespace sc3::draw
         uint64_t g_frames = 0, g_sceneSince = 0;
         uint32_t g_scene = ~0u;
         bool g_dumping = false;
+        // A fight's bars (their frame and the timer's, drawn at the 2D's greatest depth) seen in this frame / the last.
+        bool g_barsNow = false, g_barsBefore = false;
+        constexpr uint32_t kBarsDepth = 16000000u;
+        // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
+        // frame's and the last's, as the game placed them, with the side they are held against.
+        struct Band
+        {
+            float x0, x1, y0, y1, side;
+        };
+        std::vector<Band> g_bandsNow, g_bandsBefore;
     }
 
     void wide2d(GsVertex *vertices, size_t count, bool textured)
@@ -445,15 +455,56 @@ namespace sc3::draw
             return;
         // The stretch is 4/3 across: `amount` of it taken back across.
         const float across = std::pow(0.75f, amount);
-        if (scene == kModeMenu && y0 - kTop >= 170.0f && y1 - kTop <= 310.0f)
+        if (scene == kFight)
         {
-            // The mode menu's labels (Solo, Combat VS...) and the dark bands under them, each about its own centre: a label
-            // stays centred on its band as the game drew it.
-            const float about = (x0 + x1) * 0.5f;
+            // A fight's bars and the timer, five pixels higher (the timer's picture is transparent at its top: its points
+            // stood seven pixels below the screen's top). The bars' frame by its depth; the names, the timer's digits and
+            // the bars' fill by their place, only while the bars are on (the practice's info box is not moved).
+            uint32_t z0 = vertices[0].z;
+            for (size_t i = 1; i < count; ++i)
+                z0 = std::min(z0, vertices[i].z);
+            const bool frame = z0 >= kBarsDepth;
+            if (frame)
+                g_barsNow = true;
+            if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y -= 5.0f;
+                // The timer's background is two halves meeting at the centre: each a quarter pixel over it, no seam.
+                if (frame)
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        const float x = kCentreX + (vertices[i].x - kCentreX) * across;
+                        if (std::fabs(x - kCentreX) < 0.5f && (x0 + x1) * 0.5f != kCentreX)
+                            vertices[i].x = (x0 + x1) * 0.5f < kCentreX ? kCentreX + 0.25f / across : kCentreX - 0.25f / across;
+                    }
+            }
+        }
+        // A band running out at a side: held against that side (as much of it off the screen as the game had), and the
+        // text on it held against the same side, a tenth lower (its capitals stood out of the band).
+        constexpr float kOut = 1.0f;
+        if (textured && y1 - y0 <= 60.0f && (x0 < kLeft - kOut || x1 > kRight + kOut))
+        {
+            const float side = x0 < kLeft - kOut ? kLeft : kRight;
+            g_bandsNow.push_back({x0, x1, y0, y1, side});
             for (size_t i = 0; i < count; ++i)
-                vertices[i].x = about + (vertices[i].x - about) * across;
+                vertices[i].x = side + (vertices[i].x - side) * across;
             return;
         }
+        const float midY = (y0 + y1) * 0.5f;
+        for (const std::vector<Band> *list : {&g_bandsNow, &g_bandsBefore})
+            for (const Band &b : *list)
+                if (midY >= b.y0 && midY <= b.y1 && x0 >= b.x0 && x1 <= b.x1)
+                {
+                    const float centre = (b.y0 + b.y1) * 0.5f;
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        vertices[i].x = b.side + (vertices[i].x - b.side) * across;
+                        if (textured)
+                            vertices[i].y = centre + (vertices[i].y - centre) * 0.9f;
+                    }
+                    return;
+                }
         if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f)
         {
             // The character (and arena) select's lower band (its wall, pillars, portraits, the name above them): one block
@@ -477,6 +528,10 @@ namespace sc3::draw
     void wideFrame()
     {
         ++g_frames;
+        g_barsBefore = g_barsNow;
+        g_barsNow = false;
+        g_bandsBefore.swap(g_bandsNow);
+        g_bandsNow.clear();
         const uint32_t scene = twoD::scene();
         if (scene != g_scene)
         {
