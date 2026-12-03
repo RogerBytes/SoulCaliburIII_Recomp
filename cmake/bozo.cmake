@@ -93,6 +93,7 @@ elseif(sc3_region STREQUAL "RAE")
     set(sc3_rae_code_end 0x467310)
     # Where the mod's routines in .rodata (made as overrides: bozo/port/sc3_rae.cpp) go back to.
     set(sc3_rae_entries "${CMAKE_SOURCE_DIR}/recomp/rae/sc3_entries.txt")
+    set(sc3_overrides_args --literals)
 elseif(sc3_region STREQUAL "AE")
     set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp")
     set(sc3_title "Soulcalibur III: Arcade Edition")
@@ -168,7 +169,7 @@ file(GLOB SC3_PORT_SOURCES CONFIGURE_DEPENDS "${port_dir}/*.cpp")
 add_custom_command(
     OUTPUT ${overrides_list}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${gen_dir}
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/scripts/sc3_overrides_list.py" "${port_dir}" ${overrides_list} --column ${sc3_column}
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/scripts/sc3_overrides_list.py" "${port_dir}" ${overrides_list} --column ${sc3_column} ${sc3_overrides_args}
     DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_overrides_list.py" "${CMAKE_SOURCE_DIR}/scripts/sc3_region_map.py" ${SC3_PORT_SOURCES} "${port_dir}/sc3_addresses.txt"
     COMMENT "Listing SC3's overrides")
 set(sc3_header_symbols)
