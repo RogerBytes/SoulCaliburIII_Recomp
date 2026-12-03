@@ -466,6 +466,8 @@ namespace sc3::draw
             float x0, x1, y0, y1, side;
         };
         std::vector<Band> g_bandsNow, g_bandsBefore, g_bandsLast;
+        // The depths of the flat frames touching a side: this frame's, the last's.
+        std::vector<uint32_t> g_edgeNow, g_edgeBefore;
     }
 
     bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
@@ -483,8 +485,15 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
-        if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f)
-            g_versusNow = true; // the VS screen's picture (the fight itself draws none)
+        // The VS screen's picture (the fight itself draws none): the screen's size, within it (the character viewer, the
+        // fight's scene too, draws a larger backdrop that turns with the camera: not the VS screen).
+        if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f && x0 >= kLeft - 8.0f && x1 <= kRight + 8.0f &&
+            y0 >= kTop - 8.0f && y1 <= kTop + 456.0f)
+            g_versusNow = true;
+        // A flat frame touching a side of the 4:3 screen (or running out of it), by its depth: its pieces near that side
+        // follow the side (below).
+        if (!textured && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
+            g_edgeNow.push_back(zFront);
         // A screen drawn far behind the mode menu's bands (an options page, a mode's book): the bands' rule is off.
         if (zBack > 0u && zFront < kLowDepth)
             g_lowNow = true;
@@ -588,7 +597,7 @@ namespace sc3::draw
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
             // wipe's black bars brought in left the screen half uncovered.
-            if (scene == kFight && !textured && !g_barsBefore && !g_barsNow)
+            if (scene == kFight && !textured && !g_barsBefore && !g_barsNow && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
                 return;
             if (scene == kFight)
             {
@@ -640,11 +649,12 @@ namespace sc3::draw
                     for (const Band &b : *list)
                         if (y0 >= b.y0 - 2.0f && y1 <= b.y1 + 2.0f && x0 >= b.x0 && x1 <= b.x1)
                         {
-                            const float centre = (b.y0 + b.y1) * 0.5f;
+                            // Its middle on the band's (the labels sat at their bands' tops, each a little apart).
+                            const float centre = (b.y0 + b.y1) * 0.5f, own = (y0 + y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
                             {
                                 vertices[i].x = b.side + (vertices[i].x - b.side) * across;
-                                vertices[i].y = centre + (vertices[i].y - centre) * 0.7f;
+                                vertices[i].y = centre + (vertices[i].y - own) * 0.7f;
                             }
                             return;
                         }
@@ -680,12 +690,16 @@ namespace sc3::draw
                 vertices[i].x = side + (vertices[i].x - side) * across;
             return;
         }
-        // A flat draw at a side of the 4:3 screen (within 8 pixels of it, or running out of it: a title bar and its ends,
+        // A flat draw at a side of the 4:3 screen (within 8 pixels of it, part of a frame that touches or runs out of it: a title bar and its ends,
         // the masks either side of a frame that hide what scrolls under its edges, the screen position page's bars): its
         // corners at the screen's sides kept there, the others brought in like the rest; what the game put off the screen
         // stays off it, a mask still reaches the frame it borders. A picture running out of the screen (a page's
         // background) left stretched.
-        if (!textured && y1 - y0 < 200.0f && (x0 <= kLeft + 8.0f || x1 >= kRight - 8.0f))
+        const auto atSide = [&](uint32_t z) {
+            return std::find(g_edgeNow.begin(), g_edgeNow.end(), z) != g_edgeNow.end() ||
+                   std::find(g_edgeBefore.begin(), g_edgeBefore.end(), z) != g_edgeBefore.end();
+        };
+        if (!textured && y1 - y0 < 200.0f && (x0 <= kLeft + 8.0f || x1 >= kRight - 8.0f) && atSide(zFront))
         {
             for (size_t i = 0; i < count; ++i)
                 if (vertices[i].x > kLeft + 8.0f && vertices[i].x < kRight - 8.0f)
@@ -722,6 +736,8 @@ namespace sc3::draw
         g_listNow = false;
         if (!g_bandsNow.empty())
             g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
+        g_edgeBefore.swap(g_edgeNow);
+        g_edgeNow.clear();
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();
         g_lowBefore = g_lowNow;
