@@ -663,9 +663,9 @@ namespace sc3::draw
                 g_descTextNow.y0 = std::min(g_descTextNow.y0, y0);
                 g_descTextNow.y1 = std::max(g_descTextNow.y1, y1);
                 const Help &text = g_descTextBefore.y1 > g_descTextBefore.y0 ? g_descTextBefore : g_descTextNow;
-                // The box's inside sits 3 pixels below its picture's middle (its crystal top is thicker), the letters' ink
-                // 3 pixels above their cells' middle.
-                const float down = (box.y0 + box.y1) * 0.5f + 6.0f - (text.y0 + text.y1) * 0.5f;
+                // The box's inside sits a little below its picture's middle (its crystal top is thicker), the letters' ink
+                // a little above their cells' middle.
+                const float down = (box.y0 + box.y1) * 0.5f + 3.0f - (text.y0 + text.y1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
                 aboutCentre();
@@ -687,10 +687,14 @@ namespace sc3::draw
                         {
                             // Its middle on the band's visible part (its picture's upper two thirds; the labels sat at their
                             // bands' tops, each a little apart).
+                            // Across, on the band's part on the screen (Solo's and Options' bands run out of it: their
+                            // labels sat off their visible middle).
+                            const float bx0 = b.side + (b.x0 - b.side) * across, bx1 = b.side + (b.x1 - b.side) * across;
+                            const float shift = (std::max(bx0, kLeft) + std::min(bx1, kRight)) * 0.5f - (bx0 + bx1) * 0.5f;
                             const float centre = b.y0 + (b.y1 - b.y0) * 0.41f, own = (y0 + y1) * 0.5f;
                             for (size_t i = 0; i < count; ++i)
                             {
-                                vertices[i].x = b.side + (vertices[i].x - b.side) * across;
+                                vertices[i].x = b.side + (vertices[i].x - b.side) * across + shift;
                                 vertices[i].y = centre + (vertices[i].y - own) * 0.7f;
                             }
                             return;
