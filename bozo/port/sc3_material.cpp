@@ -393,6 +393,7 @@ namespace sc3::draw
     void setSecondDepthMasked(bool masked) { g_secondDepthMasked = masked; }
 
     void wideFrame();
+    bool dumpKeyDown(); // sc3_dump_key.cpp
 
     void frameStart()
     {
@@ -584,10 +585,19 @@ namespace sc3::draw
             g_sceneSince = g_frames;
         }
         // SC3_2D_DUMP: one frame's 2D (and meshes) on demand, when a file named releve.txt appears in the current folder
-        // (looked for every 15 frames); its first line names the dump, the file is removed. No dump otherwise.
+        // (looked for every 15 frames; its first line names the dump, the file is removed) or when F10 is pressed. No
+        // dump otherwise.
         g_dumping = false;
         std::string tag;
-        if (twoD::dump2d() && g_frames % 15u == 0u)
+        static bool keyBefore = false;
+        const bool key = twoD::dump2d() && dumpKeyDown();
+        if (key && !keyBefore)
+        {
+            tag = "F10";
+            g_dumping = true;
+        }
+        keyBefore = key;
+        if (!g_dumping && twoD::dump2d() && g_frames % 15u == 0u)
         {
             std::error_code error;
             const std::filesystem::path request("releve.txt");
