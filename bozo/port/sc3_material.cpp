@@ -476,11 +476,15 @@ namespace sc3::draw
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_barsBefore) && y1 - kTop <= 72.0f))
             {
-                // The whole bars' block made as much larger as the screen is wider, about the screen's top: kept across the
-                // full width (as stretched), as much taller (its proportions back).
-                const float taller = 1.0f / across;
+                // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
+                // full width (7/8 of the stretch across, as much taller), about the screen's top; and 6 pixels higher, the
+                // ornaments at the top of the timer's background cut by the screen's edge.
+                const float wider = (1.0f + across) * 0.5f, taller = wider / across;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y = kTop + (vertices[i].y - 5.0f - kTop) * taller;
+                {
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
+                    vertices[i].y = kTop + (vertices[i].y - 5.0f - kTop) * taller - 6.0f;
+                }
                 return;
             }
             // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
