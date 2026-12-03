@@ -898,36 +898,43 @@ namespace sc3
 
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
         // the header and material the game sent last. False: nothing drawn, the reason counted.
-        // The backdrop of a 2D screen in 16:9 (the character select's sky: a single A:0xC18 quad far behind, two triangles
-        // across the picture, over its upper part where the portraits' panel leaves it seen). Made for 4:3, it falls short
-        // of the sides once the 16:9 setting widens the view: a black band at one side or both, by how far each sky is
-        // placed off centre. Zoomed about the picture's centre, the same in x and y (the sky keeps its shape), just enough
-        // that it reaches both sides.
-        void widenBackdrop(std::vector<GsVertex> &triangles)
+        // The backdrop of a 2D screen in 16:9: the character select's sky and the layers far behind with it (Tales of Souls':
+        // a 512 x 512 sky, a second sky layer, cloud strips, all at the same depth). Made for 4:3, it falls short of the sides
+        // once the 16:9 setting widens the view: a black band at one side or both, by how far each sky is placed off centre.
+        // The sky (an A:0xC18 quad, a few triangles across most of the picture's width) gives the zoom that makes it reach
+        // both sides; every far layer of that frame is zoomed by it about the picture's centre, the same in x and y (they keep
+        // their shape and stay together). The zoom found in a frame applies from the next one (the sky is drawn among them).
+        constexpr float kFarQ = 0.004f; // 1 / w: the backdrop's layers (0.0003 .. 0.0016), not the scenery before them
+        float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
+        uint64_t g_backdropFrame = ~0ull;
+
+        void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
         {
-            if (triangles.empty() || triangles.size() > 6u || !twoD::screenWide())
+            if (triangles.empty() || !twoD::screenWide())
                 return;
-            constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f, kHalfWidth = 320.0f;
-            float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0;
-            for (const GsVertex &v : triangles)
-                x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
-            // Only a quad across most of the picture's width, a good part of its height, either side of its centre: other
-            // A:0xC18 objects are left alone. At most half again as large (a quad far short of the sides is not a backdrop).
-            const bool backdrop = x1 - x0 >= 1.5f * kHalfWidth && y1 - y0 >= 96.0f && x0 < kCentreX && x1 > kCentreX;
-            const float zoom = backdrop ? std::min(1.5f, std::max({1.0f, kHalfWidth / (kCentreX - x0), kHalfWidth / (x1 - kCentreX)})) : 1.0f;
-            static int s_logged = 0;
-            if (s_logged < 40)
+            const uint64_t frame = g_state.frames;
+            if (frame != g_backdropFrame)
             {
-                ++s_logged;
-                std::fprintf(stderr, "[sc3:backdrop] %zu vertices, x %.1f..%.1f y %.1f..%.1f: %s, zoom %.3f\n", triangles.size(), x0, x1, y0, y1,
-                             backdrop ? "backdrop" : "left alone", zoom);
+                g_backdropZoom = g_backdropFrame + 1u == frame ? g_backdropNext : 1.0f;
+                g_backdropNext = 1.0f;
+                g_backdropFrame = frame;
             }
-            if (zoom <= 1.0f)
+            constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f, kHalfWidth = 320.0f;
+            float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q1 = 0.0f;
+            for (const GsVertex &v : triangles)
+                x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
+            if (q1 >= kFarQ)
+                return;
+            // The sky: across most of the width, a good part of the height, either side of the centre. At most half again
+            // as large (a quad far short of the sides is not a backdrop).
+            if (routine == 0xC18u && triangles.size() <= 48u && x1 - x0 >= 1.5f * kHalfWidth && y1 - y0 >= 96.0f && x0 < kCentreX && x1 > kCentreX)
+                g_backdropNext = std::max(g_backdropNext, std::min(1.5f, std::max({1.0f, kHalfWidth / (kCentreX - x0), kHalfWidth / (x1 - kCentreX)})));
+            if (g_backdropZoom <= 1.0f)
                 return;
             for (GsVertex &v : triangles)
             {
-                v.x = kCentreX + (v.x - kCentreX) * zoom;
-                v.y = kCentreY + (v.y - kCentreY) * zoom;
+                v.x = kCentreX + (v.x - kCentreX) * g_backdropZoom;
+                v.y = kCentreY + (v.y - kCentreY) * g_backdropZoom;
             }
         }
 
@@ -988,8 +995,7 @@ namespace sc3
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
-            if (routine == 0xC18u)
-                widenBackdrop(triangles);
+            widenBackdrop(routine, triangles);
             s.stats.triangles += triangles.size() / 3u;
             material.prim.type = GS_PRIM_TRIANGLE;
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
