@@ -479,16 +479,20 @@ namespace sc3::draw
                     vertices[i].y -= 5.0f;
             }
             // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
-            // middle (its capitals stood out of the band).
+            // middle (its capitals stood out of the band), and four pixels down (it sat high in the band).
             if (textured && y0 - kTop >= 380.0f && y1 - y0 <= 60.0f)
             {
                 const float middle = (y0 + y1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f;
+                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f + 4.0f;
             }
+            // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
+            // wipe's black bars brought in left the screen half uncovered.
+            if (!textured && !g_barsBefore && !g_barsNow)
+                return;
         }
         // A band running out at a side: held against that side (as much of it off the screen as the game had), and the
-        // text on it held against the same side, a fifth lower (its capitals stood out of the band).
+        // text on it held against the same side, 30 % lower (its capitals stood out of the band).
         constexpr float kOut = 1.0f;
         if (textured && y1 - y0 <= 60.0f && (x0 < kLeft - kOut || x1 > kRight + kOut))
         {
@@ -508,7 +512,7 @@ namespace sc3::draw
                     {
                         vertices[i].x = b.side + (vertices[i].x - b.side) * across;
                         if (textured)
-                            vertices[i].y = centre + (vertices[i].y - centre) * 0.8f;
+                            vertices[i].y = centre + (vertices[i].y - centre) * 0.7f;
                     }
                     return;
                 }
@@ -531,6 +535,8 @@ namespace sc3::draw
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
+
+    bool dumping2d() { return g_dumping; }
 
     void wideFrame()
     {
@@ -597,13 +603,14 @@ namespace sc3::draw
             else
             {
                 wide2d(wide.data(), wide.size(), material.texture != nullptr);
-                // The timer's background, two sprites meeting at the screen's centre: the edge each has there sampled half a
-                // texel inside, so the smoothing does not blend in the transparent texels beyond it (a light seam).
+                // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
+                // it and sampled half a texel inside, so the smoothing does not blend in the transparent texels beyond it.
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth &&
                     twoD::scene() == kFight)
                     for (int i = 0; i < 2; ++i)
-                        if (std::fabs(wide[i].x - kCentreX) < 0.01f && std::fabs(wide[1 - i].x - kCentreX) > 1.0f)
+                        if (std::fabs(wide[i].x - kCentreX) < 1.5f && std::fabs(wide[1 - i].x - kCentreX) > 4.0f)
                         {
+                            wide[i].x = kCentreX; // within a pixel of the centre: on it (no gap between the halves)
                             const float texel = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                             wide[i].s += wide[i].s > wide[1 - i].s ? -texel : texel;
                         }
