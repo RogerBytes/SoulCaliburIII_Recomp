@@ -1,0 +1,408 @@
+diff --git a/BozoEngine/runtime/CMakeLists.txt b/BozoEngine/runtime/CMakeLists.txt
+index 1b7e090..ce98505 100644
+--- a/BozoEngine/runtime/CMakeLists.txt
++++ b/BozoEngine/runtime/CMakeLists.txt
+@@ -60,6 +60,7 @@ add_library(bozo_render STATIC
+   render/png_read.cpp
+   render/worker_priority.cpp
+   render/mesh_pack.cpp
++  render/mapped_file.cpp
+   render/mesh_draw.cpp)
+ target_link_libraries(bozo_render PUBLIC bozo_runtime_headers)
+ target_compile_options(bozo_render PRIVATE -Wall -Wextra)
+diff --git a/BozoEngine/runtime/include/bozo/render/mapped_file.h b/BozoEngine/runtime/include/bozo/render/mapped_file.h
+new file mode 100644
+index 0000000..9f4638a
+--- /dev/null
++++ b/BozoEngine/runtime/include/bozo/render/mapped_file.h
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The Bozos (boubou666 and Arzaroth). MIT licence (see LICENSE at the repository root).
++#pragma once
++
++// A file mapped read-only into memory: its pages are read from the disk when first touched and belong to the system's
++// file cache, which can drop them again under memory pressure. The packs (mesh_pack.h, texture_pack.h) keep theirs
++// mapped instead of read whole into memory: a game's packs ran to gigabytes of the process's own memory (Soulcalibur III:
++// 3.1 GB) though a play touches a fraction of them.
++#include <cstddef>
++#include <cstdint>
++#include <string>
++
++namespace bozo::render
++{
++    class MappedFile
++    {
++    public:
++        MappedFile() = default;
++        ~MappedFile() { close(); }
++        MappedFile(const MappedFile &) = delete;
++        MappedFile &operator=(const MappedFile &) = delete;
++        MappedFile(MappedFile &&other) noexcept { *this = static_cast<MappedFile &&>(other); }
++        MappedFile &operator=(MappedFile &&other) noexcept;
++
++        // False when the file cannot be opened or mapped (an empty file maps to no bytes, true).
++        bool open(const std::string &path);
++        void close();
++
++        const uint8_t *data() const { return m_data; }
++        size_t size() const { return m_size; }
++
++    private:
++        const uint8_t *m_data = nullptr;
++        size_t m_size = 0;
++        void *m_file = nullptr, *m_mapping = nullptr; // Windows handles (null elsewhere)
++    };
++}
+diff --git a/BozoEngine/runtime/include/bozo/render/mesh_pack.h b/BozoEngine/runtime/include/bozo/render/mesh_pack.h
+index cba9002..2b07030 100644
+--- a/BozoEngine/runtime/include/bozo/render/mesh_pack.h
++++ b/BozoEngine/runtime/include/bozo/render/mesh_pack.h
+@@ -19,6 +19,7 @@
+ // - LoadedImages: where the game loaded each of the pack's files in EE memory (checked by size and CRC32), so an
+ //   EE address resolves to (file, offset).
+ 
++#include "bozo/render/mapped_file.h"
+ #include <cstddef>
+ #include <cstdint>
+ #include <cstring>
+@@ -149,7 +150,8 @@ namespace bozo::render::packs
+     public:
+         static constexpr char kMagic[9] = "PS2XMSH1";
+ 
+-        // Reads the whole pack (false: missing or not this format, error() says which; the pack stays empty).
++        // Maps the pack and reads its index (false: missing or not this format, error() says which; the pack stays
++        // empty). The objects' data is read from the disk as it is first used (MappedFile).
+         bool load(const std::string &path);
+         bool loaded() const { return m_ok; }
+         const std::string &error() const { return m_error; }
+@@ -159,7 +161,7 @@ namespace bozo::render::packs
+         size_t objectCount() const;
+ 
+     private:
+-        std::vector<uint8_t> m_blob; // the objects point into it
++        MappedFile m_blob; // the pack, mapped: the objects point into it
+         std::vector<MeshFile> m_files;
+         std::string m_error;
+         bool m_ok = false;
+diff --git a/BozoEngine/runtime/include/bozo/render/texture_pack.h b/BozoEngine/runtime/include/bozo/render/texture_pack.h
+index b828e11..b8f798f 100644
+--- a/BozoEngine/runtime/include/bozo/render/texture_pack.h
++++ b/BozoEngine/runtime/include/bozo/render/texture_pack.h
+@@ -14,9 +14,11 @@
+ //
+ // docs/native_packs.md has the format and TMB's key scheme as the worked example.
+ 
++#include "bozo/render/mapped_file.h"
+ #include "bozo/render/texture.h"
+ 
+ #include <cstdint>
++#include <initializer_list>
+ #include <string>
+ #include <unordered_map>
+ #include <vector>
+@@ -31,10 +33,45 @@ namespace bozo::render::packs
+     inline bool psmIndexed(uint32_t psm) { return psm == PSMT8 || psm == PSMT4 || psmIsH(psm); }
+     inline bool psmEightBit(uint32_t psm) { return psm == PSMT8 || psm == PSMT8H; }
+ 
++    // A record's texels: a view into the mapped pack (TexturePack::load), or bytes of its own (a record made in code:
++    // assigned a list or a vector).
++    class TexelBytes
++    {
++    public:
++        TexelBytes() = default;
++        TexelBytes(std::initializer_list<uint8_t> bytes) : m_own(bytes) {}
++        TexelBytes(std::vector<uint8_t> bytes) : m_own(std::move(bytes)) {}
++        TexelBytes &operator=(std::initializer_list<uint8_t> bytes)
++        {
++            m_own = bytes;
++            m_view = nullptr;
++            m_viewSize = 0;
++            return *this;
++        }
++        static TexelBytes view(const uint8_t *data, size_t size)
++        {
++            TexelBytes t;
++            t.m_view = data;
++            t.m_viewSize = size;
++            return t;
++        }
++        const uint8_t *data() const { return m_view ? m_view : m_own.data(); }
++        size_t size() const { return m_view ? m_viewSize : m_own.size(); }
++        bool empty() const { return size() == 0u; }
++        uint8_t operator[](size_t i) const { return data()[i]; }
++        const uint8_t *begin() const { return data(); }
++        const uint8_t *end() const { return data() + size(); }
++
++    private:
++        std::vector<uint8_t> m_own;
++        const uint8_t *m_view = nullptr;
++        size_t m_viewSize = 0;
++    };
++
+     struct TextureRecord
+     {
+         uint32_t psm = 0, width = 0, height = 0;
+-        std::vector<uint8_t> texels; // indexed: a byte per texel; CT32 / CT24: 4 bytes; CT16: 2 bytes
++        TexelBytes texels; // indexed: a byte per texel; CT32 / CT24: 4 bytes; CT16: 2 bytes
+     };
+ 
+     class TexturePack
+@@ -42,8 +79,9 @@ namespace bozo::render::packs
+     public:
+         static constexpr char kMagic[9] = "PS2XTEX1";
+ 
+-        // Reads the whole pack (false: missing or not this format; it stays empty). Records never move once loaded:
+-        // a port may keep pointers to them.
++        // Maps the pack and reads its index (false: missing or not this format; it stays empty). The records' texels
++        // stay in the mapped file, read from the disk as they are first used (MappedFile). Records never move once
++        // loaded: a port may keep pointers to them.
+         bool load(const std::string &path);
+         bool loaded() const { return m_ok; }
+ 
+@@ -55,6 +93,7 @@ namespace bozo::render::packs
+         size_t recordCount() const { return m_records; }
+ 
+     private:
++        MappedFile m_mapped; // the records' texels point into it
+         std::unordered_map<std::string, std::vector<TextureRecord>> m_files;
+         size_t m_records = 0;
+         bool m_ok = false;
+diff --git a/BozoEngine/runtime/render/mapped_file.cpp b/BozoEngine/runtime/render/mapped_file.cpp
+new file mode 100644
+index 0000000..1ed80be
+--- /dev/null
++++ b/BozoEngine/runtime/render/mapped_file.cpp
+@@ -0,0 +1,119 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The Bozos (boubou666 and Arzaroth). MIT licence (see LICENSE at the repository root).
++
++#include "bozo/render/mapped_file.h"
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++#else
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#endif
++
++namespace bozo::render
++{
++    MappedFile &MappedFile::operator=(MappedFile &&other) noexcept
++    {
++        if (this != &other)
++        {
++            close();
++            m_data = other.m_data;
++            m_size = other.m_size;
++            m_file = other.m_file;
++            m_mapping = other.m_mapping;
++            other.m_data = nullptr;
++            other.m_size = 0;
++            other.m_file = other.m_mapping = nullptr;
++        }
++        return *this;
++    }
++
++    bool MappedFile::open(const std::string &path)
++    {
++        close();
++#if defined(_WIN32)
++        const int wide = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
++        if (wide <= 0)
++            return false;
++        std::wstring name(static_cast<size_t>(wide), L'\0');
++        MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, name.data(), wide);
++        const HANDLE file = CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (file == INVALID_HANDLE_VALUE)
++            return false;
++        LARGE_INTEGER size{};
++        if (!GetFileSizeEx(file, &size))
++        {
++            CloseHandle(file);
++            return false;
++        }
++        m_file = file;
++        m_size = static_cast<size_t>(size.QuadPart);
++        if (m_size == 0)
++            return true;
++        const HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
++        if (!mapping)
++        {
++            close();
++            return false;
++        }
++        m_mapping = mapping;
++        m_data = static_cast<const uint8_t *>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
++        if (!m_data)
++        {
++            close();
++            return false;
++        }
++        return true;
++#else
++        const int fd = ::open(path.c_str(), O_RDONLY);
++        if (fd < 0)
++            return false;
++        struct stat st{};
++        if (fstat(fd, &st) != 0)
++        {
++            ::close(fd);
++            return false;
++        }
++        m_size = static_cast<size_t>(st.st_size);
++        if (m_size != 0)
++        {
++            void *p = mmap(nullptr, m_size, PROT_READ, MAP_PRIVATE, fd, 0);
++            if (p == MAP_FAILED)
++            {
++                ::close(fd);
++                m_size = 0;
++                return false;
++            }
++            m_data = static_cast<const uint8_t *>(p);
++        }
++        ::close(fd); // the mapping stays valid without the descriptor
++        return true;
++#endif
++    }
++
++    void MappedFile::close()
++    {
++#if defined(_WIN32)
++        if (m_data)
++            UnmapViewOfFile(m_data);
++        if (m_mapping)
++            CloseHandle(static_cast<HANDLE>(m_mapping));
++        if (m_file)
++            CloseHandle(static_cast<HANDLE>(m_file));
++#else
++        if (m_data)
++            munmap(const_cast<uint8_t *>(m_data), m_size);
++#endif
++        m_data = nullptr;
++        m_size = 0;
++        m_file = m_mapping = nullptr;
++    }
++}
+diff --git a/BozoEngine/runtime/render/mesh_pack.cpp b/BozoEngine/runtime/render/mesh_pack.cpp
+index bfb6446..c5a8c05 100644
+--- a/BozoEngine/runtime/render/mesh_pack.cpp
++++ b/BozoEngine/runtime/render/mesh_pack.cpp
+@@ -81,23 +81,19 @@ namespace bozo::render::packs
+ 
+     bool MeshPack::load(const std::string &path)
+     {
+-        m_blob.clear();
++        m_blob.close();
+         m_files.clear();
+         m_ok = false;
+-        std::ifstream in(path, std::ios::binary | std::ios::ate);
+-        if (!in)
++        if (!m_blob.open(path))
+         {
+             m_error = "missing";
+             return false;
+         }
+-        m_blob.resize(static_cast<size_t>(in.tellg()));
+-        in.seekg(0);
+-        in.read(reinterpret_cast<char *>(m_blob.data()), static_cast<std::streamsize>(m_blob.size()));
+         Reader r{m_blob.data(), m_blob.data() + m_blob.size()};
+         if (m_blob.size() < 12u || std::memcmp(m_blob.data(), kMagic, 8) != 0)
+         {
+             m_error = "not a mesh pack of this version";
+-            m_blob.clear();
++            m_blob.close();
+             return false;
+         }
+         r.skip(8);
+@@ -174,7 +170,7 @@ namespace bozo::render::packs
+         {
+             m_error = "truncated";
+             m_files.clear();
+-            m_blob.clear();
++            m_blob.close();
+             return false;
+         }
+         m_ok = true;
+diff --git a/BozoEngine/runtime/render/texture_pack.cpp b/BozoEngine/runtime/render/texture_pack.cpp
+index b3fce2d..a44a6cc 100644
+--- a/BozoEngine/runtime/render/texture_pack.cpp
++++ b/BozoEngine/runtime/render/texture_pack.cpp
+@@ -7,7 +7,6 @@
+ #include "bozo/render/texture_pack.h"
+ 
+ #include <cstring>
+-#include <fstream>
+ 
+ namespace bozo::render::packs
+ {
+@@ -16,33 +15,51 @@ namespace bozo::render::packs
+         m_files.clear();
+         m_records = 0;
+         m_ok = false;
+-        std::ifstream in(path, std::ios::binary);
++        if (!m_mapped.open(path))
++            return false;
++        const uint8_t *p = m_mapped.data(), *const end = p + m_mapped.size();
++        const auto take = [&](void *out, size_t n) {
++            if (static_cast<size_t>(end - p) < n)
++                return false;
++            std::memcpy(out, p, n);
++            p += n;
++            return true;
++        };
+         char magic[8] = {};
+         uint32_t files = 0;
+-        if (!in.read(magic, 8) || std::memcmp(magic, kMagic, 8) != 0 || !in.read(reinterpret_cast<char *>(&files), 4))
++        if (!take(magic, 8) || std::memcmp(magic, kMagic, 8) != 0 || !take(&files, 4))
++        {
++            m_mapped.close();
+             return false;
+-        for (uint32_t f = 0; f < files && in; ++f)
++        }
++        bool ok = true;
++        for (uint32_t f = 0; f < files && ok; ++f)
+         {
+             uint16_t length = 0;
+-            in.read(reinterpret_cast<char *>(&length), 2);
+-            std::string name(length, '\0');
+-            in.read(name.data(), length);
++            ok = take(&length, 2) && static_cast<size_t>(end - p) >= length;
++            if (!ok)
++                break;
++            std::string name(reinterpret_cast<const char *>(p), length);
++            p += length;
+             uint32_t count = 0;
+-            in.read(reinterpret_cast<char *>(&count), 4);
++            if (!(ok = take(&count, 4)))
++                break;
+             std::vector<TextureRecord> &list = m_files[name];
+             list.resize(count);
+             for (TextureRecord &r : list)
+             {
+                 uint32_t header[4] = {};
+-                in.read(reinterpret_cast<char *>(header), 16);
++                if (!(ok = take(header, 16) && static_cast<size_t>(end - p) >= header[3]))
++                    break;
+                 r.psm = header[0];
+                 r.width = header[1];
+                 r.height = header[2];
+-                r.texels.resize(header[3]);
+-                in.read(reinterpret_cast<char *>(r.texels.data()), header[3]);
++                r.texels = TexelBytes::view(p, header[3]);
++                p += header[3];
+             }
+             m_records += count;
+         }
++        // As the stream reader did: what was read before a truncation stays (its records point into the mapping).
+         m_ok = true;
+         return true;
+     }
