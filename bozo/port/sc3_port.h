@@ -83,6 +83,9 @@ namespace sc3
         // 1 its 4:3 shape (narrower, its height kept); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
+        // SC3_WIDE_2D_MODE=1: each 2D draw brought back about its own centre (left where the stretch put it), else about
+        // the screen's centre (the 4:3 layout, pulled in).
+        bool wide2dOwnCentre();
     }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }

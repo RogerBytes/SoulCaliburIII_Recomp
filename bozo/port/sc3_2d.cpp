@@ -4402,6 +4402,12 @@ namespace sc3
         return amount;
     }
 
+    bool twoD::wide2dOwnCentre()
+    {
+        static const bool own = wideSetting("SC3_WIDE_2D_MODE", 0.0f, 0.0f, 1.0f) >= 0.5f;
+        return own;
+    }
+
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }
 
     bool twoD::drawsMovie(uint32_t handle)

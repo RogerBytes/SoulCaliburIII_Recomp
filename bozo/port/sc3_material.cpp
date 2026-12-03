@@ -421,9 +421,12 @@ namespace sc3::draw
             return;
         // The stretch is 4/3 across: `amount` of it taken back across only (made taller as well, menus touching the top and
         // the bottom were cut off there: CHOIX DU MODE).
+        // About the screen's centre (SC3_WIDE_2D_MODE 0: the 2D's layout as in 4:3, pulled in) or each draw about its own
+        // centre (1: every piece where the stretch put it, the pillars and the life bars kept at the sides, only narrower).
         const float across = std::pow(0.75f, amount);
+        const float about = twoD::wide2dOwnCentre() ? (x0 + x1) * 0.5f : kCentreX;
         for (size_t i = 0; i < count; ++i)
-            vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
+            vertices[i].x = about + (vertices[i].x - about) * across;
     }
 
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
