@@ -403,9 +403,16 @@ namespace sc3::draw
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u;
     }
 
+    namespace
+    {
+        // The fight's zoom, eased in over half a second once the bars are on and out when they go (the arena's opening
+        // flight looks up at the sky, where the zoom opened vertical streaks): 0 none, 1 SC3_WIDE_ZOOM.
+        float g_zoomIn = 0.0f;
+    }
+
     void wideScene(GsVertex *vertices, size_t count)
     {
-        const float zoom = twoD::wideZoom();
+        const float zoom = 1.0f + (twoD::wideZoom() - 1.0f) * g_zoomIn;
         if (zoom <= 1.0f || count == 0u || !twoD::screenWide() || twoD::scene() != kFight)
             return;
         for (size_t i = 0; i < count; ++i)
@@ -470,18 +477,18 @@ namespace sc3::draw
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y -= 5.0f;
-                // The timer's background is two halves meeting at the centre: each a quarter pixel over it, no seam.
-                if (frame)
-                    for (size_t i = 0; i < count; ++i)
-                    {
-                        const float x = kCentreX + (vertices[i].x - kCentreX) * across;
-                        if (std::fabs(x - kCentreX) < 0.5f && (x0 + x1) * 0.5f != kCentreX)
-                            vertices[i].x = (x0 + x1) * 0.5f < kCentreX ? kCentreX + 0.25f / across : kCentreX - 0.25f / across;
-                    }
+            }
+            // The pause menu's help line (Retour a l'ecran titre, Confirmer): each line a tenth lower about its own
+            // middle (its capitals stood out of the band).
+            if (textured && y0 - kTop >= 380.0f && y1 - y0 <= 60.0f)
+            {
+                const float middle = (y0 + y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y = middle + (vertices[i].y - middle) * 0.9f;
             }
         }
         // A band running out at a side: held against that side (as much of it off the screen as the game had), and the
-        // text on it held against the same side, a tenth lower (its capitals stood out of the band).
+        // text on it held against the same side, a fifth lower (its capitals stood out of the band).
         constexpr float kOut = 1.0f;
         if (textured && y1 - y0 <= 60.0f && (x0 < kLeft - kOut || x1 > kRight + kOut))
         {
@@ -501,7 +508,7 @@ namespace sc3::draw
                     {
                         vertices[i].x = b.side + (vertices[i].x - b.side) * across;
                         if (textured)
-                            vertices[i].y = centre + (vertices[i].y - centre) * 0.9f;
+                            vertices[i].y = centre + (vertices[i].y - centre) * 0.8f;
                     }
                     return;
                 }
@@ -530,6 +537,7 @@ namespace sc3::draw
         ++g_frames;
         g_barsBefore = g_barsNow;
         g_barsNow = false;
+        g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();
         const uint32_t scene = twoD::scene();
@@ -587,7 +595,19 @@ namespace sc3::draw
             if (depth)
                 wideScene(wide.data(), wide.size());
             else
+            {
                 wide2d(wide.data(), wide.size(), material.texture != nullptr);
+                // The timer's background, two sprites meeting at the screen's centre: the edge each has there sampled half a
+                // texel inside, so the smoothing does not blend in the transparent texels beyond it (a light seam).
+                if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth &&
+                    twoD::scene() == kFight)
+                    for (int i = 0; i < 2; ++i)
+                        if (std::fabs(wide[i].x - kCentreX) < 0.01f && std::fabs(wide[1 - i].x - kCentreX) > 1.0f)
+                        {
+                            const float texel = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                            wide[i].s += wide[i].s > wide[1 - i].s ? -texel : texel;
+                        }
+            }
             vertices = wide.data();
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
