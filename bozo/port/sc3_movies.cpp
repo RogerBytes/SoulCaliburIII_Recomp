@@ -225,6 +225,8 @@ namespace sc3::movies
                 std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s)\n", m_file, m_width, m_height,
                              m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
                              m_now > 0.0 ? m_number / m_now : 0.0);
+                std::fprintf(stderr, "[sc3:movies] file %u coding: %llu decoded, %u interlaced, %u top field first, %u repeated\n", m_file,
+                             static_cast<unsigned long long>(m_decoded), m_interlaced, m_topFirst, m_repeated);
             }
 
             bool fullLocked() const
@@ -400,6 +402,24 @@ namespace sc3::movies
                         const int strides[1] = {static_cast<int>(out.width * 4u)};
                         sws_scale(scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
                         out.time = static_cast<double>(m_decoded++) * kPictureTime;
+                        // How the film is coded (the films shake, on PCSX2 too): interlaced pictures, which field first,
+                        // pictures that last longer (repeat_pict, a repeated field), and the stream's own time stamps.
+#ifdef AV_FRAME_FLAG_INTERLACED
+                        const int interlaced = (frame->flags & AV_FRAME_FLAG_INTERLACED) != 0, topFirst = (frame->flags & AV_FRAME_FLAG_TOP_FIELD_FIRST) != 0;
+#else
+                        const int interlaced = frame->interlaced_frame, topFirst = frame->top_field_first;
+#endif
+                        m_interlaced += interlaced ? 1u : 0u;
+                        m_topFirst += topFirst ? 1u : 0u;
+                        m_repeated += frame->repeat_pict != 0 ? 1u : 0u;
+                        if (m_stampsShown < 40u && frame->best_effort_timestamp != AV_NOPTS_VALUE)
+                        {
+                            ++m_stampsShown;
+                            std::fprintf(stderr, "[sc3:movies] file %u picture %llu: stamp %lld repeat %d interlaced %d top first %d type %c\n", m_file,
+                                         static_cast<unsigned long long>(m_decoded - 1u), static_cast<long long>(frame->best_effort_timestamp),
+                                         frame->repeat_pict, interlaced, topFirst,
+                                         av_get_picture_type_char(frame->pict_type));
+                        }
                         std::lock_guard<std::mutex> lock(m_mutex);
                         m_frames.push_back(std::move(out));
                         m_wake.notify_all();
@@ -468,6 +488,7 @@ namespace sc3::movies
             std::mutex m_mutex;
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
+            uint32_t m_interlaced = 0, m_topFirst = 0, m_repeated = 0, m_stampsShown = 0;
             double m_now = 0.0;
             std::deque<Picture> m_frames;
             std::deque<int16_t> m_audio;
