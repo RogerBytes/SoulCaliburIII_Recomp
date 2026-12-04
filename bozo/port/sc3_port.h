@@ -75,6 +75,9 @@ namespace sc3
         void shutdown();
         // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on.
         bool screenWide();
+        // Context 2's XYOFFSET against context 1's (0x6C00, 0x7200), in pixels, as the game last set it (0 when the same): a
+        // context 2 draw lands at its coordinates minus this.
+        void contextOffset(float &dx, float &dy);
         // The scene the game is in (*(Scene)): 0xB the character select, 0x8 a fight; ~0 before the game runs.
         uint32_t scene();
         // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about

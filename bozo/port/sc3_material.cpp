@@ -986,8 +986,12 @@ namespace sc3::draw
             }
         }
         if (g_dumping)
-            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d)\n", tag.c_str(), scene,
-                         static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0);
+        {
+            float dx = 0.0f, dy = 0.0f;
+            twoD::contextOffset(dx, dy);
+            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d) context 2 offset %g %g\n", tag.c_str(), scene,
+                         static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0, dx, dy);
+        }
     }
 
     namespace
@@ -1022,6 +1026,22 @@ namespace sc3::draw
         }
         KeyedBatch batch;
         GsMaterial gs = material;
+        // A context 2 draw where the game moved context 2's XYOFFSET (the weapon effects' panel, laid out about its own
+        // origin): moved as the GS would, its coordinates minus that offset against context 1's (the window draws all in
+        // context 1's frame: the panel came out 160 pixels right and 94 down, its icons behind the wall).
+        static std::vector<GsVertex> moved;
+        if (material.prim.ctxt && !material.sceneSpace && material.frameSource < 0)
+        {
+            float dx = 0.0f, dy = 0.0f;
+            twoD::contextOffset(dx, dy);
+            if (dx != 0.0f || dy != 0.0f)
+            {
+                moved.assign(vertices, vertices + count);
+                for (GsVertex &v : moved)
+                    v.x -= dx, v.y -= dy;
+                vertices = moved.data();
+            }
+        }
         dumpDraw(material, vertices, count);
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
