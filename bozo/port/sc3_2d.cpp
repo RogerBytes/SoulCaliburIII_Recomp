@@ -18,6 +18,8 @@
 #include <fstream>
 #include <initializer_list>
 #include <limits>
+#include <set>
+#include <cctype>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -517,6 +519,37 @@ namespace sc3
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
+                    // SC3_2D_DUMP: a large page the pack has (nearly) empty, a picture the game makes in memory as it runs
+                    // (the gallery's): the leaf it sits in, written beside the game once, to read how the picture gets there.
+                    static const bool dumpLeaves = std::getenv("SC3_2D_DUMP") != nullptr;
+                    const uint32_t pw = it->second->width, ph = it->second->height;
+                    if (dumpLeaves && pw * ph >= 256u * 256u && s.rdram)
+                    {
+                        size_t lit = 0;
+                        for (uint32_t c : it->second->rgba)
+                            lit += (c & 0xFFFFFFu) != 0u ? 1u : 0u;
+                        if (lit * 100u < it->second->rgba.size())
+                        {
+                            static std::set<std::string> written;
+                            const std::string name = image.file->name;
+                            std::fprintf(stderr, "[sc3:2d] empty page: file %s leaf %x size %x block +%x tex0 %016llx %ux%u psm %u texels %llu palette %llu lit %zu\n",
+                                         name.c_str(), image.base, image.size, block - image.base, static_cast<unsigned long long>(out.tex0), pw, ph,
+                                         t.psm, static_cast<unsigned long long>(texels), static_cast<unsigned long long>(palette), lit);
+                            if (written.insert(name).second && image.base < 0x2000000u && image.size <= 0x2000000u - image.base)
+                            {
+                                std::string file = "leaf_";
+                                for (char c : name)
+                                    file += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
+                                file += ".bin";
+                                if (FILE *f = std::fopen(file.c_str(), "wb"))
+                                {
+                                    std::fwrite(s.rdram + image.base, 1, image.size, f);
+                                    std::fclose(f);
+                                    std::fprintf(stderr, "[sc3:2d] leaf written: %s (%x bytes from %x)\n", file.c_str(), image.size, image.base);
+                                }
+                            }
+                        }
+                    }
                 }
                 if (!it->second->rgba.empty())
                 {
