@@ -866,6 +866,14 @@ namespace sc3::draw
             const float side = x1 <= kCentreX ? kLeft : kRight;
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = side + (vertices[i].x - side) * across;
+            // Its dots (one per weapon, square sprites 16 or 24 wide): as high as wide on the screen (the PS2's pixels are
+            // taller than wide: they were ovals).
+            if (textured && std::fabs((x1 - x0) - (y1 - y0)) < 1.0f && x1 - x0 <= 26.0f)
+            {
+                const float middle = (y0 + y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y = middle + (vertices[i].y - middle) * square;
+            }
             return;
         }
         // A flat draw at a side of the 4:3 screen (within 8 pixels of it, part of a frame that touches or runs out of it: a title bar and its ends,
