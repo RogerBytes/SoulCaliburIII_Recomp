@@ -4144,6 +4144,18 @@ namespace sc3
 
     void twoD::shutdown() { g_owner.reset(); }
 
+    void twoD::contextOffset(float &dx, float &dy)
+    {
+        dx = dy = 0.0f;
+        if (!g_state.ready || g_state.rdram == nullptr)
+            return;
+        const uint32_t ofx = peek16(addr::XyoffsetShadow + 0x28u), ofy = peek16(addr::XyoffsetShadow + 0x2Cu);
+        if (ofx == 0u && ofy == 0u)
+            return; // not written yet
+        dx = (static_cast<float>(ofx) - static_cast<float>(0x6C00)) / 16.0f;
+        dy = (static_cast<float>(ofy) - static_cast<float>(0x7200)) / 16.0f;
+    }
+
     void twoD::state(bozo::state::Archive &a, Runtime *runtime)
     {
         State &s = g_state;

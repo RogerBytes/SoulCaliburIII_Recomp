@@ -66,7 +66,14 @@ namespace sc3
         void drawMovie(uint8_t *rdram, float x0, float y0, float x1, float y1);
         void shutdown();
     }
-    namespace twoD { void install(Registry &runtime); void shutdown(); }
+    namespace twoD
+    {
+        void install(Registry &runtime);
+        void shutdown();
+        // Context 2's XYOFFSET against context 1's (0x6C00, 0x7200), in pixels, as the game last set it (0 when the same):
+        // a context 2 draw lands at its coordinates minus this.
+        void contextOffset(float &dx, float &dy);
+    }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
