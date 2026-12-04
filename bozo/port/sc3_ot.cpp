@@ -232,12 +232,10 @@ namespace sc3::ot
         m.blend = bozo::render::Material::Blend::Opaque;
         m.depthTest = false;
         m.depthWrite = false;
-        const float w = static_cast<float>(picture->width), h = static_cast<float>(picture->height);
         // The part of the film shown (its bands left out, movies::filmView), as the backdrop under the frame shows it.
         float view[4] = {0.0f, 0.0f, 1.0f, 1.0f};
         movies::filmView(view);
         const float u0 = view[0], v0 = view[1], u1 = view[2], v1 = view[3];
-        const float du = 0.5f / w, dv = 0.5f / h;
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
@@ -246,8 +244,8 @@ namespace sc3::ot
             // (ot::screen()), and the two must cover each other exactly.
             v[i].x = rect[corners[i][0] != 0.0f ? 2 : 0] - 0.5f;
             v[i].y = rect[corners[i][1] != 0.0f ? 3 : 1] - 0.5f;
-            v[i].u = (corners[i][0] != 0.0f ? u1 : u0) + du;
-            v[i].v = (corners[i][1] != 0.0f ? v1 : v0) + dv;
+            v[i].u = corners[i][0] != 0.0f ? u1 : u0;
+            v[i].v = corners[i][1] != 0.0f ? v1 : v0;
             v[i].rgba = 0x80808080u;
         }
         renderer.draw(m, draw::kIdentity, v, 6u, std::move(picture));
