@@ -441,6 +441,7 @@ namespace sc3::ot
         // frame-rate setting's smoothing mixed two pictures of the film: the films shook); the setting is back after it.
         static int smoothing = 0;
         static bool held = false;
+        std::shared_ptr<const bozo::render::Texture> film;
         if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
         {
             if (!held)
@@ -449,7 +450,7 @@ namespace sc3::ot
                 renderer.setFrameRate(0);
                 held = true;
             }
-            drawPicture(renderer, lastRect, std::move(picture));
+            film = std::move(picture);
         }
         else
         {
@@ -465,6 +466,11 @@ namespace sc3::ot
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;
+        // The film over the copy: the copy's colour during a film (rgba 0x06808080) leaves the frame's alpha near 0, and the
+        // window then showed the film's backdrop under it on those frames and the frame's own picture on the others,
+        // the two not quite in the same place (the film shook, at its left edge most).
+        if (film)
+            drawPicture(renderer, lastRect, std::move(film));
         renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();
