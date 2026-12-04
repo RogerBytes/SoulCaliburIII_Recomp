@@ -481,7 +481,7 @@ namespace sc3::draw
             float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
             bool any() const { return x1 > x0; }
         };
-        constexpr uint64_t kGalleryFont = 0x001340efc0000900ull;
+        constexpr uint64_t kGalleryFont = 0x001340efc0000900ull, kGalleryBackdrop = 0x000114c2800c4780ull;
         constexpr uint32_t kGalleryGlowDepth = 9542800u;
         Box g_glowNow, g_glowBefore;
         std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
@@ -577,6 +577,21 @@ namespace sc3::draw
         // them): by last frame's glow and words, the words being drawn after it.
         if (scene == kGallery)
         {
+            // Its backdrop (the wall and its two pillars, a picture the game lays 798 pixels wide for 16:9, narrowed by
+            // its factor): across the whole screen, its proportions kept (as on a square pixel screen: the PS2's pixels
+            // are 14/15 as wide as tall), about the screen's middle, its top and foot cut by what it is taller.
+            if (textured && texture == kGalleryBackdrop && x1 - x0 >= 400.0f && y1 - y0 >= 400.0f)
+            {
+                const float art = 640.0f * 1.24437f * (448.0f * 4.0f / 3.0f / 640.0f) / 448.0f; // its width over its height
+                const float tall = 448.0f * (16.0f / 9.0f) / art;                               // its height, in lines
+                const float midY = (y0 + y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = kLeft + (vertices[i].x - x0) / (x1 - x0) * 640.0f;
+                    vertices[i].y = kCentreY + (vertices[i].y - midY) / (y1 - y0) * tall;
+                }
+                return;
+            }
             if (textured && texture == kGalleryFont)
                 g_galleryWordsNow.push_back({x0, x1, y0, y1});
             else if (!textured && zBack == kGalleryGlowDepth && zFront == kGalleryGlowDepth)
@@ -1057,8 +1072,9 @@ namespace sc3::draw
                 q0 = std::min(q0, vertices[i].q), q1 = std::max(q1, vertices[i].q), z0 = std::min(z0, vertices[i].z), z1 = std::max(z1, vertices[i].z);
             }
             // id: the texture's identity, its file's name in the texture pack and the dump folder.
-            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u n %u tex %016llx id %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
-                         y0 - kTop, y1 - kTop, z0, z1, q0, q1, static_cast<unsigned>(material.prim.type), count,
+            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u%s n %u rgba %08x alpha %llx tex %016llx id %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
+                         y0 - kTop, y1 - kTop, z0, z1, q0, q1, static_cast<unsigned>(material.prim.type), material.prim.abe ? " abe" : "", count,
+                         vertices[0].rgba, static_cast<unsigned long long>(material.alpha),
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
                          static_cast<unsigned long long>(material.texture ? bozo::render::textureIdentity(*material.texture) : 0u),
                          material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
