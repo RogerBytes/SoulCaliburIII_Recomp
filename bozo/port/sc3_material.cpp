@@ -440,7 +440,9 @@ namespace sc3::draw
         bool g_versusNow = false, g_versusBefore = false;
         constexpr uint32_t kBarsDepth = 16000000u, kBarsDepthEnd = 16100000u;
         // The help band's alpha where the gallery draws it opaque (0x80 = opaque): about three quarters, as the band elsewhere looks.
-        constexpr uint32_t kBandAlpha = 0x60u;
+        constexpr uint32_t kBandAlpha = 0x40u; // drawn twice over: about three quarters in all
+        // The game's own width correction in 16:9 (ScreenSpriteAspect's), applied to all of the gallery's 2D.
+        constexpr float kGameNarrow = 0.8036f;
         // The mode menu's labels (Solo, Combat VS...: in front, 16.7 M); a screen drawn far behind its bands (below 5 M).
         constexpr uint32_t kLabelDepth = 16600000u, kLowDepth = 5000000u;
         bool g_lowNow = false, g_lowBefore = false;
@@ -613,7 +615,8 @@ namespace sc3::draw
         if (zBack > 0u && zFront < kLowDepth)
             g_lowNow = true;
         // The stretch is 4/3 across: `amount` of it taken back across.
-        const float across = std::pow(0.75f, amount), square = across * kSquare;
+        // The gallery's 2D comes narrowed by the game's own 16:9 factor (0.8036, kGameNarrow): only the rest of the way taken.
+        const float across = std::pow(0.75f, amount) / (scene == kGallery ? std::pow(kGameNarrow, amount) : 1.0f), square = across * kSquare;
         const auto aboutCentre = [&]() {
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;

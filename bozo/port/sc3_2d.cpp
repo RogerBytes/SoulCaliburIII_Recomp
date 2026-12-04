@@ -3695,7 +3695,7 @@ namespace sc3
 
         // The game's 16:9 setting, as the screen objects' width correction reads it (*(*(0x469230) + 0x50)). With the port's
         // own 2D correction on (SC3_WIDE_2D, the window bringing the 2D back to its 4:3 shape), not at the character, weapon
-        // and arena select (scene 0xB), the mission select (0x2F) nor the gallery (0x1F): the game's narrowing on top of it made their portraits
+        // and arena select (scene 0xB) nor the mission select (0x2F): the game's narrowing on top of it made their portraits
         // and pictures a fifth too narrow (40 wide where they are 50, 46.7 apart where 58). Left out, they are as on a 4:3
         // screen.
         bool objectsAspect()
@@ -3705,7 +3705,7 @@ namespace sc3
             if (twoD::wide2d() <= 0.0f)
                 return true;
             const uint32_t scene = peek32(addr::Scene);
-            return scene != 0xBu && scene != 0x2Fu && scene != 0x1Fu;
+            return scene != 0xBu && scene != 0x2Fu;
         }
 
         // 0x110258's order: ACC = the rows times x, y, z, then vf3 = ACC + vf31.
@@ -3872,7 +3872,11 @@ namespace sc3
             screenView(vu, view, kView2dMatrix);
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
             const bool aspect = objectsAspect();
-            const bool corrected = wideFlag ? !aspect : aspect;
+            // The gallery (scene 0x1F) lays out all its 2D narrowed by the game's factor (its words, shadows and glow by its own
+            // code), the sprites too: each one corrected alike, a picture zoomed in (marked wide) as well, so that one
+            // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes).
+            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect;
+            const bool corrected = gallery ? true : wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
                 if (peek8(e + 0x4Cu) == 0u)
@@ -3924,7 +3928,7 @@ namespace sc3
                 if (fix)
                 {
                     const Vec a = loadVec(addr::ScreenSpriteAspect);
-                    const Vec factor = lane(a, wideFlag ? 3 : 2);
+                    const Vec factor = lane(a, wideFlag && !gallery ? 3 : 2);
                     if ((flags & 0x80u) != 0u)
                         v3 = put(v3, ps2_vsub(v3, lane(a, 0)), 1u);
                     v6 = put(v6, ps2_vmul(v6, factor), 1u);
