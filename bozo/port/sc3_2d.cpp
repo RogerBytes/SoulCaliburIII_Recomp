@@ -3495,6 +3495,21 @@ namespace sc3
             return f;
         }
 
+        // The game's 16:9 setting, as the screen objects' width correction reads it (*(*(0x469230) + 0x50)). With the port's
+        // own 2D correction on (SC3_WIDE_2D, the window bringing the 2D back to its 4:3 shape), not at the character, weapon
+        // and arena select (scene 0xB) nor the mission select (0x2F): the game's narrowing on top of it made their portraits
+        // and pictures a fifth too narrow (40 wide where they are 50, 46.7 apart where 58). Left out, they are as on a 4:3
+        // screen.
+        bool objectsAspect()
+        {
+            if (peek32(peek32(addr::ScreenMode) + 0x50u) == 0u)
+                return false;
+            if (twoD::wide2d() <= 0.0f)
+                return true;
+            const uint32_t scene = peek32(addr::Scene);
+            return scene != 0xBu && scene != 0x2Fu;
+        }
+
         // 0x110258's order: ACC = the rows times x, y, z, then vf3 = ACC + vf31.
         Vec screenPointLast(const Vu0 &vu, Vec p)
         {
@@ -3526,7 +3541,7 @@ namespace sc3
             for (int i = 10; i <= 13; ++i)
                 vf[i] = put(vf[i], ps2_vsub(vf[i], vf[i]), 8u);
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
-            const bool aspect = peek32(peek32(addr::ScreenMode) + 0x50u) != 0u;
+            const bool aspect = objectsAspect();
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
                 if (peek8(e + 0x4Cu) == 0u)
@@ -3648,7 +3663,7 @@ namespace sc3
             Vec *vf = vu.vf;
             screenView(vu, view, kView2dMatrix);
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
-            const bool aspect = peek32(peek32(addr::ScreenMode) + 0x50u) != 0u;
+            const bool aspect = objectsAspect();
             const bool corrected = wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
