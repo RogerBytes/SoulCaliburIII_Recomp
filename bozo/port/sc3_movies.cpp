@@ -660,6 +660,16 @@ namespace sc3::movies
                 x1 = x0 + fw;
                 y1 = y0 + static_cast<float>(h);
             }
+            // SC3_2D_DUMP: the size the game gives and the place it gets, each time they change (the films that shake).
+            static const bool trace = std::getenv("SC3_2D_DUMP") != nullptr;
+            static float seen[7] = {};
+            const float now[7] = {fw, static_cast<float>(h), wide ? 1.0f : 0.0f, x0, y0, x1, y1};
+            if (trace && std::memcmp(now, seen, sizeof(now)) != 0)
+            {
+                std::memcpy(seen, now, sizeof(now));
+                std::fprintf(stderr, "[sc3:movies] full screen draw %dx%d wide %d at %g,%g..%g,%g\n", w, h, wide ? 1 : 0, x0 - 1728.0f,
+                             y0 - 1824.0f, x1 - 1728.0f, y1 - 1824.0f);
+            }
             ot::drawMovie(rdram, x0, y0, x1, y1);
             fn::MovieFullScreenDraw(rdram, ctx, runtime);
         }
