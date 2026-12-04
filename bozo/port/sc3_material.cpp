@@ -909,6 +909,8 @@ namespace sc3::draw
 
     bool dumping2d() { return g_dumping; }
 
+    bool tracing2d() { return g_frames <= g_traceUntil; }
+
     void noteWipe(uint32_t z) { g_wipeNow = z; }
 
     void wideFrame()
@@ -965,7 +967,7 @@ namespace sc3::draw
         {
             tag = "F10";
             g_dumping = true;
-            g_traceUntil = g_frames + 120u;
+            g_traceUntil = g_frames + 240u;
         }
         if (g_frames <= g_traceUntil)
             std::fprintf(stderr, "[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",

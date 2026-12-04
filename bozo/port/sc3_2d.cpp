@@ -4212,6 +4212,19 @@ namespace sc3
                              ctx->pc, getRegU32(ctx, 31), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6),
                              getRegU32(ctx, 7), ctx->f[12], ctx->f[13], ctx->f[14], ctx->f[15], frames.c_str());
             }
+            // The two seconds after: each screen object's and screen sprite's item (its first 0x50 bytes as floats, and
+            // the first point of its point list), frame by frame: what the game animates (the weapon effects' panel).
+            if (tracing2d() && !dumping2d() && (ctx->pc == addr::ScreenObjects || ctx->pc == addr::ScreenSprites))
+            {
+                const uint32_t item = getRegU32(ctx, 4), points = peek32(item + 0xCu);
+                std::string fields;
+                char word[24];
+                for (uint32_t i = 0x10u; i < 0x50u; i += 4u)
+                    std::snprintf(word, sizeof(word), " %g", peekFloat(item + i)), fields += word;
+                std::fprintf(stderr, "[sc3:trace]   item %x (%x) n %u +1d %x pts %x (%g %g %g %g) f%s\n", item, ctx->pc, peek16(item + 8u),
+                             peek8(item + 0x1Du), points, points ? peekFloat(points) : 0.0f, points ? peekFloat(points + 4u) : 0.0f,
+                             points ? peekFloat(points + 8u) : 0.0f, points ? peekFloat(points + 12u) : 0.0f, fields.c_str());
+            }
             Hook(rdram, ctx, runtime);
         }
 

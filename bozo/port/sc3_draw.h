@@ -98,6 +98,8 @@ namespace sc3
         void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture);
         // SC3_2D_DUMP's frames (two seconds, ten and thirty into a scene): the meshes write theirs too.
         bool dumping2d();
+        // The two seconds after a relevé (SC3_2D_DUMP): what is traced frame by frame.
+        bool tracing2d();
         // The VS screen in 16:9: the fighters are moved out towards the sides (sc3_meshes.cpp).
         bool versusScreen();
 
