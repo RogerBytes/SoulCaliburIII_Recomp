@@ -636,6 +636,14 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The gallery's picture (opened, at every zoom: larger than the screen when zoomed in), and its 2D besides the
+        // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
+        // sides, another rule took it and its shape jumped).
+        if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f)
+        {
+            aboutCentre();
+            return;
+        }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
 
         // The help band at the foot of a screen (a flat band across the screen, near its bottom: its strips joined), and
@@ -1125,12 +1133,13 @@ namespace sc3::draw
             {
                 gs.prim.abe = true;
                 gs.alpha = 0x44u; // (source - frame) x source alpha + frame
+                // Drawn by the triangle builder in context 2, which blends here over what is not the screen's picture
+                // (the band came out black at any alpha): in context 1, over the gallery's wall and pictures.
+                gs.prim.ctxt = false;
                 seeThrough.assign(vertices, vertices + count);
                 for (GsVertex &v : seeThrough)
                     v.rgba = (v.rgba & 0x00FFFFFFu) | (kBandAlpha << 24);
                 vertices = seeThrough.data();
-                if (std::getenv("SC3_2D_DUMP"))
-                    std::fprintf(stderr, "[sc3:trace] gallery band see-through: y %.0f..%.0f alpha %02x\n", y0 - kTop, y1 - kTop, kBandAlpha);
             }
         }
         static std::vector<GsVertex> wide;
