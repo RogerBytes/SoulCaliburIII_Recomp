@@ -2877,6 +2877,7 @@ namespace sc3
                 m.prim.abe = d.abe;
                 m.alpha = d.alpha;
                 m.test = d.test;
+                m.sceneSpace = true; // placed in the 3D scene: zoomed with the meshes in 16:9, never brought back as 2D
                 drawKeyed(key, m, d.vertices.data(), static_cast<uint32_t>(d.vertices.size()));
             }
         }
@@ -4260,8 +4261,50 @@ namespace sc3
     {
         if (!g_state.ready || g_state.rdram == nullptr)
             return false;
+        // The start-up screens, before the save (and its setting) is read (scenes 0x0, 0x1, the memory card's 0x22 and
+        // 0x23): in 16:9, whatever the setting turns out to be (in 4:3 they sat between bars of another black).
+        const uint32_t scene = peek32(addr::Scene);
+        if (scene <= 0x1u || scene == 0x22u || scene == 0x23u)
+            return true;
         const uint32_t mode = peek32(addr::ScreenMode);
         return mode != 0u && peek32(mode + 0x50u) != 0u;
+    }
+
+    uint32_t twoD::scene()
+    {
+        if (!g_state.ready || g_state.rdram == nullptr)
+            return ~0u;
+        return peek32(addr::Scene);
+    }
+
+    namespace
+    {
+        float wideSetting(const char *name, float fallback, float low, float high)
+        {
+            const char *text = std::getenv(name);
+            if (!text || !*text)
+                return fallback;
+            const float value = std::strtof(text, nullptr);
+            return value >= low && value <= high ? value : fallback;
+        }
+    }
+
+    float twoD::wideZoom()
+    {
+        static const float zoom = wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f);
+        return zoom;
+    }
+
+    float twoD::wide2d()
+    {
+        static const float amount = wideSetting("SC3_WIDE_2D", 0.0f, 0.0f, 1.0f);
+        return amount;
+    }
+
+    bool twoD::dump2d()
+    {
+        static const bool on = wideSetting("SC3_2D_DUMP", 0.0f, 0.0f, 1.0f) >= 0.5f;
+        return on;
     }
 
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }
