@@ -374,6 +374,7 @@ namespace sc3::ot
         meshes::frameStart();
         draw::frameStart();
         walk(frame, renderer);
+        draw::drawLate(renderer);
         // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
         // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
         // at its sides).

@@ -109,6 +109,8 @@ namespace sc3
         void releaseKeyed();
         // The key's batches as one draw of the ordering table (taken: the key is free again).
         ot::Draw takeKeyed(uint64_t key);
+        // What the frame's ordering table put off to its end (the gallery's help band, over the wall and the picture).
+        void drawLate(bozo::render::Renderer &renderer);
         // ZBUF_2's ZMSK where the game's lists set it (0x13AB70), for the context 2 draws played after it; unmasked at a
         // frame's start, as 0x12DB20's set-up packet leaves it.
         void setSecondDepthMasked(bool masked);

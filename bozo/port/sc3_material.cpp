@@ -380,8 +380,11 @@ namespace sc3::draw
             std::vector<Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondDepth = false;
+            bool late = false; // drawn after the whole frame (drawLate)
         };
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
+        // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
+        std::vector<KeyedBatch> g_late;
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -638,8 +641,9 @@ namespace sc3::draw
         };
         // The gallery's picture (opened, at every zoom: larger than the screen when zoomed in), and its 2D besides the
         // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
-        // sides, another rule took it and its shape jumped).
-        if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f)
+        // sides, another rule took it and its shape jumped). Not the help band's lines of words (their unseen letters run
+        // far below the screen: as large, they were moved off their buttons).
+        if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f && y0 - kTop < 360.0f)
         {
             aboutCentre();
             return;
@@ -724,7 +728,11 @@ namespace sc3::draw
                     }
                     vertices[i].y += down;
                 }
-                aboutCentre();
+                // The gallery's band: its words and buttons come from the game unnarrowed (its own 16:9 factor is on the
+                // screen's other 2D only): brought in the whole way, as on every other screen (they were a third too wide).
+                const float bandAcross = std::pow(0.75f, amount);
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * (scene == kGallery ? bandAcross : across);
                 return;
             }
         }
@@ -1124,6 +1132,7 @@ namespace sc3::draw
         dumpDraw(material, vertices, count);
         // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
+        bool late = false;
         if (twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
         {
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
@@ -1133,13 +1142,17 @@ namespace sc3::draw
             {
                 gs.prim.abe = true;
                 gs.alpha = 0x44u; // (source - frame) x source alpha + frame
-                // Drawn by the triangle builder in context 2, which blends here over what is not the screen's picture
-                // (the band came out black at any alpha): in context 1, over the gallery's wall and pictures.
-                gs.prim.ctxt = false;
+                // The band is drawn before the wall and the picture, its depth written: they fail the depth test under it
+                // (the band came out black at any alpha). Drawn last instead (drawLate), its depth not written, a step
+                // behind its buttons and words: it dims the wall and the picture, not them.
                 seeThrough.assign(vertices, vertices + count);
                 for (GsVertex &v : seeThrough)
+                {
                     v.rgba = (v.rgba & 0x00FFFFFFu) | (kBandAlpha << 24);
+                    v.z = v.z > 2u ? v.z - 2u : 0u;
+                }
                 vertices = seeThrough.data();
+                late = true;
             }
         }
         static std::vector<GsVertex> wide;
@@ -1200,12 +1213,22 @@ namespace sc3::draw
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
+        if (late)
+            batch.secondDepth = false, batch.late = true;
         g_keyed[key].push_back(std::move(batch));
+    }
+
+    void drawLate(bozo::render::Renderer &renderer)
+    {
+        for (KeyedBatch &b : g_late)
+            if (!b.vertices.empty())
+                renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
+        g_late.clear();
     }
 
     void discard(uint64_t key) { g_keyed.erase(key); }
 
-    void releaseKeyed() { g_keyed.clear(); }
+    void releaseKeyed() { g_keyed.clear(); g_late.clear(); }
 
     ot::Draw takeKeyed(uint64_t key)
     {
@@ -1217,7 +1240,9 @@ namespace sc3::draw
         return [batches](bozo::render::Renderer &renderer)
         {
             for (KeyedBatch &b : *batches)
-                if (!b.vertices.empty())
+                if (b.late)
+                    g_late.push_back(b);
+                else if (!b.vertices.empty())
                 {
                     if (b.secondDepth)
                         b.material.depthWrite = !g_secondDepthMasked;
