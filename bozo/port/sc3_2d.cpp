@@ -4195,6 +4195,23 @@ namespace sc3
         void hooked(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             prepare(rdram, runtime);
+            // SC3_2D_DUMP: during a relevé, each builder call before its draws (its address, its caller, its arguments and
+            // the code addresses its caller's frames hold on the stack): which game code placed what.
+            if (dumping2d())
+            {
+                const uint32_t sp = getRegU32(ctx, 29);
+                std::string frames;
+                char word[16];
+                for (uint32_t i = 0; i < 64u; ++i)
+                {
+                    const uint32_t w = peek32(sp + i * 4u);
+                    if (w >= 0x100000u && w < 0x470000u && (w & 3u) == 0u)
+                        std::snprintf(word, sizeof(word), " %x", w), frames += word;
+                }
+                std::fprintf(stderr, "[sc3:2ddump] call %x from %x a0 %x a1 %x a2 %x a3 %x f12 %g f13 %g f14 %g f15 %g stack%s\n",
+                             ctx->pc, getRegU32(ctx, 31), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6),
+                             getRegU32(ctx, 7), ctx->f[12], ctx->f[13], ctx->f[14], ctx->f[15], frames.c_str());
+            }
             Hook(rdram, ctx, runtime);
         }
 
