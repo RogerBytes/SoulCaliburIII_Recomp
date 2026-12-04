@@ -3691,6 +3691,16 @@ namespace sc3
                 }
                 const float x = FPU_ADD_S(FPU_MUL_S(FPU_SUB_S(vecLane(screen, 0), offset), scale), offset);
                 const Vec size = put(loadVec(e + 0x30u), ps2_vmul(loadVec(e + 0x30u), loadVec(e + 0x40u)), 3u);
+                // (Above the wall only: the wall's portraits are many and steady.)
+                if (tracing2d() && !dumping2d() && peekFloat(e + 4u) < 220.0f)
+                    std::fprintf(stderr, "[sc3:trace]     entry %x pos %g %g %g %g off %g %g %g %g size %g %g %g %g scale %g %g %g %g "
+                                 "angle %g flags %x -> screen %g %g (x %g) matrix %g %g %g %g / %g %g %g %g\n",
+                                 e, peekFloat(e), peekFloat(e + 4u), peekFloat(e + 8u), peekFloat(e + 12u), peekFloat(e + 0x10u),
+                                 peekFloat(e + 0x14u), peekFloat(e + 0x18u), peekFloat(e + 0x1Cu), peekFloat(e + 0x30u),
+                                 peekFloat(e + 0x34u), peekFloat(e + 0x38u), peekFloat(e + 0x3Cu), peekFloat(e + 0x40u),
+                                 peekFloat(e + 0x44u), peekFloat(e + 0x48u), peekFloat(e + 0x4Cu), peekFloat(e + 0x3Cu), flags,
+                                 vecLane(screen, 0), vecLane(screen, 1), x, vecLane(vf[28], 0), vecLane(vf[29], 1), vecLane(vf[31], 0),
+                                 vecLane(vf[31], 1), vecLane(vf[28], 1), vecLane(vf[29], 0), vecLane(vf[30], 0), vecLane(vf[30], 1));
                 Vec v19 = put(screen, ftoiVec(screen, 16.0f), 0xCu);
                 const Vec v4 = put(loadVec(vec), ps2_vmul(loadVec(vec), size), 3u);
                 const Vec v6 = _mm_castsi128_ps(_mm_setr_epi32(static_cast<int32_t>(second), static_cast<int32_t>(first), 0, 0));
@@ -4211,19 +4221,6 @@ namespace sc3
                 std::fprintf(stderr, "[sc3:2ddump] call %x from %x a0 %x a1 %x a2 %x a3 %x f12 %g f13 %g f14 %g f15 %g stack%s\n",
                              ctx->pc, getRegU32(ctx, 31), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6),
                              getRegU32(ctx, 7), ctx->f[12], ctx->f[13], ctx->f[14], ctx->f[15], frames.c_str());
-            }
-            // The two seconds after: each screen object's and screen sprite's item (its first 0x50 bytes as floats, and
-            // the first point of its point list), frame by frame: what the game animates (the weapon effects' panel).
-            if (tracing2d() && !dumping2d() && (ctx->pc == addr::ScreenObjects || ctx->pc == addr::ScreenSprites))
-            {
-                const uint32_t item = getRegU32(ctx, 4), points = peek32(item + 0xCu);
-                std::string fields;
-                char word[24];
-                for (uint32_t i = 0x10u; i < 0x50u; i += 4u)
-                    std::snprintf(word, sizeof(word), " %g", peekFloat(item + i)), fields += word;
-                std::fprintf(stderr, "[sc3:trace]   item %x (%x) n %u +1d %x pts %x (%g %g %g %g) f%s\n", item, ctx->pc, peek16(item + 8u),
-                             peek8(item + 0x1Du), points, points ? peekFloat(points) : 0.0f, points ? peekFloat(points + 4u) : 0.0f,
-                             points ? peekFloat(points + 8u) : 0.0f, points ? peekFloat(points + 12u) : 0.0f, fields.c_str());
             }
             Hook(rdram, ctx, runtime);
         }
