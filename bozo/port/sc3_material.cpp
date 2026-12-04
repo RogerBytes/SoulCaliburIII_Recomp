@@ -722,6 +722,13 @@ namespace sc3::draw
         }
         // A picture across the whole screen (a background, a fade, a band) stays stretched: brought in, it would leave
         // bands at the sides.
+        // The gallery's picture zoomed in past the screen's sides (its backdrop is placed above): narrowed as at every
+        // other size (left stretched as a full-width picture, it jumped wider as it reached the sides).
+        if (fullWidth && scene == kGallery && textured)
+        {
+            aboutCentre();
+            return;
+        }
         if (fullWidth)
             return;
         {
@@ -1122,6 +1129,8 @@ namespace sc3::draw
                 for (GsVertex &v : seeThrough)
                     v.rgba = (v.rgba & 0x00FFFFFFu) | (kBandAlpha << 24);
                 vertices = seeThrough.data();
+                if (std::getenv("SC3_2D_DUMP"))
+                    std::fprintf(stderr, "[sc3:trace] gallery band see-through: y %.0f..%.0f alpha %02x\n", y0 - kTop, y1 - kTop, kBandAlpha);
             }
         }
         static std::vector<GsVertex> wide;
