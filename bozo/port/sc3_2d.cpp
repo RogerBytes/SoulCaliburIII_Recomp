@@ -422,6 +422,99 @@ namespace sc3
             return imagePage(found ? &image : nullptr, block, out, stats, cbp);
         }
 
+        // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
+        // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them has no texels). Its
+        // texels are taken from the game's memory, from the file's own upload: after the A+D write of BITBLTBUF to the
+        // page's TBP (CT32) and TRXREG, each IMAGE GIF tag's data, inline or where the DMA REF after it points. Decoded
+        // again when what it reads changes (sampled), kept by page.
+        struct LivePicture
+        {
+            uint64_t sample = 0;
+            std::shared_ptr<bozo::render::Texture> texture;
+        };
+        std::map<std::pair<uint32_t, uint32_t>, LivePicture> g_live;
+        std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> g_blank; // (pack file, block offset, TBP): the pack's page is empty
+
+        std::shared_ptr<bozo::render::Texture> livePage(const packs::LoadedImages::Image &image, uint32_t block, const Page &out,
+                                                        const bozo::render::Texture &packed)
+        {
+            State &s = g_state;
+            const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
+            const uint32_t w = packed.width, h = packed.height;
+            if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
+                return nullptr;
+            auto [blank, fresh] = g_blank.try_emplace({image.index, block - image.base, tbp}, false);
+            if (fresh)
+            {
+                size_t lit = 0;
+                for (uint32_t c : packed.rgba)
+                    lit += (c & 0xFFFFFFu) != 0u ? 1u : 0u;
+                blank->second = lit * 100u < packed.rgba.size();
+            }
+            if (!blank->second)
+                return nullptr;
+            // The upload's pieces: (address, bytes).
+            std::vector<std::pair<uint32_t, uint32_t>> pieces;
+            const uint32_t end = image.base + image.size, want = w * h * 4u;
+            uint32_t got = 0;
+            bool found = false;
+            for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
+            {
+                const uint64_t lo = peek64(q), hi = peek64(q + 8u);
+                if (!found)
+                {
+                    found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u;
+                    continue;
+                }
+                if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
+                    continue;
+                const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
+                const uint64_t next = peek64(q + 16u);
+                if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
+                {
+                    pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
+                    q += 16u; // past the REF
+                }
+                else
+                {
+                    pieces.push_back({q + 16u, n});
+                    q += n;
+                }
+                got += n;
+            }
+            if (got < want)
+                return nullptr;
+            // A sample of the texels: a picture read into the same place again is decoded again.
+            uint64_t sample = 0xCBF29CE484222325ull;
+            for (const auto &[at, bytes] : pieces)
+                for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
+                    sample = (sample ^ peek64(at + o)) * 0x100000001B3ull;
+            LivePicture &picture = g_live[{image.base, tbp}];
+            if (picture.texture && picture.sample == sample && picture.texture->width == w && picture.texture->height == h)
+                return picture.texture;
+            std::vector<uint8_t> texels;
+            texels.reserve(want);
+            for (const auto &[at, bytes] : pieces)
+            {
+                if ((at & kRamMask) + static_cast<uint64_t>(bytes) > kRamMask + 1ull)
+                    return nullptr;
+                const uint8_t *from = s.rdram + (at & kRamMask);
+                texels.insert(texels.end(), from, from + std::min(bytes, want - static_cast<uint32_t>(texels.size())));
+                if (texels.size() >= want)
+                    break;
+            }
+            packs::TextureRecord record;
+            record.psm = 0u, record.width = w, record.height = h;
+            record.texels = packs::TexelBytes(std::move(texels));
+            auto texture = std::make_shared<bozo::render::Texture>();
+            uint32_t none[256] = {};
+            packs::decodeRecord(*texture, w, h, 0u, record, none, 0);
+            texture->key = packed.key ^ (sample << 1);
+            picture.sample = sample;
+            picture.texture = texture;
+            return texture;
+        }
+
         bool imagePage(const packs::LoadedImages::Image *found, uint32_t block, Page &out, BuilderStats &stats, uint32_t cbp)
         {
             State &s = g_state;
@@ -519,41 +612,12 @@ namespace sc3
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
-                    // SC3_2D_DUMP: a large page the pack has (nearly) empty, a picture the game makes in memory as it runs
-                    // (the gallery's): the leaf it sits in, written beside the game once, to read how the picture gets there.
-                    static const bool dumpLeaves = std::getenv("SC3_2D_DUMP") != nullptr;
-                    const uint32_t pw = it->second->width, ph = it->second->height;
-                    if (dumpLeaves && pw * ph >= 256u * 256u && s.rdram)
-                    {
-                        size_t lit = 0;
-                        for (uint32_t c : it->second->rgba)
-                            lit += (c & 0xFFFFFFu) != 0u ? 1u : 0u;
-                        if (lit * 100u < it->second->rgba.size())
-                        {
-                            static std::set<std::string> written;
-                            const std::string name = image.file->name;
-                            std::fprintf(stderr, "[sc3:2d] empty page: file %s leaf %x size %x block +%x tex0 %016llx %ux%u psm %u texels %llu palette %llu lit %zu\n",
-                                         name.c_str(), image.base, image.size, block - image.base, static_cast<unsigned long long>(out.tex0), pw, ph,
-                                         t.psm, static_cast<unsigned long long>(texels), static_cast<unsigned long long>(palette), lit);
-                            if (written.insert(name).second && image.base < 0x2000000u && image.size <= 0x2000000u - image.base)
-                            {
-                                std::string file = "leaf_";
-                                for (char c : name)
-                                    file += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
-                                file += ".bin";
-                                if (FILE *f = std::fopen(file.c_str(), "wb"))
-                                {
-                                    std::fwrite(s.rdram + image.base, 1, image.size, f);
-                                    std::fclose(f);
-                                    std::fprintf(stderr, "[sc3:2d] leaf written: %s (%x bytes from %x)\n", file.c_str(), image.size, image.base);
-                                }
-                            }
-                        }
-                    }
                 }
                 if (!it->second->rgba.empty())
                 {
                     out.texture = it->second;
+                    if (std::shared_ptr<bozo::render::Texture> live = livePage(image, block, out, *it->second))
+                        out.texture = std::move(live);
                     return true;
                 }
             }
@@ -3631,7 +3695,7 @@ namespace sc3
 
         // The game's 16:9 setting, as the screen objects' width correction reads it (*(*(0x469230) + 0x50)). With the port's
         // own 2D correction on (SC3_WIDE_2D, the window bringing the 2D back to its 4:3 shape), not at the character, weapon
-        // and arena select (scene 0xB) nor the mission select (0x2F): the game's narrowing on top of it made their portraits
+        // and arena select (scene 0xB), the mission select (0x2F) nor the gallery (0x1F): the game's narrowing on top of it made their portraits
         // and pictures a fifth too narrow (40 wide where they are 50, 46.7 apart where 58). Left out, they are as on a 4:3
         // screen.
         bool objectsAspect()
@@ -3641,7 +3705,7 @@ namespace sc3
             if (twoD::wide2d() <= 0.0f)
                 return true;
             const uint32_t scene = peek32(addr::Scene);
-            return scene != 0xBu && scene != 0x2Fu;
+            return scene != 0xBu && scene != 0x2Fu && scene != 0x1Fu;
         }
 
         // 0x110258's order: ACC = the rows times x, y, z, then vf3 = ACC + vf31.

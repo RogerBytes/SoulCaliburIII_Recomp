@@ -407,7 +407,7 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
-        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
 
@@ -439,6 +439,8 @@ namespace sc3::draw
         // The VS screen (a fight's scene before the bars, its full-screen picture behind the fighters) seen in this frame / the last.
         bool g_versusNow = false, g_versusBefore = false;
         constexpr uint32_t kBarsDepth = 16000000u, kBarsDepthEnd = 16100000u;
+        // The help band's alpha where the gallery draws it opaque (0x80 = opaque): about three quarters, as the band elsewhere looks.
+        constexpr uint32_t kBandAlpha = 0x60u;
         // The mode menu's labels (Solo, Combat VS...: in front, 16.7 M); a screen drawn far behind its bands (below 5 M).
         constexpr uint32_t kLabelDepth = 16600000u, kLowDepth = 5000000u;
         bool g_lowNow = false, g_lowBefore = false;
@@ -470,6 +472,17 @@ namespace sc3::draw
         bool g_rowNow[2] = {}, g_rowBefore[2] = {};
         // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
         Help g_helpLast;
+        // The gallery's menu: its selection's glow (flat pieces at one depth) and the menu's words (the gallery font's page),
+        // this frame's and the last; the glow is centred on the words it lights.
+        struct Box
+        {
+            float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            bool any() const { return x1 > x0; }
+        };
+        constexpr uint64_t kGalleryFont = 0x001340efc0000900ull;
+        constexpr uint32_t kGalleryGlowDepth = 9542800u;
+        Box g_glowNow, g_glowBefore;
+        std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
         uint64_t g_helpLastFrame = 0;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
@@ -558,6 +571,35 @@ namespace sc3::draw
         const uint32_t scene = twoD::scene();
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
+        // The gallery's selection glow, centred across on the words it lights (the game put it a few pixels left of
+        // them): by last frame's glow and words, the words being drawn after it.
+        if (scene == kGallery)
+        {
+            if (textured && texture == kGalleryFont)
+                g_galleryWordsNow.push_back({x0, x1, y0, y1});
+            else if (!textured && zBack == kGalleryGlowDepth && zFront == kGalleryGlowDepth)
+            {
+                g_glowNow.x0 = std::min(g_glowNow.x0, x0), g_glowNow.x1 = std::max(g_glowNow.x1, x1);
+                g_glowNow.y0 = std::min(g_glowNow.y0, y0), g_glowNow.y1 = std::max(g_glowNow.y1, y1);
+                const Box &glow = g_glowBefore.any() ? g_glowBefore : g_glowNow;
+                float best = 0.0f, words0 = 0.0f, words1 = 0.0f;
+                for (const Box &w : g_galleryWordsBefore)
+                {
+                    const float overlap = std::min(w.y1, glow.y1) - std::max(w.y0, glow.y0);
+                    if (overlap > best + 0.5f)
+                        best = overlap, words0 = w.x0, words1 = w.x1;
+                    else if (overlap > best - 0.5f && overlap > 0.0f)
+                        words0 = std::min(words0, w.x0), words1 = std::max(words1, w.x1); // the words and their shadow
+                }
+                if (best >= (glow.y1 - glow.y0) * 0.5f && glow.any())
+                {
+                    const float shift = (words0 + words1 - glow.x0 - glow.x1) * 0.5f;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += shift;
+                    x0 += shift, x1 += shift;
+                }
+            }
+        }
         // The VS screen's picture (the fight itself draws none): the screen's size, within it (the character viewer, the
         // fight's scene too, draws a larger backdrop that turns with the camera: not the VS screen).
         if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f && x0 >= kLeft - 8.0f && x1 <= kRight + 8.0f &&
@@ -945,6 +987,9 @@ namespace sc3::draw
         g_rowBefore[0] = g_rowNow[0], g_rowBefore[1] = g_rowNow[1];
         g_rowNow[0] = g_rowNow[1] = false;
         g_helpBefore = g_helpNow;
+        g_glowBefore = g_glowNow, g_glowNow = Box{};
+        g_galleryWordsBefore.swap(g_galleryWordsNow);
+        g_galleryWordsNow.clear();
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
@@ -1043,6 +1088,23 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
+        // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
+        static std::vector<GsVertex> seeThrough;
+        if (twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f)
+            {
+                gs.prim.abe = true;
+                gs.alpha = 0x44u; // (source - frame) x source alpha + frame
+                seeThrough.assign(vertices, vertices + count);
+                for (GsVertex &v : seeThrough)
+                    v.rgba = (v.rgba & 0x00FFFFFFu) | (kBandAlpha << 24);
+                vertices = seeThrough.data();
+            }
+        }
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
