@@ -12,6 +12,7 @@
 #include "sc3_textures.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -224,6 +225,91 @@ namespace sc3::ot
         return slot;
     }
 
+    // A film's picture fills the screen's height: the black bands the films carry (above and below Atari's, below the
+    // intro's) are left out and the picture, kept in its proportions, is widened about its centre, its sides cut (which
+    // also hides the few columns at its left edge that shake). The bands are the rows dark in every picture seen since
+    // the film began (an all-dark picture, a fade, tells nothing).
+    struct FilmBands
+    {
+        const bozo::render::Texture *last = nullptr;
+        uint32_t width = 0, height = 0, top = 0, bottom = 0; // bottom: past the last lit row
+        bool lit = false;
+
+        void reset() { *this = FilmBands{}; }
+
+        void see(const bozo::render::Texture &picture)
+        {
+            if (&picture == last || picture.rgba.empty())
+                return;
+            last = &picture;
+            if (picture.width != width || picture.height != height)
+            {
+                reset();
+                last = &picture;
+                width = picture.width, height = picture.height;
+            }
+            const auto rowLit = [&](uint32_t y)
+            {
+                const uint32_t *row = picture.rgba.data() + static_cast<size_t>(y) * width;
+                for (uint32_t x = 0; x < width; ++x)
+                {
+                    const uint32_t c = row[x];
+                    if ((c & 0xFFu) > 40u || ((c >> 8) & 0xFFu) > 40u || ((c >> 16) & 0xFFu) > 40u)
+                        return true;
+                }
+                return false;
+            };
+            uint32_t first = 0;
+            while (first < height && !rowLit(first))
+                ++first;
+            if (first == height)
+                return; // all dark
+            uint32_t end = height;
+            while (end > first && !rowLit(end - 1u))
+                --end;
+            if (!lit)
+                top = first, bottom = end, lit = true;
+            else
+                top = std::min(top, first), bottom = std::max(bottom, end);
+        }
+    };
+    static FilmBands g_film;
+
+    // The gallery (scene 0x1F) left black. The menu leaving for it dims the screen (0x1A2D10: Scene + 0x54 and the display's
+    // brightness, display + 0x54, stepped down to 0, Scene + 0xCB8 the step) while the gallery loads, and the gallery, once
+    // its two files are in, starts its screen fade-in (0x1A2A20 kind 2, stepped by 0x1A2BA8), which brings the brightness
+    // back to 1 each frame it runs. On the console the files take longer than the dimming; read at once here, the fade-in
+    // ran first, under the dimming, and the dimming then ended at 0 with nothing to bring it back. In the gallery, a
+    // screen at brightness 0 with neither running starts the fade-in again, as the gallery's own call does.
+    static void galleryFadeIn(uint8_t *rdram)
+    {
+        static uint32_t dark = 0;
+        const uint32_t display = word(rdram, addr::Display);
+        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= 0x2000000u)
+        {
+            dark = 0;
+            return;
+        }
+        float brightness = 1.0f;
+        std::memcpy(&brightness, rdram + display + 0x54u, 4u);
+        const bool fading = word(rdram, addr::Scene + 0x30u) != 0u, dimming = word(rdram, addr::Scene + 0xCB8u) != 0u;
+        if (brightness != 0.0f || fading || dimming)
+        {
+            dark = 0;
+            return;
+        }
+        if (++dark < 3u)
+            return;
+        dark = 0;
+        const float one = 1.0f, step = -1.0f / 30.0f;
+        const uint32_t kind = 2u, zero = 0u;
+        std::memcpy(rdram + addr::Scene + 0x34u, &zero, 4u);
+        std::memcpy(rdram + addr::Scene + 0x38u, &zero, 4u);
+        std::memcpy(rdram + addr::Scene + 0x40u, &step, 4u);
+        std::memcpy(rdram + addr::Scene + 0x44u, &one, 4u);
+        std::memcpy(rdram + addr::Scene + 0x30u, &kind, 4u);
+    }
+
     static void drawPicture(bozo::render::Renderer &renderer, const float rect[4], std::shared_ptr<const bozo::render::Texture> picture)
     {
         bozo::render::Material m;
@@ -231,15 +317,27 @@ namespace sc3::ot
         m.blend = bozo::render::Material::Blend::Opaque;
         m.depthTest = false;
         m.depthWrite = false;
-        const float du = 0.5f / static_cast<float>(picture->width), dv = 0.5f / static_cast<float>(picture->height);
+        g_film.see(*picture);
+        const float w = static_cast<float>(picture->width), h = static_cast<float>(picture->height);
+        float v0 = 0.0f, v1 = 1.0f, u0 = 0.0f, u1 = 1.0f;
+        // Only bands of a few percent at most are taken out: a picture lit in a strip only (a title on black) stays whole.
+        if (g_film.lit && g_film.bottom > g_film.top && static_cast<float>(g_film.bottom - g_film.top) >= h * 0.85f)
+        {
+            v0 = static_cast<float>(g_film.top) / h;
+            v1 = static_cast<float>(g_film.bottom) / h;
+            const float zoom = 1.0f / (v1 - v0); // the content's height to the screen's
+            u0 = 0.5f - 0.5f / zoom;
+            u1 = 0.5f + 0.5f / zoom;
+        }
+        const float du = 0.5f / w, dv = 0.5f / h;
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
         {
             v[i].x = rect[corners[i][0] != 0.0f ? 2 : 0];
             v[i].y = rect[corners[i][1] != 0.0f ? 3 : 1];
-            v[i].u = corners[i][0] + du;
-            v[i].v = corners[i][1] + dv;
+            v[i].u = (corners[i][0] != 0.0f ? u1 : u0) + du;
+            v[i].v = (corners[i][1] != 0.0f ? v1 : v0) + dv;
             v[i].rgba = 0x80808080u;
         }
         renderer.draw(m, draw::kIdentity, v, 6u, std::move(picture));
@@ -339,18 +437,31 @@ namespace sc3::ot
         static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
         if (frame.movie)
             std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
-        static uint32_t playing = 0, placed = 0;
+        // While a film plays the window shows the game's frames as they come, not made up between two of them (the
+        // frame-rate setting's smoothing mixed two pictures of the film: the films shook); the setting is back after it.
+        static int smoothing = 0;
+        static bool held = false;
         if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
         {
-            drawPicture(renderer, lastRect, std::move(picture));
-            placed += frame.movie ? 1u : 0u;
-            if (++playing == 120u)
+            if (!held)
             {
-                statsLine("[sc3:movies] 120 frames of film: the game placed its picture on %u\n", placed);
-                playing = placed = 0;
+                smoothing = renderer.frameRate();
+                renderer.setFrameRate(0);
+                held = true;
+            }
+            drawPicture(renderer, lastRect, std::move(picture));
+        }
+        else
+        {
+            g_film.reset();
+            if (held)
+            {
+                renderer.setFrameRate(smoothing);
+                held = false;
             }
         }
         frame.movie = false;
+        galleryFadeIn(rdram);
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;
