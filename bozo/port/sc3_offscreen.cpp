@@ -505,14 +505,24 @@ namespace sc3::offscreen
         copy.fogColour = load32(rdram, display + 0x60u);
         // SC3_2D_DUMP: the copy's fade and colours each time they change (a screen left black: the gallery).
         static const bool trace = std::getenv("SC3_2D_DUMP") != nullptr;
-        static uint32_t seen[5] = {};
-        uint32_t now[5] = {display, load32(rdram, display + 0xE0u), load32(rdram, display + 0x60u), load32(rdram, display + 0x64u),
-                           load32(rdram, display + 0x68u)};
+        // With the screen's brightness (display + 0x54, 0x160) and the scene changer's fade (0x4F3808 + 0x54, its state
+        // 0x6C/0x70, its step 0x4F44C0/0x4F44C4, the loading screen's 0x5FACCC/0x5FACD4).
+        static uint32_t seen[14] = {};
+        uint32_t now[14] = {display, load32(rdram, display + 0xE0u), load32(rdram, display + 0x60u), load32(rdram, display + 0x64u),
+                            load32(rdram, display + 0x68u), load32(rdram, display + 0x54u), load32(rdram, display + 0x160u),
+                            load32(rdram, 0x4F3808u + 0x54u), load32(rdram, 0x4F3808u + 0x6Cu), load32(rdram, 0x4F3808u + 0x70u),
+                            load32(rdram, 0x4F44C0u), load32(rdram, 0x5FACCCu), load32(rdram, 0x5FACD4u), load32(rdram, 0x46EA30u)};
         if (trace && std::memcmp(now, seen, sizeof(now)) != 0)
         {
             std::memcpy(seen, now, sizeof(now));
-            std::fprintf(stderr, "[sc3:display] copy: display %x fade %g colour %08x rgba %08x fog %08x\n", display, fade, now[2], now[3],
-                         now[4]);
+            float bright = 0.0f, scale = 0.0f, sceneFade = 0.0f;
+            std::memcpy(&bright, &now[5], 4u), std::memcpy(&scale, &now[6], 4u), std::memcpy(&sceneFade, &now[7], 4u);
+            std::fprintf(stderr,
+                         "[sc3:display] copy: display %x fade %g colour %08x rgba %08x fog %08x bright %g x %g scene fade %g state %d %d "
+                         "stepping %d loading %d %d other %x\n",
+                         display, fade, now[2], now[3], now[4], bright, scale, sceneFade, static_cast<int32_t>(now[8]),
+                         static_cast<int32_t>(now[9]), static_cast<int32_t>(now[10]), static_cast<int32_t>(now[11]),
+                         static_cast<int32_t>(now[12]), now[13]);
         }
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
