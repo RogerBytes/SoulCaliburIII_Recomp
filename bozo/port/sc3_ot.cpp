@@ -231,9 +231,6 @@ namespace sc3::ot
         m.blend = bozo::render::Material::Blend::Opaque;
         m.depthTest = false;
         m.depthWrite = false;
-        // A key of its own: under key 0 the picture shared the renderer's texture slot with the other keyless textures and was
-        // sent again several times a frame (about 250 sends of 1.1 MB a second), which dropped frames: the films jumped.
-        m.tex0 = 0x4D4F564945000000ull; // "MOVIE"
         const float du = 0.5f / static_cast<float>(picture->width), dv = 0.5f / static_cast<float>(picture->height);
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
@@ -336,9 +333,23 @@ namespace sc3::ot
         meshes::frameStart();
         draw::frameStart();
         walk(frame, renderer);
+        // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
+        // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
+        // at its sides).
+        static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
         if (frame.movie)
-            if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
-                drawPicture(renderer, frame.movieRect, std::move(picture));
+            std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
+        static uint32_t playing = 0, placed = 0;
+        if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
+        {
+            drawPicture(renderer, lastRect, std::move(picture));
+            placed += frame.movie ? 1u : 0u;
+            if (++playing == 120u)
+            {
+                statsLine("[sc3:movies] 120 frames of film: the game placed its picture on %u\n", placed);
+                playing = placed = 0;
+            }
+        }
         frame.movie = false;
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);

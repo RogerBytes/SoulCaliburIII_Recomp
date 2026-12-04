@@ -525,6 +525,24 @@ namespace sc3::offscreen
                          static_cast<int32_t>(now[9]), static_cast<int32_t>(now[10]), static_cast<int32_t>(now[11]),
                          static_cast<int32_t>(now[12]), now[13], now[14], now[15]);
         }
+        // SC3_2D_DUMP, in the gallery (scene 0x1F) once a second: its menu objects (class 0x580410 at +0x4C), their state
+        // (+0x130), next state (+0x132) and frames in it (+0x134), which bring the screen's brightness back at 30.
+        static uint32_t galleryFrames = 0;
+        if (trace && load32(rdram, addr::Scene) == 0x1Fu && ++galleryFrames % 60u == 1u)
+        {
+            int found = 0;
+            for (uint32_t a = 0x100000u; a + 0x140u < 0x2000000u && found < 4; a += 4u)
+                if (load32(rdram, a) == 0x00580410u && a >= 0x4Cu)
+                {
+                    const uint32_t object = a - 0x4Cu;
+                    std::fprintf(stderr, "[sc3:display] gallery object %x: state %d next %d frames %d\n", object,
+                                 static_cast<int16_t>(load32(rdram, object + 0x130u)), static_cast<int16_t>(load32(rdram, object + 0x130u) >> 16),
+                                 static_cast<int32_t>(load32(rdram, object + 0x134u)));
+                    ++found;
+                }
+            if (found == 0)
+                std::fprintf(stderr, "[sc3:display] gallery: no object of class 0x580410\n");
+        }
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
