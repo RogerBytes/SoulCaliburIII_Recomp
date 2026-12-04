@@ -231,6 +231,9 @@ namespace sc3::ot
         m.blend = bozo::render::Material::Blend::Opaque;
         m.depthTest = false;
         m.depthWrite = false;
+        // A key of its own: under key 0 the picture shared the renderer's texture slot with the other keyless textures and was
+        // sent again several times a frame (about 250 sends of 1.1 MB a second), which dropped frames: the films jumped.
+        m.tex0 = 0x4D4F564945000000ull; // "MOVIE"
         const float du = 0.5f / static_cast<float>(picture->width), dv = 0.5f / static_cast<float>(picture->height);
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
