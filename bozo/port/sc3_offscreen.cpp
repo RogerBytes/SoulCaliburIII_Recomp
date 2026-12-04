@@ -528,7 +528,7 @@ namespace sc3::offscreen
         // SC3_2D_DUMP, in the gallery (scene 0x1F) once a second: its menu objects (class 0x580410 at +0x4C), their state
         // (+0x130), next state (+0x132) and frames in it (+0x134), which bring the screen's brightness back at 30.
         static uint32_t galleryFrames = 0;
-        if (trace && load32(rdram, addr::Scene) == 0x1Fu && ++galleryFrames % 60u == 1u)
+        if (trace && load32(rdram, addr::Scene) == 0x1Fu && (++galleryFrames < 90u || galleryFrames % 60u == 1u))
         {
             int found = 0;
             for (uint32_t a = 0x100000u; a + 0x140u < 0x2000000u && found < 4; a += 4u)
@@ -542,6 +542,17 @@ namespace sc3::offscreen
                 }
             if (found == 0)
                 std::fprintf(stderr, "[sc3:display] gallery: no object of class 0x580410\n");
+            // The screen fade 0x1A2A20 starts and 0x1A2BA8 steps each frame (0x4F3808: +0x30 kind, 2 = in, which brings the
+            // brightness back; +0x38 rounds, +0x40 step, +0x44 level, copied to display + 0xE0), and the gallery's loads
+            // (*0x4F3C3C: +0x0C, +0x20, set when done).
+            float step = 0.0f, level = 0.0f;
+            const uint32_t stepBits = load32(rdram, 0x4F3808u + 0x40u), levelBits = load32(rdram, 0x4F3808u + 0x44u);
+            std::memcpy(&step, &stepBits, 4u), std::memcpy(&level, &levelBits, 4u);
+            const uint32_t data = load32(rdram, 0x4F3C3Cu);
+            std::fprintf(stderr, "[sc3:display] gallery fade: kind %d rounds %d step %g level %g; loads %x: %x %x\n",
+                         static_cast<int32_t>(load32(rdram, 0x4F3808u + 0x30u)), static_cast<int32_t>(load32(rdram, 0x4F3808u + 0x38u)),
+                         step, level, data, data != 0u && data < 0x2000000u ? load32(rdram, data + 0x0Cu) : 0u,
+                         data != 0u && data < 0x2000000u ? load32(rdram, data + 0x20u) : 0u);
         }
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
