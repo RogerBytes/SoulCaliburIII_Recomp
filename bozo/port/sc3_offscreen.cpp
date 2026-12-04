@@ -503,6 +503,17 @@ namespace sc3::offscreen
         std::memcpy(&fade, rdram + display + 0xE0u, 4u);
         copy.fog = fade > kFadeOn;
         copy.fogColour = load32(rdram, display + 0x60u);
+        // SC3_2D_DUMP: the copy's fade and colours each time they change (a screen left black: the gallery).
+        static const bool trace = std::getenv("SC3_2D_DUMP") != nullptr;
+        static uint32_t seen[5] = {};
+        uint32_t now[5] = {display, load32(rdram, display + 0xE0u), load32(rdram, display + 0x60u), load32(rdram, display + 0x64u),
+                           load32(rdram, display + 0x68u)};
+        if (trace && std::memcmp(now, seen, sizeof(now)) != 0)
+        {
+            std::memcpy(seen, now, sizeof(now));
+            std::fprintf(stderr, "[sc3:display] copy: display %x fade %g colour %08x rgba %08x fog %08x\n", display, fade, now[2], now[3],
+                         now[4]);
+        }
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
