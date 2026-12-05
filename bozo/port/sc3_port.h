@@ -74,8 +74,11 @@ namespace sc3
     {
         void install(Registry &runtime);
         void shutdown();
-        // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on.
+        // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on. The start-up
+        // screens, before the save is read: the setting last seen, with this game's save on the card (else 4:3).
         bool screenWide();
+        // The card folder (the one holding mc0 and mc1): the start-up screens' 16:9 from the setting last seen with a save there.
+        void setCardFolder(const std::string &folder);
         // The scene the game is in (*(Scene)): 0xB the character select, 0x8 a fight; ~0 before the game runs.
         uint32_t scene();
         // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about

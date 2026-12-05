@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <initializer_list>
 #include <limits>
@@ -4520,17 +4521,58 @@ namespace sc3
             cdReadAfter(rdram, ctx, runtime);
     }
 
+    namespace
+    {
+        // The start-up screens (scenes 0x0, 0x1, the memory card's 0x22 and 0x23) come before the save, and the game's
+        // 16:9 setting in it, is read: they take the setting the port last saw, kept in the card folder
+        // (screen_wide.txt), and only while that card holds this game's save (with none, the game starts in its own
+        // 4:3, as without the port's note). Once the game is past them, its own setting, noted when it changes.
+        std::filesystem::path g_cardFolder;
+        bool g_bootWide = false, g_bootOver = false;
+        int g_noted = -1;
+
+        bool cardHoldsSave()
+        {
+            std::error_code error;
+            for (const char *card : {"mc0", "mc1"})
+                for (const auto &entry : std::filesystem::directory_iterator(g_cardFolder / card, error))
+                    if (entry.is_directory(error) && entry.path().filename().string().find(region::kSerial) != std::string::npos)
+                        return true;
+            return false;
+        }
+
+        void noteSetting(bool wide)
+        {
+            if (g_cardFolder.empty() || g_noted == (wide ? 1 : 0))
+                return;
+            g_noted = wide ? 1 : 0;
+            std::ofstream(g_cardFolder / "screen_wide.txt") << g_noted << '\n';
+        }
+    }
+
+    void twoD::setCardFolder(const std::string &folder)
+    {
+        g_cardFolder = folder;
+        if (g_cardFolder.empty())
+            return;
+        std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
+        g_bootWide = g_noted == 1 && cardHoldsSave();
+    }
+
     bool twoD::screenWide()
     {
         if (!g_state.ready || g_state.rdram == nullptr)
-            return false;
-        // The start-up screens, before the save (and its setting) is read (scenes 0x0, 0x1, the memory card's 0x22 and
-        // 0x23): in 16:9, whatever the setting turns out to be (in 4:3 they sat between bars of another black).
+            return g_bootWide;
         const uint32_t scene = peek32(addr::Scene);
-        if (scene <= 0x1u || scene == 0x22u || scene == 0x23u)
-            return true;
+        const bool startUp = scene <= 0x1u || scene == 0x22u || scene == 0x23u;
+        if (!startUp)
+            g_bootOver = true;
+        if (startUp && !g_bootOver)
+            return g_bootWide;
         const uint32_t mode = peek32(addr::ScreenMode);
-        return mode != 0u && peek32(mode + 0x50u) != 0u;
+        const bool wide = mode != 0u && peek32(mode + 0x50u) != 0u;
+        noteSetting(wide);
+        return wide;
     }
 
     uint32_t twoD::scene()

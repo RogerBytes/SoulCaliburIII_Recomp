@@ -204,6 +204,7 @@ int main(int argc, char **argv)
         const std::string_view folder = sc3::region::kCardFolder;
         opt.cardDir = (folder.empty() ? bozo::app::userDirectory() : bozo::app::userDirectory() / folder).string();
     }
+    sc3::twoD::setCardFolder(opt.cardDir);
     if (opt.iso.empty())
         opt.iso = sc3::findDiscImage(opt.elf);
     if (opt.iso.empty())
