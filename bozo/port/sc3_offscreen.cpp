@@ -210,6 +210,11 @@ namespace sc3::offscreen
                     z &= 0xFFFFFFu;
                     zMin = std::min(zMin, z), zMax = std::max(zMax, z);
                     rawSeen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
+                    // The far scenery (1 / w under 0.004: Z under about 5500) read as nothing drawn: the sun sits among
+                    // it, and its see-through layers (the Egyptian sea's glitter, clouds), their depth written a little
+                    // nearer, covered the sun in the probe from frame to frame: the flare came and went.
+                    if (z < 5500u)
+                        z = 0u;
                     seen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
                     std::memcpy(rdram + dest + (j * w + i) * 4u, &z, 4);
                 }
