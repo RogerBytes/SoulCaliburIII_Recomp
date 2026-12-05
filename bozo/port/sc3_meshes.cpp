@@ -905,6 +905,10 @@ namespace sc3
         constexpr float kFarQ = 0.004f; // 1 / w: the backdrop's layers (0.0003 .. 0.0016), not the scenery before them
         float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
         uint64_t g_backdropFrame = ~0ull;
+        // The last frame an arena's own scenery was drawn (the arena select's preview: its 0xC18 parts nearer than 1 / w
+        // 0.02; the character select's sky has only far ones, and its frame's ornament at 0.0147).
+        uint64_t g_arenaFrame = 0;
+        constexpr float kSceneryQ = 0.02f;
 
         // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a sixth of
         // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
@@ -987,7 +991,14 @@ namespace sc3
             float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q1 = 0.0f;
             for (const GsVertex &v : triangles)
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
+            if (routine == 0xC18u && q1 >= kSceneryQ)
+                g_arenaFrame = frame;
             if (q1 >= kFarQ)
+                return;
+            // An arena's preview (its scenery seen in the last 20 frames): its sky left as the game projects it. Zoomed with
+            // its far layers and not its nearer scenery, by a zoom read again each frame from a sky the camera turns, the
+            // preview jumped from one zoom to another and its far scenery flickered.
+            if (g_arenaFrame != 0u && frame - g_arenaFrame <= 20u)
                 return;
             // The sky: across most of the width, a good part of the height, either side of the centre. At most half again
             // as large (a quad far short of the sides is not a backdrop).
