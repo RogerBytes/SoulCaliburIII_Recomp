@@ -486,6 +486,7 @@ namespace sc3::draw
         };
         constexpr uint64_t kGalleryFont = 0x001340efc0000900ull, kGalleryBackdrop = 0x000114c2800c4780ull;
         constexpr uint32_t kGalleryGlowDepth = 9542800u;
+        constexpr uint32_t kGalleryHelpDepth = 16154771u; // the help band's depth (its words and buttons at it and nearer)
         Box g_glowNow, g_glowBefore;
         std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
         uint64_t g_helpLastFrame = 0;
@@ -643,9 +644,13 @@ namespace sc3::draw
         // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
         // sides, another rule took it and its shape jumped). Not the help band's lines of words (their unseen letters run
         // far below the screen: as large, they were moved off their buttons).
+        // It comes narrowed once more than the rest (the clock's wheel came out a tall oval, the thumbnails round): that
+        // narrowing taken back.
         if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f && y0 - kTop < 360.0f)
         {
-            aboutCentre();
+            const float wider = across / std::pow(kGameNarrow, amount);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
             return;
         }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
@@ -1155,6 +1160,10 @@ namespace sc3::draw
                 late = true;
             }
         }
+        // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
+        // its depth did not keep them in front (they came out dimmed under it).
+        if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
+            late = true;
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
@@ -1220,9 +1229,16 @@ namespace sc3::draw
 
     void drawLate(bozo::render::Renderer &renderer)
     {
-        for (KeyedBatch &b : g_late)
-            if (!b.vertices.empty())
-                renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
+        // The band first, then its words and buttons over it.
+        for (const bool textured : {false, true})
+            for (KeyedBatch &b : g_late)
+                if (!b.vertices.empty() && (b.texture != nullptr) == textured)
+                {
+                    if (b.texture)
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
+                    else
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
+                }
         g_late.clear();
     }
 
