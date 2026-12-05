@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 
 namespace sc3::settings
 {
@@ -20,12 +21,15 @@ namespace sc3::settings
         {
             bool deflicker = true;
             bool mipmaps = true;
+            bool palDialog = false;
         };
         Saved g_saved;
         std::string g_status;
 
         constexpr const char *kNoDeflicker = "SC3_NO_DEFLICKER";
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
+        constexpr const char *kPalDialog = "SC3_PAL_DIALOG";
+        constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
 
         std::filesystem::path configPath()
         {
@@ -76,6 +80,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.deflicker);
                 else if (name == "mipmaps")
                     parseOnOff(value, g_saved.mipmaps);
+                else if (name == "pal_dialog")
+                    parseOnOff(value, g_saved.palDialog);
             }
         }
 
@@ -87,13 +93,15 @@ namespace sc3::settings
             std::ofstream file(path, std::ios::trunc);
             if (!file)
                 return false;
-            file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER\n"
-                    "# and SC3_MIPMAPS override it). deflicker: on (the PS2's anti-flicker filter, each line blurred over three as\n"
-                    "# for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with the game's own mip levels) or\n"
-                    "# off (level 0 only).\n"
+            file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER,\n"
+                    "# SC3_MIPMAPS and SC3_PAL_DIALOG override it). deflicker: on (the PS2's anti-flicker filter, each line blurred\n"
+                    "# over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with the game's own mip\n"
+                    "# levels) or off (level 0 only). pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or\n"
+                    "# off (PAL60 without asking).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
-                 << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n";
+                 << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
+                 << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -124,6 +132,13 @@ namespace sc3::settings
                    "The PS2's blur of each line over three, made for a TV (applies at once). Off: a sharper picture.");
             option("Mip levels", kMipmaps, &options::mipmaps, &options::setMipmaps, &Saved::mipmaps,
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
+            if (kEuropeanDisc)
+            {
+                ImGui::SeparatorText("Boot");
+                option("PAL50 / PAL60 question", kPalDialog, &options::palDialog, &options::setPalDialog, &Saved::palDialog,
+                       "The disc's question at boot, 50 or 60 Hz, made for a TV that could not show 60 (applies at the next "
+                       "boot). Off: the game starts in PAL60 without asking.");
+            }
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -136,6 +151,8 @@ namespace sc3::settings
             options::setDeflicker(g_saved.deflicker);
         if (!environment(kMipmaps))
             options::setMipmaps(g_saved.mipmaps);
+        if (!environment(kPalDialog))
+            options::setPalDialog(g_saved.palDialog);
         bozo::app::ui::registerTab("Game", &draw);
     }
 }
