@@ -102,6 +102,7 @@ namespace sc3
             bool secondContext = false;
             bool far = false; // the sky: no depth written
             bool overlay = false; // a see-through far layer of the Egyptian arena: no depth written
+            bool colourOnly = false; // TEST: every pixel fails a NEVER alpha test kept in the frame only (no depth written)
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
@@ -1312,6 +1313,23 @@ namespace sc3
                     }
                 }
             }
+            // The dark temple's floor: black over it all (its alpha 0), then pools of light that write only the frame's alpha (a
+            // disc stack, soft-edged), then the lit floor blended by that alpha, (Cs - Cd) * Ad + Cd, in layers.
+            // TEST with ATST NEVER and AFAIL FB_ONLY or RGB_ONLY: every pixel fails, the frame written, never Z (the black, the
+            // discs). Their depth written, the lit floor failed its depth test against them: wedges cut out of the light,
+            // flickering as the camera moved, and the tiles' bevels black lines.
+            {
+                const uint64_t t = material.test;
+                draw.colourOnly = (t & 1u) && ((t >> 1) & 7u) == 0u && (((t >> 12) & 3u) == 1u || ((t >> 12) & 3u) == 3u);
+            }
+            // The lit floor leaves the frame's alpha as it is: its own written, each layer lit the next everywhere (the whole
+            // floor lit). A little nearer too, over the black at the same depth.
+            if (material.prim.abe && (material.alpha & 0xFFu) == 0x54u)
+            {
+                for (bozo::render::Vertex &v : draw.vertices)
+                    v.z += 256.0f; // the GS's Z: larger nearer
+                draw.material.colourMask &= 7u;
+            }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
             if (s.frames == dumpFrame && !draw.vertices.empty())
@@ -1957,7 +1975,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !held->colourOnly && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
                 const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
