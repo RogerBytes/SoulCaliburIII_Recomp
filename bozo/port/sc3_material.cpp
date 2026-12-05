@@ -720,13 +720,15 @@ namespace sc3::draw
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * (487.0f / 498.0f);
             return;
         }
-        // The sun's flare (its glow, its glare and the lens's rings, one texture page): the game places it by the sun through
+        // The sun's flare (its glow, its glare and the lens's rings): the game places it by the sun through
         // the view's matrix (+0x448), which has the 3D's 16:9 width in it (the sky's matrix and it scale alike: 509.6 across,
         // 617.7 down): left where the game puts it, as the 3D's effects are (brought in about the centre as 2D when small,
         // left when large, it sat off the sun and jumped as its glow changed size). Each piece's size: the game narrows it by
         // its own 16:9 factor (0.8036, kGameNarrow), the rest of the way taken about its own middle (narrowed by 0.75 as the
         // rest of the 2D, the rings came out taller than wide).
-        if (scene == kFight && textured && (texture >> 32) == 0x0002a1f0ull)
+        // Known by its depths (its glow at 13346759, its glare and rings at 13214612): its texture page is the arena's.
+        constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u;
+        if (scene == kFight && textured && zBack == zFront && (zBack == kFlareGlow || zBack == kFlareRings))
         {
             const float middle = (x0 + x1) * 0.5f, size = across / std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
