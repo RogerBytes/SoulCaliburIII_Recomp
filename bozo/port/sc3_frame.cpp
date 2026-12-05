@@ -5,6 +5,7 @@
 #include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
+#include "bozo/audio/trace.h"
 #include "bozo/libs/libraries.h"
 #include "bozo/app/window.h"
 #include "bozo/ee/dispatcher.h"
@@ -15,6 +16,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <algorithm>
+
+namespace sc3::draw
+{
+    bool markKeyDown(); // sc3_dump_key.cpp
+}
 
 namespace sc3::frame
 {
@@ -186,8 +193,72 @@ namespace sc3::frame
             }
         }
 
+        // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8) only, the frames slower than a field and the sound's events
+        // (the driver's commands, the voices keyed on, off and ended) noted in memory, F7 a mark; written to the log when
+        // the fight is over (nothing written while it plays, so as not to slow it).
+        struct FightTrace
+        {
+            bool active = false;
+            uint64_t frames = 0, slow = 0, fights = 0;
+            double total = 0.0, worst = 0.0;
+            std::vector<float> times;
+            std::chrono::steady_clock::time_point paceEnd{};
+            bool keyBefore = false;
+        };
+        FightTrace g_fight;
+
+        void fightFrame(const uint8_t *rdram, std::chrono::steady_clock::time_point workEnd, double field)
+        {
+            static const bool on = [] {
+                const char *v = std::getenv("SC3_FIGHT_TRACE");
+                return v && *v == '1';
+            }();
+            if (!on)
+                return;
+            FightTrace &f = g_fight;
+            const bool fight = get<uint32_t>(rdram, addr::Scene) == 0x8u;
+            if (fight && !f.active)
+            {
+                const uint64_t fights = f.fights;
+                f = FightTrace{};
+                f.active = true;
+                f.fights = fights;
+                bozo::audio::trace::start();
+            }
+            else if (fight && f.paceEnd != std::chrono::steady_clock::time_point{})
+            {
+                const double ms = std::chrono::duration<double, std::milli>(workEnd - f.paceEnd).count();
+                ++f.frames;
+                f.total += ms;
+                f.worst = std::max(f.worst, ms);
+                f.times.push_back(static_cast<float>(ms));
+                if (ms > field * 1000.0)
+                {
+                    ++f.slow;
+                    bozo::audio::trace::note("slow frame %.1f ms (a field is %.1f)", ms, field * 1000.0);
+                }
+                const bool key = draw::markKeyDown();
+                if (key && !f.keyBefore)
+                    bozo::audio::trace::note("---- F7 ----");
+                f.keyBefore = key;
+            }
+            else if (!fight && f.active)
+            {
+                bozo::audio::trace::stop();
+                std::vector<float> sorted = f.times;
+                std::sort(sorted.begin(), sorted.end());
+                const auto at = [&](double p) { return sorted.empty() ? 0.0 : sorted[static_cast<size_t>(p * (sorted.size() - 1))]; };
+                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames, work per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu slower than a field (%.1f ms)\n",
+                             static_cast<unsigned long long>(++g_fight.fights), static_cast<unsigned long long>(f.frames),
+                             f.frames ? f.total / f.frames : 0.0, at(0.5), at(0.99), f.worst, static_cast<unsigned long long>(f.slow), field * 1000.0);
+                bozo::audio::trace::flush(stderr, "[sc3:fight]");
+                f.active = false;
+            }
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
+            const auto workEnd = std::chrono::steady_clock::now();
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             skipLogos(rdram, runtime);
@@ -197,6 +268,8 @@ namespace sc3::frame
             g_pacer.setPaced(bozo::port::realTime(runtime));
             const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
+            fightFrame(rdram, workEnd, field);
+            g_fight.paceEnd = std::chrono::steady_clock::now();
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
             // is longer, and the rest is charged here.
