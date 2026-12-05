@@ -21,7 +21,8 @@ namespace sc3::audio
         // text, 7 KB) land over part of them: the Perfect's clip came out as text read as sound, a loud beep for about
         // a second and a half; on the PS2 (PCSX2) the two do not meet. The top of memory as it is when the boot is over
         // (the first frame out of scene 0x1) is kept, and a transfer from there that is no longer sound (a block whose
-        // header is not ADPCM's) while the copy is, is sent from the copy.
+        // header is not ADPCM's, and it starts as text: other transfers from there, the music's stream buffers, change as
+        // they play and are not text) while the copy is ADPCM, is sent from the copy.
         constexpr uint32_t kKeptFrom = 0x01800000u, kKeptTo = 0x02000000u;
         const uint8_t *g_rdram = nullptr;
         std::vector<uint8_t> g_kept;
@@ -35,12 +36,23 @@ namespace sc3::audio
             return true;
         }
 
+        // Text (the victory lines, Latin-1): its first 256 bytes nine in ten letters, accented letters, spaces, punctuation or
+        // line breaks (a string's end, a zero, not counted: silence is zeros too).
+        bool isText(const uint8_t *data, uint32_t bytes)
+        {
+            const uint32_t n = bytes < 256u ? bytes : 256u;
+            uint32_t text = 0;
+            for (uint32_t i = 0; i < n; ++i)
+                text += data[i] == 0x0Au || (data[i] >= 0x20u && data[i] < 0x7Fu) || data[i] >= 0xC0u ? 1u : 0u;
+            return n != 0u && text * 10u >= n * 9u;
+        }
+
         const uint8_t *sound(const uint8_t *data, uint32_t bytes)
         {
             if (g_rdram == nullptr || g_kept.empty() || data < g_rdram + kKeptFrom || data + bytes > g_rdram + kKeptTo)
                 return data;
             const uint8_t *kept = g_kept.data() + (data - g_rdram - kKeptFrom);
-            if (isAdpcm(data, bytes) || !isAdpcm(kept, bytes))
+            if (isAdpcm(data, bytes) || !isText(data, bytes) || !isAdpcm(kept, bytes))
                 return data;
             static uint32_t told = 0;
             if (told++ < 8u)
