@@ -265,8 +265,6 @@ def convert_leaf(job):
     for q, n in parts:
         add_raw_part(f, d, q, n)
     raw = {q for q, _ in parts}
-    # One object an offset: a block two lists REF with different lengths (R-AE v0.3a's leaf /6/8) is made once, at
-    # the longest; a list at a raw part's offset is left out.
     blocks = {}
     for q, batches in chains:
         if q in raw:
