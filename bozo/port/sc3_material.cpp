@@ -695,15 +695,17 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
-        // The weapon select's effect icons (64 by 64, at 8.9 M, in a row from x 32): square, their row's start brought in
-        // as the rest (narrowed, each came out a third taller than wide).
+        // The weapon select's effect icons (64 by 64, at 8.9 M, in a row from x 32): square on the 16:9 screen. Its pixels
+        // are taller than wide by 0.8036 (640 by 448 across 16:9): the row narrowed by that from its start, the start
+        // brought in as the rest (narrowed by 0.75 as the rest, each was taller than wide; kept, wider).
         constexpr uint32_t kEffectIcons = 8906605u;
         if (scene == kCharacterSelect && textured && zBack == kEffectIcons && zFront == kEffectIcons && y1 - y0 >= 48.0f &&
             y1 - y0 <= 80.0f && x1 - x0 <= 80.0f)
         {
-            const float shift = (kCentreX - (kLeft + 32.0f)) * (1.0f - across);
+            const float start = kLeft + 32.0f, startNow = kCentreX + (start - kCentreX) * across;
+            const float squareUp = std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
-                vertices[i].x += shift;
+                vertices[i].x = startNow + (vertices[i].x - start) * squareUp;
             return;
         }
         // The gallery's picture (opened, at every zoom: larger than the screen when zoomed in), and its 2D besides the
