@@ -909,7 +909,7 @@ namespace sc3
         // both sides; every far layer of that frame is zoomed by it about the picture's centre, the same in x and y (they keep
         // their shape and stay together). The zoom found in a frame applies from the next one (the sky is drawn among them).
         constexpr float kFarQ = 0.004f; // 1 / w: the backdrop's layers (0.0003 .. 0.0016), not the scenery before them
-        float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
+        float g_backdropZoom = 1.0f, g_backdropNext = 1.0f, g_backdropHeld = 1.0f;
         uint64_t g_backdropFrame = ~0ull;
         // The last frame a fighter was drawn (its body's routines, 0x1388, 0x1AB8, 0x1F00): the character select shows
         // one or two; the arena select (the same scene) shows an arena's preview and none. Its scenery is drawn by many
@@ -1060,12 +1060,23 @@ namespace sc3
             // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
             // too, and zoomed it moved as the camera turned (the zoom read from its quads changed with the view).
             constexpr uint32_t kCharacterSelect = 0xBu;
-            if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect)
+            if (!twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect)
+            {
+                g_backdropHeld = 1.0f;
+                return;
+            }
+            if (triangles.empty())
                 return;
             const uint64_t frame = g_state.frames;
             if (frame != g_backdropFrame)
             {
-                g_backdropZoom = g_backdropFrame + 1u == frame ? g_backdropNext : 1.0f;
+                // The zoom the backdrop needed, kept at the largest seen on this screen: read again each frame from the
+                // sky and its clouds (they drift, a layer's edge came and went), it changed from frame to frame and a frame
+                // without the sky had none: the backdrop zoomed in and out now and then.
+                // Measured only while a fighter is drawn (not an arena's preview).
+                if (g_backdropFrame + 1u == frame && g_fighterFrame != 0u && frame - g_fighterFrame <= 30u)
+                    g_backdropHeld = std::max(g_backdropHeld, g_backdropNext);
+                g_backdropZoom = g_backdropHeld;
                 g_backdropNext = 1.0f;
                 g_backdropFrame = frame;
             }
