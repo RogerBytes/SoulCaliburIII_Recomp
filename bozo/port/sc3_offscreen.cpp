@@ -21,7 +21,6 @@ namespace sc3::offscreen
         constexpr uint8_t kHalf = kGlowHalf, kQuarter = 2u, kBlur = 3u;
 
         constexpr uint32_t kSpr = 0x70000000u;
-        constexpr uint32_t kFarZ = 5500u; // the far scenery's depth and less (see storeImage)
         constexpr float kFadeOn = 1.0f / 255.0f;
 
         uint32_t load32(const uint8_t *rdram, uint32_t address)
@@ -185,9 +184,18 @@ namespace sc3::offscreen
 
         void storeImage(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
-            const int32_t x = getRegS32(ctx, 7), y = getRegS32(ctx, 8);
+            int32_t x = getRegS32(ctx, 7);
+            const int32_t y = getRegS32(ctx, 8);
             const uint32_t w = std::min<uint32_t>(getRegU32(ctx, 9), 64u), h = std::min<uint32_t>(getRegU32(ctx, 10), 64u);
             const uint32_t dest = getRegU32(ctx, 6) & kRamMask;
+            // In 16:9 the 3D is drawn three quarters as wide about the centre (recomp/pal/sc3_patches.txt); the sun's place
+            // the game reads its depth at is worked out at the 4:3 width: brought in the same way, onto the sun as drawn (the
+            // block sat beside it, on the walls and ropes, and the flare came and went from frame to frame).
+            if (twoD::screenWide())
+            {
+                const float middle = static_cast<float>(x) + static_cast<float>(w) * 0.5f;
+                x = static_cast<int32_t>(std::lround(320.0f + (middle - 320.0f) * 0.75f - static_cast<float>(w) * 0.5f));
+            }
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
             renderer.wantDepth();
             uint32_t zMin = ~0u, zMax = 0u, rawSeen = 0u, seen = 0u;
@@ -202,12 +210,6 @@ namespace sc3::offscreen
                     z &= 0xFFFFFFu;
                     zMin = std::min(zMin, z), zMax = std::max(zMax, z);
                     rawSeen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
-                    // The far scenery (1 / w under 0.004: Z under about 5500, Z being about 1.38 M times 1 / w) read as
-                    // nothing drawn, as when it wrote no depth: the sun's flare counts the block's texels not nearer than
-                    // the sun, and the Egyptian sea and horizon around it, nearly at its depth, came and went from frame to
-                    // frame (the flare and its glow flickered over the whole picture).
-                    if (z < kFarZ)
-                        z = 0u;
                     seen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
                     std::memcpy(rdram + dest + (j * w + i) * 4u, &z, 4);
                 }
