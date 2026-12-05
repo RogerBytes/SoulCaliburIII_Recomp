@@ -967,9 +967,14 @@ namespace sc3::draw
                     }
                     else
                     {
-                        g_lineEndsNow = std::max(g_lineEndsNow, right);
-                        const float before = g_lineEndsBefore > 0.0f ? g_lineEndsBefore : right;
-                        shift += std::max(0.0f, std::min(panel.x1, kRight) - kLineMargin - before);
+                        // Each letter by its own place, not by the line typed so far: the end of the widest line the game
+                        // lays out (x 480) against the right side, the letters brought in from there (by the ends of the
+                        // lines typed so far, the block slid left letter by letter as the message was written).
+                        constexpr float kLinesEnd = 480.0f;
+                        const float anchor = kLeft + kLinesEnd, to = std::min(panel.x1, kRight) - kLineMargin;
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x = to + (vertices[i].x - anchor) * across;
+                        return;
                     }
                 }
                 for (size_t i = 0; i < count; ++i)
