@@ -16,7 +16,6 @@
 #ifdef SC3_HAVE_FFMPEG
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
