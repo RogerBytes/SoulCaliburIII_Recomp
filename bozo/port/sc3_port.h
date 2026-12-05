@@ -75,6 +75,8 @@ namespace sc3
         void shutdown();
         // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on.
         bool screenWide();
+        // The card folder (the one holding mc0 and mc1): the start-up screens' 16:9 from the setting last seen with a save there.
+        void setCardFolder(const std::string &folder);
         // Context 2's XYOFFSET against context 1's (0x6C00, 0x7200), in pixels, as the game last set it (0 when the same): a
         // context 2 draw lands at its coordinates minus this.
         void contextOffset(float &dx, float &dy);

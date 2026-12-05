@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <initializer_list>
 #include <limits>
@@ -3876,7 +3877,7 @@ namespace sc3
             // The gallery (scene 0x1F) lays out all its 2D narrowed by the game's factor (its words, shadows and glow by its own
             // code), the sprites too: each one corrected alike, a picture zoomed in (marked wide) as well, so that one
             // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes).
-            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect;
+            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect && twoD::wide2d() > 0.0f;
             const bool corrected = gallery ? true : wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
@@ -4507,29 +4508,61 @@ namespace sc3
             cdReadAfter(rdram, ctx, runtime);
     }
 
+    namespace
+    {
+        // The start-up screens (scenes 0x0, 0x1, the memory card's 0x22 and 0x23) come before the save, and the game's
+        // 16:9 setting in it, is read: they take the setting the port last saw, kept in the card folder
+        // (screen_wide.txt), and only while that card holds this game's save (with none, the game starts in its own
+        // 4:3, as without the port's note). Once the game is past them, its own setting, noted when it changes.
+        std::filesystem::path g_cardFolder;
+        bool g_bootWide = false, g_bootOver = false;
+        int g_noted = -1;
+
+        bool cardHoldsSave()
+        {
+            // A save's folder carries the disc's serial (BESCES-53312SC3): its first ten characters (SCES-53312; a mod's
+            // serial goes on after them, SCES-53312-RAE).
+            const std::string serial = std::string(region::kSerial).substr(0, 10);
+            std::error_code error;
+            for (const char *card : {"mc0", "mc1"})
+                for (const auto &entry : std::filesystem::directory_iterator(g_cardFolder / card, error))
+                    if (entry.is_directory(error) && entry.path().filename().string().find(serial) != std::string::npos)
+                        return true;
+            return false;
+        }
+
+        void noteSetting(bool wide)
+        {
+            if (g_cardFolder.empty() || g_noted == (wide ? 1 : 0))
+                return;
+            g_noted = wide ? 1 : 0;
+            std::ofstream(g_cardFolder / "screen_wide.txt") << g_noted << '\n';
+        }
+    }
+
+    void twoD::setCardFolder(const std::string &folder)
+    {
+        g_cardFolder = folder;
+        if (g_cardFolder.empty())
+            return;
+        std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
+        g_bootWide = g_noted == 1 && cardHoldsSave();
+    }
+
     bool twoD::screenWide()
     {
         if (!g_state.ready || g_state.rdram == nullptr)
-            return false;
-        // The start-up screens, before the save (and its setting) is read (scenes 0x0, 0x1, the memory card's 0x22 and
-        // 0x23): in 16:9, whatever the setting turns out to be (in 4:3 they sat between bars of another black).
+            return g_bootWide;
         const uint32_t scene = peek32(addr::Scene);
-        if (scene <= 0x1u || scene == 0x22u || scene == 0x23u)
-            return true;
+        const bool startUp = scene <= 0x1u || scene == 0x22u || scene == 0x23u;
+        if (!startUp)
+            g_bootOver = true;
+        if (startUp && !g_bootOver)
+            return g_bootWide;
         const uint32_t mode = peek32(addr::ScreenMode);
-        return mode != 0u && peek32(mode + 0x50u) != 0u;
-    }
-
-    void twoD::contextOffset(float &dx, float &dy)
-    {
-        dx = dy = 0.0f;
-        if (!g_state.ready || g_state.rdram == nullptr)
-            return;
-        const uint32_t ofx = peek16(addr::XyoffsetShadow + 0x28u), ofy = peek16(addr::XyoffsetShadow + 0x2Cu);
-        if (ofx == 0u && ofy == 0u)
-            return; // not written yet
-        dx = (static_cast<float>(ofx) - static_cast<float>(0x6C00)) / 16.0f;
-        dy = (static_cast<float>(ofy) - static_cast<float>(0x7200)) / 16.0f;
+        const bool wide = mode != 0u && peek32(mode + 0x50u) != 0u;
+        noteSetting(wide);
+        return wide;
     }
 
     uint32_t twoD::scene()

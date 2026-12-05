@@ -625,7 +625,7 @@ namespace sc3::draw
     void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
         const float amount = twoD::wide2d();
-        if (amount <= 0.0f || count == 0u || !twoD::screenWide())
+        if (count == 0u || !twoD::screenWide())
             return;
         float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
         uint32_t zBack = vertices[0].z, zFront = vertices[0].z;
@@ -635,6 +635,10 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
+        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f)
+            g_barsNow = true;
+        if (amount <= 0.0f)
+            return;
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
         // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
@@ -1665,7 +1669,8 @@ namespace sc3::draw
         // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
         bool late = false;
-        if (twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
+        const bool wideScreen = twoD::screenWide();
+        if (wideScreen && twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
         {
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
             for (uint32_t i = 1; i < count; ++i)
@@ -1690,7 +1695,7 @@ namespace sc3::draw
         // A menu's underline and its shadow (flat, two pixels high): drawn after the words' shadows (drawLate). The words'
         // shadows are drawn after it at its depth, a few pixels below the words: over the line (the texture pack's shadows
         // reach further down than the PS2's).
-        if (material.frameSource < 0 && count > 0u)
+        if (wideScreen && material.frameSource < 0 && count > 0u)
         {
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
             for (uint32_t i = 1; i < count; ++i)
@@ -1712,7 +1717,7 @@ namespace sc3::draw
             late = true;
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
         // its depth did not keep them in front (they came out dimmed under it).
-        if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
+        if (wideScreen && twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
             late = true;
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
@@ -1810,7 +1815,7 @@ namespace sc3::draw
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,
         // the weapon's nearer pieces (Yoshimitsu's banners, Cheng Ying's blade) covered them, their depth written or not.
         // Only with the weapon shown (the bonus fighters' list, at those depths too, came over its portraits).
-        if (twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
+        if (wideScreen && twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
             vertices[0].z < kWeaponFrontTo && meshes::weaponShown())
             late = true;
         if (late)
