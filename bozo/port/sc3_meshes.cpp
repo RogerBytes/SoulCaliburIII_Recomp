@@ -101,7 +101,7 @@ namespace sc3
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
             bool far = false; // the sky: no depth written
-            bool overlay = false; // a see-through far layer: depth tested, not written, its Z a little nearer
+            bool overlay = false; // a see-through far layer: its Z a little nearer
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
@@ -1283,9 +1283,9 @@ namespace sc3
                     skyFrame = s.frames, skyTexture = part.tex0;
                 draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
                 // The far scenery's see-through layers (blended over what is under them: the sun's glitter on the Egyptian
-                // sea, laid at the sea's depth): tested against the depth, not writing it, a little nearer than they are
-                // (with depth written, the glitter and the sea fought: bands of stripes on the water; with no depth test,
-                // the burning arena's smoke came over its towers and left dark blocks).
+                // sea, laid at the sea's depth): a little nearer than they are, their depth written as the game has it (at
+                // the same depth, the glitter and the sea fought: bands of stripes on the water; not written or not
+                // tested, what the burning arena draws after its smoke came through it: holes and dark blocks).
                 draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe;
                 if (draw.overlay)
                     for (bozo::render::Vertex &v : draw.vertices)
@@ -1953,7 +1953,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
                 const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
