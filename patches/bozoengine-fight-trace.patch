@@ -173,7 +173,7 @@ diff -ruN a/BozoEngine/runtime/include/bozo/audio/trace.h b/BozoEngine/runtime/i
 +}
 diff -ruN a/BozoEngine/runtime/libs/snd989.cpp b/BozoEngine/runtime/libs/snd989.cpp
 --- a/BozoEngine/runtime/libs/snd989.cpp	2026-12-05 19:29:07.045029111 +0000
-+++ b/BozoEngine/runtime/libs/snd989.cpp	2026-12-05 19:29:07.053098004 +0000
++++ b/BozoEngine/runtime/libs/snd989.cpp	2026-12-05 20:16:27.029495290 +0000
 @@ -3,6 +3,7 @@
  //
  // 989SND's behaviour on the native mixer. Section references are to docs/specs/989snd.md (Part A programs, voices
@@ -182,7 +182,79 @@ diff -ruN a/BozoEngine/runtime/libs/snd989.cpp b/BozoEngine/runtime/libs/snd989.
  #include "bozo/libs/snd989.h"
  #include "bozo/state.h"
  
-@@ -2926,6 +2927,7 @@
+@@ -1519,6 +1520,61 @@
+             return stop;
+         }
+ 
++        // Test (the sound trace): the disc file holding a sector (the ISO's directories walked once), its name and offset.
++        static uint32_t get32le(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | static_cast<uint32_t>(p[3]) << 24; }
++        static std::string discFileAt(const DiscRead &disc, uint32_t lbn)
++        {
++            struct File
++            {
++                uint32_t lbn, bytes;
++                std::string name;
++            };
++            static std::vector<File> files;
++            static bool walked = false;
++            if (!walked && disc)
++            {
++                walked = true;
++                std::vector<uint8_t> sector(2048);
++                if (disc(16, 1, sector.data()))
++                {
++                    const uint8_t *root = sector.data() + 156;
++                    std::vector<std::pair<std::string, std::pair<uint32_t, uint32_t>>> dirs{{"", {get32le(root + 2), get32le(root + 10)}}};
++                    for (size_t d = 0; d < dirs.size() && d < 4096; ++d)
++                    {
++                        const auto [path, extent] = dirs[d];
++                        std::vector<uint8_t> data(((extent.second + 2047) / 2048) * 2048);
++                        if (data.empty() || !disc(extent.first, static_cast<uint32_t>(data.size() / 2048), data.data()))
++                            continue;
++                        for (size_t at = 0; at < data.size();)
++                        {
++                            const uint8_t length = data[at];
++                            if (length == 0)
++                            {
++                                at = (at / 2048 + 1) * 2048;
++                                continue;
++                            }
++                            const uint8_t *r = data.data() + at;
++                            const uint32_t lbn = get32le(r + 2), bytes = get32le(r + 10);
++                            const uint8_t nameLength = r[32];
++                            const std::string name(reinterpret_cast<const char *>(r + 33), nameLength);
++                            if (!(nameLength == 1 && (r[33] == 0 || r[33] == 1)))
++                            {
++                                if (r[25] & 2)
++                                    dirs.push_back({path + "/" + name, {lbn, bytes}});
++                                else
++                                    files.push_back({lbn, bytes, path + "/" + name});
++                            }
++                            at += length;
++                        }
++                    }
++                }
++            }
++            for (const File &f : files)
++                if (lbn >= f.lbn && lbn < f.lbn + (f.bytes + 2047) / 2048)
++                    return f.name + " +" + std::to_string((lbn - f.lbn) * 2048u) + " (of " + std::to_string(f.bytes) + ")";
++            return "no file";
++        }
++
+         // ---- streams (Part C) ----
+         static uint32_t markBlocks(uint8_t *iop, uint32_t bytes, uint32_t last)
+         {
+@@ -1625,6 +1681,9 @@
+                 e.m_disc(L->nextLbn, sectors, head.data());
+             const uint8_t *hd = head.data() + L->off;
+             const uint32_t size = be32(hd + 12), rate = be32(hd + 16);
++            if (audio::trace::on())
++                audio::trace::note("stream lbn %u off %u size %u rate %u head %.4s: %s", L->nextLbn, L->off, size, rate,
++                                   reinterpret_cast<const char *>(hd), discFileAt(e.m_disc, L->nextLbn).c_str());
+             L->rate = rate;
+             L->pitch = static_cast<uint32_t>((static_cast<uint64_t>(rate) * 4096u) / 48000u);
+             L->total = (size >> 4) * 28;
+@@ -2926,6 +2985,7 @@
  
      bool Engine::command(uint32_t id, const uint32_t a[7], uint64_t ee, uint32_t &result)
      {
