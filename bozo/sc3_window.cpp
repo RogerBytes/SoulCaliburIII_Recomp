@@ -104,6 +104,12 @@ int main(int argc, char **argv)
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
+    // A slow disc read on the host (50 ms seen at character select) stalls a frame. With the engine's 32 ms target and
+    // 64 ms limit the queue ran dry during the stall (a crackle), then went past the limit when the frame after brought
+    // its sound, and what was pushed next was dropped (the music jumped ahead). A 64 ms target rides out such a stall,
+    // and a 250 ms limit keeps the burst: the ratio brings the queue back without anything dropped.
+    audio.latencyMs = 64.0;
+    audio.maxQueueMs = 250.0;
     bool sound = true;
     std::string wavPath;
     int width = 0, height = 0;
