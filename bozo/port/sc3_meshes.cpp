@@ -973,6 +973,54 @@ namespace sc3
                 v.x += shift;
         }
 
+        // The character select in 16:9 (scene 0xB, not an arena's preview): each fighter (a model drawn near: 1 / w 0.1 and
+        // more, not the sky, the clouds nor the frame's ornament) moved out from the centre by a sixth of its distance to
+        // it (the game places them for its own 16:9 width; at 0.75 they stood too near the middle). The shift is read each
+        // frame from the largest model on its side the frame before (the body: its weapon, another model, moves with it).
+        std::map<uint32_t, VersusModel> g_selectNow, g_selectBefore;
+        uint64_t g_selectFrame = ~0ull;
+
+        void widenSelect(uint32_t model, std::vector<GsVertex> &triangles)
+        {
+            constexpr uint32_t kCharacterSelect = 0xBu;
+            if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect ||
+                (g_arenaFrame != 0u && g_state.frames - g_arenaFrame <= 20u))
+                return;
+            float q0 = triangles[0].q;
+            for (const GsVertex &v : triangles)
+                q0 = std::min(q0, v.q);
+            if (q0 < 0.1f)
+                return;
+            const uint64_t frame = g_state.frames;
+            if (frame != g_selectFrame)
+            {
+                g_selectBefore.swap(g_selectNow);
+                g_selectNow.clear();
+                g_selectFrame = frame;
+            }
+            VersusModel &m = g_selectNow[model];
+            for (const GsVertex &v : triangles)
+                m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
+            const auto self = g_selectBefore.find(model);
+            const VersusModel &seen = self != g_selectBefore.end() ? self->second : m;
+            constexpr float kCentreX = 2048.0f, kAcross = 20.0f;
+            const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
+            if (std::fabs(centre) < kAcross)
+                return;
+            float body = 0.0f, area = 0.0f;
+            for (const auto &[key, other] : g_selectBefore)
+            {
+                const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
+                    area = a, body = c;
+            }
+            if (area <= 0.0f)
+                body = centre;
+            const float shift = body / 6.0f;
+            for (GsVertex &v : triangles)
+                v.x += shift;
+        }
+
         void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
         {
             // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
@@ -1089,6 +1137,7 @@ namespace sc3
             toTriangles(prim, *out, triangles);
             widenBackdrop(routine, triangles);
             widenVersus(source.object - source.offset, triangles);
+            widenSelect(source.object - source.offset, triangles);
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
