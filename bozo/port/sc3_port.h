@@ -99,6 +99,8 @@ namespace sc3
         // models, and the 2D the scene projects with them (the fog a fighter comes out of). 0 elsewhere.
         // ownSide: by its own middle's side (a fighter's smoke: it lay on the other fighter's sword, and went with it).
         float selectShift(float centreX, bool ownSide = false);
+        // The arena select's preview drawn lately (scene 0xB, an arena's scenery in the last 30 frames).
+        bool arenaPreview();
         // The screen origin's move the game gave the GS's 2D (ScreenOffset with 0x4000), as the frame's playback is at.
         void gifOffset(float &x, float &y);
         // The weapon select's weapon drawn lately (the screen origin moved to -160 -94 in the last frames).

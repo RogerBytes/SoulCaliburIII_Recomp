@@ -728,7 +728,9 @@ namespace sc3::draw
         // rest of the 2D, the rings came out taller than wide).
         // Known by its depths (its glow at 13346759, its glare and rings at 13214612): its texture page is the arena's.
         constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u;
-        if (scene == kFight && textured && zBack == zFront && (zBack == kFlareGlow || zBack == kFlareRings))
+        // The arena select's preview draws the same flare (the same rule; the fight's is unchanged by it).
+        if ((scene == kFight || (scene == kCharacterSelect && meshes::arenaPreview())) && textured && zBack == zFront &&
+            (zBack == kFlareGlow || zBack == kFlareRings))
         {
             const float middle = (x0 + x1) * 0.5f, size = across / std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
