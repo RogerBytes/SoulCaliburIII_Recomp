@@ -384,6 +384,27 @@ namespace sc3
             return imagePage(found ? &image : nullptr, block, out, stats, cbp);
         }
 
+        // The A+D writes after a BITBLTBUF: TRXPOS at the page's origin and TRXREG of the page's size.
+        bool wholePage(uint32_t q, uint32_t w, uint32_t h)
+        {
+            bool sized = false;
+            for (uint32_t r = q; r < q + 48u; r += 16u)
+            {
+                const uint64_t value = peek64(r), reg = peek64(r + 8u);
+                if (reg == 0x51u && (value & 0x07FF07FF00000000ull) != 0u)
+                    return false;
+                if (reg == 0x52u)
+                {
+                    if ((value & 0xFFFu) != w || ((value >> 32) & 0xFFFu) != h)
+                        return false;
+                    sized = true;
+                }
+                if (reg != 0x51u && reg != 0x52u && reg != 0x53u)
+                    break;
+            }
+            return sized;
+        }
+
         // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
         // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them has no texels). Its
         // texels are taken from the game's memory, from the file's own upload: after the A+D write of BITBLTBUF to the
@@ -419,7 +440,7 @@ namespace sc3
                     const uint64_t lo = peek64(q), hi = peek64(q + 8u);
                     if (!found)
                     {
-                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u;
+                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u && wholePage(q + 16u, w, h);
                         continue;
                     }
                     if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
