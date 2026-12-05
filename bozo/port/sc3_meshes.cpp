@@ -1584,10 +1584,7 @@ namespace sc3
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
         }
 
-        // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
-        // back: the origin as the game had it when the part was made, kept with it (the colours page's fighter, moved
-        // left into its frame: its see-through parts, hair and feathers, sorted by depth, stayed where it would be
-        // unmoved, behind the page's panels).
+        // sorted: played after the list has put the origin back, so with the origin the part was made with.
         ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
