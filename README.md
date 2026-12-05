@@ -137,8 +137,8 @@ disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of the
 [RecompLauncher](https://recomplauncher.com) can install SoulCaliburIII_Recomp, check your disc, prepare the game with the
 same build (its setup step), show the video settings (display mode, frame rate, render scale, texture upscaling) and the
 anti-flicker filter and mip levels on the game's page, and back up the memory cards. A game set up there keeps its saves,
-settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburIII_Recomp`: copy `mc0` and `mc1` across to
-bring saves from the launcher. The European disc plays in English there; its language is the `SC3_LANGUAGE` variable.
+settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburIII_Recomp`: copy `mc0` and `mc1` (`arcade-edition/mc0` and
+`mc1` for the Arcade Edition) across to bring saves from the launcher. The European disc plays in English there; its language is the `SC3_LANGUAGE` variable.
 
 | Key | |
 |---|---|

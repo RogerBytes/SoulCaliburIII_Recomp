@@ -29,7 +29,7 @@
     "saves": [{ "path": "{data}/mc0" }],
     "logs": [{ "path": "{data}/logs" }]
   },
-  "saves": ["{data}/mc0", "{data}/mc1"],
+  "saves": ["{data}/mc0", "{data}/mc1", "{data}/arcade-edition/mc0", "{data}/arcade-edition/mc1"],
   "config": [
     { "format": "ini", "file": [{ "path": "{data}/video.ini" }] },
     { "id": "sc3", "format": "ini", "file": [{ "path": "{data}/sc3.ini" }] }

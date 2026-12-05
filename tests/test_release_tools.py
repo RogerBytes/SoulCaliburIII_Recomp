@@ -655,7 +655,7 @@ class RecompLauncherTests(unittest.TestCase):
                                          '{install}/game/disc.iso'])
         # Everything the game writes (cards, settings, logs, save states) in RecompLauncher's {data}.
         self.assertEqual(start['env'], {'PS2X_USER_DIR': '{data}'})
-        self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1'])
+        self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1', '{data}/arcade-edition/mc0', '{data}/arcade-edition/mc1'])
 
     def test_settings_are_keys_the_game_reads(self):
         m = self.manifest()
