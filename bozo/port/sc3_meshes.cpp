@@ -1058,7 +1058,10 @@ namespace sc3
             const auto isBody = [&](const VersusModel &other) { return other.vertices * 5u >= most * 2u; };
             const VersusModel *owner = nullptr;
             uint32_t ownerKey = model;
-            if (!isBody(seen))
+            // A model new this frame (a fighter just come): by its own side until the next frame. Its first parts, few,
+            // were no body and went with the other fighter's (the first frame of a fighter's coming, part of him moved to
+            // the other side: Zasalamel came half on the left).
+            if (self != g_selectBefore.end() && !isBody(seen))
             {
                 uint32_t gap = ~0u;
                 for (const auto &[key, other] : g_selectBefore)
