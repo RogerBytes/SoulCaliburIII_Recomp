@@ -644,13 +644,9 @@ namespace sc3::draw
         // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
         // sides, another rule took it and its shape jumped). Not the help band's lines of words (their unseen letters run
         // far below the screen: as large, they were moved off their buttons).
-        // It comes narrowed once more than the rest (the clock's wheel came out a tall oval, the thumbnails round): that
-        // narrowing taken back.
         if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f && y0 - kTop < 360.0f)
         {
-            const float wider = across / std::pow(kGameNarrow, amount);
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * wider;
+            aboutCentre();
             return;
         }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
