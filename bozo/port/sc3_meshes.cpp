@@ -1280,7 +1280,11 @@ namespace sc3
                 static uint64_t skyFrame = ~0ull, skyTexture = 0u;
                 if (q1 < kFarQ && skyFrame != s.frames)
                     skyFrame = s.frames, skyTexture = part.tex0;
-                draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
+                // And the far scenery's see-through layers (blended over what is under them: the sun's glitter on the
+                // Egyptian sea, laid at the sea's depth): no depth either, drawn over in the game's order (with depth,
+                // the two fought: bands of stripes on the water). The solid far scenery keeps its depth (a mountain and
+                // the tower before it).
+                draw.far = q1 < kFarQ && ((skyFrame == s.frames && part.tex0 == skyTexture) || material.prim.abe);
                 // Test (SC3_2D_DUMP): each far texture of routine 0xC18 once, and again when its depth range grows (which
                 // is the Egyptian sea's glare, the burning arena's tower and mountain: their 1 / w, to tell them apart).
                 if (twoD::dump2d())
