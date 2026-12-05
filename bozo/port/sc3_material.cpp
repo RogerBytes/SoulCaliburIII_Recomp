@@ -1199,7 +1199,16 @@ namespace sc3::draw
                 // Not on the Chronicles' fight result (its title's box and corners are drawn at these depths: taken for the
                 // move list they were made smaller and lower, over the stats diamond, the corners for Pause J1's, apart).
                 const bool result = g_diamondNow.any() || g_diamondBefore.any();
-                if (!result && zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
+                // The list's backdrop (near the screen's height, at 16.15 M), seen in the last 2 s.
+                if (zBack >= kListDepth && zFront < kListDepthEnd && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f)
+                    g_listNow = true;
+                const bool listShown = g_listNow || (g_listLast != 0u && g_frames <= g_listLast + 120u);
+                // Not the practice's attack info box (its frame, ground and words at 16.47 M, at the screen's top, with no
+                // list shown): taken for the list it was made smaller and lower, its top edge (above 30, left out of the
+                // list's rule) floating above it.
+                constexpr uint32_t kPracticeBox = 16470748u;
+                const bool practiceBox = !listShown && zBack == kPracticeBox && zFront == kPracticeBox && y1 - kTop <= 120.0f;
+                if (!result && !practiceBox && zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
                 {
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
