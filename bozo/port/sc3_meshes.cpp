@@ -100,6 +100,7 @@ namespace sc3
             std::vector<bozo::render::Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
+            bool far = false; // the sky and the far scenery: no depth written
         };
 
         struct Leaf
@@ -1102,6 +1103,16 @@ namespace sc3
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
+            // The sky and the far scenery (routine 0xC18, all of it far: 1 / w under 0.004): drawn in the game's order with
+            // no depth written (the sky and the sea, both as far, fought over the horizon: a flickering band of stripes,
+            // the Egyptian arena's).
+            if (routine == 0xC18u)
+            {
+                float q1 = 0.0f;
+                for (const GsVertex &v : triangles)
+                    q1 = std::max(q1, v.q);
+                draw.far = !triangles.empty() && q1 < kFarQ;
+            }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
             if (s.frames == dumpFrame && !draw.vertices.empty())
@@ -1738,7 +1749,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
                 const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
                 if (held->texture)

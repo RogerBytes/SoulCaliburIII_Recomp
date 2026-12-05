@@ -1019,6 +1019,16 @@ namespace sc3::draw
             }
             return;
         }
+        // On an episode's screen (any episode: by its map), its text box (and the choices' box, its glow and words) near
+        // the screen's foot, 20 lines above it: it ran over the map. Not its title.
+        if (scene == kFight && (g_episodeNow || g_episodeBefore) && zBack >= 5800000u && zFront < 6200000u &&
+            y0 - kTop >= 205.0f && y1 - kTop <= 410.0f && x0 - kLeft >= 80.0f && x1 - kLeft <= 560.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += 26.0f;
+            aboutCentre();
+            return;
+        }
         // The small box under a story's text (Commencer combat, Suivant, Faites votre choix): 8 lines lower, off the box
         // above it, its words and buttons 3 lower again, in its middle.
         if (scene == kFight && !textured && (vertices[0].rgba >> 24) == 0x56u && y0 - kTop >= 355.0f && y1 - y0 <= 60.0f && !fullWidth)
@@ -1670,6 +1680,18 @@ namespace sc3::draw
 
     void drawLate(bozo::render::Renderer &renderer)
     {
+        // Diagnostic (SC3_2D_DUMP): while a film plays, how many of its words are drawn over it, written when it changes
+        // (a subtitle flickering: frames with none).
+        if (g_film && twoD::dump2d())
+        {
+            static size_t before = ~size_t(0);
+            size_t words = 0;
+            for (const KeyedBatch &b : g_late)
+                words += b.texture != nullptr;
+            if (words != before)
+                std::fprintf(stderr, "[sc3:film] frame %llu: %zu words over the film\n", static_cast<unsigned long long>(g_frames), words);
+            before = words;
+        }
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).
         for (const bool textured : {false, true})
