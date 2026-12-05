@@ -1824,6 +1824,7 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
+        g_submitOffset[0] = g_submitOffset[1] = 0.0f;
     }
 
     void meshes::frameDone()
