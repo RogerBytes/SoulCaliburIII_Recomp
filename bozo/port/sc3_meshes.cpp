@@ -2274,7 +2274,9 @@ namespace sc3
     float meshes::selectShift(float centreX, bool ownSide)
     {
         constexpr float kCentreX = 2048.0f;
-        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown())
+        // A fighter's smoke (ownSide) even before any fighter is drawn: the first fighter's, on coming to the screen
+        // (left in the middle, it moved over once he was drawn).
+        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || (!ownSide && !fighterShown()))
             return 0.0f;
         // The side of the fighter it belongs to: the model drawn the frame before it lies on (an effect or a weapon's
         // glow by its own middle went the other way when it reached over the centre line, apart from its fighter); on
