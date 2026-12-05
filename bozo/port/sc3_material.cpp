@@ -1700,12 +1700,18 @@ namespace sc3::draw
                 {
                     b.material.depthTest = false;
                     b.material.depthWrite = false;
-                    if (b.texture)
+                    // A film's words (its subtitles): in the window's overlay, over everything it shows (drawn in the
+                    // frame over the film's picture, they were not seen on most frames).
+                    if (b.texture && g_film)
+                        renderer.drawOverlay(b.material, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
+                    else if (b.texture)
                         renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
                     else
                         renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
                 }
         g_late.clear();
+        // The overlay renewed every frame (empty without a film: the last subtitle does not stay).
+        renderer.publishOverlay();
     }
 
     void discard(uint64_t key) { g_keyed.erase(key); }
