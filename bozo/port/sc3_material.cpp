@@ -412,6 +412,7 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
+        constexpr uint32_t kEffectIconsDepth = 8906605u; // the weapon select's effect icons
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
         constexpr uint32_t kCreation = 0x27u; // the character creation (and the Chronicles' choice of sex)
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
@@ -1653,6 +1654,11 @@ namespace sc3::draw
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
         // its depth did not keep them in front (they came out dimmed under it).
         if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
+            late = true;
+        // The weapon select's effect icons (at 8.9 M): drawn after the frame (drawLate). The weapon, drawn after them, is
+        // kept behind them on the PS2 by their depth; here its pieces (Yoshimitsu's banners, the blades) covered them.
+        if (twoD::scene() == kCharacterSelect && material.texture && material.frameSource < 0 && count > 0u &&
+            vertices[0].z == kEffectIconsDepth)
             late = true;
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
