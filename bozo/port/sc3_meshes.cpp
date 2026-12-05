@@ -1008,11 +1008,11 @@ namespace sc3
             }
         }
 
-        // Test (F9): the routines seen this frame, the last frame's, the one hidden (0: none).
+        // Test (F3): the routines seen this frame, the last frame's, the one hidden (0: none).
         std::set<uint32_t> g_routinesNow;
         std::vector<uint32_t> g_routinesLast;
         uint32_t g_hiddenRoutine = 0u;
-        // Test (F8): routine 0xC18's textures seen this frame, the last frame's, the one hidden (0: none).
+        // Test (F4): routine 0xC18's textures seen this frame, the last frame's, the one hidden (0: none).
         std::set<uint64_t> g_texturesNow;
         std::vector<uint64_t> g_texturesLast;
         uint64_t g_hiddenTexture = 0u;
@@ -1076,12 +1076,12 @@ namespace sc3
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
-            // Test (SC3_2D_DUMP, F9): the 3D parts of one routine hidden, routine after routine at each press (a glitch's
+            // Test (SC3_2D_DUMP, F3): the 3D parts of one routine hidden, routine after routine at each press (a glitch's
             // routine: the one hidden when it goes away, written in erreur.txt).
             g_routinesNow.insert(routine);
             if (g_hiddenRoutine != 0u && routine == g_hiddenRoutine)
                 triangles.clear();
-            // F8: one texture of routine 0xC18 (the sky, the water, the far scenery) hidden, texture after texture.
+            // F4: one texture of routine 0xC18 (the sky, the water, the far scenery) hidden, texture after texture.
             if (routine == 0xC18u)
             {
                 g_texturesNow.insert(part.tex0);
@@ -1977,7 +1977,7 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
-        // F9 (test): the next routine of the last frame's hidden; after the last, none.
+        // F3 (test): the next routine of the last frame's hidden; after the last, none.
         static bool keyBefore = false;
         const bool key = twoD::dump2d() && draw::hideKeyDown();
         if (!g_routinesNow.empty())
@@ -1987,7 +1987,7 @@ namespace sc3
             const auto at = std::find(g_routinesLast.begin(), g_routinesLast.end(), g_hiddenRoutine);
             const size_t next = g_hiddenRoutine == 0u || at == g_routinesLast.end() ? 0u : static_cast<size_t>(at - g_routinesLast.begin()) + 1u;
             g_hiddenRoutine = next < g_routinesLast.size() ? g_routinesLast[next] : 0u;
-            std::fprintf(stderr, "[sc3:hide] F9: 3D routine %#x hidden (%zu of %zu in the scene; 0: none)\n", g_hiddenRoutine,
+            std::fprintf(stderr, "[sc3:hide] F3: 3D routine %#x hidden (%zu of %zu in the scene; 0: none)\n", g_hiddenRoutine,
                          g_hiddenRoutine ? next + 1u : 0u, g_routinesLast.size());
         }
         keyBefore = key;
@@ -2000,7 +2000,7 @@ namespace sc3
             const auto at = std::find(g_texturesLast.begin(), g_texturesLast.end(), g_hiddenTexture);
             const size_t next = g_hiddenTexture == 0u || at == g_texturesLast.end() ? 0u : static_cast<size_t>(at - g_texturesLast.begin()) + 1u;
             g_hiddenTexture = next < g_texturesLast.size() ? g_texturesLast[next] : 0u;
-            std::fprintf(stderr, "[sc3:hide] F8: routine 0xc18 texture %#llx hidden (%zu of %zu; 0: none)\n",
+            std::fprintf(stderr, "[sc3:hide] F4: routine 0xc18 texture %#llx hidden (%zu of %zu; 0: none)\n",
                          static_cast<unsigned long long>(g_hiddenTexture), g_hiddenTexture ? next + 1u : 0u, g_texturesLast.size());
         }
         textureKeyBefore = textureKey;
