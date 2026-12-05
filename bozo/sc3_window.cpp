@@ -31,6 +31,7 @@
 #include <string_view>
 
 #if defined(_WIN32)
+#include <io.h>
 #include <windows.h>
 
 // A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
@@ -40,7 +41,6 @@ namespace
 {
     [[noreturn]] void reportAndRaise()
     {
-        std::fflush(stderr);
         RaiseException(0xE0530301u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
         std::_Exit(3);
     }
@@ -64,12 +64,14 @@ namespace
             }
         }
         std::fprintf(stderr, "\nsc3: std::terminate (%s)\n", what.c_str());
+        std::fflush(stderr);
         reportAndRaise();
     }
 
     void onAbort(int)
     {
-        std::fprintf(stderr, "\nsc3: abort()\n");
+        static constexpr char kMessage[] = "\nsc3: abort()\n";
+        _write(2, kMessage, sizeof kMessage - 1);
         reportAndRaise();
     }
 }
