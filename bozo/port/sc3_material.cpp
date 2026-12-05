@@ -386,6 +386,8 @@ namespace sc3::draw
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
         // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
         std::vector<KeyedBatch> g_late;
+        // A film playing (the last frame drawn showed one): its subtitles are drawn over it.
+        bool g_film = false;
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -1589,6 +1591,11 @@ namespace sc3::draw
                         break;
                     }
         }
+        // While a film plays, the words (its subtitles): drawn after the film's picture (drawLate), which the window puts
+        // over the frame (the film shook otherwise): they were under it, unseen.
+        if (g_film && material.texture && material.frameSource < 0 &&
+            ((material.texture->key >> 32) == 0x001340efull || (material.texture->key >> 32) == 0x000020dfull))
+            late = true;
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
         // its depth did not keep them in front (they came out dimmed under it).
         if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
@@ -1674,21 +1681,30 @@ namespace sc3::draw
         g_keyed[key].push_back(std::move(batch));
     }
 
+    void setFilm(bool playing) { g_film = playing; }
+
     void drawLate(bozo::render::Renderer &renderer)
     {
-        // The band first, then its words and buttons over it; with no depth test.
+        // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
+        // depth some of a subtitle's letters failed against: they flickered).
         for (const bool textured : {false, true})
             for (KeyedBatch &b : g_late)
                 if (!b.vertices.empty() && (b.texture != nullptr) == textured)
                 {
                     b.material.depthTest = false;
                     b.material.depthWrite = false;
-                    if (b.texture)
+                    // A film's words (its subtitles): in the window's overlay, over everything it shows (drawn in the
+                    // frame over the film's picture, they were not seen on most frames).
+                    if (b.texture && g_film)
+                        renderer.drawOverlay(b.material, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
+                    else if (b.texture)
                         renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
                     else
                         renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
                 }
         g_late.clear();
+        // The overlay renewed every frame (empty without a film: the last subtitle does not stay).
+        renderer.publishOverlay();
     }
 
     void discard(uint64_t key) { g_keyed.erase(key); }
