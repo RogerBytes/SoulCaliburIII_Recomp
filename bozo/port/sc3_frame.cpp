@@ -193,25 +193,96 @@ namespace sc3::frame
             }
         }
 
-        // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8) only, the frames later than a field and a half and the sound's events
-        // (the driver's commands, the voices keyed on, off and ended) noted in memory, F7 a mark; written to the log when
-        // the fight is over (nothing written while it plays, so as not to slow it).
+        // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8), the frames later than a field and a half and the sound's
+        // events (voices keyed on, off and ended, the input started and stopped) noted in memory, F7 a mark; written to the
+        // log in one go when the fight scene is left (nothing written while it plays, so as not to slow it).
+        // SC3_TIMER=<hex address>[:16] (the round's timer, a 32-bit word or a 16-bit one): the frames counted only while it
+        // runs (the players in control: not the round's start, a KO, the pause between rounds); without it, a search for it
+        // (the words that went down by one a second, or by about 60 frames a second, through the fight), its candidates
+        // written with the trace.
         struct FightTrace
         {
             bool active = false;
-            uint64_t frames = 0, slow = 0, fights = 0;
+            uint64_t frames = 0, slow = 0, fights = 0, skipped = 0;
             double total = 0.0, worst = 0.0;
             std::vector<float> times;
             std::chrono::steady_clock::time_point paceEnd{};
             bool keyBefore = false;
+            // The timer: its last value, the frames since it changed, whether the players are in control.
+            uint32_t timerLast = 0, sinceChange = 1000;
+            bool playing = false;
+            // The search: a snapshot each second of 0x100000..0x2000000 (16-bit), each halfword's steps down by one
+            // (seconds) and by 50..70 (frames).
+            std::vector<uint16_t> snapshot;
+            std::vector<uint8_t> bySecond, byFrames;
+            uint64_t searchFrame = 0;
         };
         FightTrace g_fight;
+        constexpr uint32_t kSearchFrom = 0x100000u, kSearchTo = 0x2000000u;
+
+        void searchTimer(const uint8_t *rdram, FightTrace &f)
+        {
+            const size_t n = (kSearchTo - kSearchFrom) / 2u;
+            const uint16_t *now = reinterpret_cast<const uint16_t *>(rdram + kSearchFrom);
+            if (f.snapshot.empty())
+            {
+                f.snapshot.assign(now, now + n);
+                f.bySecond.assign(n, 0u);
+                f.byFrames.assign(n, 0u);
+                return;
+            }
+            for (size_t i = 0; i < n; ++i)
+            {
+                const uint16_t before = f.snapshot[i], v = now[i];
+                if (before == v)
+                    continue;
+                if (before == v + 1u && v < 100u && f.bySecond[i] < 255u)
+                    ++f.bySecond[i];
+                else if (before > v && before - v >= 50u && before - v <= 70u && v < 6000u && f.byFrames[i] < 255u)
+                    ++f.byFrames[i];
+                f.snapshot[i] = v;
+            }
+        }
+
+        void searchReport(const uint8_t *rdram, const FightTrace &f)
+        {
+            if (f.snapshot.empty())
+                return;
+            for (int kind = 0; kind < 2; ++kind)
+            {
+                const std::vector<uint8_t> &counts = kind == 0 ? f.bySecond : f.byFrames;
+                std::vector<size_t> best;
+                for (size_t i = 0; i < counts.size(); ++i)
+                    if (counts[i] >= 10u)
+                        best.push_back(i);
+                std::sort(best.begin(), best.end(), [&](size_t x, size_t y) { return counts[x] > counts[y]; });
+                if (best.size() > 20u)
+                    best.resize(20u);
+                for (size_t i : best)
+                {
+                    const uint32_t address = kSearchFrom + static_cast<uint32_t>(i) * 2u;
+                    std::fprintf(stderr, "[sc3:fight] timer candidate (%s) %#x:16 steps %u value now %u\n", kind == 0 ? "seconds" : "frames",
+                                 address, counts[i], get<uint16_t>(rdram, address));
+                }
+            }
+        }
 
         void fightFrame(const uint8_t *rdram, std::chrono::steady_clock::time_point workEnd, double field)
         {
             static const bool on = [] {
                 const char *v = std::getenv("SC3_FIGHT_TRACE");
                 return v && *v == '1';
+            }();
+            static uint32_t timerAddress = 0;
+            static bool timer16 = false;
+            static const bool timerKnown = [] {
+                const char *v = std::getenv("SC3_TIMER");
+                if (!v || !*v)
+                    return false;
+                char *end = nullptr;
+                timerAddress = static_cast<uint32_t>(std::strtoul(v, &end, 16)) & 0x1FFFFFEu;
+                timer16 = end && std::strcmp(end, ":16") == 0;
+                return timerAddress != 0u;
             }();
             if (!on)
                 return;
@@ -225,18 +296,38 @@ namespace sc3::frame
                 f.fights = fights;
                 bozo::audio::trace::start();
             }
-            else if (fight && f.paceEnd != std::chrono::steady_clock::time_point{})
+            else if (fight)
             {
-                const double ms = std::chrono::duration<double, std::milli>(workEnd - f.paceEnd).count();
-                ++f.frames;
-                f.total += ms;
-                f.worst = std::max(f.worst, ms);
-                f.times.push_back(static_cast<float>(ms));
-                if (ms > field * 1500.0)
+                bool counted = true;
+                if (timerKnown)
                 {
-                    ++f.slow;
-                    bozo::audio::trace::note("late frame %.1f ms (a field is %.1f)", ms, field * 1000.0);
+                    const uint32_t v = timer16 ? get<uint16_t>(rdram, timerAddress) : get<uint32_t>(rdram, timerAddress);
+                    f.sinceChange = v != f.timerLast ? 0u : f.sinceChange + 1u;
+                    f.timerLast = v;
+                    // Running: changed within the last second and a half (it changes once a second, or every frame).
+                    const bool playing = f.sinceChange <= 90u;
+                    if (playing != f.playing)
+                        bozo::audio::trace::note(playing ? "== play (timer %u) ==" : "== stop (timer %u) ==", v);
+                    f.playing = playing;
+                    counted = playing;
                 }
+                else if (++f.searchFrame % 60u == 0u)
+                    searchTimer(rdram, f);
+                if (counted && f.paceEnd != std::chrono::steady_clock::time_point{})
+                {
+                    const double ms = std::chrono::duration<double, std::milli>(workEnd - f.paceEnd).count();
+                    ++f.frames;
+                    f.total += ms;
+                    f.worst = std::max(f.worst, ms);
+                    f.times.push_back(static_cast<float>(ms));
+                    if (ms > field * 1500.0)
+                    {
+                        ++f.slow;
+                        bozo::audio::trace::note("late frame %.1f ms (a field is %.1f)", ms, field * 1000.0);
+                    }
+                }
+                else
+                    ++f.skipped;
                 const bool key = draw::markKeyDown();
                 if (key && !f.keyBefore)
                     bozo::audio::trace::note("---- F7 ----");
@@ -248,11 +339,14 @@ namespace sc3::frame
                 std::vector<float> sorted = f.times;
                 std::sort(sorted.begin(), sorted.end());
                 const auto at = [&](double p) { return sorted.empty() ? 0.0 : sorted[static_cast<size_t>(p * (sorted.size() - 1))]; };
-                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames, time per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu over a field and a half (a field is %.1f ms)\n",
+                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames counted (%s), %llu not; time per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu over a field and a half (a field is %.1f ms)\n",
                              static_cast<unsigned long long>(++g_fight.fights), static_cast<unsigned long long>(f.frames),
+                             timerKnown ? "the timer running" : "all: no SC3_TIMER", static_cast<unsigned long long>(f.skipped),
                              f.frames ? f.total / f.frames : 0.0, at(0.5), at(0.99), f.worst, static_cast<unsigned long long>(f.slow), field * 1000.0);
+                searchReport(rdram, f);
                 bozo::audio::trace::flush(stderr, "[sc3:fight]");
                 f.active = false;
+                f.snapshot.clear(), f.bySecond.clear(), f.byFrames.clear();
             }
         }
 
