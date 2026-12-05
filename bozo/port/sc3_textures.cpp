@@ -4,6 +4,8 @@
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
 
+#include "bozo/render/texture_replace.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -255,6 +257,17 @@ namespace sc3::textures
     {
         if (g_ready)
             return;
+        // SC3_TEXTURE_CACHE_GB=<n>: the texture replacements kept decoded in memory, up to n GB (BozoEngine keeps 512 MB and
+        // reads again from the disk a replacement it dropped). Taken only as replacements are loaded.
+        if (const char *cache = std::getenv("SC3_TEXTURE_CACHE_GB"); cache && *cache)
+        {
+            const double gb = std::atof(cache);
+            if (gb > 0.0)
+            {
+                bozo::render::TextureReplacements::instance().setBudget(static_cast<size_t>(gb * 1024.0 * 1024.0 * 1024.0));
+                std::fprintf(stderr, "[sc3:textures] texture replacements kept in memory up to %.1f GB\n", gb);
+            }
+        }
         const char *path = std::getenv("SC3_TEXTURE_PACK");
         if (!path || !*path)
         {
