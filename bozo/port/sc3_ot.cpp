@@ -22,6 +22,8 @@ namespace sc3::ot
     namespace
     {
         constexpr uint32_t kBuckets = 0x2000u;
+        constexpr uint32_t kNoMovie = ~0u;
+        constexpr uint32_t kMovieGap = 4u; // frames the film stays drawn after the game last placed it
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
@@ -376,24 +378,32 @@ namespace sc3::ot
         walk(frame, renderer);
         // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
         // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
-        // at its sides).
+        // at its sides). Not once the game has stopped placing it (a skip, the film's end): the player may still be on.
         static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
+        static uint32_t sinceMovie = kNoMovie;
         if (frame.movie)
+        {
             std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
+            sinceMovie = 0;
+        }
+        else if (sinceMovie < kNoMovie)
+            ++sinceMovie;
         std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
         // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
         renderer.setPresentsAlone(!film);
+        if (sinceMovie > kMovieGap)
+            film.reset();
         frame.movie = false;
         galleryFadeIn(rdram);
+        // Under the copy to the display, which fades the screen. The window shows the film's backdrop (movies.cpp) under the
+        // frame and showed one or the other from frame to frame; the frame's picture and the backdrop are now the same, cut
+        // and placed alike, so which one shows no longer matters (the film jumped and its letterbox blinked: issue #45).
+        if (film)
+            drawPicture(renderer, lastRect, std::move(film));
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;
-        // The film last, over the copy to the display. The window shows the film's backdrop (movies.cpp) under the frame and
-        // showed one or the other from frame to frame; the frame's picture and the backdrop are now the same, cut and placed
-        // alike, so which one shows no longer matters (the film jumped and its letterbox blinked: issue #45).
-        if (film)
-            drawPicture(renderer, lastRect, std::move(film));
         renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();
