@@ -381,8 +381,11 @@ namespace sc3::draw
             std::vector<Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondDepth = false;
+            bool late = false; // drawn after the whole frame (drawLate)
         };
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
+        // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
+        std::vector<KeyedBatch> g_late;
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -408,7 +411,8 @@ namespace sc3::draw
     namespace
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
-        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
+        constexpr uint32_t kCreation = 0x27u; // the character creation (and the Chronicles' choice of sex)
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
 
@@ -440,6 +444,10 @@ namespace sc3::draw
         // The VS screen (a fight's scene before the bars, its full-screen picture behind the fighters) seen in this frame / the last.
         bool g_versusNow = false, g_versusBefore = false;
         constexpr uint32_t kBarsDepth = 16000000u, kBarsDepthEnd = 16100000u;
+        // The help band's alpha where the gallery draws it opaque (0x80 = opaque): about three quarters, as the band elsewhere looks.
+        constexpr uint32_t kBandAlpha = 0x40u; // drawn twice over: about three quarters in all
+        // The game's own width correction in 16:9 (ScreenSpriteAspect's), applied to all of the gallery's 2D.
+        constexpr float kGameNarrow = 0.8036f;
         // The mode menu's labels (Solo, Combat VS...: in front, 16.7 M); a screen drawn far behind its bands (below 5 M).
         constexpr uint32_t kLabelDepth = 16600000u, kLowDepth = 5000000u;
         bool g_lowNow = false, g_lowBefore = false;
@@ -471,6 +479,63 @@ namespace sc3::draw
         bool g_rowNow[2] = {}, g_rowBefore[2] = {};
         // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
         Help g_helpLast;
+        // The gallery's menu: its selection's glow (flat pieces at one depth) and the menu's words (the gallery font's page),
+        // this frame's and the last; the glow is centred on the words it lights.
+        struct Box
+        {
+            float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            bool any() const { return x1 > x0; }
+        };
+        constexpr uint64_t kGalleryFont = 0x001340efc0000900ull, kGalleryBackdrop = 0x000114c2800c4780ull;
+        constexpr uint32_t kGalleryGlowDepth = 9542800u;
+        constexpr uint32_t kGalleryHelpDepth = 16154771u; // the help band's depth (its words and buttons at it and nearer)
+        Box g_glowNow, g_glowBefore;
+        std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
+        // The menus' font and its shadow page (drawn after the words, a few pixels lower).
+        constexpr uint64_t kMenuFont = 0x001340efc0000900ull, kShadowFont = 0x001340eff0000900ull;
+        // The words' shadows (as the game placed them, with their depth): this frame's and the last's.
+        struct Shadow
+        {
+            float x0, x1, y0, y1;
+            uint32_t z;
+        };
+        std::vector<Shadow> g_shadowsNow, g_shadowsBefore;
+        constexpr uint32_t kLogos = 0x1Du, kTournament = 0x16u;
+        // The tournament's brackets, and its frame's right side (this frame's, the last's).
+        constexpr uint64_t kBrackets = 0x0000ebc2d0000ac0ull;
+        float g_bracketsRightNow = 0.0f, g_bracketsRightBefore = 0.0f;
+        // The character creation's preview (its arch's top piece seen, drawn): this frame's, the last's, and its middle.
+        bool g_previewNow = false, g_previewBefore = false;
+        float g_previewMid = 0.0f;
+        constexpr uint32_t kColours = 0x28u;
+        // A fight's won-rounds medal, the fight result's stats diamond, the fights' portrait page.
+        constexpr uint64_t kMedal = 0x00001eb530001450ull, kDiamond = 0x00001faf60001300ull, kPortraits = 0x00001faf500012c0ull;
+        // A QTE's bar seen (this frame, the last); the stats diamond.
+        bool g_qteNow = false, g_qteBefore = false;
+        Box g_diamondNow, g_diamondBefore;
+        constexpr uint32_t kChronicleMap = 0x2Cu;
+        // The Chronicles' panels (the dialogue's or the unit's box, its name plate, its portrait's round frame), laid out
+        // by the game for 16:9.
+        // The dialogue's box narrower at its left (its lines used little more than half of it), its name plate shorter.
+        constexpr float kDialogueNarrower = 150.0f, kPlateShorter = 100.0f;
+        // Its lines and name against its right side, this far from it (the portrait's frame overlaps the box's end).
+        constexpr float kLineMargin = 40.0f, kPlateMargin = 36.0f;
+        // The right ends of the dialogue's lines and of its name, this frame's and the last's (0: none).
+        float g_lineEndsNow = 0.0f, g_lineEndsBefore = 0.0f, g_plateWordsNow = 0.0f, g_plateWordsBefore = 0.0f;
+        constexpr uint64_t kPanelBox = 0x001315b8a0008990ull, kPanelPlate = 0x001315b390008950ull, kPanelFrame = 0x001315b200008910ull;
+        // An episode's map frame: its top and foot (bars), its left and right sides.
+        constexpr uint64_t kMapTop = 0x000242b280000780ull, kMapFoot = 0x000242b4040007c0ull, kMapLeft = 0x000242b608000800ull,
+                           kMapRight = 0x000242b818000840ull;
+        // An episode's map seen (this frame, the last).
+        bool g_episodeNow = false, g_episodeBefore = false;
+        Box g_miniNow, g_miniBefore, g_panelNow, g_panelBefore, g_plateNow, g_plateBefore, g_frameNow, g_frameBefore;
+        // A small box under a story's text (Commencer combat, Suivant, Faites votre choix: its dark ground), with its depth.
+        struct SmallBox
+        {
+            Box box;
+            uint32_t z = 0;
+        };
+        SmallBox g_smallNow, g_smallBefore;
         uint64_t g_helpLastFrame = 0;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
@@ -559,6 +624,50 @@ namespace sc3::draw
         const uint32_t scene = twoD::scene();
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
+        // The gallery's selection glow, centred across on the words it lights (the game put it a few pixels left of
+        // them): by last frame's glow and words, the words being drawn after it.
+        if (scene == kGallery)
+        {
+            // Its backdrop (the wall and its two pillars, a picture the game lays 798 pixels wide for 16:9, narrowed by
+            // its factor): across the whole screen, its proportions kept (as on a square pixel screen: the PS2's pixels
+            // are 14/15 as wide as tall), about the screen's middle, its top and foot cut by what it is taller.
+            if (textured && texture == kGalleryBackdrop && x1 - x0 >= 400.0f && y1 - y0 >= 400.0f)
+            {
+                const float art = 640.0f * 1.24437f * (448.0f * 4.0f / 3.0f / 640.0f) / 448.0f; // its width over its height
+                const float tall = 448.0f * (16.0f / 9.0f) / art;                               // its height, in lines
+                const float midY = (y0 + y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = kLeft + (vertices[i].x - x0) / (x1 - x0) * 640.0f;
+                    vertices[i].y = kCentreY + (vertices[i].y - midY) / (y1 - y0) * tall;
+                }
+                return;
+            }
+            if (textured && texture == kGalleryFont)
+                g_galleryWordsNow.push_back({x0, x1, y0, y1});
+            else if (!textured && zBack == kGalleryGlowDepth && zFront == kGalleryGlowDepth)
+            {
+                g_glowNow.x0 = std::min(g_glowNow.x0, x0), g_glowNow.x1 = std::max(g_glowNow.x1, x1);
+                g_glowNow.y0 = std::min(g_glowNow.y0, y0), g_glowNow.y1 = std::max(g_glowNow.y1, y1);
+                const Box &glow = g_glowBefore.any() ? g_glowBefore : g_glowNow;
+                float best = 0.0f, words0 = 0.0f, words1 = 0.0f;
+                for (const Box &w : g_galleryWordsBefore)
+                {
+                    const float overlap = std::min(w.y1, glow.y1) - std::max(w.y0, glow.y0);
+                    if (overlap > best + 0.5f)
+                        best = overlap, words0 = w.x0, words1 = w.x1;
+                    else if (overlap > best - 0.5f && overlap > 0.0f)
+                        words0 = std::min(words0, w.x0), words1 = std::max(words1, w.x1); // the words and their shadow
+                }
+                if (best >= (glow.y1 - glow.y0) * 0.5f && glow.any())
+                {
+                    const float shift = (words0 + words1 - glow.x0 - glow.x1) * 0.5f;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += shift;
+                    x0 += shift, x1 += shift;
+                }
+            }
+        }
         // The VS screen's picture (the fight itself draws none): the screen's size, within it (the character viewer, the
         // fight's scene too, draws a larger backdrop that turns with the camera: not the VS screen).
         if (scene == kFight && textured && x1 - x0 >= 600.0f && y1 - y0 >= 400.0f && x0 >= kLeft - 8.0f && x1 <= kRight + 8.0f &&
@@ -572,11 +681,21 @@ namespace sc3::draw
         if (zBack > 0u && zFront < kLowDepth)
             g_lowNow = true;
         // The stretch is 4/3 across: `amount` of it taken back across.
-        const float across = std::pow(0.75f, amount), square = across * kSquare;
+        // The gallery's 2D comes narrowed by the game's own 16:9 factor (0.8036, kGameNarrow): only the rest of the way taken.
+        const float across = std::pow(0.75f, amount) / (scene == kGallery ? std::pow(kGameNarrow, amount) : 1.0f), square = across * kSquare;
         const auto aboutCentre = [&]() {
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The gallery's picture (opened, at every zoom: larger than the screen when zoomed in), and its 2D besides the
+        // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
+        // sides, another rule took it and its shape jumped). Not the help band's lines of words (their unseen letters run
+        // far below the screen: as large, they were moved off their buttons).
+        if (scene == kGallery && textured && texture != kGalleryBackdrop && x1 - x0 >= 300.0f && y1 - y0 >= 300.0f && y0 - kTop < 360.0f)
+        {
+            aboutCentre();
+            return;
+        }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
 
         // The help band at the foot of a screen (a flat band across the screen, near its bottom: its strips joined), and
@@ -604,13 +723,18 @@ namespace sc3::draw
             }
             // Not what passes behind the band (a fight's sparks and dust near the screen's foot, under the slow motion's
             // bars: taken for its words, they moved the line about).
-            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && zBack >= help.z)
+            // Outside a fight, a word or button drawn behind its band is still the band's (the character creation draws its
+            // band in front of them: left where they were, they sat high on it once it was put at the screen's foot).
+            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
                 // Its side: the screen's side its line reaches (a word or button against it, or joined to one by others
                 // at most 16 pixels apart on the same line: the X and O before Confirmer), else the middle.
                 constexpr float kReach = 64.0f, kGap = 16.0f;
+                // On its line: overlapping it by 6 pixels or more (a word's outline, a pixel or two off, touches the
+                // line above: joined to it, the outline went to that line's side and its word to another).
+                const auto sameLine = [&](const HelpItem &h) { return std::min(h.y1, y1) - std::max(h.y0, y0) >= 6.0f; };
                 const auto reaches = [&](bool right) {
                     float edge = right ? x1 : x0;
                     for (int pass = 0; pass < 8; ++pass)
@@ -620,7 +744,7 @@ namespace sc3::draw
                         bool grown = false;
                         for (const std::vector<HelpItem> *list : {&g_helpItemsBefore, &g_helpItemsNow})
                             for (const HelpItem &h : *list)
-                                if (h.y0 < y1 && h.y1 > y0 &&
+                                if (sameLine(h) &&
                                     (right ? h.x0 <= edge + kGap && h.x1 > edge : h.x1 >= edge - kGap && h.x0 < edge))
                                     edge = right ? h.x1 : h.x0, grown = true;
                         if (!grown)
@@ -628,11 +752,46 @@ namespace sc3::draw
                     }
                     return false;
                 };
+                // A line that reaches no side, its left end under (or over) one that reaches the right side: held there too
+                // (Lancer match over Quitter, their buttons one above the other: the two lines stay one above the other).
+                const auto underRight = [&]() {
+                    float left = x0;
+                    for (int pass = 0; pass < 8; ++pass)
+                    {
+                        bool grown = false;
+                        for (const std::vector<HelpItem> *list : {&g_helpItemsBefore, &g_helpItemsNow})
+                            for (const HelpItem &h : *list)
+                                if (sameLine(h) && h.x1 >= left - kGap && h.x0 < left)
+                                    left = h.x0, grown = true;
+                        if (!grown)
+                            break;
+                    }
+                    for (const std::vector<HelpItem> *list : {&g_helpItemsBefore, &g_helpItemsNow})
+                        for (const HelpItem &h : *list)
+                            if (!sameLine(h) && std::fabs(h.x0 - left) < 3.0f && std::fabs(h.y0 - y0) < 30.0f)
+                            {
+                                float edge = h.x1;
+                                for (int pass = 0; pass < 8; ++pass)
+                                {
+                                    if (edge >= kRight - kReach)
+                                        return true;
+                                    bool grown = false;
+                                    for (const std::vector<HelpItem> *other : {&g_helpItemsBefore, &g_helpItemsNow})
+                                        for (const HelpItem &o : *other)
+                                            if (std::min(o.y1, h.y1) - std::max(o.y0, h.y0) >= 6.0f && o.x0 <= edge + kGap && o.x1 > edge)
+                                                edge = o.x1, grown = true;
+                                    if (!grown)
+                                        break;
+                                }
+                            }
+                    return false;
+                };
                 const float end = x0 <= kLeft + kReach && x1 >= kRight - kReach ? kCentreX // a line across (Appuyez sur START)
                                   : x1 >= kRight - kReach ? kRight - 8.0f
                                   : x0 <= kLeft + kReach ? kLeft + 8.0f
                                   : reaches(true)        ? kRight - 8.0f
                                   : reaches(false)       ? kLeft + 8.0f
+                                  : underRight()         ? kRight - 8.0f
                                                          : kCentreX;
                 // Its lines (one or two) centred on the band as a block: the game put them a few pixels high on some
                 // bands, centred on others. A button (22 high, its top on the line's) centred on its line's words (20).
@@ -657,12 +816,331 @@ namespace sc3::draw
                     }
                     vertices[i].y += down;
                 }
-                aboutCentre();
+                // The gallery's band: its words and buttons come from the game unnarrowed (its own 16:9 factor is on the
+                // screen's other 2D only): brought in the whole way, as on every other screen (they were a third too wide).
+                const float bandAcross = std::pow(0.75f, amount);
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * (scene == kGallery ? bandAcross : across);
                 return;
             }
         }
         // A picture across the whole screen (a background, a fade, a band) stays stretched: brought in, it would leave
         // bands at the sides.
+        // The gallery's picture zoomed in past the screen's sides (its backdrop is placed above): narrowed as at every
+        // other size (left stretched as a full-width picture, it jumped wider as it reached the sides).
+        if (fullWidth && scene == kGallery && textured)
+        {
+            aboutCentre();
+            return;
+        }
+        // The logos at start-up (one picture across the screen): brought in like the rest, as on a 4:3 screen (left
+        // stretched, ADX's square came out wide).
+        if (scene == kLogos && textured)
+        {
+            aboutCentre();
+            return;
+        }
+        // A fight's won-rounds medal (by the bars, and on the result screen) and its count: the game narrows the medal for
+        // 16:9 (26 wide where it is 32): its width back (its right side, by its count, kept), round on the screen like the
+        // bars' markers; both then held at the screen's left side and 40 lines higher (Appuyez sur START ran over it, the
+        // help band under the menu after a fight hid it).
+        const bool medal = textured && texture == kMedal;
+        const bool medalCount = scene == kFight && textured && (texture >> 32) == 0x001340efull && x0 - kLeft >= 50.0f &&
+                                x0 - kLeft <= 70.0f && y0 - kTop >= 400.0f && y0 - kTop <= 415.0f && x1 - x0 <= 30.0f;
+        if (medal || medalCount)
+        {
+            const float middle = (y0 + y1) * 0.5f;
+            if (medal)
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = x1 + (vertices[i].x - x1) / kGameNarrow;
+                    vertices[i].y = middle + (vertices[i].y - middle) * square;
+                }
+            aboutCentre();
+            // The medal's left side (x 27 less its width back) at the screen's side, 8 pixels in.
+            const float medalLeft = kCentreX + (kLeft + 53.0f - 26.0f / kGameNarrow - kCentreX) * across;
+            const float shift = kLeft + 8.0f - medalLeft;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift, vertices[i].y -= 40.0f;
+            return;
+        }
+        // The Chronicles' panels (the dialogue's box, a unit's box, their name plate, the round frame and its portrait or
+        // emblem), the game laying them out for 16:9: as it laid them, across the screen (brought in, the box left a wide
+        // empty space at its left, the portrait an upright oval). Their lines of words in place, their letters brought in
+        // (as the 2D's: the game does not narrow its letters) from the line's start, or its middle on the name plate.
+        if (scene == kChronicleMap && textured && (texture == kPanelBox || texture == kPanelPlate || texture == kPanelFrame))
+        {
+            Box &box = texture == kPanelBox ? g_panelNow : texture == kPanelPlate ? g_plateNow : g_frameNow;
+            box.x0 = std::min(box.x0, x0), box.x1 = std::max(box.x1, x1), box.y0 = std::min(box.y0, y0), box.y1 = std::max(box.y1, y1);
+            // A box running out of the screen at a side: to that side; the dialogue's (out at the left) narrower there, its
+            // name plate shorter at its left.
+            const Box &panelBox = g_panelNow.any() ? g_panelNow : g_panelBefore;
+            const bool dialogue = texture == kPanelBox && x0 < kLeft;
+            const bool plateOfDialogue = texture == kPanelPlate && panelBox.any() && panelBox.x0 < kLeft;
+            for (size_t i = 0; i < count; ++i)
+            {
+                const bool leftSide = vertices[i].x < (x0 + x1) * 0.5f;
+                vertices[i].x = std::clamp(vertices[i].x, kLeft - 1.0f, kRight + 1.0f);
+                if (dialogue && leftSide)
+                    vertices[i].x = kLeft - 1.0f + kDialogueNarrower;
+                if (plateOfDialogue && leftSide)
+                    vertices[i].x += kPlateShorter;
+            }
+            return;
+        }
+        if (scene == kChronicleMap)
+        {
+            const auto within = [&](const Box &now, const Box &before, float margin) {
+                const Box &b = now.any() ? now : before;
+                return b.any() && x0 >= b.x0 - margin && x1 <= b.x1 + margin && y0 >= b.y0 - margin && y1 <= b.y1 + margin;
+            };
+            const bool words = textured && ((texture >> 32) == 0x001340efull || (texture >> 32) == 0x000020dfull);
+            if (textured && !words && within(g_frameNow, g_frameBefore, 0.0f))
+                return; // the portrait or the emblem in its round frame, as laid out
+            const bool onPlate = within(g_plateNow, g_plateBefore, 2.0f), inBox = within(g_panelNow, g_panelBefore, 2.0f);
+            // The dialogue's box (running out at the screen's left) 60 narrower at its left side (a wide empty space was
+            // left of its lines): its lines with it.
+            const Box &panel = g_panelNow.any() ? g_panelNow : g_panelBefore;
+            const float narrower = inBox && panel.x0 < kLeft ? kDialogueNarrower : 0.0f;
+            const Box &plate = g_plateNow.any() ? g_plateNow : g_plateBefore;
+            if (words && (onPlate || inBox))
+            {
+                const float from = onPlate ? (x0 + x1) * 0.5f : x0;
+                float shift = onPlate ? 0.0f : narrower;
+                const float right = from + (x1 - from) * across + shift; // its right end, brought in
+                // The dialogue's (its portrait at the right): its lines as a block and its name against the right side,
+                // near the portrait (they sat at the left, a wide empty space at their right): by last frame's ends.
+                if (panel.x0 < kLeft)
+                {
+                    if (onPlate)
+                    {
+                        g_plateWordsNow = std::max(g_plateWordsNow, right);
+                        const float before = g_plateWordsBefore > 0.0f ? g_plateWordsBefore : right;
+                        shift += std::max(0.0f, std::min(plate.x1, kRight) - kPlateMargin - before);
+                    }
+                    else
+                    {
+                        g_lineEndsNow = std::max(g_lineEndsNow, right);
+                        const float before = g_lineEndsBefore > 0.0f ? g_lineEndsBefore : right;
+                        shift += std::max(0.0f, std::min(panel.x1, kRight) - kLineMargin - before);
+                    }
+                }
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = from + (vertices[i].x - from) * across + shift;
+                return;
+            }
+            // Its buttons and arrows (L1, R1, the arrows at its ends): at their place, their size brought in.
+            if (textured && inBox && x1 - x0 <= 40.0f && y1 - y0 <= 40.0f)
+            {
+                const float middle = (x0 + x1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) * across + narrower;
+                return;
+            }
+            // The selector on the map (its four corners): the game puts it narrowed towards the screen's middle for 16:9
+            // (its units' labels it does not): each corner's place back, its size as it was (it sat off its fortress, by as
+            // much as it was from the screen's middle).
+            if (textured && ((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
+                x1 - x0 <= 40.0f && y1 - y0 <= 40.0f)
+            {
+                const float middle = (x0 + x1) * 0.5f, dx = (middle - kCentreX) / kGameNarrow - (middle - kCentreX);
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x += dx;
+                aboutCentre();
+                return;
+            }
+            // The map's mini-map (its picture, at the lower right) and its marks: the game narrows it for 16:9: its width
+            // back about its middle.
+            if (textured && (texture & 0xFFFFFFFFull) == 0x40000180ull && x1 - x0 >= 80.0f && x1 - x0 <= 200.0f &&
+                y1 - y0 >= 80.0f && y1 - y0 <= 200.0f && x0 - kLeft >= 300.0f)
+                g_miniNow = {x0, x1, y0, y1};
+            if (within(g_miniNow, g_miniBefore, 4.0f) && (!textured || (texture & 0xFFFFFFFFull) == 0x40000180ull))
+            {
+                // Then against the screen's right side, as far from it as from the screen's foot (8 lines).
+                const Box &m = g_miniNow.any() ? g_miniNow : g_miniBefore;
+                const float middle = (m.x0 + m.x1) * 0.5f, right = middle + (m.x1 - middle) / kGameNarrow;
+                const float edge = kRight - 8.0f * square;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = edge + (middle + (vertices[i].x - middle) / kGameNarrow - right) * across;
+                return;
+            }
+            // The mini-maps' marks (squares and triangles, flat, small): the game narrows them for 16:9 (8 wide where 10
+            // high): their width back about their own middle.
+            if (!textured && x1 - x0 <= 20.0f && y1 - y0 <= 20.0f)
+            {
+                const float middle = (x0 + x1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) / kGameNarrow;
+                aboutCentre();
+                return;
+            }
+        }
+        // An episode's screen (Chronicles): its map in its frame. The game draws a black ground the frame's size that
+        // the 2D's rules do not reach (it stays as wide as the stretched screen): the frame left as wide (closed over
+        // it), the map as wide too and made as much taller (its shape kept, the same part of it across), about the
+        // frame's middle, cut at the frame's outer edge (its sides and bars are drawn over it); the marks on it (the
+        // towns, the hero) moved with it, their shape kept, hidden off it. Its title and text where the game has them.
+        constexpr float kFrameX0 = 128.0f, kFrameX1 = 512.0f, kFrameY0 = 36.0f, kFrameY1 = 236.0f;
+        const float frameMiddle = kTop + (kFrameY0 + kFrameY1) * 0.5f;
+        const bool episodeMap = scene == kFight && textured && (texture & 0xFFFF0000FFFFFFFFull) == 0x0002000000000180ull &&
+                                zBack >= 3920000u && zFront <= 3940000u;
+        if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot || texture == kMapLeft || texture == kMapRight))
+            return;
+        if (episodeMap && count >= 3u)
+        {
+            g_episodeNow = true;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y = frameMiddle + (vertices[i].y - frameMiddle) / across;
+            // Its texture across and down as the quad maps it (a rectangle, its coordinates along x and y).
+            size_t a = 0, b = 0, c = 0, d = 0;
+            for (size_t i = 1; i < count; ++i)
+            {
+                if (vertices[i].x < vertices[a].x) a = i;
+                if (vertices[i].x > vertices[b].x) b = i;
+                if (vertices[i].y < vertices[c].y) c = i;
+                if (vertices[i].y > vertices[d].y) d = i;
+            }
+            const float dsdx = vertices[b].x > vertices[a].x ? (vertices[b].s - vertices[a].s) / (vertices[b].x - vertices[a].x) : 0.0f;
+            const float dtdy = vertices[d].y > vertices[c].y ? (vertices[d].t - vertices[c].t) / (vertices[d].y - vertices[c].y) : 0.0f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                const float nx = std::clamp(vertices[i].x, kLeft + kFrameX0, kLeft + kFrameX1);
+                const float ny = std::clamp(vertices[i].y, kTop + kFrameY0, kTop + kFrameY1);
+                vertices[i].s += (nx - vertices[i].x) * dsdx;
+                vertices[i].t += (ny - vertices[i].y) * dtdy;
+                vertices[i].x = nx, vertices[i].y = ny;
+            }
+            return;
+        }
+        if (scene == kFight && (g_episodeNow || g_episodeBefore) && textured && zBack >= 3900000u && zFront < 4600000u &&
+            y0 >= kTop + kFrameY0 - 40.0f && y1 <= kTop + kFrameY1 + 40.0f)
+        {
+            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, ny = frameMiddle + (cy - frameMiddle) / across;
+            const bool off = cx < kLeft + kFrameX0 || cx > kLeft + kFrameX1 || ny < kTop + kFrameY0 || ny > kTop + kFrameY1;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = off ? cx : cx + (vertices[i].x - cx) * across;
+                vertices[i].y = off ? ny : vertices[i].y + (ny - cy);
+            }
+            return;
+        }
+        // On an episode's screen (any episode: by its map), its text box (and the choices' box, its glow and words) near
+        // the screen's foot, 20 lines above it: it ran over the map. Not its title.
+        if (scene == kFight && (g_episodeNow || g_episodeBefore) && zBack >= 5800000u && zFront < 6200000u &&
+            y0 - kTop >= 205.0f && y1 - kTop <= 410.0f && x0 - kLeft >= 80.0f && x1 - kLeft <= 560.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += 26.0f;
+            aboutCentre();
+            return;
+        }
+        // The small box under a story's text (Commencer combat, Suivant, Faites votre choix): 8 lines lower, off the box
+        // above it, its words and buttons 3 lower again, in its middle.
+        if (scene == kFight && !textured && (vertices[0].rgba >> 24) == 0x56u && y0 - kTop >= 355.0f && y1 - y0 <= 60.0f && !fullWidth)
+            g_smallNow = {{x0, x1, y0, y1}, zBack};
+        {
+            const SmallBox &small = g_smallNow.box.any() ? g_smallNow : g_smallBefore;
+            if (scene == kFight && small.box.any() && zBack >= small.z && zFront <= small.z + 200000u && x0 >= small.box.x0 - 14.0f &&
+                x1 <= small.box.x1 + 14.0f && y0 >= small.box.y0 - 8.0f && y1 <= small.box.y1 + 8.0f)
+            {
+                const bool inside = textured && y0 >= small.box.y0 + 4.0f && y1 <= small.box.y1 - 4.0f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y += inside ? 11.0f : 8.0f;
+                aboutCentre();
+                return;
+            }
+        }
+        // The fight result's stats diamond (a square turned on its corner), its coloured inside and its four words: the
+        // game narrows them for 16:9 (173 wide where 216 high): their width back about the diamond's middle, and the
+        // diamond square on the screen.
+        if (scene == kFight && textured && texture == kDiamond)
+            g_diamondNow = {x0, x1, y0, y1};
+        {
+            const Box &d = g_diamondNow.any() ? g_diamondNow : g_diamondBefore;
+            if (scene == kFight && d.any() && x0 >= d.x0 - 50.0f && x1 <= d.x1 + 50.0f && y0 >= d.y0 - 30.0f && y1 <= d.y1 + 30.0f &&
+                (texture == kDiamond || (!textured && x1 - x0 < d.x1 - d.x0) || (textured && (texture >> 32) == 0x001340efull)))
+            {
+                const float cx = (d.x0 + d.x1) * 0.5f, cy = (d.y0 + d.y1) * 0.5f;
+                if (textured && texture != kDiamond)
+                {
+                    // A word: moved with the diamond's corner it names, its letters as they were.
+                    const float wx = (x0 + x1) * 0.5f, wy = (y0 + y1) * 0.5f;
+                    const float dx = cx + (wx - cx) / kGameNarrow - wx, dy = cy + (wy - cy) * square - wy;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += dx, vertices[i].y += dy;
+                }
+                else
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        vertices[i].x = cx + (vertices[i].x - cx) / kGameNarrow;
+                        vertices[i].y = cy + (vertices[i].y - cy) * square;
+                    }
+                aboutCentre();
+                return;
+            }
+        }
+        // The tournament's brackets: the winner's line ran past the frame's right side (606, or 568 on a smaller group):
+        // stopped at it. The frame's right side: its tall line, right of the middle.
+        if (scene == kTournament && !textured && x1 - x0 <= 2.0f && y1 - y0 >= 250.0f && x0 - kLeft >= 400.0f)
+            g_bracketsRightNow = x0;
+        if (scene == kTournament && textured && texture == kBrackets)
+        {
+            const float right = g_bracketsRightNow > 0.0f ? g_bracketsRightNow : g_bracketsRightBefore > 0.0f ? g_bracketsRightBefore : kLeft + 606.0f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = std::min(vertices[i].x, right - 2.0f);
+        }
+        // The tournament's page arrows (left and right of the frame, the game draws them at different heights): both at
+        // the frame's middle (y 213).
+        if (scene == kTournament && textured && (texture >> 32) == 0x001340efull && x1 - x0 <= 26.0f && y1 - y0 <= 26.0f &&
+            (x0 - kLeft <= 40.0f || x0 - kLeft >= 600.0f) && y0 - kTop >= 150.0f && y1 - kTop <= 240.0f)
+        {
+            const float dy = kTop + 213.0f - (y0 + y1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += dy;
+        }
+        // A book's title in a larger font (Création de personnages, 56 high where Solo's is 32): ran out of its band over
+        // the ornament below. Made the size of the others, on the band's middle (y 40).
+        if (scene == kModeMenu && textured && texture == kMenuFont && y0 - kTop < 30.0f && y1 - y0 >= 44.0f && y1 - y0 <= 70.0f)
+        {
+            const float scale = 32.0f / (y1 - y0), cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = cx + (vertices[i].x - cx) * scale;
+                vertices[i].y = kTop + 40.0f + (vertices[i].y - cy) * scale;
+            }
+            aboutCentre();
+            return;
+        }
+        // The character creation's preview (its arch, pillars, backdrop, gauge and name, left of the lists): the 3D
+        // character in it is drawn where the stretched screen has it, a third further out than the 2D brought in: the
+        // preview brought in about its own middle (x 134), there.
+        // Only while the arch is drawn (a menu over the creation keeps it, unseen: its pieces were taken for the preview's),
+        // and only what is drawn as far back as the preview (not a box over it: Terminer, Quitter, the memory card).
+        // The colours' page (scene 0x28) has the same preview, its arch 10..266.
+        constexpr uint32_t kPreviewDepth = 2850000u;
+        if ((scene == kCreation || scene == kColours) && textured && (vertices[0].rgba >> 24) != 0u && x0 <= kLeft + 12.0f &&
+            x1 >= kLeft + 255.0f && x1 <= kLeft + 268.0f && y0 - kTop <= 12.0f && y1 - y0 >= 100.0f)
+            g_previewNow = true, g_previewMid = (x0 + x1) * 0.5f;
+        if ((scene == kCreation || scene == kColours) && (g_previewNow || g_previewBefore) && zFront < kPreviewDepth &&
+            x0 <= kLeft + 235.0f && x1 <= kLeft + 268.0f)
+        {
+            const float middle = g_previewMid;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
+            return;
+        }
+        // A QTE's bar (at the bars' depth, running out of the screen at the right) and its buttons: held against the
+        // screen's right side, brought in from there (its part within the screen was brought in about the middle, its
+        // part beyond left stretched: the bar came out twice; taken for the bars, its buttons were stretched).
+        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x1 > kRight + 1.0f && x0 - kLeft >= 300.0f)
+            g_qteNow = true;
+        if (scene == kFight && (g_qteNow || g_qteBefore) && x0 - kLeft >= 380.0f && y0 - kTop >= 30.0f && y1 - kTop <= 85.0f &&
+            zFront < kBarsDepthEnd)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kRight + (vertices[i].x - kRight) * across;
+            return;
+        }
         if (fullWidth)
             return;
         {
@@ -671,7 +1149,9 @@ namespace sc3::draw
             // the bars' fill by their place, while the bars are on (the practice's info box is not moved).
             // Also the options' copy of them (the screen position and interface pages show the bars at the top). Their frame
             // by its depth, at the screen's top only (the copy's bottom bar has its icons at that depth).
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f;
+            // Not a band running out of the screen at that depth (a QTE's bar, from the right side: taken for the bars, its
+            // buttons were drawn as the bars' block, stretched).
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
@@ -719,7 +1199,10 @@ namespace sc3::draw
                 // sizes). The pause menu's help band and words at 16.15 M are placed above, as every help band.
                 // Pause J1 / J2's words are at 16.44 M; the list's top corners and ornament (16.41 M) are the list's.
                 constexpr uint32_t kPauseWords = 16430000u;
-                if (zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
+                // Not on the Chronicles' fight result (its title's box and corners are drawn at these depths: taken for the
+                // move list they were made smaller and lower, over the stats diamond, the corners for Pause J1's, apart).
+                const bool result = g_diamondNow.any() || g_diamondBefore.any();
+                if (!result && zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
                 {
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
@@ -740,7 +1223,7 @@ namespace sc3::draw
                     return;
                 }
                 // Pause J1 / J2 (at the screen's top, 16.4 M): it sat behind the bars, put under the fighter's name.
-                if (textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
+                if (!result && textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
                 {
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += 54.0f;
@@ -901,7 +1384,10 @@ namespace sc3::draw
         // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
         constexpr float kSide = 8.0f, kTall = 200.0f;
         const bool tall = y1 - y0 >= kTall;
-        const float about = tall && x0 <= kLeft + kSide ? kLeft : tall && x1 >= kRight - kSide ? kRight : kCentreX;
+        // Not the character creation's: its lists' parchment (against the right side) and its preview's pillar (the left)
+        // belong with what is on them.
+        const bool held = tall && scene != kCreation && scene != kColours;
+        const float about = held && x0 <= kLeft + kSide ? kLeft : held && x1 >= kRight - kSide ? kRight : kCentreX;
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
@@ -944,6 +1430,23 @@ namespace sc3::draw
         g_rowBefore[0] = g_rowNow[0], g_rowBefore[1] = g_rowNow[1];
         g_rowNow[0] = g_rowNow[1] = false;
         g_helpBefore = g_helpNow;
+        g_glowBefore = g_glowNow, g_glowNow = Box{};
+        g_galleryWordsBefore.swap(g_galleryWordsNow);
+        g_galleryWordsNow.clear();
+        g_shadowsBefore.swap(g_shadowsNow);
+        g_shadowsNow.clear();
+        g_previewBefore = g_previewNow, g_previewNow = false;
+        g_panelBefore = g_panelNow, g_panelNow = Box{};
+        g_miniBefore = g_miniNow, g_miniNow = Box{};
+        g_lineEndsBefore = g_lineEndsNow, g_lineEndsNow = 0.0f;
+        g_plateWordsBefore = g_plateWordsNow, g_plateWordsNow = 0.0f;
+        g_episodeBefore = g_episodeNow, g_episodeNow = false;
+        g_qteBefore = g_qteNow, g_qteNow = false;
+        g_bracketsRightBefore = g_bracketsRightNow, g_bracketsRightNow = 0.0f;
+        g_plateBefore = g_plateNow, g_plateNow = Box{};
+        g_frameBefore = g_frameNow, g_frameNow = Box{};
+        g_diamondBefore = g_diamondNow, g_diamondNow = Box{};
+        g_smallBefore = g_smallNow, g_smallNow = SmallBox{};
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
@@ -1043,6 +1546,53 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
+        // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
+        static std::vector<GsVertex> seeThrough;
+        bool late = false;
+        if (twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f)
+            {
+                gs.prim.abe = true;
+                gs.alpha = 0x44u; // (source - frame) x source alpha + frame
+                // The band is drawn before the wall and the picture, its depth written: they fail the depth test under it
+                // (the band came out black at any alpha). Drawn last instead (drawLate), its depth not written, a step
+                // behind its buttons and words: it dims the wall and the picture, not them.
+                seeThrough.assign(vertices, vertices + count);
+                for (GsVertex &v : seeThrough)
+                {
+                    v.rgba = (v.rgba & 0x00FFFFFFu) | (kBandAlpha << 24);
+                    v.z = v.z > 2u ? v.z - 2u : 0u;
+                }
+                vertices = seeThrough.data();
+                late = true;
+            }
+        }
+        // A menu's underline and its shadow (flat, two pixels high): drawn after the words' shadows (drawLate). The words'
+        // shadows are drawn after it at its depth, a few pixels below the words: over the line (the texture pack's shadows
+        // reach further down than the PS2's).
+        if (material.frameSource < 0 && count > 0u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (material.texture && material.texture->key == kShadowFont)
+                g_shadowsNow.push_back({x0, x1, y0, y1, vertices[0].z});
+            else if (!material.texture && y1 - y0 <= 3.0f && x1 - x0 >= 60.0f && x1 - x0 <= 500.0f)
+                for (const Shadow &o : g_shadowsBefore)
+                    if (o.z == vertices[0].z && o.x0 < x1 && o.x1 > x0 && o.y0 < y1 && o.y1 > y0)
+                    {
+                        late = true;
+                        break;
+                    }
+        }
+        // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
+        // its depth did not keep them in front (they came out dimmed under it).
+        if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
+            late = true;
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
@@ -1059,8 +1609,13 @@ namespace sc3::draw
             else
             {
                 // A screen wipe (black bands whose ragged edge is drawn as lines): all of it left stretched, as a full
-                // screen picture; its lines say which depth it is drawn at.
-                if (!material.texture && (material.prim.type == GS_PRIM_LINE || material.prim.type == GS_PRIM_LINESTRIP))
+                // screen picture; its lines say which depth it is drawn at. Black lines only: a frame or a table drawn
+                // in coloured lines (the tournament's brackets, the league's table) is 2D like its words (taken for a
+                // wipe, it stayed stretched, its boxes wider than their names).
+                bool black = true;
+                for (uint32_t i = 0; i < count && black; ++i)
+                    black = (wide[i].rgba & 0x00FFFFFFu) == 0u;
+                if (!material.texture && (material.prim.type == GS_PRIM_LINE || material.prim.type == GS_PRIM_LINESTRIP) && black)
                     noteWipe(wide[0].z);
                 else
                     wide2d(wide.data(), wide.size(), material.texture != nullptr, material.texture ? material.texture->key : 0u);
@@ -1086,6 +1641,19 @@ namespace sc3::draw
                     wide[left].s += ds, wide[1 - left].s -= ds;
                     wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
                 }
+                // A fight's portraits by the bars (their page holds them side by side): sampled a texel and a half inside
+                // their cell on every side (the HD art's neighbours bled in, a thin line either side of each), and 4 lines
+                // lower (they ran over the life bars).
+                if (count == 2u && material.texture && material.texture->key == kPortraits && material.prim.type == GS_PRIM_SPRITE &&
+                    twoD::scene() == kFight)
+                {
+                    const float ds = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                    const float dt = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                    const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
+                    wide[left].s += ds, wide[1 - left].s -= ds;
+                    wide[high].t += dt, wide[1 - high].t -= dt;
+                    wide[0].y += 4.0f, wide[1].y += 4.0f;
+                }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
                     for (int i = 0; i < 2; ++i)
@@ -1101,12 +1669,31 @@ namespace sc3::draw
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
+        if (late)
+            batch.secondDepth = false, batch.late = true;
         g_keyed[key].push_back(std::move(batch));
+    }
+
+    void drawLate(bozo::render::Renderer &renderer)
+    {
+        // The band first, then its words and buttons over it; with no depth test.
+        for (const bool textured : {false, true})
+            for (KeyedBatch &b : g_late)
+                if (!b.vertices.empty() && (b.texture != nullptr) == textured)
+                {
+                    b.material.depthTest = false;
+                    b.material.depthWrite = false;
+                    if (b.texture)
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
+                    else
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
+                }
+        g_late.clear();
     }
 
     void discard(uint64_t key) { g_keyed.erase(key); }
 
-    void releaseKeyed() { g_keyed.clear(); }
+    void releaseKeyed() { g_keyed.clear(); g_late.clear(); }
 
     ot::Draw takeKeyed(uint64_t key)
     {
@@ -1118,7 +1705,9 @@ namespace sc3::draw
         return [batches](bozo::render::Renderer &renderer)
         {
             for (KeyedBatch &b : *batches)
-                if (!b.vertices.empty())
+                if (b.late)
+                    g_late.push_back(b);
+                else if (!b.vertices.empty())
                 {
                     if (b.secondDepth)
                         b.material.depthWrite = !g_secondDepthMasked;
