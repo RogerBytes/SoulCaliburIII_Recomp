@@ -1281,6 +1281,23 @@ namespace sc3
                 if (q1 < kFarQ && skyFrame != s.frames)
                     skyFrame = s.frames, skyTexture = part.tex0;
                 draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
+                // Test (SC3_2D_DUMP): each far texture of routine 0xC18 once, and again when its depth range grows (which
+                // is the Egyptian sea's glare, the burning arena's tower and mountain: their 1 / w, to tell them apart).
+                if (twoD::dump2d())
+                {
+                    float q0 = q1;
+                    for (const GsVertex &v : triangles)
+                        q0 = std::min(q0, v.q);
+                    static std::map<uint64_t, std::pair<float, float>> seenFar;
+                    auto [it, added] = seenFar.try_emplace(part.tex0, q0, q1);
+                    if (added || q0 < it->second.first * 0.8f || q1 > it->second.second * 1.25f)
+                    {
+                        it->second.first = std::min(it->second.first, q0), it->second.second = std::max(it->second.second, q1);
+                        std::fprintf(stderr, "[sc3:far] frame %llu scene %#x tex %#llx q %.5f..%.5f n %zu sky %d\n",
+                                     static_cast<unsigned long long>(s.frames), peek32(addr::Scene), static_cast<unsigned long long>(part.tex0),
+                                     it->second.first, it->second.second, triangles.size(), draw.far ? 1 : 0);
+                    }
+                }
             }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
