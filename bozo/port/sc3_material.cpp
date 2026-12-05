@@ -697,6 +697,15 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The start-up logos' picture (Sofdec and ADX, scene 0x1D, over the whole screen): its 16:9 art came out 2% too
+        // wide stretched across the screen (the ADX box 498 by 487 at 2560 by 1440): brought in by that about the centre.
+        constexpr uint64_t kLogosPicture = 0x00002ec280000150ull;
+        if (scene == 0x1Du && textured && texture == kLogosPicture)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * (487.0f / 498.0f);
+            return;
+        }
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
         // from the left): with the plate, held to the left (brought in about the centre, a long name, "Digamma Sword &
         // Nemea Shield", ran out of its plate to the right). Its line's letters run far below the screen unseen.
