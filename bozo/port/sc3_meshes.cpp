@@ -915,8 +915,8 @@ namespace sc3
         // one or two; the arena select (the same scene) shows an arena's preview and none. Its scenery is drawn by many
         // routines, far and near (0xD8, 0x2B0, 0x768, 0x1730...), and some arenas have no near part a test could count on.
         // A fighter that loads (its fog growing) is not drawn for a second or two: the select stays the character select
-        // for 4 s without one. An arena's scenery routines that the character select never uses (0xD8, 0x768, 0x1D28,
-        // 0xF68) tell an arena at once.
+        // for 4 s without one. An arena's scenery routines that the character select never uses (0xD8, 0x1D28, 0xF68)
+        // tell an arena at once (not 0x768: some fighters' effects use it, and the backdrop's zoom stopped with them).
         uint64_t g_fighterFrame = 0, g_arenaFrame = 0;
         bool fighterShown()
         {
@@ -1086,7 +1086,7 @@ namespace sc3
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
             if ((routine == 0x1388u || routine == 0x1AB8u || routine == 0x1F00u) && q1 >= 0.1f)
                 g_fighterFrame = frame;
-            if (routine == 0xD8u || routine == 0x768u || routine == 0x1D28u || routine == 0xF68u)
+            if (routine == 0xD8u || routine == 0x1D28u || routine == 0xF68u)
                 g_arenaFrame = frame;
             if (q1 >= kFarQ)
                 return;
