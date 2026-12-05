@@ -720,17 +720,17 @@ namespace sc3::draw
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * (487.0f / 498.0f);
             return;
         }
-        // The sun's flare (its glow, its glare and the lens's rings, one texture page): the game places it by the sun as it
-        // works it out at the 4:3 width (as for its depth probe, sc3_offscreen.cpp), and draws each piece narrowed by its own
-        // 16:9 factor (0.8036, kGameNarrow). Each piece's middle brought in about the screen's centre as the 3D is, its size
-        // only the rest of the way (narrowed by 0.75 as the rest of the 2D, the rings came out taller than wide; the glow,
-        // left as placed when large, sat off the sun and jumped as it changed size).
+        // The sun's flare (its glow, its glare and the lens's rings, one texture page): the game places it by the sun through
+        // the view's matrix (+0x448), which has the 3D's 16:9 width in it (the sky's matrix and it scale alike: 509.6 across,
+        // 617.7 down): left where the game puts it, as the 3D's effects are (brought in about the centre as 2D when small,
+        // left when large, it sat off the sun and jumped as its glow changed size). Each piece's size: the game narrows it by
+        // its own 16:9 factor (0.8036, kGameNarrow), the rest of the way taken about its own middle (narrowed by 0.75 as the
+        // rest of the 2D, the rings came out taller than wide).
         if (scene == kFight && textured && (texture >> 32) == 0x0002a1f0ull)
         {
-            const float middle = (x0 + x1) * 0.5f, now = kCentreX + (middle - kCentreX) * across;
-            const float size = across / std::pow(kGameNarrow, amount);
+            const float middle = (x0 + x1) * 0.5f, size = across / std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
-                vertices[i].x = now + (vertices[i].x - middle) * size;
+                vertices[i].x = middle + (vertices[i].x - middle) * size;
             return;
         }
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,

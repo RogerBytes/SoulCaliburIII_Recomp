@@ -184,18 +184,13 @@ namespace sc3::offscreen
 
         void storeImage(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
-            int32_t x = getRegS32(ctx, 7);
+            const int32_t x = getRegS32(ctx, 7);
             const int32_t y = getRegS32(ctx, 8);
             const uint32_t w = std::min<uint32_t>(getRegU32(ctx, 9), 64u), h = std::min<uint32_t>(getRegU32(ctx, 10), 64u);
             const uint32_t dest = getRegU32(ctx, 6) & kRamMask;
-            // In 16:9 the 3D is drawn three quarters as wide about the centre (recomp/pal/sc3_patches.txt); the sun's place
-            // the game reads its depth at is worked out at the 4:3 width: brought in the same way, onto the sun as drawn (the
-            // block sat beside it, on the walls and ropes, and the flare came and went from frame to frame).
-            if (twoD::screenWide())
-            {
-                const float middle = static_cast<float>(x) + static_cast<float>(w) * 0.5f;
-                x = static_cast<int32_t>(std::lround(320.0f + (middle - 320.0f) * 0.75f - static_cast<float>(w) * 0.5f));
-            }
+            // In 16:9 the place is left as the game works it out: the view's matrix (+0x448) it projects the sun by has the 3D's
+            // 16:9 width in it, as the sky's has (brought in three quarters, the block sat off the sun, on what stands before
+            // it, and the flare showed in front of the monuments).
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
             renderer.wantDepth();
             uint32_t zMin = ~0u, zMax = 0u, rawSeen = 0u, seen = 0u;
