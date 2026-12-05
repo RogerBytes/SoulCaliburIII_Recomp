@@ -171,5 +171,6 @@ namespace sc3::texture_dump
         for (std::thread &t : threads)
             if (t.joinable())
                 t.join();
+        g_stopping = false;
     }
 }
