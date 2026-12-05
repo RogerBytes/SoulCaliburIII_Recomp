@@ -20,7 +20,7 @@ namespace sc3::frame
         constexpr uint32_t kFieldWord = 0x000FFFF0u;
         // And the handler's read of the lines.
         constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
-        // And the camera's zoom in 16:9 (recomp/pal/sc3_patches.txt scales the screen distance by it): 1 none.
+        // And the camera's zoom in 16:9 (recomp/sc3_patches.txt, carried to every release, scales the screen distance by it): 1 none.
         constexpr uint32_t kCameraZoomWord = 0x000FFFE8u;
         // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
         // on (one load from $zero reaches it): its first page, or its PAL60 choice.
