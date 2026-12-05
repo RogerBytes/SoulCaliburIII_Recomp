@@ -3,12 +3,12 @@
 // frame). recomp/sc3_patches.txt turns the main loop's register accesses into calls of these.
 #include "sc3_port.h"
 
+#include "bozo/app/precise_sleep.h"
 #include "bozo/ee/kernel.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstring>
-#include <thread>
 
 namespace sc3::clock
 {
@@ -46,9 +46,7 @@ namespace sc3::clock
             const auto due = g_anchorTime + std::chrono::nanoseconds(ahead * 1000000000ull / bozo::port::kEeClockHz);
             // A wait past a few fields is no poll's (a load charged on the clock): left to the host's own pacing.
             const auto limit = Steady::now() + std::chrono::milliseconds(100);
-            const auto until = std::min(due, limit);
-            while (Steady::now() < until)
-                std::this_thread::yield();
+            bozo::app::sleepUntil(std::min(due, limit));
         }
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
