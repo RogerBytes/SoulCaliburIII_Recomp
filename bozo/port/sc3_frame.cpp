@@ -194,7 +194,7 @@ namespace sc3::frame
         }
 
         // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8), the frames later than a field and a half and the sound's
-        // events (voices keyed on, off and ended, the input started and stopped) noted in memory, F7 a mark; written to the
+        // events (voices keyed on, off and ended, the input started and stopped) noted in memory, F1 a mark; written to the
         // log in one go when the fight scene is left (nothing written while it plays, so as not to slow it).
         // SC3_TIMER=<hex address>[:16] (the round's timer, a 32-bit word or a 16-bit one): the frames counted only while it
         // runs (the players in control: not the round's start, a KO, the pause between rounds); without it, a search for it
@@ -332,7 +332,7 @@ namespace sc3::frame
                 if (key && !f.keyBefore)
                 {
                     // Written at once (in one go, a moment): kept if the game stops before the fight is over.
-                    bozo::audio::trace::note("---- F7 ----");
+                    bozo::audio::trace::note("---- F1 ----");
                     searchReport(rdram, f);
                     bozo::audio::trace::flush(stderr, "[sc3:fight]");
                 }

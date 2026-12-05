@@ -27,11 +27,11 @@ namespace sc3::draw
 #endif
     }
 
-    // F7 (test, SC3_FIGHT_TRACE): a mark in the fight's trace (the moment a sound glitch was heard).
+    // F1 (test, SC3_FIGHT_TRACE; F7 is BozoEngine's state load): a mark in the fight's trace (the moment a sound glitch was heard).
     bool markKeyDown()
     {
 #ifdef _WIN32
-        return (GetAsyncKeyState(VK_F7) & 0x8000) != 0;
+        return (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
 #else
         return false;
 #endif
