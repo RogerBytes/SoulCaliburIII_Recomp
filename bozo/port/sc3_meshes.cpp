@@ -993,27 +993,13 @@ namespace sc3
             // as large (a quad far short of the sides is not a backdrop).
             if (routine == 0xC18u && triangles.size() <= 48u && x1 - x0 >= 1.5f * kHalfWidth && y1 - y0 >= 96.0f && x0 < kCentreX && x1 > kCentreX)
                 g_backdropNext = std::max(g_backdropNext, std::min(1.5f, std::max({1.0f, kHalfWidth / (kCentreX - x0), kHalfWidth / (x1 - kCentreX)})));
-            if (g_backdropZoom > 1.0f)
-                for (GsVertex &v : triangles)
-                {
-                    v.x = kCentreX + (v.x - kCentreX) * g_backdropZoom;
-                    v.y = kCentreY + (v.y - kCentreY) * g_backdropZoom;
-                }
-            // A layer of the sky across most of the screen ending just short of a side (the Legend of Souls' clouds, to x
-            // 626: its edge showed as a thin vertical line near the right side): stretched across to that side (2 % here).
-            float a = kCentreX + (x0 - kCentreX) * std::max(1.0f, g_backdropZoom), b = kCentreX + (x1 - kCentreX) * std::max(1.0f, g_backdropZoom);
-            if (b - a < 400.0f)
-                return;
-            const float rightSide = kCentreX + kHalfWidth, leftSide = kCentreX - kHalfWidth;
-            float to0 = a, to1 = b;
-            if (b < rightSide && b > rightSide - 40.0f)
-                to1 = rightSide + 1.0f;
-            if (a > leftSide && a < leftSide + 40.0f)
-                to0 = leftSide - 1.0f;
-            if (to0 == a && to1 == b)
+            if (g_backdropZoom <= 1.0f)
                 return;
             for (GsVertex &v : triangles)
-                v.x = to0 + (v.x - a) / (b - a) * (to1 - to0);
+            {
+                v.x = kCentreX + (v.x - kCentreX) * g_backdropZoom;
+                v.y = kCentreY + (v.y - kCentreY) * g_backdropZoom;
+            }
         }
 
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
