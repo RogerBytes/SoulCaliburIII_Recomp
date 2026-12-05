@@ -91,3 +91,16 @@
 0x203b78 0x0000282d 0x24050005
 0x2042bc 0x2842001f 0x28420001
 0x2042d0 0x24050002 0x24050007
+# 16:9 (after El_Patas' widescreen code for SCES-53312): in the game's 16:9 setting the 3D's width scale is 0.75 (4:3 in
+# 16:9; the game had 0.8036 or 0.8286), and the camera's screen distance (0x380: sceVu0ViewScreenMatrix's scrz) is scaled by
+# the float the port keeps at 0x000FFFE8 (sc3_frame.cpp, SC3_WIDE_ZOOM: 1 none): the game frames the scene closer itself,
+# its effects with it. Both 16:9 branches (0x3DD8 == 1 or not) become: f1 *= 0.75; *(s1 + 0x380) *= zoom; to 0x12A158.
+0x12a100 0x14640007 0x3c013f40
+0x12a104 0x00000000 0x44810000
+0x12a108 0x3c013f54 0x46000842
+0x12a10c 0x3421279a 0x3c010010
+0x12a110 0x44810000 0xc422ffe8
+0x12a114 0x10000010 0xc6230380
+0x12a118 0x46000842 0x460218c2
+0x12a11c 0x00000000 0x1000000e
+0x12a120 0x3c013f4d 0xe6230380
