@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Fixed
+- An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare
+  the game** (#47). The zip dates its files at the release's commit, before that build, so the compiler took the
+  changed files for older than the game's and skipped them. Preparing now dates now every file of the code,
+  `source\BozoEngine` and the kit's libraries that changed since the last preparation, and gives the others their
+  time back (`source_times.json` in the work folder). The first preparation after an update from 0.2.0 or earlier
+  builds everything again, once.
+
 ## [0.2.0] - 2026-11-30
 
 ### Changed
