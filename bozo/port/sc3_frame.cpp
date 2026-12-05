@@ -371,6 +371,7 @@ namespace sc3::frame
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
+            loads::watchFrame(rdram);
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             skipLogos(rdram, runtime);

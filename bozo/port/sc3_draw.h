@@ -216,6 +216,8 @@ namespace sc3
         enum class Work { DiscRead, ReadNotes, Copy, TextureDecode, FrameEnd, Count };
         void addTime(Work work, double ms);
         void frameDone(uint32_t frame);
+        // Test (SC3_WATCH): a frame's change of the watched bytes.
+        void watchFrame(const uint8_t *rdram);
     }
 
     namespace offscreen

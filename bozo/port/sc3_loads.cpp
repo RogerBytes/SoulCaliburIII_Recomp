@@ -18,6 +18,42 @@
 
 namespace sc3::loads
 {
+    // Test (SC3_WATCH=<hex address>): the reads, copies and frames that change 32 bytes there (what wrote French text over
+    // the Perfect's voice in the announcer's bank, 0x1EFF950), with what they leave there.
+    uint32_t watchAddress()
+    {
+        static const uint32_t at = [] {
+            const char *v = std::getenv("SC3_WATCH");
+            return v && *v ? static_cast<uint32_t>(std::strtoul(v, nullptr, 16)) & 0x01FFFFF0u : 0u;
+        }();
+        return at;
+    }
+    void watchShow(const uint8_t *rdram, const char *what)
+    {
+        const uint32_t at = watchAddress();
+        char text[33];
+        for (int i = 0; i < 32; ++i)
+        {
+            const uint8_t c = rdram[at + i];
+            text[i] = c >= 32u && c < 127u ? static_cast<char>(c) : '.';
+        }
+        text[32] = 0;
+        std::fprintf(stderr, "[sc3:watch] frame %u scene %#x %s: now \"%s\"\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber),
+                     *reinterpret_cast<const uint32_t *>(rdram + addr::Scene), what, text);
+    }
+    void watchFrame(const uint8_t *rdram)
+    {
+        const uint32_t at = watchAddress();
+        if (!at)
+            return;
+        static uint8_t before[32] = {};
+        if (std::memcmp(before, rdram + at, 32) != 0)
+        {
+            std::memcpy(before, rdram + at, 32);
+            watchShow(rdram, "changed by the frame's code");
+        }
+    }
+
     namespace
     {
         void fileRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
@@ -88,6 +124,16 @@ namespace sc3::loads
             else
                 bozo::port::callLibrary(runtime, ctx, addr::CdRead);
             const auto t2 = clock::now();
+            if (const uint32_t w = watchAddress())
+            {
+                const uint32_t lbn = getRegU32(&arguments, 4), n = getRegU32(&arguments, 5), to = getRegU32(&arguments, 6) & 0x01FFFFFFu;
+                if (w + 32u > to && w < to + n * 2048u)
+                {
+                    char what[96];
+                    std::snprintf(what, sizeof(what), "disc read lbn %#x (+%u) sectors %u to %#x", lbn, (w - to) / 2048u, n, to);
+                    watchShow(rdram, what);
+                }
+            }
             // Test (SC3_FIGHT_TRACE): each read in a fight, where to, and whether it holds the text the Perfect's sound came
             // out as ("waouh").
             if (bozo::audio::trace::on())
@@ -119,7 +165,14 @@ namespace sc3::loads
             const uint32_t bytes = getRegU32(ctx, 6);
             textures::noteCopy(rdram, ctx);
             meshes::noteCopy(rdram, ctx);
+            const uint32_t copyTo = getRegU32(ctx, 4) & 0x01FFFFFFu, copyFrom = getRegU32(ctx, 5) & 0x01FFFFFFu;
             fn::Copy(rdram, ctx, runtime);
+            if (const uint32_t w = watchAddress(); w && w + 32u > copyTo && w < copyTo + bytes)
+            {
+                char what[96];
+                std::snprintf(what, sizeof(what), "copy of %u bytes from %#x to %#x", bytes, copyFrom, copyTo);
+                watchShow(rdram, what);
+            }
             const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             addTime(Work::Copy, took);
             if (took >= 15.0)
