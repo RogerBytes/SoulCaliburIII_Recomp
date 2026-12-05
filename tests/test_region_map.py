@@ -147,6 +147,39 @@ class RegionMapTest(unittest.TestCase):
         self.assertEqual(out.read_text().splitlines()[1:],
                          ['# REVIEW 0x10002c 0x%08x 0x%08x: the jump target has no place' % (sw(0, 0, V1), jal(0x120010))])
 
+    def test_extra_lines_follow_the_carried_ones(self):
+        patches, reviewed, extra, out = (self.folder / n for n in ('patches.txt', 'reviewed.txt', 'extra.txt', 'out.txt'))
+        patches.write_text('0x10002c 0x%08x 0x00000000\n' % sw(0, 0, V1))
+        reviewed.write_text('')
+        extra.write_text('# its own\n0x100004 0x00000000 0x%08x  # why\n' % addiu(V0, 0, 1))
+        with redirect_stdout(StringIO()):
+            self.assertEqual(region.patches(self.map, patches, self.ntsc, self.pal, reviewed, out, extra), 0)
+        lines = out.read_text().splitlines()
+        self.assertIn('with reviewed.txt and extra.txt', lines[0])
+        self.assertEqual(lines[1:], ['0x100030 0x%08x 0x00000000' % sw(0, 0x20, V1), '# its own',
+                                     '0x100004 0x00000000 0x%08x  # why' % addiu(V0, 0, 1)])
+
+    def test_an_extra_line_is_checked_against_the_release(self):
+        patches, reviewed, extra, out = (self.folder / n for n in ('patches.txt', 'reviewed.txt', 'extra.txt', 'out.txt'))
+        patches.write_text('0x10002c 0x%08x 0x00000000\n' % sw(0, 0, V1))
+        reviewed.write_text('')
+        for text, expected in (('0x100004 0x00000001 0x00000000\n', 'extra.txt: 0x100004 holds 00000000, not 00000001'),
+                               ('0x100030 0x%08x 0x00000000\n' % sw(0, 0x20, V1), 'extra.txt: 0x100030 is patched already'),
+                               ('0x200000 0x00000000 0x00000000\n', 'extra.txt: 0x200000 holds nothing')):
+            extra.write_text(text)
+            with redirect_stdout(StringIO()), self.assertRaises(SystemExit) as raised:
+                region.patches(self.map, patches, self.ntsc, self.pal, reviewed, out, extra)
+            self.assertIn(expected, str(raised.exception))
+
+    def test_patches_take_the_extra_list_on_the_command_line(self):
+        patches, reviewed, extra, out = (self.folder / n for n in ('patches.txt', 'reviewed.txt', 'extra.txt', 'out.txt'))
+        patches.write_text('')
+        reviewed.write_text('')
+        extra.write_text('0x100004 0x00000000 0x00000000\n')
+        code, _ = self.call(region.main, 'patches', self.map, patches, self.ntsc, self.pal, reviewed, out, extra)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.read_text().splitlines()[1:], ['0x100004 0x00000000 0x00000000'])
+
     def write_table(self, text):
         table = self.folder / 'sc3_addresses.txt'
         table.write_text('# name ntsc pal\n' + text)
