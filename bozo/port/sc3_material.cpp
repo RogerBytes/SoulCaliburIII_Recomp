@@ -1027,7 +1027,9 @@ namespace sc3::draw
             // the bars' fill by their place, while the bars are on (the practice's info box is not moved).
             // Also the options' copy of them (the screen position and interface pages show the bars at the top). Their frame
             // by its depth, at the screen's top only (the copy's bottom bar has its icons at that depth).
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f;
+            // Not a band running out of the screen at that depth (a QTE's bar, from the right side: taken for the bars, its
+            // buttons were drawn as the bars' block, stretched).
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
