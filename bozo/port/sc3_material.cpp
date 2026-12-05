@@ -389,18 +389,16 @@ namespace sc3::draw
         KeyedBatch batch;
         GsMaterial gs = material;
         // A context 2 draw where the game moved context 2's XYOFFSET (the weapon effects' panel at the character select,
-        // laid out about its own origin): moved as the GS would, its coordinates minus that offset against context 1's
-        // (the renderer draws all in context 1's frame: the panel came out 160 pixels right and 94 down, centred on the
-        // screen, and the effect icons under the weapon's name sank behind the wall). Not a draw the 3D projection placed.
+        // laid out about its own origin): moved as the GS would, its coordinates minus that offset against the frame's
+        // origin (the renderer draws all in context 1's frame: the panel came out 160 pixels right and 94 down, centred on
+        // the screen, and the effect icons under the weapon's name sank behind the wall). The context is the game's: the 2D
+        // builders' GIF tags set PRIM's CTXT (0x256 the labels and icons, 0x246 the quads, 0x24C the triangles, the strips'
+        // and objects' their own), and the GS moves such a draw whatever its Q.
         static std::vector<GsVertex> moved;
         if (material.prim.ctxt && material.frameSource < 0)
         {
-            bool depth = false;
-            for (uint32_t i = 0; i < count && !depth; ++i)
-                depth = vertices[i].q < 0.999f || vertices[i].q > 1.001f;
             float dx = 0.0f, dy = 0.0f;
-            if (!depth)
-                twoD::contextOffset(dx, dy);
+            twoD::contextOffset(dx, dy);
             if (dx != 0.0f || dy != 0.0f)
             {
                 moved.assign(vertices, vertices + count);
