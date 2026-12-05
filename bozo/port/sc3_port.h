@@ -92,6 +92,8 @@ namespace sc3
         // The character select's move out to a side (16:9) for something drawn about this x (GS coordinates): a fighter's
         // models, and the 2D the scene projects with them (the fog a fighter comes out of). 0 elsewhere.
         float selectShift(float centreX);
+        // The screen origin's move the game gave the GS's 2D (ScreenOffset with 0x4000), as the frame's playback is at.
+        void gifOffset(float &x, float &y);
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }

@@ -695,6 +695,17 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The weapon select's effect icons (64 by 64, at 8.9 M, in a row from x 32): square, their row's start brought in
+        // as the rest (narrowed, each came out a third taller than wide).
+        constexpr uint32_t kEffectIcons = 8906605u;
+        if (scene == kCharacterSelect && textured && zBack == kEffectIcons && zFront == kEffectIcons && y1 - y0 >= 48.0f &&
+            y1 - y0 <= 80.0f && x1 - x0 <= 80.0f)
+        {
+            const float shift = (kCentreX - (kLeft + 32.0f)) * (1.0f - across);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift;
+            return;
+        }
         // The gallery's picture (opened, at every zoom: larger than the screen when zoomed in), and its 2D besides the
         // backdrop and the help band: brought in about the centre alike, whatever its size (as it reached the screen's
         // sides, another rule took it and its shape jumped). Not the help band's lines of words (their unseen letters run
@@ -1541,6 +1552,22 @@ namespace sc3::draw
         }
         KeyedBatch batch;
         GsMaterial gs = material;
+        // The character select's 2D in context 1 where the game moved the origin (ScreenOffset with 0x4000: the weapon
+        // select, its weapon moved left): moved with it, as the GS would (a weapon's effects, its feathers, sparks and
+        // trails, stayed in the middle, away from their weapon).
+        if (!material.prim.ctxt && !material.sceneSpace && material.frameSource < 0 && twoD::scene() == 0xBu)
+        {
+            float ox = 0.0f, oy = 0.0f;
+            meshes::gifOffset(ox, oy);
+            static std::vector<GsVertex> moved;
+            if (ox != 0.0f || oy != 0.0f)
+            {
+                moved.assign(vertices, vertices + count);
+                for (GsVertex &v : moved)
+                    v.x += ox, v.y += oy;
+                vertices = moved.data();
+            }
+        }
         dumpDraw(material, vertices, count);
         // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
