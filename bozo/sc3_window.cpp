@@ -7,9 +7,10 @@
 //       [--print] [--no-sound] [--audio-latency ms] [--wav file] [--save-state file --save-state-at n]
 //       [--load-state file [--load-state-at n]]  F5 saves, F7 loads, F6 / Shift+F6 pick the slot
 //
-// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini,
-// the memory cards (mc0, mc1) and the logs.
+// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini, sc3.ini (the settings'
+// Game tab, bozo/sc3_settings.h), the memory cards (mc0, mc1) and the logs.
 #include "sc3_main.h"
+#include "sc3_settings.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/audio_device.h"
@@ -131,6 +132,7 @@ int main(int argc, char **argv)
             v.renderScale = renderScale;
     }
     window.videoSettings = true;
+    sc3::settings::install();
     std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {

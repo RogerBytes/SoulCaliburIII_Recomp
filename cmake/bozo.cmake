@@ -267,7 +267,7 @@ if(TARGET bozo_run)
 endif()
 
 if(SC3_WINDOW)
-    add_executable(sc3 bozo/sc3_window.cpp ${region_dir}/sc3_region.h)
+    add_executable(sc3 bozo/sc3_window.cpp bozo/sc3_settings.cpp ${region_dir}/sc3_region.h)
     target_link_libraries(sc3 PRIVATE sc3_port sc3_generated bozo_host bozo_app)
     target_compile_definitions(sc3 PRIVATE ${sc3_main_defines})
     sc3_static_link(sc3)
