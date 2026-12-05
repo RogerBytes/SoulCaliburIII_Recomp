@@ -505,6 +505,11 @@ namespace sc3::draw
         bool g_previewNow = false, g_previewBefore = false;
         float g_previewMid = 0.0f;
         constexpr uint32_t kColours = 0x28u;
+        // A fight's won-rounds medal, the fight result's stats diamond, the fights' portrait page.
+        constexpr uint64_t kMedal = 0x00001eb530001450ull, kDiamond = 0x00001faf60001300ull, kPortraits = 0x00001faf500012c0ull;
+        // A QTE's bar seen (this frame, the last); the stats diamond.
+        bool g_qteNow = false, g_qteBefore = false;
+        Box g_diamondNow, g_diamondBefore;
         uint64_t g_helpLastFrame = 0;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
@@ -809,6 +814,59 @@ namespace sc3::draw
             aboutCentre();
             return;
         }
+        // A fight's won-rounds medal (by the bars, and on the result screen) and its count: the game narrows the medal for
+        // 16:9 (26 wide where it is 32): its width back (its right side, by its count, kept), round on the screen like the
+        // bars' markers; both then held at the screen's left side and 40 lines higher (Appuyez sur START ran over it, the
+        // help band under the menu after a fight hid it).
+        const bool medal = textured && texture == kMedal;
+        const bool medalCount = scene == kFight && textured && (texture >> 32) == 0x001340efull && x0 - kLeft >= 50.0f &&
+                                x0 - kLeft <= 70.0f && y0 - kTop >= 400.0f && y0 - kTop <= 415.0f && x1 - x0 <= 30.0f;
+        if (medal || medalCount)
+        {
+            const float middle = (y0 + y1) * 0.5f;
+            if (medal)
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = x1 + (vertices[i].x - x1) / kGameNarrow;
+                    vertices[i].y = middle + (vertices[i].y - middle) * square;
+                }
+            aboutCentre();
+            // The medal's left side (x 27 less its width back) at the screen's side, 8 pixels in.
+            const float medalLeft = kCentreX + (kLeft + 53.0f - 26.0f / kGameNarrow - kCentreX) * across;
+            const float shift = kLeft + 8.0f - medalLeft;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift, vertices[i].y -= 40.0f;
+            return;
+        }
+        // The fight result's stats diamond (a square turned on its corner), its coloured inside and its four words: the
+        // game narrows them for 16:9 (173 wide where 216 high): their width back about the diamond's middle, and the
+        // diamond square on the screen.
+        if (scene == kFight && textured && texture == kDiamond)
+            g_diamondNow = {x0, x1, y0, y1};
+        {
+            const Box &d = g_diamondNow.any() ? g_diamondNow : g_diamondBefore;
+            if (scene == kFight && d.any() && x0 >= d.x0 - 50.0f && x1 <= d.x1 + 50.0f && y0 >= d.y0 - 30.0f && y1 <= d.y1 + 30.0f &&
+                (texture == kDiamond || (!textured && x1 - x0 < d.x1 - d.x0) || (textured && (texture >> 32) == 0x001340efull)))
+            {
+                const float cx = (d.x0 + d.x1) * 0.5f, cy = (d.y0 + d.y1) * 0.5f;
+                if (textured && texture != kDiamond)
+                {
+                    // A word: moved with the diamond's corner it names, its letters as they were.
+                    const float wx = (x0 + x1) * 0.5f, wy = (y0 + y1) * 0.5f;
+                    const float dx = cx + (wx - cx) / kGameNarrow - wx, dy = cy + (wy - cy) * square - wy;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += dx, vertices[i].y += dy;
+                }
+                else
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        vertices[i].x = cx + (vertices[i].x - cx) / kGameNarrow;
+                        vertices[i].y = cy + (vertices[i].y - cy) * square;
+                    }
+                aboutCentre();
+                return;
+            }
+        }
         // The tournament's brackets: the winner's line ran past the frame's right side (606, or 568 on a smaller group):
         // stopped at it. The frame's right side: its tall line, right of the middle.
         if (scene == kTournament && !textured && x1 - x0 <= 2.0f && y1 - y0 >= 250.0f && x0 - kLeft >= 400.0f)
@@ -859,6 +917,18 @@ namespace sc3::draw
                 vertices[i].x = middle + (vertices[i].x - middle) * across;
             return;
         }
+        // A QTE's bar (at the bars' depth, running out of the screen at the right) and its buttons: held against the
+        // screen's right side, brought in from there (its part within the screen was brought in about the middle, its
+        // part beyond left stretched: the bar came out twice; taken for the bars, its buttons were stretched).
+        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x1 > kRight + 1.0f && x0 - kLeft >= 300.0f)
+            g_qteNow = true;
+        if (scene == kFight && (g_qteNow || g_qteBefore) && x0 - kLeft >= 380.0f && y0 - kTop >= 30.0f && y1 - kTop <= 85.0f &&
+            zFront < kBarsDepthEnd)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kRight + (vertices[i].x - kRight) * across;
+            return;
+        }
         if (fullWidth)
             return;
         {
@@ -867,7 +937,9 @@ namespace sc3::draw
             // the bars' fill by their place, while the bars are on (the practice's info box is not moved).
             // Also the options' copy of them (the screen position and interface pages show the bars at the top). Their frame
             // by its depth, at the screen's top only (the copy's bottom bar has its icons at that depth).
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f;
+            // Not a band running out of the screen at that depth (a QTE's bar, from the right side: taken for the bars, its
+            // buttons were drawn as the bars' block, stretched).
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
             if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
@@ -915,7 +987,10 @@ namespace sc3::draw
                 // sizes). The pause menu's help band and words at 16.15 M are placed above, as every help band.
                 // Pause J1 / J2's words are at 16.44 M; the list's top corners and ornament (16.41 M) are the list's.
                 constexpr uint32_t kPauseWords = 16430000u;
-                if (zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
+                // Not on the Chronicles' fight result (its title's box and corners are drawn at these depths: taken for the
+                // move list they were made smaller and lower, over the stats diamond, the corners for Pause J1's, apart).
+                const bool result = g_diamondNow.any() || g_diamondBefore.any();
+                if (!result && zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
                 {
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
@@ -936,7 +1011,7 @@ namespace sc3::draw
                     return;
                 }
                 // Pause J1 / J2 (at the screen's top, 16.4 M): it sat behind the bars, put under the fighter's name.
-                if (textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
+                if (!result && textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
                 {
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += 54.0f;
@@ -1149,7 +1224,9 @@ namespace sc3::draw
         g_shadowsBefore.swap(g_shadowsNow);
         g_shadowsNow.clear();
         g_previewBefore = g_previewNow, g_previewNow = false;
+        g_qteBefore = g_qteNow, g_qteNow = false;
         g_bracketsRightBefore = g_bracketsRightNow, g_bracketsRightNow = 0.0f;
+        g_diamondBefore = g_diamondNow, g_diamondNow = Box{};
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
@@ -1322,6 +1399,19 @@ namespace sc3::draw
                     const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
                     wide[left].s += ds, wide[1 - left].s -= ds;
                     wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
+                }
+                // A fight's portraits by the bars (their page holds them side by side): sampled a texel and a half inside
+                // their cell on every side (the HD art's neighbours bled in, a thin line either side of each), and 4 lines
+                // lower (they ran over the life bars).
+                if (count == 2u && material.texture && material.texture->key == kPortraits && material.prim.type == GS_PRIM_SPRITE &&
+                    twoD::scene() == kFight)
+                {
+                    const float ds = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                    const float dt = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                    const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
+                    wide[left].s += ds, wide[1 - left].s -= ds;
+                    wide[high].t += dt, wide[1 - high].t -= dt;
+                    wide[0].y += 4.0f, wide[1].y += 4.0f;
                 }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
