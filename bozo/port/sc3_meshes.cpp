@@ -988,13 +988,18 @@ namespace sc3
         // them for its own 16:9 width; at 0.75 they stood too near the middle).
         constexpr float kSelectOut = 40.0f; // pixels of the 4:3 screen's 640
         std::map<uint32_t, VersusModel> g_selectNow, g_selectBefore;
+        std::map<uint32_t, int> g_selectSide; // each model's side, -1 left, 1 right
         uint64_t g_selectFrame = ~0ull;
 
         void widenSelect(uint32_t model, std::vector<GsVertex> &triangles)
         {
             constexpr uint32_t kCharacterSelect = 0xBu;
-            if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect ||
-                !fighterShown())
+            if (!twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect || !fighterShown())
+            {
+                g_selectSide.clear();
+                return;
+            }
+            if (triangles.empty())
                 return;
             float q0 = triangles[0].q;
             for (const GsVertex &v : triangles)
@@ -1007,19 +1012,37 @@ namespace sc3
                 g_selectBefore.swap(g_selectNow);
                 g_selectNow.clear();
                 g_selectFrame = frame;
+                for (auto it = g_selectSide.begin(); it != g_selectSide.end();)
+                    it = g_selectBefore.count(it->first) != 0u ? std::next(it) : g_selectSide.erase(it);
             }
             VersusModel &m = g_selectNow[model];
             for (const GsVertex &v : triangles)
                 m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
             const auto self = g_selectBefore.find(model);
             const VersusModel &seen = self != g_selectBefore.end() ? self->second : m;
-            constexpr float kCentreX = 2048.0f, kAcross = 20.0f;
+            constexpr float kCentreX = 2048.0f;
             const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
-            if (std::fabs(centre) < kAcross)
-                return;
-            // A set amount out (kSelectOut), the same for all of a fighter's models: read from their sizes and places, which
-            // change as a fighter appears and moves, the shift made it tremble.
-            const float shift = centre < 0.0f ? -kSelectOut : kSelectOut;
+            // Its side: the one it was on, until it is well over on the other (60 pixels); a model new near the middle
+            // (within 100: a weapon rebuilt every frame under another address, a fighter's close-up) takes the side of the
+            // largest model drawn the frame before. Read from each model's own middle, a model near the centre line went
+            // from one side to the other from frame to frame: 80 pixels each time, the fighter trembled.
+            int side = 0;
+            const auto known = g_selectSide.find(model);
+            if (known != g_selectSide.end() && centre * static_cast<float>(known->second) > -60.0f)
+                side = known->second;
+            else if (std::fabs(centre) >= 100.0f || known != g_selectSide.end())
+                side = centre < 0.0f ? -1 : 1;
+            else
+            {
+                float area = 0.0f, body = centre;
+                for (const auto &[key, other] : g_selectBefore)
+                    if (const float a = (other.x1 - other.x0) * (other.y1 - other.y0); a > area)
+                        area = a, body = (other.x0 + other.x1) * 0.5f - kCentreX;
+                side = body < 0.0f ? -1 : 1;
+            }
+            g_selectSide[model] = side;
+            // A set amount out (kSelectOut), the same for all of a fighter's models.
+            const float shift = static_cast<float>(side) * kSelectOut;
             for (GsVertex &v : triangles)
                 v.x += shift;
         }
