@@ -204,6 +204,73 @@ class BuildTests(unittest.TestCase):
             record = json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8'))
             self.assertIn('source/BozoEngine/runtime/gs.cpp', record)
             self.assertIn('deps/sdl3-src/SDL.c', record)
+            self.settle(root, out, now + 10**9, str(kit))
+            self.assertEqual(json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8')), record)
+            self.assertEqual((root / 'bozo/port/same.cpp').stat().st_mtime_ns, built - 10**12)
+            self.assertEqual((root / 'bozo/port/fixed.cpp').stat().st_mtime_ns, now)
+
+    def test_a_coarse_file_system_records_the_time_it_kept(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9 + 123_456_789
+        utime = os.utime
+
+        def coarse(path, ns):
+            utime(path, ns=tuple(t - t % (2 * 10**9) for t in ns))
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            with patch.object(sc3_build.os, 'utime', coarse):
+                self.settle(root, out, now)
+                kept = (root / 'bozo/port/a.cpp').stat().st_mtime_ns
+                with patch.object(sc3_build, 'sha1_file', side_effect=AssertionError('hashed again')):
+                    self.settle(root, out, now + 10**9)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, kept)
+
+    def test_a_corrupt_record_or_a_missing_file_is_not_an_error(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a', 'bozo/port/gone.cpp': b'g'})
+            (root / 'bozo/port/gone.cpp').unlink()
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            (out / sc3_build.SOURCE_TIMES).write_text('{not json', encoding='utf-8')
+            self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now)
+            record = json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8'))
+            self.assertNotIn('source/bozo/port/gone.cpp', record)
+
+    def test_a_file_it_cannot_date_is_skipped(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            with patch.object(sc3_build.os, 'utime', side_effect=PermissionError('not yours')):
+                self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, commit)
+
+    @unittest.skipIf(os.name == 'nt', 'symbolic links need privileges on Windows')
+    def test_a_linked_file_is_not_followed(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            outside = Path(folder) / 'outside.c'
+            outside.write_bytes(b'x')
+            os.utime(outside, ns=(commit, commit))
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            kit = Path(folder) / 'kit'
+            (kit / 'deps').mkdir(parents=True)
+            (kit / 'deps/link.c').symlink_to(outside)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            self.settle(root, out, now, str(kit))
+            self.assertEqual(outside.stat().st_mtime_ns, commit)
 
     def test_first_build_keeps_past_times_and_dates_future_ones_now(self):
         now = 1_800_000_000 * 10**9
