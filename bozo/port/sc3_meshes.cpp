@@ -100,7 +100,7 @@ namespace sc3
             std::vector<bozo::render::Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
-            bool far = false; // the sky and the far scenery: no depth written
+            bool far = false; // the sky: no depth written
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
@@ -1268,18 +1268,19 @@ namespace sc3
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
             draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
-            // The sky and the far scenery (routine 0xC18, all of it far: 1 / w under 0.004): drawn in the game's order with
-            // no depth written (the sky and the sea, both as far, fought over the horizon: a flickering band of stripes,
-            // the Egyptian arena's).
-            if (routine == 0xC18u)
+            // The sky (routine 0xC18's first far texture of the frame, 1 / w under 0.004, and its other pieces): drawn
+            // with no depth written (the sky and the sea, both as far, fought over the horizon: a flickering band of
+            // stripes, the Egyptian arena's). Only the sky, drawn first and behind everything: the rest of the far scenery
+            // keeps its depth (with none, drawn in the game's order, the burning arena's mountain came over its tower).
+            if (routine == 0xC18u && !triangles.empty())
             {
                 float q1 = 0.0f;
                 for (const GsVertex &v : triangles)
                     q1 = std::max(q1, v.q);
-                // Test: SC3_FAR_DEPTH=1, the far scenery's depth written as before (the burning arena's mountain over its
-                // tower, dark gaps in its far scenery: whether this is the cause).
-                static const bool farDepth = [] { const char *v = std::getenv("SC3_FAR_DEPTH"); return v != nullptr && *v == '1'; }();
-                draw.far = !farDepth && !triangles.empty() && q1 < kFarQ;
+                static uint64_t skyFrame = ~0ull, skyTexture = 0u;
+                if (q1 < kFarQ && skyFrame != s.frames)
+                    skyFrame = s.frames, skyTexture = part.tex0;
+                draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
             }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
