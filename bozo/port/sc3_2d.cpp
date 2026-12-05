@@ -169,6 +169,7 @@ namespace sc3
             std::map<uint32_t, uint32_t> movieDests, moviePages;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
             std::map<std::pair<uint32_t, uint32_t>, LivePicture> livePictures; // (file base, TBP)
         };
 
@@ -393,7 +394,7 @@ namespace sc3
         {
             State &s = g_state;
             const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
-            const uint32_t w = packed.width, h = packed.height;
+            const uint32_t w = packed.width, h = packed.height, want = w * h * 4u;
             if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
                 return nullptr;
             auto [blank, fresh] = s.blankPages.try_emplace({image.index, block - image.base, tbp}, false);
@@ -406,36 +407,41 @@ namespace sc3
             }
             if (!blank->second)
                 return nullptr;
-            // The upload's pieces: (address, bytes).
-            std::vector<std::pair<uint32_t, uint32_t>> pieces;
-            const uint32_t end = image.base + image.size, want = w * h * 4u;
-            uint32_t got = 0;
-            bool found = false;
-            for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
+            auto [upload, scanned] = s.liveUploads.try_emplace({image.index, image.base, tbp});
+            std::vector<std::pair<uint32_t, uint32_t>> &pieces = upload->second;
+            if (scanned)
             {
-                const uint64_t lo = peek64(q), hi = peek64(q + 8u);
-                if (!found)
+                const uint32_t end = image.base + image.size;
+                uint32_t got = 0;
+                bool found = false;
+                for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
                 {
-                    found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u;
-                    continue;
+                    const uint64_t lo = peek64(q), hi = peek64(q + 8u);
+                    if (!found)
+                    {
+                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u;
+                        continue;
+                    }
+                    if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
+                        continue;
+                    const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
+                    const uint64_t next = peek64(q + 16u);
+                    if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
+                    {
+                        pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
+                        q += 16u; // past the REF
+                    }
+                    else
+                    {
+                        pieces.push_back({q + 16u, n});
+                        q += n;
+                    }
+                    got += n;
                 }
-                if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
-                    continue;
-                const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
-                const uint64_t next = peek64(q + 16u);
-                if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
-                {
-                    pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
-                    q += 16u; // past the REF
-                }
-                else
-                {
-                    pieces.push_back({q + 16u, n});
-                    q += n;
-                }
-                got += n;
+                if (got < want)
+                    pieces.clear();
             }
-            if (got < want)
+            if (pieces.empty())
                 return nullptr;
             // A sample of the texels: a picture read into the same place again is decoded again.
             uint64_t sample = 0xCBF29CE484222325ull;
