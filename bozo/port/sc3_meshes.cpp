@@ -100,6 +100,8 @@ namespace sc3
 
         // The origin's move as the game last set it while making its parts (the screen origin's, see screenOffset).
         float g_submitOffset[2] = {0.0f, 0.0f};
+        // Frames since the weapon select moved the screen origin to -160 -94 for its weapon (see screenOffset).
+        uint32_t g_weaponAgo = 1000u;
 
         struct Leaf
         {
@@ -1844,6 +1846,8 @@ namespace sc3
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
+            if (x == -160.0f && y == -94.0f)
+                g_weaponAgo = 0;
             g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
@@ -2089,6 +2093,8 @@ namespace sc3
 
     void meshes::frameStart()
     {
+        if (g_weaponAgo < 1000u)
+            ++g_weaponAgo;
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
         g_gifOffset[0] = g_gifOffset[1] = 0.0f;
@@ -2182,6 +2188,8 @@ namespace sc3
         }
         return static_cast<float>(side) * kSelectOut;
     }
+
+    bool meshes::weaponShown() { return g_weaponAgo <= 3u; }
 
     void meshes::gifOffset(float &x, float &y)
     {

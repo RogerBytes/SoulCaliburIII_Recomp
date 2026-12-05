@@ -1723,8 +1723,9 @@ namespace sc3::draw
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,
         // the weapon's nearer pieces (Yoshimitsu's banners, Cheng Ying's blade) covered them, their depth written or not.
+        // Only with the weapon shown (the bonus fighters' list, at those depths too, came over its portraits).
         if (twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
-            vertices[0].z < kWeaponFrontTo)
+            vertices[0].z < kWeaponFrontTo && meshes::weaponShown())
             late = true;
         if (late)
             batch.secondDepth = false, batch.late = true;
