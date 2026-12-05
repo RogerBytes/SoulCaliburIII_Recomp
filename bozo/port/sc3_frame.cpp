@@ -51,8 +51,12 @@ namespace sc3::frame
         {
             uint32_t scene, init, update, end, last;
         };
+        // And the two screens between them and the intro film: 0x32 (a wait, its end read from the game's settings) and 0x31
+        // (a screen of text, 0xF0 frames).
         constexpr LogoScene kLogoScenes[] = {{0x2u, 0x00198FC8u, 0x00199078u, 0x00199070u, 0x78u},
-                                             {0x1Du, 0x0019A258u, 0x0019A2F0u, 0x0019A3D8u, 0xB5u}};
+                                             {0x1Du, 0x0019A258u, 0x0019A2F0u, 0x0019A3D8u, 0xB5u},
+                                             {0x32u, 0x0019A8F8u, 0x0019A918u, 0x0019A9C0u, 0x10000u},
+                                             {0x31u, 0x00199558u, 0x00199568u, 0x00199560u, 0xF0u}};
 
         // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
         // the game's table of scenes (0x4F3FC8: id, init, update, end by 16 bytes), whose entry has the same three in a
@@ -78,7 +82,7 @@ namespace sc3::frame
             if (addr::Scene != 0x004F3808u || logo == nullptr)
             {
                 before = true;
-                if (scene != 0x1Eu && scene != 0x2u && scene != 0x1Du)
+                if (scene != 0x1Eu) // the publisher's film between the logos and the screens after
                     skipping = false;
                 return;
             }
