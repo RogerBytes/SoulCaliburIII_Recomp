@@ -711,8 +711,9 @@ namespace sc3::draw
         // are taller than wide by 0.8036 (640 by 448 across 16:9): the row narrowed by that from its start, the start
         // brought in as the rest (narrowed by 0.75 as the rest, each was taller than wide; kept, wider).
         constexpr uint32_t kEffectIcons = 8906605u;
+        // Only the row's (y 162: the icon data window's scroll bar, at that depth too, was taken for one and moved out).
         if (scene == kCharacterSelect && textured && zBack == kEffectIcons && zFront == kEffectIcons && y1 - y0 >= 48.0f &&
-            y1 - y0 <= 80.0f && x1 - x0 <= 80.0f)
+            y1 - y0 <= 80.0f && x1 - x0 <= 80.0f && y0 - kTop >= 150.0f && y0 - kTop <= 175.0f)
         {
             const float start = kLeft + 32.0f, startNow = kCentreX + (start - kCentreX) * across;
             const float squareUp = std::pow(kGameNarrow, amount);
@@ -1633,7 +1634,7 @@ namespace sc3::draw
         // The weapon select's effect icons (at 8.9 M): drawn after the frame (drawLate). The weapon, drawn after them, is
         // kept behind them on the PS2 by their depth; here its pieces (Yoshimitsu's banners, the blades) covered them.
         if (twoD::scene() == kCharacterSelect && material.texture && material.frameSource < 0 && count > 0u &&
-            vertices[0].z == kEffectIconsDepth)
+            vertices[0].z == kEffectIconsDepth && (material.texture->key >> 36) == 0x27bull)
             late = true;
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
