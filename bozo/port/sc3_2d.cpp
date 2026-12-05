@@ -3695,7 +3695,8 @@ namespace sc3
 
         // The game's 16:9 setting, as the screen objects' width correction reads it (*(*(0x469230) + 0x50)). With the port's
         // own 2D correction on (SC3_WIDE_2D, the window bringing the 2D back to its 4:3 shape), not at the character, weapon
-        // and arena select (scene 0xB) nor the mission select (0x2F): the game's narrowing on top of it made their portraits
+        // and arena select (scene 0xB), the mission select (0x2F) nor the logos at start-up (0x1D, ADX's square came out
+        // narrow): the game's narrowing on top of it made their portraits
         // and pictures a fifth too narrow (40 wide where they are 50, 46.7 apart where 58). Left out, they are as on a 4:3
         // screen.
         bool objectsAspect()
@@ -3705,7 +3706,7 @@ namespace sc3
             if (twoD::wide2d() <= 0.0f)
                 return true;
             const uint32_t scene = peek32(addr::Scene);
-            return scene != 0xBu && scene != 0x2Fu;
+            return scene != 0xBu && scene != 0x2Fu && scene != 0x1Du;
         }
 
         // 0x110258's order: ACC = the rows times x, y, z, then vf3 = ACC + vf31.
