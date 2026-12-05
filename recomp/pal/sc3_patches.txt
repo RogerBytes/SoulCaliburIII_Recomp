@@ -1,4 +1,4 @@
-# sc3_patches.txt carried to SCES_533.12 by sc3_region_map.py patches, with sc3_patches_reviewed.txt: change those and run it again.
+# sc3_patches.txt carried to SCES_533.12 by sc3_region_map.py patches, with sc3_patches_reviewed.txt and sc3_patches_extra.txt: change those and run it again.
 # Guest stores to hardware that nothing answers (bozo-recomp --patches: address, expected word, replacement).
 # Main loop: VIF0_ERR and VIF1_ERR, each frame.
 0x12dda8 0xac440000 0x00000000
@@ -85,3 +85,12 @@
 # The vblank handler's read of the lines goes to the word its override keeps (sc3_frame.cpp).
 0x12cf68 0x3c021000 0x3c02000f
 0x12cf70 0x34421800 0x3442fff8
+# The patches of SCES_533.12 with no counterpart in recomp/sc3_patches.txt, appended by sc3_region_map.py patches:
+# <SCES_533.12 address> <expected word> <replacement>.
+# The PAL50 / PAL60 dialog (scene 0x22, created by 0x203AC8, the only caller) starts on the event the port leaves at 0x7FFC
+# (sc3_frame.cpp): 0, its first page, the question (SC3_PAL_DIALOG, the Game tab), or by default 5, its PAL60 choice (the
+# settings and 0x13CAD0, as when the player picks PAL60), and nothing is drawn. From a PAL60 choice, the port's or the
+# player's, it goes to its end (event 7) one frame later instead of the "can you see this?" check: a PC shows 60 Hz.
+0x203b78 0x0000282d 0x8c057ffc
+0x2042bc 0x2842001f 0x28420001
+0x2042d0 0x24050002 0x24050007

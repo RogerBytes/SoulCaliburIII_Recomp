@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -20,7 +21,7 @@ import make_release
 import sc3_build
 
 REQUIRED = (
-    'SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+    'SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', 'recomplauncher.json', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
     'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
     'kit/python/python.exe', 'source/scripts/sc3_build.py', 'source/BozoEngine/CMakeLists.txt',
     'kit/deps/sdl3-src/CMakeLists.txt', 'kit/deps/imgui-src/imgui.cpp',
@@ -571,6 +572,124 @@ class LinuxBuildTests(unittest.TestCase):
             self.assertIsNone(args.toolchain)
             self.assertIsNone(build.ffmpeg_root)
             self.assertEqual(args.fetch_cache, str(kit / 'deps'))
+
+
+class RecompLauncherTests(unittest.TestCase):
+    """recomplauncher.json (RecompLauncher's manifest, recomplauncher.com/sdk) and what it runs. Adapted from
+    DC_Recomp's (TheBozos/DC_Recomp#67)."""
+
+    def manifest(self):
+        return json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
+
+    def test_progress_lines_follow_the_steps(self):
+        self.assertEqual(sc3_build.progress_line(('PROGRESS', 'verify', '1/8', 'Checking the disc')),
+                         'progress 0.000 Checking the disc')
+        before = sum(sc3_build.STEP_WEIGHTS[s] for s in sc3_build.STEPS[:sc3_build.STEPS.index('packs')])
+        half = (before + sc3_build.STEP_WEIGHTS['packs'] / 2) / sum(sc3_build.STEP_WEIGHTS.values())
+        self.assertEqual(sc3_build.progress_line(('PERCENT', 'packs', 50)),
+                         'progress %.3f Converting textures and models (50%%)' % half)
+        for other in (('SKIP', 'verify', '1/8'), ('DONE', 'stage', '8/8', 1.0), ('INFO', 'total', '1 s'),
+                      ('ERROR', 'compile', 'x')):
+            self.assertIsNone(sc3_build.progress_line(other))
+        self.assertEqual(set(sc3_build.STEP_WEIGHTS), set(sc3_build.STEPS))
+        shares = []
+        for step in sc3_build.STEPS:
+            for parts in (('PROGRESS', step, '', ''), ('PERCENT', step, 37), ('PERCENT', step, 100)):
+                shares.append(float(sc3_build.progress_line(parts).split()[1]))
+        self.assertEqual(shares, sorted(shares))
+        self.assertTrue(0 <= shares[0] and shares[-1] < 1)
+
+    def test_the_weights_are_the_launchers(self):
+        text = (ROOT / 'launcher' / 'src' / 'build_model.cpp').read_text(encoding='utf-8')
+        launcher = {k: int(v) for k, v in re.findall(r'\{"([a-z]+)", (\d+)\}', text)}
+        self.assertEqual(sc3_build.STEP_WEIGHTS, launcher)
+
+    def test_a_missing_disc_says_why_and_an_earlier_build_keeps_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def run(*extra):
+                return subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'scripts' / 'sc3_build.py'),
+                                       '--out', str(Path(folder) / 'build'), '--game', str(Path(folder) / 'game')]
+                                      + list(extra), capture_output=True, text=True, encoding='utf-8')
+            r = run('--progress-lines')
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('ERROR verify no disc image given', r.stdout.strip().splitlines()[-1])
+
+    @unittest.skipUnless((ENGINE / 'tools/native_pack/ps2_disc.py').is_file(), 'no BozoEngine checkout')
+    def test_the_disc_kept_by_an_earlier_build_is_the_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'game').mkdir()
+            (Path(folder) / 'game' / 'disc.iso').write_bytes(b'\0' * 65536)
+            r = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'scripts' / 'sc3_build.py'), '--engine',
+                                str(ENGINE), '--out', str(Path(folder) / 'build'), '--game', str(Path(folder) / 'game'),
+                                '--check'], capture_output=True, text=True, encoding='utf-8')
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('ERROR verify', r.stdout)
+            self.assertNotIn('no disc image given', r.stdout)
+
+    def test_manifest_runs_what_the_release_ships(self):
+        m = self.manifest()
+        self.assertEqual(m['format'], 1)
+        disc = m['inputs'][0]
+        self.assertEqual(disc['id'], 'game')
+        serials = {re.search(r'[A-Z]{4}-\d{5}', r.what).group() for r in sc3_build.RELEASES}
+        self.assertEqual(set(disc['check']['ids']), serials)
+        prepare, start = m['prepare'], m['start']
+        self.assertEqual(prepare['program'], ['kit/python/python.exe', 'kit/python3'])
+        self.assertIn('kit/python/python.exe', REQUIRED)
+        self.assertIn('kit/python3', make_release.LINUX_REQUIRED)
+        self.assertIn('{install}/source/scripts/sc3_build.py', prepare['args'])
+        self.assertIn('source/scripts/sc3_build.py', REQUIRED)
+        # The disc as one argument: RecompLauncher leaves it out when the player's copy is gone (keeps_copy).
+        self.assertTrue(prepare['keeps_copy'])
+        self.assertEqual([a for a in prepare['args'] if '{input:game}' in a], ['--disc={input:game}'])
+        help_text = subprocess.run([sys.executable, '-I', str(ROOT / 'scripts' / 'sc3_build.py'), '--help'],
+                                   capture_output=True, text=True, check=True).stdout
+        for flag in (a.split('=', 1)[0] for a in prepare['args'] if a.startswith('--')):
+            self.assertIn(flag, help_text)
+        self.assertIn('--progress-lines', prepare['args'])
+        self.assertEqual(prepare['done'], ['{install}/game/built_from.ini'])
+        # The folder the build stages into, and the ELF's region-free name in it.
+        self.assertEqual(prepare['args'][prepare['args'].index('--game') + 1], '{install}/game')
+        self.assertEqual(start['program'], ['game/' + sc3_build.GAME_EXE + '.exe', 'game/' + sc3_build.GAME_EXE])
+        self.assertEqual(start['args'], ['--elf', '{install}/game/' + sc3_build.BOOT_COPY, '--iso',
+                                         '{install}/game/disc.iso'])
+        # Everything the game writes (cards, settings, logs, save states) in RecompLauncher's {data}.
+        self.assertEqual(start['env'], {'PS2X_USER_DIR': '{data}'})
+        self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1', '{data}/arcade-edition/mc0', '{data}/arcade-edition/mc1'])
+
+    def test_settings_are_keys_the_game_reads(self):
+        m = self.manifest()
+        files = {c.get('id', 'video'): c['file'][0]['path'] for c in m['config']}
+        self.assertEqual(files, {'video': '{data}/video.ini', 'sc3': '{data}/sc3.ini'})
+        sc3_ini = set(re.findall(r'<< "([a-z]+) = "', (ROOT / 'bozo' / 'sc3_settings.cpp').read_text(encoding='utf-8')))
+        self.assertEqual(sc3_ini, {'deflicker', 'mipmaps'})
+        video_source = ENGINE / 'runtime' / 'app' / 'video_settings.cpp'
+        video_keys = (set(re.findall(r'name == "([a-z_]+)"', video_source.read_text(encoding='utf-8')))
+                      if video_source.is_file() else None)
+        written = {'video': video_keys, 'sc3': sc3_ini}
+        ids = [s['id'] for s in m['settings']]
+        self.assertEqual(len(ids), len(set(ids)))
+        for setting in m['settings']:
+            keys = set(setting['defaults'])
+            for choice in setting['choices']:
+                self.assertEqual(set(choice['set']), keys, setting['id'])
+            for key in keys:
+                section, name = key.split('/')
+                self.assertEqual(section, setting.get('in', 'video'), setting['id'])
+                if written[section] is not None:
+                    self.assertIn(name, written[section])
+            values = [c['set'][k] for c in setting['choices'] for k in keys]
+            self.assertEqual(len(values), len(set(values)), setting['id'])
+            self.assertIn(setting['defaults'], [c['set'] for c in setting['choices']], setting['id'])
+
+    def test_release_zip_carries_the_manifest_at_its_top(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'no_manifest.zip'
+            with zipfile.ZipFile(path, 'w') as archive:
+                for name in REQUIRED:
+                    if name != 'recomplauncher.json':
+                        archive.writestr('SoulCaliburIII_Recomp/' + name, b'fixture')
+            self.assertIn('SoulCaliburIII_Recomp/recomplauncher.json is missing', make_release.verify_zip(str(path)))
 
 
 if __name__ == '__main__':

@@ -172,7 +172,10 @@ moved by varying amounts. The port names the game's addresses, and each disc has
   override list and the 2D pack's ELF texture files read the same column. `sc3_region_map.py addresses` fills the PAL
   column from the map; a row inside a function PAL changed is read by hand and marked `reviewed` (five are), and
   `tests/test_region_map.py` checks the committed column against the map.
-- PAL asks at boot for PAL50 or PAL60 (and counts 30 s down on PAL50). The frame pacer, the field a frame with no wait
+- PAL asks at boot for PAL50 or PAL60 (and counts 30 s down on PAL50). `recomp/pal/sc3_patches_extra.txt` (PAL's own
+  patches, which `sc3_region_map.py patches` appends) has the dialog start on the event the port leaves at 0x7FFC: its
+  PAL60 choice by default, its first page with `SC3_PAL_DIALOG` or the Game tab's `pal_dialog`. A PAL60 choice ends it
+  one frame later, without the "can you see this?" page. The frame pacer, the field a frame with no wait
   of its own takes, and the movie clock follow the field rate BozoEngine's kernel keeps from the game's display set-up:
   50 or 60 game frames a second.
 - `SC3_LANGUAGE` (en, fr, de, es, it) sets the OSD language GetOsdConfigParam answers, at `_InitSys`. The launcher's

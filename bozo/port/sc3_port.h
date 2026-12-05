@@ -39,6 +39,10 @@ namespace sc3
         // The horizontal blanks so far, 16 bits; reading the same count again charges a line (a poll takes time).
         uint32_t lines(PS2Runtime *runtime, R5900Context *ctx);
         uint32_t linesSinceVblank(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+        // In real time, the frame's start on the EE clock and on the host's (each frame end): the polls of the lines
+        // and of the frame clock keep the EE no further ahead of the host than it is here.
+        void anchor(PS2Runtime *runtime);
+        void stateLoaded();
         // A field in EE cycles and in seconds, at the rate the game set the display to (PAL 50 Hz, NTSC and PAL60
         // 59.94 Hz).
         constexpr uint64_t kNtscFieldCycles = bozo::port::kEeClockHz * 1001u / 60000u;
@@ -66,7 +70,14 @@ namespace sc3
         void drawMovie(uint8_t *rdram, float x0, float y0, float x1, float y1);
         void shutdown();
     }
-    namespace twoD { void install(Registry &runtime); void shutdown(); }
+    namespace twoD
+    {
+        void install(Registry &runtime);
+        void shutdown();
+        // Context 2's XYOFFSET against the frame's origin (0x6C00, 0x7200), in pixels, as the game last set it (0 when the
+        // same): a context 2 draw lands at its coordinates minus this.
+        void contextOffset(float &dx, float &dy);
+    }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
@@ -79,6 +90,9 @@ namespace sc3
         // its number.
         bool picture(PS2Runtime *runtime, uint32_t handle, uint32_t known, std::vector<uint32_t> &rgba, uint32_t &width, uint32_t &height, uint32_t &number);
         std::shared_ptr<const bozo::render::Texture> fullScreenPicture();
+        // The part of the full-screen film shown, u0 v0 u1 v1 of its picture: with the game's 16:9 setting on, its black
+        // bands left out, kept in proportion and centred (else, or when it has none, the whole picture).
+        void filmView(float view[4]);
         void shutdown();
         std::string unsaveable();
         void stateLoaded();
@@ -93,6 +107,8 @@ namespace sc3
         // Any thread; the next frame draws with it (sc3's settings window, bozo/sc3_settings.h).
         void setDeflicker(bool on);
         void setMipmaps(bool on);
+        bool palDialog();
+        void setPalDialog(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all

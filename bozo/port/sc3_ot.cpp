@@ -22,6 +22,8 @@ namespace sc3::ot
     namespace
     {
         constexpr uint32_t kBuckets = 0x2000u;
+        constexpr uint32_t kNoMovie = ~0u;
+        constexpr uint32_t kMovieGap = 4u; // frames the film stays drawn after the game last placed it
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
@@ -68,6 +70,7 @@ namespace sc3::ot
         {
             FrameMirror frames[2];
             bool ready = false;
+            bool presentsAlone = true;
             uint64_t kicks = 0, drawsSinceReport = 0, batchesSinceReport = 0, emptyKicks = 0;
         } g_state;
 
@@ -267,15 +270,20 @@ namespace sc3::ot
         m.blend = bozo::render::Material::Blend::Opaque;
         m.depthTest = false;
         m.depthWrite = false;
-        const float du = 0.5f / static_cast<float>(picture->width), dv = 0.5f / static_cast<float>(picture->height);
+        // The part of the film shown (its bands left out, movies::filmView), as the backdrop under the frame shows it.
+        float view[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        movies::filmView(view);
+        const float u0 = view[0], v0 = view[1], u1 = view[2], v1 = view[3];
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
         {
-            v[i].x = rect[corners[i][0] != 0.0f ? 2 : 0];
-            v[i].y = rect[corners[i][1] != 0.0f ? 3 : 1];
-            v[i].u = corners[i][0] + du;
-            v[i].v = corners[i][1] + dv;
+            // Half a pixel up and left: the frame's screen puts a pixel's corner where the backdrop puts its centre
+            // (ot::screen()), and the two must cover each other exactly.
+            v[i].x = rect[corners[i][0] != 0.0f ? 2 : 0] - 0.5f;
+            v[i].y = rect[corners[i][1] != 0.0f ? 3 : 1] - 0.5f;
+            v[i].u = corners[i][0] != 0.0f ? u1 : u0;
+            v[i].v = corners[i][1] != 0.0f ? v1 : v0;
             v[i].rgba = 0x80808080u;
         }
         renderer.draw(m, draw::kIdentity, v, 6u, std::move(picture));
@@ -369,11 +377,35 @@ namespace sc3::ot
         meshes::frameStart();
         draw::frameStart();
         walk(frame, renderer);
+        // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
+        // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
+        // at its sides). Not once the game has stopped placing it (a skip, the film's end): the player may still be on.
+        static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
+        static uint32_t sinceMovie = kNoMovie;
         if (frame.movie)
-            if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
-                drawPicture(renderer, frame.movieRect, std::move(picture));
+        {
+            std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
+            sinceMovie = 0;
+        }
+        else if (sinceMovie < kNoMovie)
+            ++sinceMovie;
+        std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
+        // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
+        // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
+        if (s.presentsAlone != !film)
+        {
+            s.presentsAlone = !film;
+            renderer.setPresentsAlone(s.presentsAlone);
+        }
+        if (sinceMovie > kMovieGap)
+            film.reset();
         frame.movie = false;
         galleryFadeIn(rdram);
+        // Under the copy to the display, which fades the screen. The window shows the film's backdrop (movies.cpp) under the
+        // frame and showed one or the other from frame to frame; the frame's picture and the backdrop are now the same, cut
+        // and placed alike, so which one shows no longer matters (the film jumped and its letterbox blinked: issue #45).
+        if (film)
+            drawPicture(renderer, lastRect, std::move(film));
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;

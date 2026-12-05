@@ -133,6 +133,13 @@ ELF, `ROOT.OLK`, three sound modules), builds BozoEngine's recompiler, generates
 disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of them the packs; the work folder takes
 8.9 GB.
 
+**RecompLauncher.** Releases carry a [`recomplauncher.json`](recomplauncher.json), so
+[RecompLauncher](https://recomplauncher.com) can install SoulCaliburIII_Recomp, check your disc, prepare the game with the
+same build (its setup step), show the video settings (display mode, frame rate, render scale, texture upscaling) and the
+anti-flicker filter and mip levels on the game's page, and back up the memory cards. A game set up there keeps its saves,
+settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburIII_Recomp`: copy `mc0` and `mc1` (`arcade-edition/mc0` and
+`mc1` for the Arcade Edition) across to bring saves from the launcher. The European disc plays in English there; its language is the `SC3_LANGUAGE` variable.
+
 | Key | |
 |---|---|
 | F2 | Settings: controls, video, the game's picture options, save states |
@@ -158,6 +165,12 @@ three, made for a TV; off, the picture is sharper. The mip levels are the stage 
 samples in the distance; off, every texture is sampled at its full size. When set, `SC3_NO_DEFLICKER` and
 `SC3_MIPMAPS` win over `sc3.ini` whatever their value: `SC3_NO_DEFLICKER=0` keeps the filter on, and any
 `SC3_MIPMAPS` other than `0` keeps the mip levels on. `sc3-headless` reads only these variables, never `sc3.ini`.
+
+**PAL50 / PAL60 question** (the European disc, off by default): the disc asks at every boot for PAL50 or PAL60, a
+choice made for TVs that could not show 60 Hz. The game starts in PAL60 without asking; to play in PAL50, turn the
+question on in the Game tab (F2, applies at the next boot, kept in `sc3.ini` as `pal_dialog`) or set
+`SC3_PAL_DIALOG=1`, which wins over `sc3.ini` as the two above do (`SC3_PAL_DIALOG=0` keeps it off). Picking PAL60
+there starts the game without the disc's "can you see this?" check.
 
 ### Saves, settings and logs
 
@@ -241,6 +254,7 @@ mid-run.
 | `SC3_NO_MOVIES=1` | Skip the one-shot movies (menu preview loops still play) |
 | `SC3_NO_DEFLICKER=1` | The anti-flicker filter off (overrides `sc3.ini`'s `deflicker`) |
 | `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
+| `SC3_PAL_DIALOG=1` | The European disc asks for PAL50 or PAL60 at boot (overrides `sc3.ini`'s `pal_dialog`; by default it starts in PAL60) |
 | `SC3_NATIVE_2D=0`, `SC3_NATIVE_MESHES=0` | That layer's hooks not installed: nothing of it is drawn (diagnostic) |
 | `SC3_HOLD_FRAMES=n,...` | The game stands 1 s at the end of those frames, so a capture by frame (`--capture-frames`) has that frame's picture |
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
@@ -294,7 +308,7 @@ your disc ──► sc3_build.py / CMake
 | | |
 |---|---|
 | Boot ELF | `SLUS_212.16` (USA, and the Arcade Edition mod's own), `SCES_533.12` (Europe), `SCKA_200.59` (Korea); entry `0x100008`, stripped |
-| Video mode | NTSC (`SYSTEM.CNF` `VER = 1.01`); PAL (`VER = 2.00`), PAL50 or PAL60 chosen at boot; Korea NTSC (`VER = 1.00`) |
+| Video mode | NTSC (`SYSTEM.CNF` `VER = 1.01`); PAL (`VER = 2.00`), PAL60 at boot, or PAL50 or PAL60 chosen at boot with `SC3_PAL_DIALOG`; Korea NTSC (`VER = 1.00`) |
 | IOP modules | `IRX/*.IRX`: CRI_ADXI, LIBSD, MCMAN, MCSERV, NUSOUND, PADMAN, SDRDRV, SIO2MAN |
 | Data | `ROOT.OLK`, `BGM.AFS`, `SE.AFS`, `VOICE.AFS`, `MOVIE.AFS` (Sofdec) |
 

@@ -1,0 +1,9 @@
+# The patches of SCES_533.12 with no counterpart in recomp/sc3_patches.txt, appended by sc3_region_map.py patches:
+# <SCES_533.12 address> <expected word> <replacement>.
+# The PAL50 / PAL60 dialog (scene 0x22, created by 0x203AC8, the only caller) starts on the event the port leaves at 0x7FFC
+# (sc3_frame.cpp): 0, its first page, the question (SC3_PAL_DIALOG, the Game tab), or by default 5, its PAL60 choice (the
+# settings and 0x13CAD0, as when the player picks PAL60), and nothing is drawn. From a PAL60 choice, the port's or the
+# player's, it goes to its end (event 7) one frame later instead of the "can you see this?" check: a PC shows 60 Hz.
+0x203b78 0x0000282d 0x8c057ffc
+0x2042bc 0x2842001f 0x28420001
+0x2042d0 0x24050002 0x24050007
