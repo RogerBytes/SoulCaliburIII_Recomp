@@ -385,7 +385,18 @@ namespace sc3::ot
         static int smoothing = 0;
         static bool held = false;
         std::shared_ptr<const bozo::render::Texture> film;
-        if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
+        // A frame the decoder had no picture for while a film plays: its last picture again, for up to 4 frames (the
+        // frame showed its backdrop then, the subtitles over the frame hidden by it: they flickered).
+        static std::shared_ptr<const bozo::render::Texture> lastFilm;
+        static int missed = 0;
+        std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture();
+        if (picture)
+            lastFilm = picture, missed = 0;
+        else if (lastFilm && ++missed <= 4)
+            picture = lastFilm;
+        else
+            lastFilm.reset();
+        if (picture)
         {
             if (!held)
             {

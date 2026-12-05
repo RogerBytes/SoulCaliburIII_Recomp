@@ -17,6 +17,16 @@ namespace sc3::draw
 #endif
     }
 
+    // F8 (test, SC3_2D_DUMP): the next texture of the sky and far scenery's routine (0xC18) hidden (sc3_meshes.cpp).
+    bool hideTextureKeyDown()
+    {
+#ifdef _WIN32
+        return (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
+#else
+        return false;
+#endif
+    }
+
     // F9 (test, SC3_2D_DUMP): the next kind of 3D part hidden (sc3_meshes.cpp), to find which one a glitch is.
     bool hideKeyDown()
     {

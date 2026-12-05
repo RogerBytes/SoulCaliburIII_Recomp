@@ -28,6 +28,7 @@ namespace sc3
     namespace draw
     {
         bool hideKeyDown(); // sc3_dump_key.cpp
+        bool hideTextureKeyDown();
     }
     namespace meshes
     {
@@ -1010,6 +1011,10 @@ namespace sc3
         std::set<uint32_t> g_routinesNow;
         std::vector<uint32_t> g_routinesLast;
         uint32_t g_hiddenRoutine = 0u;
+        // Test (F8): routine 0xC18's textures seen this frame, the last frame's, the one hidden (0: none).
+        std::set<uint64_t> g_texturesNow;
+        std::vector<uint64_t> g_texturesLast;
+        uint64_t g_hiddenTexture = 0u;
 
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
         // the header and material the game sent last. False: nothing drawn, the reason counted.
@@ -1075,6 +1080,13 @@ namespace sc3
             g_routinesNow.insert(routine);
             if (g_hiddenRoutine != 0u && routine == g_hiddenRoutine)
                 triangles.clear();
+            // F8: one texture of routine 0xC18 (the sky, the water, the far scenery) hidden, texture after texture.
+            if (routine == 0xC18u)
+            {
+                g_texturesNow.insert(part.tex0);
+                if (g_hiddenTexture != 0u && part.tex0 == g_hiddenTexture)
+                    triangles.clear();
+            }
             widenBackdrop(routine, triangles);
             widenVersus(source.object - source.offset, triangles);
             if (dumping2d() && !triangles.empty())
@@ -1691,6 +1703,8 @@ namespace sc3
         // XYOFFSET_1 where 0x12CB40 links it (mode > 0 with bit 0: the VIF1 list, with bit 0x4000 the GIF list too), as a
         // move of the screen origin's (0x6C00, 0x7200) for the context 1 parts played after it.
         float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        // The origin's move as the game last set it while making its parts (the screen origin's, as above).
+        float g_submitOffset[2] = {0.0f, 0.0f};
 
         void setOffset(float x, float y)
         {
@@ -1706,23 +1720,27 @@ namespace sc3
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
+            g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
         }
 
-        ot::Draw asDraw(Sc3Draw &&part)
+        // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
+        // back: the origin as the game had it when the part was made, kept with it (the colours page's fighter, moved
+        // left into its frame: its see-through parts, hair and feathers, sorted by depth, stayed where it would be
+        // unmoved, behind the page's panels).
+        ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            return [held](bozo::render::Renderer &renderer)
+            const float ox = g_submitOffset[0], oy = g_submitOffset[1];
+            return [held, sorted, ox, oy](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
-                // Context 2's parts (the see-through ones: hair, feathers, a cape's halo) moved with context 1's: where the
-                // game moves the screen's origin to place a model (the colours page puts its fighter left, in its frame),
-                // they stayed where the model would be unmoved, apart from it, behind the page's panels.
-                const float *matrix = g_offset;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
+                const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
@@ -1746,7 +1764,7 @@ namespace sc3
         {
             State &s = g_state;
             for (size_t i : s.unflushed)
-                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]))))
+                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]), true)))
                     ++s.stats.drawsSubmitted;
             s.unflushed.clear();
             s.pendingDraws.clear();
@@ -1962,6 +1980,19 @@ namespace sc3
                          g_hiddenRoutine ? next + 1u : 0u, g_routinesLast.size());
         }
         keyBefore = key;
+        static bool textureKeyBefore = false;
+        const bool textureKey = twoD::dump2d() && draw::hideTextureKeyDown();
+        if (!g_texturesNow.empty())
+            g_texturesLast.assign(g_texturesNow.begin(), g_texturesNow.end()), g_texturesNow.clear();
+        if (textureKey && !textureKeyBefore)
+        {
+            const auto at = std::find(g_texturesLast.begin(), g_texturesLast.end(), g_hiddenTexture);
+            const size_t next = g_hiddenTexture == 0u || at == g_texturesLast.end() ? 0u : static_cast<size_t>(at - g_texturesLast.begin()) + 1u;
+            g_hiddenTexture = next < g_texturesLast.size() ? g_texturesLast[next] : 0u;
+            std::fprintf(stderr, "[sc3:hide] F8: routine 0xc18 texture %#llx hidden (%zu of %zu; 0: none)\n",
+                         static_cast<unsigned long long>(g_hiddenTexture), g_hiddenTexture ? next + 1u : 0u, g_texturesLast.size());
+        }
+        textureKeyBefore = textureKey;
     }
 
     // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
