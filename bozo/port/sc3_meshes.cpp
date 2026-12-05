@@ -1004,6 +1004,15 @@ namespace sc3
         void widenSelect(uint32_t model, std::vector<GsVertex> &triangles)
         {
             constexpr uint32_t kCharacterSelect = 0xBu;
+            {
+                // Test (SC3_2D_DUMP): when the fighters' move stops or starts again.
+                static int shown = -1;
+                const int now = twoD::screenWide() && peek32(addr::Scene) == kCharacterSelect ? (fighterShown() ? 1 : 0) : -1;
+                if (twoD::dump2d() && now != shown)
+                    std::fprintf(stderr, "[sc3:select] frame %llu: fighters %s\n", static_cast<unsigned long long>(g_state.frames),
+                                 now == 1 ? "moved" : now == 0 ? "not moved (no fighter seen, or an arena)" : "off this screen");
+                shown = now;
+            }
             if (!twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect || !fighterShown())
             {
                 g_selectSide.clear();
@@ -1067,6 +1076,19 @@ namespace sc3
             };
             const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, owner->meanX() - kCentreX)
                                                                    : sideOf(model, centre);
+            // Test (SC3_2D_DUMP): a model's side, owner or body flag as it changes, with the frame (F8's frames line up).
+            if (twoD::dump2d())
+            {
+                static std::map<uint32_t, uint64_t> said;
+                const uint64_t now = (static_cast<uint64_t>(side + 1) << 40) | (static_cast<uint64_t>(isBody(seen)) << 39) | ownerKey;
+                if (const auto it = said.find(model); it == said.end() || it->second != now)
+                {
+                    said[model] = now;
+                    std::fprintf(stderr, "[sc3:select] frame %llu model %#x side %d body %d owner %#x mean %.0f vertices %u box x %.0f..%.0f\n",
+                                 static_cast<unsigned long long>(frame), model, side, isBody(seen) ? 1 : 0, ownerKey, seen.meanX() - 1728.0f,
+                                 seen.vertices, seen.x0 - 1728.0f, seen.x1 - 1728.0f);
+                }
+            }
             g_selectSide[model] = side;
             if (dumping2d())
                 std::fprintf(stderr, "[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f vertices %u owner %#x side %d\n", model,
