@@ -20,7 +20,7 @@ namespace sc3::offscreen
         constexpr uint8_t kHalf = kGlowHalf, kQuarter = 2u, kBlur = 3u;
 
         constexpr uint32_t kSpr = 0x70000000u;
-        constexpr uint32_t kFarZ = 5500u; // the far scenery's depth and less (see storeImage)
+        constexpr uint32_t kFarZ = 5500u; // 1 / w under 0.004, as meshes' far scenery: Z is about 1.38 M times 1 / w
         constexpr float kFadeOn = 1.0f / 255.0f;
 
         uint32_t load32(const uint8_t *rdram, uint32_t address)
@@ -188,10 +188,6 @@ namespace sc3::offscreen
                     uint32_t z = 0;
                     renderer.depthAt(kOffsetX + static_cast<float>(x + static_cast<int32_t>(i)), kOffsetY + static_cast<float>(y + static_cast<int32_t>(j)), z);
                     z &= 0xFFFFFFu;
-                    // The far scenery (1 / w under 0.004: Z under about 5500, Z being about 1.38 M times 1 / w) read as
-                    // nothing drawn, as when it wrote no depth: the sun's flare counts the block's texels not nearer than
-                    // the sun, and the Egyptian sea and horizon around it, nearly at its depth, came and went from frame to
-                    // frame (the flare and its glow flickered over the whole picture).
                     if (z < kFarZ)
                         z = 0u;
                     std::memcpy(rdram + dest + (j * w + i) * 4u, &z, 4);

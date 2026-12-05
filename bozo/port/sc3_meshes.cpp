@@ -972,16 +972,11 @@ namespace sc3
                 if (q1 < kFarQ && skyFrame != s.frames)
                     skyFrame = s.frames, skyTexture = part.tex0;
                 draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
-                // Its see-through far layers (blended over what is under them: the sun's glitter on the sea, laid at the
-                // sea's depth) a little nearer than they are.
-                // The Egyptian arena only (its sky's texture drawn this frame): its see-through far layers write no
-                // depth (the sun's glitter on the sea fought with it otherwise). Elsewhere as the game has them (the
-                // burning arena's smoke: without its depth, its far scenery came through it).
                 constexpr uint64_t kEgyptSky = 0x2005a806a9322c40ull;
                 draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && skyTexture == kEgyptSky && skyFrame == s.frames;
                 if (draw.overlay)
                     for (bozo::render::Vertex &v : draw.vertices)
-                        v.z += 32.0f; // nearer by a little (the GS's Z: larger nearer)
+                        v.z += 32.0f;
             }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
