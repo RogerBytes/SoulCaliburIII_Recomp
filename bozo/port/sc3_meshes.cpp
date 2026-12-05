@@ -930,6 +930,9 @@ namespace sc3
         struct VersusModel
         {
             float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            double sumX = 0.0; // its vertices' x, summed (the character select: where most of it is)
+            uint32_t vertices = 0;
+            float meanX() const { return vertices != 0u ? static_cast<float>(sumX / vertices) : (x0 + x1) * 0.5f; }
         };
         std::map<uint32_t, VersusModel> g_versusNow, g_versusBefore;
         uint64_t g_versusFrame = ~0ull;
@@ -1017,11 +1020,16 @@ namespace sc3
             }
             VersusModel &m = g_selectNow[model];
             for (const GsVertex &v : triangles)
+            {
                 m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
+                m.sumX += v.x, ++m.vertices;
+            }
             const auto self = g_selectBefore.find(model);
             const VersusModel &seen = self != g_selectBefore.end() ? self->second : m;
             constexpr float kCentreX = 2048.0f;
-            const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
+            // Where most of it is (its vertices' mean), not its box's middle: a close-up's cape or sword reaching over the
+            // centre line moved its box's middle to the other side, and the fighter jumped from side to side (Raphael).
+            const float centre = seen.meanX() - kCentreX;
             // Its owner: the largest model drawn the frame before that it overlaps (a weapon, a hand-held piece: its
             // fighter's body); a model that is its own owner, a body, has its own side. A weapon took the side of its own
             // middle: a long sword reaching over the centre line was moved the other way and floated beside its fighter.
@@ -1032,6 +1040,25 @@ namespace sc3
                 if (other.x0 <= seen.x1 && other.x1 >= seen.x0 && other.y0 <= seen.y1 && other.y1 >= seen.y0)
                     if (const float a = (other.x1 - other.x0) * (other.y1 - other.y0); a > area)
                         area = a, owner = &other, ownerKey = key;
+            // A piece that touches nothing larger (a weapon held away, thrown, a separate part): the nearest of the large
+            // models (a fifth of the largest's size and more), its fighter.
+            const float ownArea = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
+            if (owner == nullptr || area <= ownArea)
+            {
+                float largest = 0.0f;
+                for (const auto &[key, other] : g_selectBefore)
+                    largest = std::max(largest, (other.x1 - other.x0) * (other.y1 - other.y0));
+                float gap = 1e9f;
+                for (const auto &[key, other] : g_selectBefore)
+                {
+                    const float a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                    if (key == model || a < 0.2f * largest || a <= ownArea)
+                        continue;
+                    const float g = std::max({0.0f, other.x0 - seen.x1, seen.x0 - other.x1});
+                    if (g < gap)
+                        gap = g, owner = &other, ownerKey = key;
+                }
+            }
             const auto sideOf = [&](uint32_t key, float middle) {
                 // The side it was on, until it is well over on the other (60 pixels): a body near the centre line (a
                 // close-up) would go from one side to the other from frame to frame.
@@ -1040,7 +1067,7 @@ namespace sc3
                     return known->second;
                 return middle < 0.0f ? -1 : 1;
             };
-            const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, (owner->x0 + owner->x1) * 0.5f - kCentreX)
+            const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, owner->meanX() - kCentreX)
                                                                    : sideOf(model, centre);
             g_selectSide[model] = side;
             // A set amount out (kSelectOut), the same for all of a fighter's models.
@@ -1078,7 +1105,9 @@ namespace sc3
             float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q1 = 0.0f;
             for (const GsVertex &v : triangles)
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
-            if ((routine == 0x1388u || routine == 0x1AB8u || routine == 0x1F00u) && q1 >= 0.1f)
+            // A fighter: anything drawn near (1 / w 0.1 and more) that is not an arena's (some fighters, Olcadan, draw
+            // with none of the usual body routines, 0x1388, 0x1AB8, 0x1F00: the backdrop's zoom stopped with them).
+            if (q1 >= 0.1f && routine != 0xD8u && routine != 0x1D28u && routine != 0xF68u)
                 g_fighterFrame = frame;
             if (routine == 0xD8u || routine == 0x1D28u || routine == 0xF68u)
                 g_arenaFrame = frame;
