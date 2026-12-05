@@ -409,6 +409,7 @@ namespace sc3::draw
     {
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
+        constexpr uint32_t kCreation = 0x27u; // the character creation (and the Chronicles' choice of sex)
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
 
@@ -500,6 +501,10 @@ namespace sc3::draw
         // The tournament's brackets, and its frame's right side (this frame's, the last's).
         constexpr uint64_t kBrackets = 0x0000ebc2d0000ac0ull;
         float g_bracketsRightNow = 0.0f, g_bracketsRightBefore = 0.0f;
+        // The character creation's preview (its arch's top piece seen, drawn): this frame's, the last's, and its middle.
+        bool g_previewNow = false, g_previewBefore = false;
+        float g_previewMid = 0.0f;
+        constexpr uint32_t kColours = 0x28u;
         uint64_t g_helpLastFrame = 0;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
@@ -687,7 +692,9 @@ namespace sc3::draw
             }
             // Not what passes behind the band (a fight's sparks and dust near the screen's foot, under the slow motion's
             // bars: taken for its words, they moved the line about).
-            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && zBack >= help.z)
+            // Outside a fight, a word or button drawn behind its band is still the band's (the character creation draws its
+            // band in front of them: left where they were, they sat high on it once it was put at the screen's foot).
+            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
@@ -832,6 +839,24 @@ namespace sc3::draw
                 vertices[i].y = kTop + 40.0f + (vertices[i].y - cy) * scale;
             }
             aboutCentre();
+            return;
+        }
+        // The character creation's preview (its arch, pillars, backdrop, gauge and name, left of the lists): the 3D
+        // character in it is drawn where the stretched screen has it, a third further out than the 2D brought in: the
+        // preview brought in about its own middle (x 134), there.
+        // Only while the arch is drawn (a menu over the creation keeps it, unseen: its pieces were taken for the preview's),
+        // and only what is drawn as far back as the preview (not a box over it: Terminer, Quitter, the memory card).
+        // The colours' page (scene 0x28) has the same preview, its arch 10..266.
+        constexpr uint32_t kPreviewDepth = 2850000u;
+        if ((scene == kCreation || scene == kColours) && textured && (vertices[0].rgba >> 24) != 0u && x0 <= kLeft + 12.0f &&
+            x1 >= kLeft + 255.0f && x1 <= kLeft + 268.0f && y0 - kTop <= 12.0f && y1 - y0 >= 100.0f)
+            g_previewNow = true, g_previewMid = (x0 + x1) * 0.5f;
+        if ((scene == kCreation || scene == kColours) && (g_previewNow || g_previewBefore) && zFront < kPreviewDepth &&
+            x0 <= kLeft + 235.0f && x1 <= kLeft + 268.0f)
+        {
+            const float middle = g_previewMid;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
             return;
         }
         if (fullWidth)
@@ -1072,7 +1097,10 @@ namespace sc3::draw
         // bars, its pause menus); a tall draw against a side (within 8 pixels: the pillars) held against it.
         constexpr float kSide = 8.0f, kTall = 200.0f;
         const bool tall = y1 - y0 >= kTall;
-        const float about = tall && x0 <= kLeft + kSide ? kLeft : tall && x1 >= kRight - kSide ? kRight : kCentreX;
+        // Not the character creation's: its lists' parchment (against the right side) and its preview's pillar (the left)
+        // belong with what is on them.
+        const bool held = tall && scene != kCreation && scene != kColours;
+        const float about = held && x0 <= kLeft + kSide ? kLeft : held && x1 >= kRight - kSide ? kRight : kCentreX;
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
@@ -1120,6 +1148,7 @@ namespace sc3::draw
         g_galleryWordsNow.clear();
         g_shadowsBefore.swap(g_shadowsNow);
         g_shadowsNow.clear();
+        g_previewBefore = g_previewNow, g_previewNow = false;
         g_bracketsRightBefore = g_bracketsRightNow, g_bracketsRightNow = 0.0f;
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
