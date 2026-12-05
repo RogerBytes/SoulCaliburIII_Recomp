@@ -56,14 +56,20 @@ namespace sc3::texture_dump
                 exportAll = all != nullptr && *all != '\0' && *all != '0';
                 std::error_code error;
                 std::filesystem::create_directories(std::filesystem::path(folder), error);
-                // What is already in the folder is not written again (a dump grows over several sessions).
+                // What is already in the folder is not written again (a dump grows over several sessions); a .tmp is
+                // a write the last session's quit cut short.
+                std::vector<std::filesystem::path> unfinished;
                 for (const char *sub : {"", "2d", "3d"})
                     for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
                     {
                         const std::string name = entry.path().filename().string();
                         if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
                             seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                        else if (name.size() == 24 && name.compare(16, 8, ".png.tmp") == 0)
+                            unfinished.push_back(entry.path());
                     }
+                for (const std::filesystem::path &path : unfinished)
+                    std::filesystem::remove(path, error);
                 std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
                              exportAll ? ", every texture of the packs exported" : "");
                 // A worker per core but one (at least one): the export decodes faster than one thread compresses.
