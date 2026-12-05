@@ -403,8 +403,24 @@ namespace sc3::draw
     void noteWipe(uint32_t z);
     bool dumpKeyDown(); // sc3_dump_key.cpp
 
+    namespace
+    {
+        float g_sun[2][2] = {};
+        bool g_sunSeen[2] = {};
+        uint32_t g_sunFrame = 0;
+    }
+    void noteSun(int which, float x, float y)
+    {
+        g_sun[which][0] = x, g_sun[which][1] = y;
+        g_sunSeen[which] = true;
+    }
+
     void frameStart()
     {
+        if (g_sunSeen[0] || g_sunSeen[1])
+            std::fprintf(stderr, "[sc3:sun2] frame %u sky %s %.1f %.1f flare %s %.1f %.1f\n", static_cast<unsigned>(g_sunFrame++), g_sunSeen[0] ? "yes" : "no",
+                         g_sun[0][0], g_sun[0][1], g_sunSeen[1] ? "yes" : "no", g_sun[1][0], g_sun[1][1]);
+        g_sunSeen[0] = g_sunSeen[1] = false;
         g_secondDepthMasked = false;
         wideFrame();
     }
@@ -1755,6 +1771,15 @@ namespace sc3::draw
                         }
             }
             vertices = wide.data();
+        }
+        // Test (SC3_2D_DUMP): the sun flare's core (its glow, triangles of one texture) where it is drawn, after the 16:9 rules.
+        constexpr uint64_t kSunCore = 0x0002a1f0a0203780ull;
+        if (twoD::dump2d() && material.texture && material.texture->key == kSunCore && count > 0u)
+        {
+            float x = 0.0f, y = 0.0f;
+            for (uint32_t i = 0; i < count; ++i)
+                x += vertices[i].x, y += vertices[i].y;
+            noteSun(1, x / static_cast<float>(count) - kLeft, y / static_cast<float>(count) - kTop);
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;

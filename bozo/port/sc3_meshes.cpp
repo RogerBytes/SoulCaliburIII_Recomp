@@ -1292,6 +1292,42 @@ namespace sc3
                 // burning arena's smoke: without its depth, its far scenery came through it).
                 constexpr uint64_t kEgyptSky = 0x2005a806a9322c40ull;
                 draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && skyTexture == kEgyptSky && skyFrame == s.frames;
+                // Test (SC3_2D_DUMP): the sun as the Egyptian sky draws it: its texture's brightest texel, found once, and where
+                // the sky's triangles put it on the screen.
+                if (twoD::dump2d() && draw.far && part.tex0 == kEgyptSky && draw.texture && !draw.texture->rgba.empty())
+                {
+                    static float sunU = -1.0f, sunV = -1.0f;
+                    if (sunU < 0.0f)
+                    {
+                        const auto &t = *draw.texture;
+                        uint32_t best = 0, at = 0;
+                        for (uint32_t i = 0; i < t.rgba.size(); ++i)
+                        {
+                            const uint32_t c = t.rgba[i], sum = (c & 0xFFu) + ((c >> 8) & 0xFFu) + ((c >> 16) & 0xFFu);
+                            if (sum > best)
+                                best = sum, at = i;
+                        }
+                        sunU = (static_cast<float>(at % t.width) + 0.5f) / static_cast<float>(t.width);
+                        sunV = (static_cast<float>(at / t.width) + 0.5f) / static_cast<float>(t.height);
+                        std::fprintf(stderr, "[sc3:sun2] sky texture %ux%u brightest texel %u,%u (u %.4f v %.4f)\n", t.width, t.height,
+                                     at % t.width, at / t.width, sunU, sunV);
+                    }
+                    const auto &v = draw.vertices;
+                    for (size_t i = 0; i + 2 < v.size(); i += 3)
+                    {
+                        const float ax = v[i].u, ay = v[i].v, bx = v[i + 1].u, by = v[i + 1].v, cx = v[i + 2].u, cy = v[i + 2].v;
+                        const float d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+                        if (std::fabs(d) < 1e-9f)
+                            continue;
+                        const float l0 = ((by - cy) * (sunU - cx) + (cx - bx) * (sunV - cy)) / d;
+                        const float l1 = ((cy - ay) * (sunU - cx) + (ax - cx) * (sunV - cy)) / d, l2 = 1.0f - l0 - l1;
+                        if (l0 < 0.0f || l1 < 0.0f || l2 < 0.0f)
+                            continue;
+                        draw::noteSun(0, l0 * v[i].x + l1 * v[i + 1].x + l2 * v[i + 2].x + draw.offset[0] - 1728.0f,
+                                      l0 * v[i].y + l1 * v[i + 1].y + l2 * v[i + 2].y + draw.offset[1] - 1824.0f);
+                        break;
+                    }
+                }
                 if (draw.overlay)
                     for (bozo::render::Vertex &v : draw.vertices)
                         v.z += 32.0f; // nearer by a little (the GS's Z: larger nearer)
