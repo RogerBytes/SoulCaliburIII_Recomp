@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   as before, can be turned off there, at once, without environment variables. They are kept in `sc3.ini` in the user
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
 
+### Changed
+- The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
+  with the Game tab's **PAL50 / PAL60 question** (F2, kept in `sc3.ini`) or `SC3_PAL_DIALOG=1`, to play in PAL50.
+
 ### Fixed
 - An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare
   the game** (#47). The zip dates its files at the release's commit, before that build, so the compiler took the
