@@ -406,10 +406,11 @@ namespace sc3
         }
 
         // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
-        // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them has no texels). Its
-        // texels are taken from the game's memory, from the file's own upload: after the A+D write of BITBLTBUF to the
-        // page's TBP (CT32) and TRXREG, each IMAGE GIF tag's data, inline or where the DMA REF after it points. Decoded
-        // again when what it reads changes (sampled), kept by page.
+        // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them is transparent black but
+        // for a few texels; a page with any alpha is not one). Its texels are taken from the game's memory, from the
+        // file's own upload: after the A+D write of BITBLTBUF to the page's TBP (CT32) and TRXREG, each IMAGE GIF tag's
+        // data, inline or where the DMA REF after it points. Decoded again when what it reads changes (sampled), kept by
+        // page.
         std::shared_ptr<bozo::render::Texture> livePage(const packs::LoadedImages::Image &image, uint32_t block, const Page &out,
                                                         const bozo::render::Texture &packed)
         {
@@ -423,7 +424,7 @@ namespace sc3
             {
                 size_t lit = 0;
                 for (uint32_t c : packed.rgba)
-                    lit += (c & 0xFFFFFFu) != 0u ? 1u : 0u;
+                    lit += c != 0u ? 1u : 0u;
                 blank->second = lit * 100u < packed.rgba.size();
             }
             if (!blank->second)
