@@ -1,6 +1,6 @@
 diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.cpp
 --- a/BozoEngine/runtime/audio/mixer.cpp	2026-12-05 19:29:07.043436914 +0000
-+++ b/BozoEngine/runtime/audio/mixer.cpp	2026-12-05 19:29:07.053010669 +0000
++++ b/BozoEngine/runtime/audio/mixer.cpp	2026-12-05 20:03:44.265930825 +0000
 @@ -5,6 +5,7 @@
  #include "bozo/audio/mixer.h"
  
@@ -9,7 +9,21 @@ diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.
  
  #include <algorithm>
  #include <cstdlib>
-@@ -227,6 +228,8 @@
+@@ -129,6 +130,13 @@
+             m_memory[(address + i) % kSoundMemory] = data[i];
+         m_stats.uploaded += bytes;
+         reachIrq(address, bytes);
++        if (trace::on() && bytes != 0u)
++        {
++            uint32_t nonzero = 0;
++            for (uint32_t i = 0; i < bytes; ++i)
++                nonzero += data[i] != 0u ? 1u : 0u;
++            trace::note("write %#x..%#x (%u bytes, %u not zero)", address, address + bytes - 1u, bytes, nonzero);
++        }
+     }
+ 
+     void Mixer::read(uint32_t address, uint8_t *data, uint32_t bytes) const
+@@ -227,6 +235,8 @@
              decode(voice);
              reachIrq(voice.block, 16u);
              ++m_stats.keyOns;
@@ -18,7 +32,7 @@ diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.
          }
      }
  
-@@ -240,6 +243,7 @@
+@@ -240,6 +250,7 @@
                  continue;
              voice.phase = Voice::Phase::Release;
              voice.envelopeCounter = 0u;
@@ -26,7 +40,22 @@ diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.
          }
      }
  
-@@ -447,11 +451,13 @@
+@@ -326,12 +337,14 @@
+         reverb.start = ((end + 1u) / 2u - reverb.size) & (kSoundMemory / 2u - 1u);
+         reverb.position = 0u;
+         reverb.input[0] = reverb.input[1] = reverb.out[0] = reverb.out[1] = reverb.previous[0] = reverb.previous[1] = 0;
++        trace::note("effect %d mode %d end %#x area %#x..%#x", group, mode, end, reverb.start * 2u, (reverb.start + reverb.size) * 2u - 1u);
+     }
+ 
+     void Mixer::setEffectEnable(int group, bool enable)
+     {
+         std::lock_guard<std::mutex> lock(m_mutex);
+         m_groups[group].reverb.enabled = enable;
++        trace::note("effect %d %s", group, enable ? "on" : "off");
+     }
+ 
+     void Mixer::clearEffectArea(int mode, uint32_t end)
+@@ -447,11 +460,13 @@
          input.position = input.samples != 0u ? inputSampleAt(offset) % input.samples : 0u;
          input.loop = loop;
          input.playing = memory != nullptr && input.samples != 0u;
@@ -40,13 +69,20 @@ diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.
      }
      bool Mixer::inputPlaying(int group) const
      {
-@@ -609,6 +615,9 @@
+@@ -609,6 +624,16 @@
              {
                  // The block ends the sample: on to the loop point; without the repeat flag the voice stops.
                  group.ended |= 1u << index;
 +                if (trace::on())
-+                    trace::note("end %d.%02d at %#x to %#x%s level %d", static_cast<int>(&group - m_groups), index, voice.block, voice.loop,
-+                                (voice.flags & 2u) != 0u ? " repeat" : "", voice.level);
++                {
++                    // A block looping on itself (a voice held on a silent block): its 16 bytes, to see whether it is silent.
++                    char bytes[40] = "";
++                    if (voice.loop == voice.block)
++                        for (uint32_t i = 0; i < 16u; ++i)
++                            std::snprintf(bytes + i * 2u, 3, "%02x", m_memory[(voice.block + i) & (kSoundMemory - 1u)]);
++                    trace::note("end %d.%02d at %#x to %#x%s level %d %s", static_cast<int>(&group - m_groups), index, voice.block, voice.loop,
++                                (voice.flags & 2u) != 0u ? " repeat" : "", voice.level, bytes);
++                }
                  voice.block = voice.loop;
                  if ((voice.flags & 2u) == 0u)
                  {
