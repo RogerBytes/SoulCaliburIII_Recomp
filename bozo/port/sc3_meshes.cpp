@@ -95,7 +95,11 @@ namespace sc3
             std::vector<bozo::render::Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
+            float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
+
+        // The origin's move as the game last set it while making its parts (the screen origin's, see screenOffset).
+        float g_submitOffset[2] = {0.0f, 0.0f};
 
         struct Leaf
         {
@@ -1221,6 +1225,7 @@ namespace sc3
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
+            draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
             if (s.frames == dumpFrame && !draw.vertices.empty())
@@ -1839,6 +1844,7 @@ namespace sc3
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
+            g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) {
@@ -1847,6 +1853,9 @@ namespace sc3
                 });
         }
 
+        // A part is played with the screen origin as the game had it when the part was made, kept with it: one whose
+        // packet is sent after the origin was put back would be played unmoved (the weapon select's weapon, moved left:
+        // its glowing pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
         ot::Draw asDraw(Sc3Draw &&part)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
@@ -1855,7 +1864,8 @@ namespace sc3
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
-                const float *matrix = held->secondContext ? kIdentity : g_offset;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
+                const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
