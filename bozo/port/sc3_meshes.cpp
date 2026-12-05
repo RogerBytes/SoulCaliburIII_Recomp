@@ -273,6 +273,13 @@ namespace sc3
                 }
                 const uint32_t base = buffer - static_cast<uint32_t>(olk - leaf->offset);
                 const uint64_t end = std::min<uint64_t>(olk + bytes, leaf->offset + leaf->size);
+                // Test (SC3_LEAF=<name>): each read of that leaf, where it goes and how much of it is covered.
+                static const char *watched = std::getenv("SC3_LEAF");
+                if (watched && leaf->name == watched)
+                    std::fprintf(stderr, "[sc3:leaf] %s read olk %#llx +%llu bytes %u to %#x (leaf base %#x, was %#x, covered %u of %u, bound %d)\n",
+                                 leaf->name.c_str(), static_cast<unsigned long long>(leaf->offset), static_cast<unsigned long long>(at - leaf->offset),
+                                 static_cast<uint32_t>(end - at), buffer + static_cast<uint32_t>(at - olk), base, leaf->base, leaf->covered, leaf->size,
+                                 leaf->bound ? 1 : 0);
                 if (leaf->base != base || leaf->bound)
                 {
                     leaf->base = base;
@@ -293,6 +300,17 @@ namespace sc3
                         ++s.stats.boundBad;
                         std::fprintf(stderr, "[sc3:mesh] leaf %s at %#x: not the image the pack was made from (crc %#x)\n", leaf->name.c_str(),
                                      base, bound.crc);
+                        // Test (SC3_2D_DUMP): the leaf as it is in memory, written to leaf_<name>.bin (to compare with the disc).
+                        if (twoD::dump2d())
+                        {
+                            std::string file = "leaf_" + leaf->name + ".bin";
+                            std::replace(file.begin(), file.end(), '/', '_');
+                            if (std::FILE *out = std::fopen(file.c_str(), "wb"))
+                            {
+                                std::fwrite(s.rdram + (base & kRamMask), 1, leaf->size, out);
+                                std::fclose(out);
+                            }
+                        }
                     }
                 }
                 at = end;
