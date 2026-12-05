@@ -7,6 +7,7 @@
 #include "bozo/ee/kernel.h"
 #include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
+#include "bozo/audio/trace.h"
 
 #include <chrono>
 #include <cstdio>
@@ -87,6 +88,20 @@ namespace sc3::loads
             else
                 bozo::port::callLibrary(runtime, ctx, addr::CdRead);
             const auto t2 = clock::now();
+            // Test (SC3_FIGHT_TRACE): each read in a fight, where to, and whether it holds the text the Perfect's sound came
+            // out as ("waouh").
+            if (bozo::audio::trace::on())
+            {
+                const uint32_t lbn = getRegU32(&arguments, 4), n = getRegU32(&arguments, 5), to = getRegU32(&arguments, 6) & 0x01FFFFFFu;
+                const size_t bytes = static_cast<size_t>(n) * 2048u;
+                const char *text = nullptr;
+                if (to + bytes <= 0x02000000u)
+                    for (size_t i = 0; i + 5 <= bytes && !text; ++i)
+                        if (std::memcmp(rdram + to + i, "waouh", 5) == 0)
+                            text = reinterpret_cast<const char *>(rdram + to + i);
+                bozo::audio::trace::note("cd lbn %#x sectors %u to %#x..%#x%s", lbn, n, to, to + static_cast<uint32_t>(bytes) - 1u,
+                                         text ? " (holds \"waouh\")" : "");
+            }
             meshes::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments));
             twoD::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments), runtime);
             const auto t3 = clock::now();

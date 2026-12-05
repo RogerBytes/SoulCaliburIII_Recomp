@@ -333,6 +333,19 @@ namespace sc3::frame
                 {
                     // Written at once (in one go, a moment): kept if the game stops before the fight is over.
                     bozo::audio::trace::note("---- F1 ----");
+                    // Where the text the Perfect's sound came out as lies in the game's memory now, with what is around it.
+                    for (uint32_t at = 0; at + 16u < 0x02000000u && at < 0x02000000u; ++at)
+                        if (rdram[at] == 'w' && std::memcmp(rdram + at, "waouh, waouh!", 13) == 0)
+                        {
+                            char around[97];
+                            for (uint32_t i = 0; i < 96u; ++i)
+                            {
+                                const uint8_t c = at >= 48u ? rdram[at - 48u + i] : 0u;
+                                around[i] = c >= 32u && c < 127u ? static_cast<char>(c) : '.';
+                            }
+                            around[96] = 0;
+                            bozo::audio::trace::note("text at %#x: %s", at, around);
+                        }
                     searchReport(rdram, f);
                     bozo::audio::trace::flush(stderr, "[sc3:fight]");
                 }
