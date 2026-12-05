@@ -193,7 +193,7 @@ namespace sc3::frame
             }
         }
 
-        // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8) only, the frames slower than a field and the sound's events
+        // SC3_FIGHT_TRACE=1 (test): during a fight (scene 0x8) only, the frames later than a field and a half and the sound's events
         // (the driver's commands, the voices keyed on, off and ended) noted in memory, F7 a mark; written to the log when
         // the fight is over (nothing written while it plays, so as not to slow it).
         struct FightTrace
@@ -232,10 +232,10 @@ namespace sc3::frame
                 f.total += ms;
                 f.worst = std::max(f.worst, ms);
                 f.times.push_back(static_cast<float>(ms));
-                if (ms > field * 1000.0)
+                if (ms > field * 1500.0)
                 {
                     ++f.slow;
-                    bozo::audio::trace::note("slow frame %.1f ms (a field is %.1f)", ms, field * 1000.0);
+                    bozo::audio::trace::note("late frame %.1f ms (a field is %.1f)", ms, field * 1000.0);
                 }
                 const bool key = draw::markKeyDown();
                 if (key && !f.keyBefore)
@@ -248,7 +248,7 @@ namespace sc3::frame
                 std::vector<float> sorted = f.times;
                 std::sort(sorted.begin(), sorted.end());
                 const auto at = [&](double p) { return sorted.empty() ? 0.0 : sorted[static_cast<size_t>(p * (sorted.size() - 1))]; };
-                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames, work per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu slower than a field (%.1f ms)\n",
+                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames, time per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu over a field and a half (a field is %.1f ms)\n",
                              static_cast<unsigned long long>(++g_fight.fights), static_cast<unsigned long long>(f.frames),
                              f.frames ? f.total / f.frames : 0.0, at(0.5), at(0.99), f.worst, static_cast<unsigned long long>(f.slow), field * 1000.0);
                 bozo::audio::trace::flush(stderr, "[sc3:fight]");
@@ -269,7 +269,7 @@ namespace sc3::frame
             const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
             fightFrame(rdram, workEnd, field);
-            g_fight.paceEnd = std::chrono::steady_clock::now();
+            g_fight.paceEnd = workEnd; // frame to frame: what a frame took, its waits included (a late one is a frame missed)
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
             // is longer, and the rest is charged here.
