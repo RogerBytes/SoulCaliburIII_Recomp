@@ -720,6 +720,19 @@ namespace sc3::draw
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * (487.0f / 498.0f);
             return;
         }
+        // The sun's flare (its glow, its glare and the lens's rings, one texture page): the game places it by the sun as it
+        // works it out at the 4:3 width (as for its depth probe, sc3_offscreen.cpp), and draws each piece narrowed by its own
+        // 16:9 factor (0.8036, kGameNarrow). Each piece's middle brought in about the screen's centre as the 3D is, its size
+        // only the rest of the way (narrowed by 0.75 as the rest of the 2D, the rings came out taller than wide; the glow,
+        // left as placed when large, sat off the sun and jumped as it changed size).
+        if (scene == kFight && textured && (texture >> 32) == 0x0002a1f0ull)
+        {
+            const float middle = (x0 + x1) * 0.5f, now = kCentreX + (middle - kCentreX) * across;
+            const float size = across / std::pow(kGameNarrow, amount);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = now + (vertices[i].x - middle) * size;
+            return;
+        }
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
         // from the left): with the plate, held to the left (brought in about the centre, a long name, "Digamma Sword &
         // Nemea Shield", ran out of its plate to the right). Its line's letters run far below the screen unseen.
