@@ -5,6 +5,8 @@
 
 #include "bozo/app/frame_pacer.h"
 #include "bozo/libs/libraries.h"
+#include "bozo/app/window.h"
+#include "bozo/ee/dispatcher.h"
 
 #include <cmath>
 #include <cstdio>
@@ -92,6 +94,10 @@ namespace sc3::frame
             {
                 skipping = true;
                 std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
+                // A line over the game, so that the player does not press again: in the console's language (its
+                // configuration's bits 16-20: 2 French), else English.
+                const uint32_t language = (bozo::port::dispatcher(runtime).osdConfig >> 16) & 0x1Fu;
+                bozo::app::notify(language == 2u ? "Chargement en cours..." : "Loading...");
             }
             before = down;
             if (!skipping)
