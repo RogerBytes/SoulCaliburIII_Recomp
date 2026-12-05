@@ -1022,24 +1022,26 @@ namespace sc3
             const VersusModel &seen = self != g_selectBefore.end() ? self->second : m;
             constexpr float kCentreX = 2048.0f;
             const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
-            // Its side: the one it was on, until it is well over on the other (60 pixels); a model new near the middle
-            // (within 100: a weapon rebuilt every frame under another address, a fighter's close-up) takes the side of the
-            // largest model drawn the frame before. Read from each model's own middle, a model near the centre line went
-            // from one side to the other from frame to frame: 80 pixels each time, the fighter trembled.
-            int side = 0;
-            const auto known = g_selectSide.find(model);
-            if (known != g_selectSide.end() && centre * static_cast<float>(known->second) > -60.0f)
-                side = known->second;
-            else if (std::fabs(centre) >= 100.0f || known != g_selectSide.end())
-                side = centre < 0.0f ? -1 : 1;
-            else
-            {
-                float area = 0.0f, body = centre;
-                for (const auto &[key, other] : g_selectBefore)
+            // Its owner: the largest model drawn the frame before that it overlaps (a weapon, a hand-held piece: its
+            // fighter's body); a model that is its own owner, a body, has its own side. A weapon took the side of its own
+            // middle: a long sword reaching over the centre line was moved the other way and floated beside its fighter.
+            const VersusModel *owner = nullptr;
+            uint32_t ownerKey = model;
+            float area = 0.0f;
+            for (const auto &[key, other] : g_selectBefore)
+                if (other.x0 <= seen.x1 && other.x1 >= seen.x0 && other.y0 <= seen.y1 && other.y1 >= seen.y0)
                     if (const float a = (other.x1 - other.x0) * (other.y1 - other.y0); a > area)
-                        area = a, body = (other.x0 + other.x1) * 0.5f - kCentreX;
-                side = body < 0.0f ? -1 : 1;
-            }
+                        area = a, owner = &other, ownerKey = key;
+            const auto sideOf = [&](uint32_t key, float middle) {
+                // The side it was on, until it is well over on the other (60 pixels): a body near the centre line (a
+                // close-up) would go from one side to the other from frame to frame.
+                const auto known = g_selectSide.find(key);
+                if (known != g_selectSide.end() && middle * static_cast<float>(known->second) > -60.0f)
+                    return known->second;
+                return middle < 0.0f ? -1 : 1;
+            };
+            const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, (owner->x0 + owner->x1) * 0.5f - kCentreX)
+                                                                   : sideOf(model, centre);
             g_selectSide[model] = side;
             // A set amount out (kSelectOut), the same for all of a fighter's models.
             const float shift = static_cast<float>(side) * kSelectOut;
