@@ -101,7 +101,7 @@ namespace sc3
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
             bool far = false; // the sky: no depth written
-            bool overlay = false; // a see-through far layer: its Z a little nearer
+            bool overlay = false; // a see-through far layer of the Egyptian arena: no depth written
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
@@ -1286,10 +1286,11 @@ namespace sc3
                 // sea, laid at the sea's depth): a little nearer than they are, their depth written as the game has it (at
                 // the same depth, the glitter and the sea fought: bands of stripes on the water; not written or not
                 // tested, what the burning arena draws after its smoke came through it: holes and dark blocks).
-                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe;
-                if (draw.overlay)
-                    for (bozo::render::Vertex &v : draw.vertices)
-                        v.z += 32.0f; // nearer by a little (the GS's Z: larger nearer)
+                // The Egyptian arena only (its sky's texture drawn this frame): its see-through far layers write no
+                // depth (the sun's glitter on the sea fought with it otherwise). Elsewhere as the game has them (the
+                // burning arena's smoke: without its depth, its far scenery came through it).
+                constexpr uint64_t kEgyptSky = 0x2005a806a9322c40ull;
+                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && skyTexture == kEgyptSky && skyFrame == s.frames;
                 // Test (SC3_2D_DUMP): each far texture of routine 0xC18 once, and again when its depth range grows (which
                 // is the Egyptian sea's glare, the burning arena's tower and mountain: their 1 / w, to tell them apart).
                 if (twoD::dump2d())
@@ -1953,7 +1954,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
                 const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
