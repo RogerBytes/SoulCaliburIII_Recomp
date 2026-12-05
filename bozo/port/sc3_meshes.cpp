@@ -2258,10 +2258,24 @@ namespace sc3
 
     float meshes::selectShift(float centreX)
     {
-        constexpr float kCentreX = 2048.0f, kAcross = 20.0f;
-        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown() || std::fabs(centreX - kCentreX) < kAcross)
+        constexpr float kCentreX = 2048.0f;
+        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown())
             return 0.0f;
-        return centreX < kCentreX ? -kSelectOut : kSelectOut;
+        // The side of the fighter it belongs to: the model drawn the frame before nearest to it (an effect or a weapon's
+        // glow by its own middle went the other way when it reached over the centre line, apart from its fighter).
+        float gap = 1e9f;
+        int side = centreX < kCentreX ? -1 : 1;
+        for (const auto &[key, model] : g_selectBefore)
+        {
+            const float g = std::max({0.0f, model.x0 - centreX, centreX - model.x1});
+            if (g < gap)
+            {
+                gap = g;
+                const auto known = g_selectSide.find(key);
+                side = known != g_selectSide.end() ? known->second : model.meanX() < kCentreX ? -1 : 1;
+            }
+        }
+        return static_cast<float>(side) * kSelectOut;
     }
 
     void meshes::shutdown()
