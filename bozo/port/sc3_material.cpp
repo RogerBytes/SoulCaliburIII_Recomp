@@ -698,9 +698,14 @@ namespace sc3::draw
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
         // from the left): with the plate, held to the left (brought in about the centre, a long name, "Digamma Sword &
         // Nemea Shield", ran out of its plate to the right). Its line's letters run far below the screen unseen.
-        constexpr uint32_t kNameDepth = 15516832u;
+        // Only while the plate is drawn (at 7.4 M, from y 216; drawn after its words: the last frames'): the bonus
+        // fighter's window has its last line there too, at that depth (taken for the name, it went off to the left).
+        constexpr uint32_t kNameDepth = 15516832u, kNamePlateDepth = 7422148u;
+        static uint64_t plateFrame = 0;
+        if (scene == kCharacterSelect && textured && zBack == kNamePlateDepth && zFront == kNamePlateDepth && y0 - kTop >= 200.0f)
+            plateFrame = g_frames;
         if (scene == kCharacterSelect && zBack == kNameDepth && zFront == kNameDepth && y0 - kTop >= 230.0f && y0 - kTop <= 275.0f &&
-            x1 - kLeft <= 300.0f)
+            x1 - kLeft <= 300.0f && plateFrame != 0 && g_frames <= plateFrame + 2u)
         {
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kLeft + (vertices[i].x - kLeft) * across;
