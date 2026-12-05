@@ -728,12 +728,6 @@ namespace sc3::draw
         // rest of the 2D, the rings came out taller than wide).
         // Known by its depths (its glow at 13346759, its glare and rings at 13214612): its texture page is the arena's.
         constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u;
-        // Test (SC3_2D_DUMP): the arena select's preview, one frame every two seconds: each 2D draw (where, its depth, its texture).
-        if (scene == kCharacterSelect && meshes::arenaPreview() && twoD::dump2d() && g_frames % 120u == 0u)
-            std::fprintf(stderr, "[sc3:prev2d] frame %llu z %u..%u x %.0f..%.0f y %.0f..%.0f tex %#llx n %zu\n", static_cast<unsigned long long>(g_frames),
-                         zBack, zFront, x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop, static_cast<unsigned long long>(texture), count);
-        if (scene == kCharacterSelect && textured && zBack == zFront && (zBack == 13346759u || zBack == 13214612u) && !meshes::arenaPreview() && twoD::dump2d())
-            std::fprintf(stderr, "[sc3:flare] select, not a preview: z %u x %.0f..%.0f\n", zBack, x0 - kLeft, x1 - kLeft);
         // The arena select's preview draws the same flare at its own depths (its camera's: 4497768 and 4453236, the same 1.01
         // apart): the same rule there; the fight's is unchanged by it.
         constexpr uint32_t kPreviewGlow = 4497768u, kPreviewRings = 4453236u;
@@ -741,9 +735,6 @@ namespace sc3::draw
         const bool previewFlare = scene == kCharacterSelect && (zBack == kPreviewGlow || zBack == kPreviewRings) && meshes::arenaPreview();
         if ((fightFlare || previewFlare) && textured && zBack == zFront)
         {
-            // Test (SC3_2D_DUMP): the flare's pieces in the arena select's preview, where they are drawn.
-            if (scene == kCharacterSelect && twoD::dump2d())
-                std::fprintf(stderr, "[sc3:flare] preview z %u x %.0f..%.0f y %.0f..%.0f\n", zBack, x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop);
             // The preview's pieces come at the 4:3 size (its rings 24 by 22, 67 by 61: round once brought in by 0.75): only
             // the fight's are narrowed by the game first.
             const float middle = (x0 + x1) * 0.5f, size = previewFlare ? across : across / std::pow(kGameNarrow, amount);
