@@ -42,36 +42,73 @@ namespace sc3::frame
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
-        // The start-up logos (scene 0x1D, PAL and R-AE) cut short by Start or Cross: their scene's task counts its frames at
-        // +0x40 and, at 0xB5, fades out to the next scene (0x19A2F0, its update, which the task keeps at +0x10..+0x18).
-        // The count set to 0xB5 on a press, once the logos are up (+0x5C non-zero): the game fades out as it would.
+        // The start-up logos cut short by any button (PAL and R-AE: SCES-53312's addresses). Namco's logo (scene 0x2, which
+        // also loads the game's data) and the square logos after it (0x1D) are scenes whose task counts its frames at
+        // +0x40 and changes scene once the count reaches its end (0x78 for 0x2, once its loads are done; 0xB5 for 0x1D).
+        // A press sets the count to its end, in the scene and in the logos after it: the game fades out as it would, to
+        // the intro film (the publisher's logo film between them is left out, sc3_movies.cpp).
+        struct LogoScene
+        {
+            uint32_t scene, init, update, end, last;
+        };
+        constexpr LogoScene kLogoScenes[] = {{0x2u, 0x00198FC8u, 0x00199078u, 0x00199070u, 0x78u},
+                                             {0x1Du, 0x0019A258u, 0x0019A2F0u, 0x0019A3D8u, 0xB5u}};
+
+        // The scene's task: in main memory or the scratchpad, the one whose functions are the scene's (+0x10..+0x18).
+        uint8_t *findTask(uint8_t *memory, uint32_t size, const LogoScene &logo)
+        {
+            for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
+                if (get<uint32_t>(memory, at + 0x14u) == logo.update && get<uint32_t>(memory, at + 0x10u) == logo.init &&
+                    get<uint32_t>(memory, at + 0x18u) == logo.end)
+                    return memory + at;
+            return nullptr;
+        }
+
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
-            constexpr uint32_t kLogos = 0x1Du, kLogosUpdate = 0x0019A2F0u, kEnd = 0xB5u;
-            static bool before = true; // a button already down when the logos come does not count
-            if (addr::Scene != 0x004F3808u || get<uint32_t>(rdram, addr::Scene) != kLogos)
+            static bool before = true, skipping = false; // a button already down when the logos come does not count
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            const LogoScene *logo = nullptr;
+            for (const LogoScene &l : kLogoScenes)
+                if (l.scene == scene)
+                    logo = &l;
+            if (addr::Scene != 0x004F3808u || logo == nullptr)
             {
                 before = true;
+                if (scene != 0x1Eu && scene != 0x2u && scene != 0x1Du)
+                    skipping = false;
                 return;
             }
-            bozo::libs::PadState &pad = bozo::port::libraries(runtime).pad;
-            if (pad.input == nullptr)
+            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
+            if (libraries.pad.input == nullptr)
                 return;
             bozo::libs::PadInputState state;
-            pad.input->read(get<uint32_t>(rdram, addr::FrameNumber), 0, state);
-            const bool down = (state.buttons & (bozo::libs::kPadStart | bozo::libs::kPadCross)) != 0u;
-            const bool press = down && !before;
+            libraries.pad.input->read(libraries.framesEnded, 0, state);
+            const bool down = state.buttons != 0u;
+            if (down && !before && !skipping)
+            {
+                skipping = true;
+                std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
+            }
             before = down;
-            if (!press)
+            if (!skipping)
                 return;
-            for (uint32_t task = 0x100000u; task + 0x60u < 0x2000000u; task += 4u)
-                if (get<uint32_t>(rdram, task + 0x14u) == kLogosUpdate &&
-                    (get<uint32_t>(rdram, task + 0x10u) == kLogosUpdate - 0x98u || get<uint32_t>(rdram, task + 0x18u) == kLogosUpdate + 0xE8u))
+            static uint8_t *task = nullptr;
+            static uint32_t taskScene = ~0u;
+            if (taskScene != scene || task == nullptr || get<uint32_t>(task, 0x14u) != logo->update)
+            {
+                task = findTask(rdram, 0x2000000u, *logo);
+                if (task == nullptr)
+                    task = findTask(bozo::port::scratchpad(runtime), 0x4000u, *logo);
+                taskScene = scene;
+                if (task == nullptr)
                 {
-                    if (get<uint32_t>(rdram, task + 0x5Cu) != 0u && get<uint32_t>(rdram, task + 0x40u) < kEnd)
-                        put<uint32_t>(rdram, task + 0x40u, kEnd);
+                    std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task not found\n", scene);
                     return;
                 }
+            }
+            if (get<uint32_t>(task, 0x40u) < logo->last)
+                put<uint32_t>(task, 0x40u, logo->last);
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
