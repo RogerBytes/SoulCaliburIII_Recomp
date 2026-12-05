@@ -297,6 +297,12 @@ class CommittedTableTest(unittest.TestCase):
                                      '--column', 'kor'])
         self.assertEqual(code, 0, printed.getvalue())
 
+    def test_the_pal_patches_end_with_their_extra_list(self):
+        extra = (ROOT / 'recomp/pal/sc3_patches_extra.txt').read_text().splitlines()
+        patches = (ROOT / 'recomp/pal/sc3_patches.txt').read_text().splitlines()
+        self.assertIn('sc3_patches_extra.txt', patches[0])
+        self.assertEqual(patches[-len(extra):], extra)
+
     def test_every_row_has_an_address_in_every_column(self):
         rows = region.Addresses(ROOT / 'bozo/port/sc3_addresses.txt').rows
         self.assertEqual([r['name'] for r in rows if None in (r['ntsc'], r['pal'], r['kor'])], [])
