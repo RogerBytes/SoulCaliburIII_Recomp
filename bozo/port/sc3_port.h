@@ -39,6 +39,9 @@ namespace sc3
         // The horizontal blanks so far, 16 bits; reading the same count again charges a line (a poll takes time).
         uint32_t lines(PS2Runtime *runtime, R5900Context *ctx);
         uint32_t linesSinceVblank(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+        // In real time, the frame's start on the EE clock and on the host's (each frame end): the polls of the lines
+        // and of the frame clock keep the EE no further ahead of the host than it is here.
+        void anchor(PS2Runtime *runtime);
         // A field in EE cycles and in seconds, at the rate the game set the display to (PAL 50 Hz, NTSC and PAL60
         // 59.94 Hz).
         constexpr uint64_t kNtscFieldCycles = bozo::port::kEeClockHz * 1001u / 60000u;

@@ -109,6 +109,7 @@ namespace sc3::frame
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
+            clock::anchor(runtime);
             noteField(rdram, runtime);
         }
 

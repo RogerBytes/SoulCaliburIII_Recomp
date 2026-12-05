@@ -5,7 +5,10 @@
 
 #include "bozo/ee/kernel.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 namespace sc3::clock
 {
@@ -20,6 +23,33 @@ namespace sc3::clock
         uint32_t g_lastCount = ~0u;
         uint32_t g_clockStart = 0u;
         uint64_t g_clockBase = 0u;
+
+        using Steady = std::chrono::steady_clock;
+        uint64_t g_anchorCycle = 0;
+        Steady::time_point g_anchorTime{};
+        bool g_anchored = false;
+
+        // A poll that finds the count where it was charges the EE the time the count needs to move (a line, a tick):
+        // a loop waiting on it then gets out. Charged alone, in real time, such a loop ran through its wait at once: the
+        // ending of a Tales of Souls (a scene at 30 pictures a second, waiting two fields for each) had the EE clock
+        // running twice as fast as the host's for the whole scene, so the scene played twice too fast and the host
+        // skipped about 0.9 s of its sound every second to keep up (FreeHost::frameSound). In real time the poll also
+        // waits until the host's clock has caught up with the EE's since the frame began (anchor), as the console's loop
+        // spent that time: a frame's own wait for its field is waited here rather than in the pacer (no frame takes
+        // longer), and a wait of two fields takes two.
+        void charge(PS2Runtime *runtime, R5900Context *ctx, uint64_t cycles)
+        {
+            bozo::port::accountCycles(runtime, ctx, cycles);
+            if (!g_anchored || !bozo::port::realTime(runtime))
+                return;
+            const uint64_t ahead = bozo::port::now(runtime) - g_anchorCycle;
+            const auto due = g_anchorTime + std::chrono::nanoseconds(ahead * 1000000000ull / bozo::port::kEeClockHz);
+            // A wait past a few fields is no poll's (a load charged on the clock): left to the host's own pacing.
+            const auto limit = Steady::now() + std::chrono::milliseconds(100);
+            const auto until = std::min(due, limit);
+            while (Steady::now() < until)
+                std::this_thread::yield();
+        }
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
@@ -46,7 +76,7 @@ namespace sc3::clock
         {
             const uint32_t count = (g_clockStart + static_cast<uint32_t>((bozo::port::now(runtime) - g_clockBase) / kFrameClockTick)) & kCountMask;
             if (count == g_lastCount)
-                bozo::port::accountCycles(runtime, ctx, kFrameClockTick);
+                charge(runtime, ctx, kFrameClockTick);
             g_lastCount = count;
             setReturnU32(ctx, word(rdram, addr::FrameClockHigh) | count);
             ctx->pc = getRegU32(ctx, 31);
@@ -82,9 +112,16 @@ namespace sc3::clock
         const uint64_t line = bozo::port::kernel(runtime).hblank();
         const uint32_t count = static_cast<uint32_t>(bozo::port::now(runtime) / line) & kCountMask;
         if (count == g_lastLines)
-            bozo::port::accountCycles(runtime, ctx, line);
+            charge(runtime, ctx, line);
         g_lastLines = count;
         return count;
+    }
+
+    void anchor(PS2Runtime *runtime)
+    {
+        g_anchorCycle = bozo::port::now(runtime);
+        g_anchorTime = Steady::now();
+        g_anchored = true;
     }
 
     uint64_t fieldCycles(PS2Runtime *runtime)
