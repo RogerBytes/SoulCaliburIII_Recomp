@@ -1705,7 +1705,10 @@ namespace sc3
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
-                const float *matrix = held->secondContext ? kIdentity : g_offset;
+                // Context 2's parts (the see-through ones: hair, feathers, a cape's halo) moved with context 1's: where the
+                // game moves the screen's origin to place a model (the colours page puts its fighter left, in its frame),
+                // they stayed where the model would be unmoved, apart from it, behind the page's panels.
+                const float *matrix = g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else

@@ -503,6 +503,8 @@ namespace sc3::draw
         constexpr uint32_t kColours = 0x28u, kLogos = 0x1Du, kChronicleMap = 0x2Cu, kTournament = 0x16u;
         // The Chronicles' panels (the dialogue's or the unit's box, its name plate, its portrait's round frame), laid out
         // by the game for 16:9.
+        // The dialogue's box narrower at its left (its lines used little more than half of it), its name plate shorter.
+        constexpr float kDialogueNarrower = 150.0f, kPlateShorter = 100.0f;
         constexpr uint64_t kPanelBox = 0x001315b8a0008990ull, kPanelPlate = 0x001315b390008950ull, kPanelFrame = 0x001315b200008910ull;
         // An episode's map (Chronicles), the fight result's stats diamond, the fights' portrait page, the tournament's brackets.
         constexpr uint64_t kEpisodeMap = 0x000243cd00000180ull, kDiamond = 0x00001faf60001300ull, kPortraits = 0x00001faf500012c0ull;
@@ -859,13 +861,19 @@ namespace sc3::draw
         {
             Box &box = texture == kPanelBox ? g_panelNow : texture == kPanelPlate ? g_plateNow : g_frameNow;
             box.x0 = std::min(box.x0, x0), box.x1 = std::max(box.x1, x1), box.y0 = std::min(box.y0, y0), box.y1 = std::max(box.y1, y1);
-            // A box running out of the screen at a side: to that side; the dialogue's (out at the left) 60 narrower there.
+            // A box running out of the screen at a side: to that side; the dialogue's (out at the left) narrower there, its
+            // name plate shorter at its left.
+            const Box &panelBox = g_panelNow.any() ? g_panelNow : g_panelBefore;
             const bool dialogue = texture == kPanelBox && x0 < kLeft;
+            const bool plateOfDialogue = texture == kPanelPlate && panelBox.any() && panelBox.x0 < kLeft;
             for (size_t i = 0; i < count; ++i)
             {
+                const bool leftSide = vertices[i].x < (x0 + x1) * 0.5f;
                 vertices[i].x = std::clamp(vertices[i].x, kLeft - 1.0f, kRight + 1.0f);
-                if (dialogue && vertices[i].x < (x0 + x1) * 0.5f)
-                    vertices[i].x = kLeft - 1.0f + 60.0f;
+                if (dialogue && leftSide)
+                    vertices[i].x = kLeft - 1.0f + kDialogueNarrower;
+                if (plateOfDialogue && leftSide)
+                    vertices[i].x += kPlateShorter;
             }
             return;
         }
@@ -882,12 +890,14 @@ namespace sc3::draw
             // The dialogue's box (running out at the screen's left) 60 narrower at its left side (a wide empty space was
             // left of its lines): its lines with it.
             const Box &panel = g_panelNow.any() ? g_panelNow : g_panelBefore;
-            const float narrower = inBox && panel.x0 < kLeft ? 60.0f : 0.0f;
+            const float narrower = inBox && panel.x0 < kLeft ? kDialogueNarrower : 0.0f;
+            const Box &plate = g_plateNow.any() ? g_plateNow : g_plateBefore;
             if (words && (onPlate || inBox))
             {
                 const float from = onPlate ? (x0 + x1) * 0.5f : x0;
+                const float plateShift = onPlate && panel.x0 < kLeft ? kPlateShorter * 0.5f : 0.0f; // its name in its middle
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x = from + (vertices[i].x - from) * across + (onPlate ? 0.0f : narrower);
+                    vertices[i].x = from + (vertices[i].x - from) * across + (onPlate ? plateShift : narrower);
                 return;
             }
             // Its buttons and arrows (L1, R1, the arrows at its ends): at their place, their size brought in.
@@ -936,27 +946,34 @@ namespace sc3::draw
                 return;
             }
         }
-        // An episode's map (Chronicles) in its frame. The game draws a black ground the frame's size that the 2D's rules
-        // do not reach (it stays as wide as the stretched screen): the frame is put round it, its top and foot as wide,
-        // its sides brought in about their outer edge; the map fills it, its picture brought in from its left edge (its
-        // shape kept), cut at the frame (it ran out of it on all sides).
-        if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot))
-            return;
-        if (scene == kFight && textured && (texture == kMapLeft || texture == kMapRight))
+        // An episode's screen (Chronicles): from the top, its title plate, its map in its frame, its text box, apart.
+        // The game clips the map to its frame's inside and draws a black ground the frame's size that the 2D's rules
+        // do not reach (it stays as wide as the stretched screen, where it is): the frame is as wide (its sides brought in
+        // about their outer edge), where it is (moved, it left the black ground showing); the map left as wide (the same part of it as on
+        // the PS2 across) and made as much taller (its shape kept), about the frame's middle, cut at the frame; the
+        // marks on it (the towns, the hero) moved with it, their shape kept, hidden off it.
+        constexpr float kFrameY0 = 36.0f, kFrameY1 = 236.0f, kNewY0 = 36.0f, kNewY1 = 236.0f;
+        const float frameScale = (kNewY1 - kNewY0) / (kFrameY1 - kFrameY0);
+        const auto frameY = [&](float y) { return kTop + kNewY0 + (y - kTop - kFrameY0) * frameScale; };
+        const float mapMiddle = kTop + (kNewY0 + kNewY1) * 0.5f, oldMiddle = kTop + (kFrameY0 + kFrameY1) * 0.5f;
+        const float inX0 = kLeft + 128.0f + 16.0f * across, inX1 = kLeft + 512.0f - 16.0f * across;
+        const float inY0 = frameY(kTop + 46.0f), inY1 = frameY(kTop + 226.0f);
+        if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot || texture == kMapLeft || texture == kMapRight))
         {
             const float side = texture == kMapLeft ? kLeft + 128.0f : kLeft + 512.0f;
             for (size_t i = 0; i < count; ++i)
-                vertices[i].x = side + (vertices[i].x - side) * across;
+            {
+                if (texture == kMapLeft || texture == kMapRight)
+                    vertices[i].x = side + (vertices[i].x - side) * across;
+                vertices[i].y = frameY(vertices[i].y);
+            }
             return;
         }
         if (scene == kFight && textured && texture == kEpisodeMap && count >= 3u)
         {
             g_episodeNow = true;
-            const float left = kLeft + 128.0f;
             for (size_t i = 0; i < count; ++i)
-                vertices[i].x = left + (vertices[i].x - left) * across;
-            const float inner0 = kLeft + 128.0f + 16.0f * across, inner1 = kLeft + 512.0f - 16.0f * across;
-            constexpr float kMapY0 = 46.0f, kMapY1 = 226.0f;
+                vertices[i].y = mapMiddle + (vertices[i].y - oldMiddle) / across;
             // Its texture across and down as the quad maps it (a rectangle, its coordinates along x and y).
             size_t a = 0, b = 0, c = 0, d = 0;
             for (size_t i = 1; i < count; ++i)
@@ -970,16 +987,27 @@ namespace sc3::draw
             const float dtdy = vertices[d].y > vertices[c].y ? (vertices[d].t - vertices[c].t) / (vertices[d].y - vertices[c].y) : 0.0f;
             for (size_t i = 0; i < count; ++i)
             {
-                const float nx = std::clamp(vertices[i].x, inner0, inner1);
-                const float ny = std::clamp(vertices[i].y, kTop + kMapY0, kTop + kMapY1);
+                const float nx = std::clamp(vertices[i].x, inX0, inX1), ny = std::clamp(vertices[i].y, inY0, inY1);
                 vertices[i].s += (nx - vertices[i].x) * dsdx;
                 vertices[i].t += (ny - vertices[i].y) * dtdy;
                 vertices[i].x = nx, vertices[i].y = ny;
             }
             return;
         }
-        // On an episode's screen, its title plate (OLD TOLEDO) 6 lines higher and its text box 14 lower: they ran over
-        // the map.
+        if (scene == kFight && (g_episodeNow || g_episodeBefore) && textured && zBack >= 3900000u && zFront < 4600000u &&
+            x0 >= kLeft + 128.0f && x1 <= kLeft + 512.0f && y0 >= kTop + kFrameY0 - 40.0f && y1 <= kTop + kFrameY1 + 40.0f)
+        {
+            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, ny = mapMiddle + (cy - oldMiddle) / across;
+            const bool off = ny < inY0 || ny > inY1;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = off ? cx : cx + (vertices[i].x - cx) * across;
+                vertices[i].y = off ? ny : vertices[i].y + (ny - cy);
+            }
+            return;
+        }
+        // Its title plate (OLD TOLEDO) 6 lines higher, its text box 28 lower (under the frame, 18 lines from the screen's
+        // foot) and the small box under it with it: they ran over the map.
         if (scene == kFight && (g_episodeNow || g_episodeBefore) && zBack >= 5800000u && zFront < 6200000u)
         {
             const bool title = y1 - kTop <= 64.0f && x0 - kLeft >= 200.0f && x1 - kLeft <= 440.0f;
@@ -987,7 +1015,7 @@ namespace sc3::draw
             if (title || text)
             {
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y += title ? -6.0f : 14.0f;
+                    vertices[i].y += title ? -6.0f : 28.0f;
                 aboutCentre();
                 return;
             }
@@ -1002,8 +1030,9 @@ namespace sc3::draw
                 x1 <= small.box.x1 + 14.0f && y0 >= small.box.y0 - 8.0f && y1 <= small.box.y1 + 8.0f)
             {
                 const bool inside = textured && y0 >= small.box.y0 + 4.0f && y1 <= small.box.y1 - 4.0f;
+                const float down = g_episodeNow || g_episodeBefore ? 22.0f : 8.0f; // under an episode's text box, moved with it
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y += inside ? 11.0f : 8.0f;
+                    vertices[i].y += inside ? down + 3.0f : down;
                 aboutCentre();
                 return;
             }
