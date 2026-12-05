@@ -1036,16 +1036,26 @@ namespace sc3
             // Where most of it is (its vertices' mean), not its box's middle: a close-up's cape or sword reaching over the
             // centre line moved its box's middle to the other side, and the fighter jumped from side to side (Raphael).
             const float centre = seen.meanX() - kCentreX;
-            // Its owner: the largest model drawn the frame before that it overlaps (a weapon, a hand-held piece: its
-            // fighter's body); a model that is its own owner, a body, has its own side. A weapon took the side of its own
-            // middle: a long sword reaching over the centre line was moved the other way and floated beside its fighter.
+            // Its owner: of the models drawn the frame before larger than it, the one it overlaps most (a weapon, a
+            // hand-held piece: its fighter's body); a model that is its own owner, a body, has its own side. A weapon took
+            // the side of its own middle: a long sword reaching over the centre line was moved the other way and floated
+            // beside its fighter. The largest it touched: with two fighters, Siegfried's sword reaching the other's box
+            // was given to the other fighter, moved to the right, away from his hand.
             const VersusModel *owner = nullptr;
             uint32_t ownerKey = model;
-            float area = 0.0f;
+            float area = 0.0f, shared = 0.0f;
+            const float ownSize = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
             for (const auto &[key, other] : g_selectBefore)
                 if (other.x0 <= seen.x1 && other.x1 >= seen.x0 && other.y0 <= seen.y1 && other.y1 >= seen.y0)
-                    if (const float a = (other.x1 - other.x0) * (other.y1 - other.y0); a > area)
-                        area = a, owner = &other, ownerKey = key;
+                {
+                    const float a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                    if (key == model || a <= ownSize)
+                        continue;
+                    const float both = (std::min(other.x1, seen.x1) - std::max(other.x0, seen.x0)) *
+                                       (std::min(other.y1, seen.y1) - std::max(other.y0, seen.y0));
+                    if (both > shared || (both == shared && a > area))
+                        shared = both, area = a, owner = &other, ownerKey = key;
+                }
             // A piece that touches nothing larger (a weapon held away, thrown, a separate part): the nearest of the large
             // models (a fifth of the largest's size and more), its fighter.
             const float ownArea = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
@@ -2172,9 +2182,11 @@ namespace sc3
         constexpr float kCentreX = 2048.0f;
         if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown())
             return 0.0f;
-        // The side of the fighter it belongs to: the model drawn the frame before nearest to it (an effect or a weapon's
-        // glow by its own middle went the other way when it reached over the centre line, apart from its fighter).
-        float gap = 1e9f;
+        // The side of the fighter it belongs to: the model drawn the frame before it lies on (an effect or a weapon's
+        // glow by its own middle went the other way when it reached over the centre line, apart from its fighter); on
+        // none, its own side (the second fighter's smoke, before the fighter is drawn: given to the first, the nearest,
+        // it went left of where the fighter then came, and moved over as he did).
+        float gap = 0.5f;
         int side = centreX < kCentreX ? -1 : 1;
         for (const auto &[key, model] : g_selectBefore)
         {
