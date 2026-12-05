@@ -5,6 +5,7 @@
 #include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
+#include "bozo/libs/libraries.h"
 
 #include <chrono>
 #include <cmath>
@@ -40,6 +41,38 @@ namespace sc3::frame
         void put(uint8_t *rdram, uint32_t address, T v) { std::memcpy(rdram + address, &v, sizeof(T)); }
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
+
+        // The start-up logos (scene 0x1D, PAL and R-AE) cut short by Start or Cross: their scene's task counts its frames at
+        // +0x40 and, at 0xB5, fades out to the next scene (0x19A2F0, its update, which the task keeps at +0x10..+0x18).
+        // The count set to 0xB5 on a press, once the logos are up (+0x5C non-zero): the game fades out as it would.
+        void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
+        {
+            constexpr uint32_t kLogos = 0x1Du, kLogosUpdate = 0x0019A2F0u, kEnd = 0xB5u;
+            static bool before = true; // a button already down when the logos come does not count
+            if (addr::Scene != 0x004F3808u || get<uint32_t>(rdram, addr::Scene) != kLogos)
+            {
+                before = true;
+                return;
+            }
+            bozo::libs::PadState &pad = bozo::port::libraries(runtime).pad;
+            if (pad.input == nullptr)
+                return;
+            bozo::libs::PadInputState state;
+            pad.input->read(get<uint32_t>(rdram, addr::FrameNumber), 0, state);
+            const bool down = (state.buttons & (bozo::libs::kPadStart | bozo::libs::kPadCross)) != 0u;
+            const bool press = down && !before;
+            before = down;
+            if (!press)
+                return;
+            for (uint32_t task = 0x100000u; task + 0x60u < 0x2000000u; task += 4u)
+                if (get<uint32_t>(rdram, task + 0x14u) == kLogosUpdate &&
+                    (get<uint32_t>(rdram, task + 0x10u) == kLogosUpdate - 0x98u || get<uint32_t>(rdram, task + 0x18u) == kLogosUpdate + 0xE8u))
+                {
+                    if (get<uint32_t>(rdram, task + 0x5Cu) != 0u && get<uint32_t>(rdram, task + 0x40u) < kEnd)
+                        put<uint32_t>(rdram, task + 0x40u, kEnd);
+                    return;
+                }
+        }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
         void fileUpload(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -102,6 +135,7 @@ namespace sc3::frame
         {
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
+            skipLogos(rdram, runtime);
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
