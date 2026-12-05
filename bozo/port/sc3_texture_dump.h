@@ -15,8 +15,8 @@ namespace bozo::render
 
 namespace sc3::texture_dump
 {
-    // Queues the texture's level 0 for writing (once per identity) when SC3_TEXTURE_DUMP is set; returns at once
-    // (an export thread waits while the queue is long).
+    // Queues the texture's level 0 for writing (once per identity) when SC3_TEXTURE_DUMP is set; waits while the queue
+    // is full (256 textures for an export thread, 1024 for the game's, which an export leaves room in).
     void write(const bozo::render::Texture &texture);
 
     // SC3_TEXTURE_DUMP and SC3_TEXTURE_EXPORT=1 are both set.

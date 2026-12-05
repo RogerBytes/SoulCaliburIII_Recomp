@@ -36,7 +36,7 @@ namespace sc3::texture_dump
 
         struct Dumper
         {
-            static constexpr size_t kExportQueue = 256;
+            static constexpr size_t kExportQueue = 256, kGameQueue = 1024;
             std::string folder;
             bool exportAll = false;
             std::mutex mutex;
@@ -123,8 +123,8 @@ namespace sc3::texture_dump
         std::unique_lock<std::mutex> lock(d.mutex);
         if (!d.seen.insert(identity).second)
             return;
-        if (t_exporting)
-            d.room.wait(lock, [&] { return d.jobs.size() < Dumper::kExportQueue || g_stopping.load(); });
+        const size_t limit = t_exporting ? Dumper::kExportQueue : Dumper::kGameQueue;
+        d.room.wait(lock, [&] { return d.jobs.size() < limit || g_stopping.load(); });
         char name[24];
         std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
         d.jobs.push_back({(std::filesystem::path(d.folder) / t_subfolder / name).string(), texture.width, texture.height, texture.rgba});
