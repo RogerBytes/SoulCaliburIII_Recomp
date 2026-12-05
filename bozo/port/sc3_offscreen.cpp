@@ -213,29 +213,6 @@ namespace sc3::offscreen
                     seen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
                     std::memcpy(rdram + dest + (j * w + i) * 4u, &z, 4);
                 }
-            // Test (SC3_2D_DUMP): the block the sun's probe reads, outlined in magenta on the picture (whether it sits on the
-            // sun as drawn).
-            if (twoD::dump2d() && w * h <= 256u)
-            {
-                const float bx = kOffsetX + static_cast<float>(x), by = kOffsetY + static_cast<float>(y);
-                const float bw = static_cast<float>(w), bh = static_cast<float>(h);
-                ot::appendGif(rdram, [bx, by, bw, bh](bozo::render::Renderer &r) {
-                    bozo::render::Material m;
-                    m.textured = false;
-                    m.blend = bozo::render::Material::Blend::Opaque;
-                    m.depthTest = m.depthWrite = false;
-                    const float rects[4][4] = {{bx - 1, by - 1, bx + bw + 1, by}, {bx - 1, by + bh, bx + bw + 1, by + bh + 1},
-                                               {bx - 1, by, bx, by + bh}, {bx + bw, by, bx + bw + 1, by + bh}};
-                    for (const auto &q : rects)
-                    {
-                        bozo::render::Vertex v[6];
-                        const float c[6][2] = {{q[0], q[1]}, {q[2], q[1]}, {q[0], q[3]}, {q[2], q[1]}, {q[2], q[3]}, {q[0], q[3]}};
-                        for (int i = 0; i < 6; ++i)
-                            v[i].x = c[i][0], v[i].y = c[i][1], v[i].rgba = 0xFFFF00FFu;
-                        r.draw(m, draw::kIdentity, v, 6u);
-                    }
-                });
-            }
             // Test (SC3_2D_DUMP): the sun's probe as it changes: the sun's Z and slack, the block's Z, the texels counted
             // as showing the sun (of w x h) as read and once the far scenery is taken away.
             if (twoD::dump2d())
