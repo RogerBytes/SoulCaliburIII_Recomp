@@ -155,7 +155,9 @@ first time it appears) and take GPU memory: on the route about 53 MB of textures
 **Anti-flicker filter and mip levels** (both on by default, as on the PS2): the Game tab (F2) turns them off, at once,
 and keeps them in `sc3.ini` (`deflicker`, `mipmaps`). The anti-flicker filter is the PS2's blur of each line over
 three, made for a TV; off, the picture is sharper. The mip levels are the stage textures' smaller copies the game
-samples in the distance; off, every texture is sampled at its full size.
+samples in the distance; off, every texture is sampled at its full size. When set, `SC3_NO_DEFLICKER` and
+`SC3_MIPMAPS` win over `sc3.ini` whatever their value: `SC3_NO_DEFLICKER=0` keeps the filter on, and any
+`SC3_MIPMAPS` other than `0` keeps the mip levels on. `sc3-headless` reads only these variables, never `sc3.ini`.
 
 ### Saves, settings and logs
 
