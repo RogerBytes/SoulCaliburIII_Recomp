@@ -1,0 +1,62 @@
+diff -ru ea/BozoEngine/runtime/app/panel.cpp eb/BozoEngine/runtime/app/panel.cpp
+--- a/BozoEngine/runtime/app/panel.cpp	2026-12-05 12:15:39.307321996 +0000
++++ b/BozoEngine/runtime/app/panel.cpp	2026-12-05 12:15:39.359235013 +0000
+@@ -210,6 +210,16 @@
+         return impl_->ready && impl_->settings && (impl_->bindingAction >= 0 || ImGui::GetIO().WantTextInput);
+     }
+     bool Panel::holdsMouse() const { return impl_->ready && impl_->settings; }
++    void Panel::setCursorHidden(bool hidden)
++    {
++        if (!impl_->ready)
++            return;
++        ImGuiIO &io = ImGui::GetIO();
++        if (hidden)
++            io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
++        else
++            io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
++    }
+ 
+     void Panel::draw()
+     {
+diff -ru ea/BozoEngine/runtime/app/window.cpp eb/BozoEngine/runtime/app/window.cpp
+--- a/BozoEngine/runtime/app/window.cpp	2026-12-05 12:15:39.305808949 +0000
++++ b/BozoEngine/runtime/app/window.cpp	2026-12-05 12:15:39.373668699 +0000
+@@ -367,8 +367,8 @@
+         uint64_t lockstepFrames = 0; // lockstep: the frames ended at the last present
+         int swapRate = 0; // the frame rate the swap interval was set for
+         Clock::time_point nextPresent{};
+-        // The cursor over the game hides after two seconds without moving (shown again by any motion or button, and
+-        // while the settings window is open). PS2X_KEEP_CURSOR=1 leaves it shown.
++        // The cursor over the game hides after a second without moving (shown again by any motion or button, and while
++        // the settings window is open). PS2X_KEEP_CURSOR=1 leaves it shown.
+         static const bool keepCursor = [] { const char *v = std::getenv("PS2X_KEEP_CURSOR"); return v && *v == '1'; }();
+         Clock::time_point cursorMoved = start;
+         bool cursorHidden = false;
+@@ -483,10 +483,13 @@
+             }
+             if (!keepCursor && !options.hidden)
+             {
+-                const bool hide = !panel.settingsOpen() && Clock::now() - cursorMoved > std::chrono::seconds(2) &&
++                const bool hide = !panel.settingsOpen() && Clock::now() - cursorMoved > std::chrono::seconds(1) &&
+                                   (SDL_GetWindowFlags(window) & SDL_WINDOW_MOUSE_FOCUS);
+                 if (hide != cursorHidden)
+                 {
++                    // Dear ImGui's backend left alone with the cursor while it is hidden: it showed it again every frame,
++                    // so that it never hid (on Windows as under Wine).
++                    panel.setCursorHidden(hide);
+                     hide ? SDL_HideCursor() : SDL_ShowCursor();
+                     cursorHidden = hide;
+                 }
+diff -ru ea/BozoEngine/runtime/include/bozo/app/panel.h eb/BozoEngine/runtime/include/bozo/app/panel.h
+--- a/BozoEngine/runtime/include/bozo/app/panel.h	2026-12-05 12:15:39.308778359 +0000
++++ b/BozoEngine/runtime/include/bozo/app/panel.h	2026-12-05 12:15:39.357498729 +0000
+@@ -56,6 +56,9 @@
+         // the mouse (the settings window is open: the cursor is the panel's).
+         bool holdsKeyboard() const;
+         bool holdsMouse() const;
++        // The window hides the cursor over the game: Dear ImGui's backend shows it again every frame (SDL_ShowCursor in
++        // its NewFrame) unless told the cursor is not its own.
++        void setCursorHidden(bool hidden);
+         // The gamepads: while the settings window is open they steer it (D-pad / left stick move, Cross activates,
+         // Circle cancels), not the game.
+         bool holdsGamepads() const;

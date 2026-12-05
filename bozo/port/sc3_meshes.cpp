@@ -936,6 +936,9 @@ namespace sc3
         struct VersusModel
         {
             float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            double sumX = 0.0; // its vertices' x, summed (the character select: where most of it is)
+            uint32_t vertices = 0;
+            float meanX() const { return vertices != 0u ? static_cast<float>(sumX / vertices) : (x0 + x1) * 0.5f; }
         };
         std::map<uint32_t, VersusModel> g_versusNow, g_versusBefore;
         uint64_t g_versusFrame = ~0ull;
@@ -1023,11 +1026,16 @@ namespace sc3
             }
             VersusModel &m = g_selectNow[model];
             for (const GsVertex &v : triangles)
+            {
                 m.x0 = std::min(m.x0, v.x), m.x1 = std::max(m.x1, v.x), m.y0 = std::min(m.y0, v.y), m.y1 = std::max(m.y1, v.y);
+                m.sumX += v.x, ++m.vertices;
+            }
             const auto self = g_selectBefore.find(model);
             const VersusModel &seen = self != g_selectBefore.end() ? self->second : m;
             constexpr float kCentreX = 2048.0f;
-            const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
+            // Where most of it is (its vertices' mean), not its box's middle: a close-up's cape or sword reaching over the
+            // centre line moved its box's middle to the other side, and the fighter jumped from side to side (Raphael).
+            const float centre = seen.meanX() - kCentreX;
             // Its owner: the largest model drawn the frame before that it overlaps (a weapon, a hand-held piece: its
             // fighter's body); a model that is its own owner, a body, has its own side. A weapon took the side of its own
             // middle: a long sword reaching over the centre line was moved the other way and floated beside its fighter.
@@ -1046,7 +1054,7 @@ namespace sc3
                     return known->second;
                 return middle < 0.0f ? -1 : 1;
             };
-            const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, (owner->x0 + owner->x1) * 0.5f - kCentreX)
+            const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, owner->meanX() - kCentreX)
                                                                    : sideOf(model, centre);
             g_selectSide[model] = side;
             // A set amount out (kSelectOut), the same for all of a fighter's models.
