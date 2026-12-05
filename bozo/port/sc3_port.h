@@ -100,6 +100,8 @@ namespace sc3
         float selectShift(float centreX);
         // The screen origin's move the game gave the GS's 2D (ScreenOffset with 0x4000), as the frame's playback is at.
         void gifOffset(float &x, float &y);
+        // The weapon select's weapon drawn lately (the screen origin moved to -160 -94 in the last frames).
+        bool weaponShown();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
