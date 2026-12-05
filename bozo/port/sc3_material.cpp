@@ -728,10 +728,15 @@ namespace sc3::draw
         // rest of the 2D, the rings came out taller than wide).
         // Known by its depths (its glow at 13346759, its glare and rings at 13214612): its texture page is the arena's.
         constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u;
+        if (scene == kCharacterSelect && textured && zBack == zFront && (zBack == 13346759u || zBack == 13214612u) && !meshes::arenaPreview() && twoD::dump2d())
+            std::fprintf(stderr, "[sc3:flare] select, not a preview: z %u x %.0f..%.0f\n", zBack, x0 - kLeft, x1 - kLeft);
         // The arena select's preview draws the same flare (the same rule; the fight's is unchanged by it).
         if ((scene == kFight || (scene == kCharacterSelect && meshes::arenaPreview())) && textured && zBack == zFront &&
             (zBack == kFlareGlow || zBack == kFlareRings))
         {
+            // Test (SC3_2D_DUMP): the flare's pieces in the arena select's preview, where they are drawn.
+            if (scene == kCharacterSelect && twoD::dump2d())
+                std::fprintf(stderr, "[sc3:flare] preview z %u x %.0f..%.0f y %.0f..%.0f\n", zBack, x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop);
             const float middle = (x0 + x1) * 0.5f, size = across / std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = middle + (vertices[i].x - middle) * size;

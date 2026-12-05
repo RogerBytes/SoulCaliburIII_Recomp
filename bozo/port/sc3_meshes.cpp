@@ -2421,7 +2421,8 @@ namespace sc3
 
     bool meshes::arenaPreview()
     {
-        return peek32(addr::Scene) == 0xBu && g_arenaFrame != 0u && g_state.frames - g_arenaFrame <= 30u;
+        // No fighter drawn lately is enough (an arena's scenery may draw none of the routines nor near parts that tell it).
+        return peek32(addr::Scene) == 0xBu && !fighterShown();
     }
 
     float meshes::selectShift(float centreX, bool ownSide)
