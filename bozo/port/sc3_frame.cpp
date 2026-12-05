@@ -54,12 +54,15 @@ namespace sc3::frame
         constexpr LogoScene kLogoScenes[] = {{0x2u, 0x00198FC8u, 0x00199078u, 0x00199070u, 0x78u},
                                              {0x1Du, 0x0019A258u, 0x0019A2F0u, 0x0019A3D8u, 0xB5u}};
 
-        // The scene's task: in main memory or the scratchpad, the one whose functions are the scene's (+0x10..+0x18).
-        uint8_t *findTask(uint8_t *memory, uint32_t size, const LogoScene &logo)
+        // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
+        // the game's table of scenes (0x4F3FC8: id, init, update, end by 16 bytes), whose entry has the same three in a
+        // row: the count written there instead went into the table.
+        uint8_t *findTask(uint8_t *memory, uint32_t base, uint32_t size, const LogoScene &logo)
         {
+            constexpr uint32_t kSceneTable = 0x004F3FC8u, kSceneTableEnd = kSceneTable + 0x1000u;
             for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
                 if (get<uint32_t>(memory, at + 0x14u) == logo.update && get<uint32_t>(memory, at + 0x10u) == logo.init &&
-                    get<uint32_t>(memory, at + 0x18u) == logo.end)
+                    get<uint32_t>(memory, at + 0x18u) == logo.end && !(base + at + 0x60u > kSceneTable && base + at < kSceneTableEnd))
                     return memory + at;
             return nullptr;
         }
@@ -97,9 +100,14 @@ namespace sc3::frame
             static uint32_t taskScene = ~0u;
             if (taskScene != scene || task == nullptr || get<uint32_t>(task, 0x14u) != logo->update)
             {
-                task = findTask(rdram, 0x2000000u, *logo);
+                task = findTask(bozo::port::scratchpad(runtime), 0x70000000u, 0x4000u, *logo);
                 if (task == nullptr)
-                    task = findTask(bozo::port::scratchpad(runtime), 0x4000u, *logo);
+                    task = findTask(rdram, 0u, 0x2000000u, *logo);
+                if (task != nullptr)
+                    std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
+                                 task >= rdram && task < rdram + 0x2000000u ? "ram" : "scratchpad",
+                                 static_cast<unsigned>(task >= rdram && task < rdram + 0x2000000u ? task - rdram : task - bozo::port::scratchpad(runtime)),
+                                 get<uint32_t>(task, 0x40u));
                 taskScene = scene;
                 if (task == nullptr)
                 {
