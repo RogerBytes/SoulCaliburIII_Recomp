@@ -155,6 +155,13 @@ namespace sc3::offscreen
             uint32_t each;
             std::memcpy(&each, rdram + addr::Renderer + 0x64u, 4);
             ++g_glows;
+            if (twoD::dump2d())
+            {
+                static uint32_t before[4] = {};
+                if (glow.mode != before[0] || glow.colour != before[1] || glow.fix != before[2] || glow.blurs != before[3])
+                    std::fprintf(stderr, "[sc3:glow] mode %#x colour %#x fix %#x blurs %u\n", glow.mode, glow.colour, glow.fix, glow.blurs);
+                before[0] = glow.mode, before[1] = glow.colour, before[2] = glow.fix, before[3] = glow.blurs;
+            }
             if (ot::linkLayerBucket(rdram, static_cast<int>(each) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); }))
             {
                 uint8_t *spr = bozo::port::scratchpad(runtime);
@@ -183,20 +190,37 @@ namespace sc3::offscreen
             const uint32_t dest = getRegU32(ctx, 6) & kRamMask;
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
             renderer.wantDepth();
+            uint32_t zMin = ~0u, zMax = 0u, rawSeen = 0u, seen = 0u;
+            float sunZ = 0.0f, slack = 0.0f;
+            std::memcpy(&sunZ, rdram + dest + 0x120u, 4);
+            std::memcpy(&slack, rdram + dest + 0x124u, 4);
             for (uint32_t j = 0; j < h; ++j)
                 for (uint32_t i = 0; i < w; ++i)
                 {
                     uint32_t z = 0;
                     renderer.depthAt(kOffsetX + static_cast<float>(x + static_cast<int32_t>(i)), kOffsetY + static_cast<float>(y + static_cast<int32_t>(j)), z);
                     z &= 0xFFFFFFu;
+                    zMin = std::min(zMin, z), zMax = std::max(zMax, z);
+                    rawSeen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
                     // The far scenery (1 / w under 0.004: Z under about 5500, Z being about 1.38 M times 1 / w) read as
                     // nothing drawn, as when it wrote no depth: the sun's flare counts the block's texels not nearer than
                     // the sun, and the Egyptian sea and horizon around it, nearly at its depth, came and went from frame to
                     // frame (the flare and its glow flickered over the whole picture).
                     if (z < kFarZ)
                         z = 0u;
+                    seen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
                     std::memcpy(rdram + dest + (j * w + i) * 4u, &z, 4);
                 }
+            // Test (SC3_2D_DUMP): the sun's probe as it changes: the sun's Z and slack, the block's Z, the texels counted
+            // as showing the sun (of w x h) as read and once the far scenery is taken away.
+            if (twoD::dump2d())
+            {
+                static uint32_t before = ~0u;
+                if (seen != before || rawSeen != seen)
+                    std::fprintf(stderr, "[sc3:sun] at %d %d sun z %.0f slack %.3f block z %u..%u shows %u (read %u) of %u\n", x, y, sunZ, slack,
+                                 zMin, zMax, seen, rawSeen, w * h);
+                before = seen;
+            }
             ctx->pc = getRegU32(ctx, 31);
         }
 
