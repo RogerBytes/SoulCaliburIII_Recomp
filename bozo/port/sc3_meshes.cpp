@@ -1312,6 +1312,20 @@ namespace sc3
                         std::fprintf(stderr, "[sc3:sun2] sky texture %ux%u brightest texel %u,%u (u %.4f v %.4f)\n", t.width, t.height,
                                      at % t.width, at / t.width, sunU, sunV);
                     }
+                    // The sky's matrix (its header's first four rows) and the view's +0x448 (the one the sun's flare is placed
+                    // by), every half second: how the two differ.
+                    static uint64_t matrixFrame = 0;
+                    if (s.frames >= matrixFrame + 30u)
+                    {
+                        matrixFrame = s.frames;
+                        const uint32_t m = peek32(peek32(addr::View) + 0x448u);
+                        auto vf = [&](uint32_t at) { const uint32_t b = peek32(at); float f; std::memcpy(&f, &b, 4); return f; };
+                        std::fprintf(stderr, "[sc3:sunm] frame %llu zoom %.3f\n", static_cast<unsigned long long>(s.frames), vf(0x000FFFE8u));
+                        for (int r = 0; r < 4; ++r)
+                            std::fprintf(stderr, "[sc3:sunm]  sky %10.4f %10.4f %10.4f %10.4f | view %10.4f %10.4f %10.4f %10.4f\n",
+                                         s.header.f(r, 0), s.header.f(r, 1), s.header.f(r, 2), s.header.f(r, 3),
+                                         vf(m + r * 16u), vf(m + r * 16u + 4u), vf(m + r * 16u + 8u), vf(m + r * 16u + 12u));
+                    }
                     const auto &v = draw.vertices;
                     for (size_t i = 0; i + 2 < v.size(); i += 3)
                     {
