@@ -101,6 +101,7 @@ namespace sc3
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
             bool far = false; // the sky and the far scenery: no depth written
+            float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
         struct Leaf
@@ -1252,6 +1253,7 @@ namespace sc3
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
+            draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
             // The sky and the far scenery (routine 0xC18, all of it far: 1 / w under 0.004): drawn in the game's order with
             // no depth written (the sky and the sea, both as far, fought over the horizon: a flickering band of stripes,
             // the Egyptian arena's).
@@ -1892,21 +1894,22 @@ namespace sc3
                 });
         }
 
-        // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
-        // back: the origin as the game had it when the part was made, kept with it (the colours page's fighter, moved
-        // left into its frame: its see-through parts, hair and feathers, sorted by depth, stayed where it would be
-        // unmoved, behind the page's panels).
+        // Every part is played with the screen origin as the game had it when the part was made, kept with it: a part
+        // linked into a depth bucket, or one whose packet is sent after the origin was put back, is played after the
+        // list has put the origin back (the colours page's fighter, moved left into its frame: its see-through parts,
+        // hair and feathers, stayed where they would be unmoved; the weapon select's weapon, moved left: its glowing
+        // pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
         ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
+            (void)sorted;
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            const float ox = g_submitOffset[0], oy = g_submitOffset[1];
-            return [held, sorted, ox, oy](bozo::render::Renderer &renderer)
+            return [held](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
-                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
-                const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
+                const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
