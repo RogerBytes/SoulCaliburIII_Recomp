@@ -140,6 +140,10 @@ namespace sc3
             // Packets the game still builds for 2D, by the return address of their insertion (ra: the builder) and the
             // insertion function: calls and quadwords.
             uint64_t frames = 0, bound = 0, boundBad = 0;
+            // The snapshot a fade draws over the next scene (framePage): the frame its first picture was in, the last frame
+            // it was drawn in, the frame its copy was made in.
+            uint64_t snapshotStart = 0, snapshotLast = 0, snapshotCopied = ~0ull;
+            bool snapshotSeen = false;
             // Texture files of draw items: the last frame an item of theirs linked a game packet, the first frame their upload
             // item (0x115600) was seen, and the file of the item type still the game's that runs now.
             std::map<uint32_t, uint64_t> uploadFilesSeen;
@@ -616,12 +620,63 @@ namespace sc3
             return true;
         }
 
+        // The image a fade's snapshot is kept in (an auxiliary image keeps its pixels until a later frame draws into it).
+        constexpr uint8_t kSnapshot = 9u;
+
         // A CT32 / CT24 page at TBP 0 (the frame) or 0x2C40 (the glow's half picture, FBP 0x162): what the game drew there.
         bool framePage(Page &out)
         {
             const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
             if (psm > 1u || (tbp != 0u && tbp != kGlowPage))
                 return false;
+            // 0x2C40 read 640 wide (TBW 10, u 0..640, v 0..448): not the glow's half picture but a whole frame the game kept
+            // there, the scene before a fade, drawn over the next one as it fades out (the VS screen into the arena, a fight
+            // into the title). Read as the 320 x 224 half picture, it filled a quarter of the screen with whatever the glow
+            // left there, and its clamped edge smeared over the rest. The frame before the fade's first picture is that
+            // scene: the first picture samples it (the previous presentation) and copies it into kSnapshot, which the next
+            // ones sample.
+            if (tbp == kGlowPage && ((out.tex0 >> 14) & 0x3Fu) == 10u)
+            {
+                State &s = g_state;
+                if (!s.snapshotSeen || s.snapshotLast + 1u < s.frames)
+                    s.snapshotStart = s.frames;
+                s.snapshotSeen = true;
+                s.snapshotLast = s.frames;
+                bool first = s.frames == s.snapshotStart;
+                if (first && s.snapshotCopied != s.frames && s.rdram)
+                {
+                    s.snapshotCopied = s.frames;
+                    if (!ot::appendGif(s.rdram, [](bozo::render::Renderer &renderer)
+                                       {
+                                           bozo::render::Material m;
+                                           m.textured = true;
+                                           m.blend = bozo::render::Material::Blend::Opaque;
+                                           m.depthTest = m.depthWrite = false;
+                                           m.fromFrame = 1u;
+                                           m.target = kSnapshot;
+                                           m.source = bozo::render::Material::kPreviousFrame;
+                                           m.frameWidth = 640u;
+                                           m.frameHeight = 448u;
+                                           bozo::render::Vertex v[6];
+                                           const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
+                                           for (int i = 0; i < 6; ++i)
+                                           {
+                                               v[i].x = 2048.0f - 320.0f - 0.5f + corners[i][0] * 640.0f;
+                                               v[i].y = 2048.0f - 224.0f - 0.5f + corners[i][1] * 448.0f;
+                                               v[i].u = corners[i][0];
+                                               v[i].v = corners[i][1];
+                                               v[i].rgba = 0x80808080u;
+                                           }
+                                           renderer.draw(m, draw::kIdentity, v, 6u);
+                                       }))
+                        s.snapshotCopied = ~0ull; // no copy: every picture of this fade samples the previous presentation
+                }
+                out.frameSource = static_cast<int8_t>(first || s.snapshotCopied == ~0ull ? bozo::render::Material::kPreviousFrame : kSnapshot);
+                out.sourceWidth = 640u;
+                out.sourceHeight = 448u;
+                ++g_state.frameTextures;
+                return true;
+            }
             out.frameSource = tbp == 0u ? 0 : static_cast<int8_t>(offscreen::kGlowHalf);
             out.sourceWidth = tbp == 0u ? 640u : 320u;
             out.sourceHeight = tbp == 0u ? 448u : 224u;
