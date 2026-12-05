@@ -1589,7 +1589,14 @@ namespace sc3::draw
                 depth = wide[i].q < 0.999f || wide[i].q > 1.001f;
             if (depth)
             {
-                // The game's camera zooms them (cameraZoom): as projected.
+                // The game's camera zooms them (cameraZoom): as projected. On the character select, moved out with the
+                // fighter they belong to (the fog a fighter comes out of).
+                float x0 = wide[0].x, x1 = x0;
+                for (const GsVertex &v : wide)
+                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x);
+                if (const float shift = meshes::selectShift((x0 + x1) * 0.5f); shift != 0.0f)
+                    for (GsVertex &v : wide)
+                        v.x += shift;
             }
             else
             {

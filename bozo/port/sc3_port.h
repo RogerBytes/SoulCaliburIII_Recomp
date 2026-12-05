@@ -85,7 +85,14 @@ namespace sc3
         // texture): what the 16:9 rules for a screen are made from.
         bool dump2d();
     }
-    namespace meshes { void install(Registry &runtime); void shutdown(); }
+    namespace meshes
+    {
+        void install(Registry &runtime);
+        void shutdown();
+        // The character select's move out to a side (16:9) for something drawn about this x (GS coordinates): a fighter's
+        // models, and the 2D the scene projects with them (the fog a fighter comes out of). 0 elsewhere.
+        float selectShift(float centreX);
+    }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
     namespace movies
