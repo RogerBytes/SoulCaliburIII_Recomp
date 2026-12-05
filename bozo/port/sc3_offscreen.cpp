@@ -599,12 +599,7 @@ namespace sc3::offscreen
             v[i].fog = static_cast<float>(load32(rdram, display + 0x68u) & 0xFFu) / 255.0f;
         }
         renderer.draw(copy, draw::kIdentity, v, 6u);
-        // SC3_NO_DEFLICKER=1: the TV's anti-flicker blur below left out (at a PC's resolution it smears every line over three).
-        static const bool noDeflicker = [] {
-            const char *v = std::getenv("SC3_NO_DEFLICKER");
-            return v != nullptr && *v != '\0' && *v != '0';
-        }();
-        if (noDeflicker)
+        if (!options::deflicker())
             return;
         // 1, 2, 1 over three lines: the copy samples half a line up (v 0 on bilinear), PMODE 0x8063 averages DISPFB1 (DBY 1) and DISPFB2.
         bozo::render::Material line = targetCopy(0u, 0u);

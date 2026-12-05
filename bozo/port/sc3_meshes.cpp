@@ -1246,7 +1246,7 @@ namespace sc3
                     draw = Sc3Draw{};
                     return true;
                 }
-                if (mipmapsOn() && bozo::render::mipmapOf(part.tex1).levels != 0u)
+                if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
                 {
                     TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object & kRamMask);
                     ++(joined ? s.stats.mipOwn : s.stats.mipMade);
