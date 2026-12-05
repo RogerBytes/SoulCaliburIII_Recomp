@@ -32,7 +32,6 @@
 
 #if defined(_WIN32)
 #include <windows.h>
-#endif
 
 // A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
 // the unhandled-exception filter, no report, the log cut mid-line (seen at the end of a Tales of Souls ending). Both
@@ -42,9 +41,7 @@ namespace
     [[noreturn]] void reportAndRaise()
     {
         std::fflush(stderr);
-#if defined(_WIN32)
         RaiseException(0xE0530301u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
-#endif
         std::_Exit(3);
     }
 
@@ -76,6 +73,7 @@ namespace
         reportAndRaise();
     }
 }
+#endif
 
 int main(int argc, char **argv)
 {
@@ -88,9 +86,9 @@ int main(int argc, char **argv)
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
     bozo::app::installCrashHandler();
+#if defined(_WIN32)
     std::set_terminate(onTerminate);
     std::signal(SIGABRT, onAbort);
-#if defined(_WIN32)
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
 
