@@ -70,6 +70,7 @@ namespace sc3::ot
         {
             FrameMirror frames[2];
             bool ready = false;
+            bool presentsAlone = true;
             uint64_t kicks = 0, drawsSinceReport = 0, batchesSinceReport = 0, emptyKicks = 0;
         } g_state;
 
@@ -391,7 +392,11 @@ namespace sc3::ot
         std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
         // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
-        renderer.setPresentsAlone(!film);
+        if (s.presentsAlone != !film)
+        {
+            s.presentsAlone = !film;
+            renderer.setPresentsAlone(s.presentsAlone);
+        }
         if (sinceMovie > kMovieGap)
             film.reset();
         frame.movie = false;
