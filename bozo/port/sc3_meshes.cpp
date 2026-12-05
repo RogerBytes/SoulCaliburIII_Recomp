@@ -1442,7 +1442,7 @@ namespace sc3
                 std::memcpy(entry, batches->data + 8u * i, 8);
                 const packs::MeshObject *object = image.file->object(entry[0]);
                 const packs::MeshSection *block = object && object->kind == kVuBlockKind ? object->section(packs::fourcc("SC3B")) : nullptr;
-                if (!block || object->attribute<uint32_t>(0) != entry[1] * 16u)
+                if (!block || object->attribute<uint32_t>(0) < entry[1] * 16u)
                 {
                     ++s.stats.chainNotInPack;
                     return dropPart(rdram, ctx, runtime, n);
