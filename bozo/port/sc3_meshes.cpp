@@ -992,6 +992,7 @@ namespace sc3
         // The character select in 16:9 (scene 0xB, not an arena's preview): each fighter (a model drawn near: 1 / w 0.1 and
         // more, not the sky, the clouds nor the frame's ornament) moved out from the centre, to its side (the game places
         // them for its own 16:9 width; at 0.75 they stood too near the middle).
+        constexpr float kSelectOut = 40.0f; // pixels of the 4:3 screen's 640
         std::map<uint32_t, VersusModel> g_selectNow, g_selectBefore;
         uint64_t g_selectFrame = ~0ull;
 
@@ -1022,10 +1023,9 @@ namespace sc3
             const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
             if (std::fabs(centre) < kAcross)
                 return;
-            // A set amount out (40 pixels of the 4:3 screen's 640), the same for all of a fighter's models: read from their
-            // sizes and places, which change as a fighter appears and moves, the shift made it tremble.
-            constexpr float kOut = 40.0f;
-            const float shift = centre < 0.0f ? -kOut : kOut;
+            // A set amount out (kSelectOut), the same for all of a fighter's models: read from their sizes and places, which
+            // change as a fighter appears and moves, the shift made it tremble.
+            const float shift = centre < 0.0f ? -kSelectOut : kSelectOut;
             for (GsVertex &v : triangles)
                 v.x += shift;
         }
@@ -2189,6 +2189,14 @@ namespace sc3
             s.unflushed.clear();
             s.pendingDraws.clear();
         }
+    }
+
+    float meshes::selectShift(float centreX)
+    {
+        constexpr float kCentreX = 2048.0f, kAcross = 20.0f;
+        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown() || std::fabs(centreX - kCentreX) < kAcross)
+            return 0.0f;
+        return centreX < kCentreX ? -kSelectOut : kSelectOut;
     }
 
     void meshes::shutdown()
