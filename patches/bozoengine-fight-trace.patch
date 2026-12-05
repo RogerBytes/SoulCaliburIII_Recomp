@@ -1,0 +1,146 @@
+diff -ruN a/BozoEngine/runtime/audio/mixer.cpp b/BozoEngine/runtime/audio/mixer.cpp
+--- a/BozoEngine/runtime/audio/mixer.cpp	2026-12-05 19:29:07.043436914 +0000
++++ b/BozoEngine/runtime/audio/mixer.cpp	2026-12-05 19:29:07.053010669 +0000
+@@ -5,6 +5,7 @@
+ #include "bozo/audio/mixer.h"
+ 
+ #include "bozo/audio/port_stream.h"
++#include "bozo/audio/trace.h"
+ 
+ #include <algorithm>
+ #include <cstdlib>
+@@ -227,6 +228,8 @@
+             decode(voice);
+             reachIrq(voice.block, 16u);
+             ++m_stats.keyOns;
++            trace::note("on %d.%02d start %#x loop %#x pitch %#x adsr %04x %04x flags %u", group, index, voice.start, voice.loop,
++                        voice.pitch, voice.adsr[0], voice.adsr[1], voice.flags);
+         }
+     }
+ 
+@@ -240,6 +243,7 @@
+                 continue;
+             voice.phase = Voice::Phase::Release;
+             voice.envelopeCounter = 0u;
++            trace::note("off %d.%02d at %#x", group, index, voice.block);
+         }
+     }
+ 
+@@ -447,11 +451,13 @@
+         input.position = input.samples != 0u ? inputSampleAt(offset) % input.samples : 0u;
+         input.loop = loop;
+         input.playing = memory != nullptr && input.samples != 0u;
++        trace::note("input %d start bytes %u offset %u loop %d", group, bytes, offset, loop ? 1 : 0);
+     }
+     void Mixer::stopInput(int group)
+     {
+         std::lock_guard<std::mutex> lock(m_mutex);
+         m_groups[group].input.playing = false;
++        trace::note("input %d stop", group);
+     }
+     bool Mixer::inputPlaying(int group) const
+     {
+@@ -609,6 +615,9 @@
+             {
+                 // The block ends the sample: on to the loop point; without the repeat flag the voice stops.
+                 group.ended |= 1u << index;
++                if (trace::on())
++                    trace::note("end %d.%02d at %#x to %#x%s level %d", static_cast<int>(&group - m_groups), index, voice.block, voice.loop,
++                                (voice.flags & 2u) != 0u ? " repeat" : "", voice.level);
+                 voice.block = voice.loop;
+                 if ((voice.flags & 2u) == 0u)
+                 {
+diff -ruN a/BozoEngine/runtime/include/bozo/audio/trace.h b/BozoEngine/runtime/include/bozo/audio/trace.h
+--- a/BozoEngine/runtime/include/bozo/audio/trace.h	1970-01-01 00:00:00.000000000 +0000
++++ b/BozoEngine/runtime/include/bozo/audio/trace.h	2026-12-05 19:29:07.053238539 +0000
+@@ -0,0 +1,71 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The Bozos (boubou666 and Arzaroth). MIT licence (see LICENSE at the repository root).
++//
++// A port's sound trace (a test): while on, the sound driver's commands and the mixer's voices (keyed on, off, ended,
++// the input started and stopped) noted in memory with the time they happened, written out only when asked (flush), so
++// that noting them costs a game next to nothing. Off, each note is one test of a flag.
++#pragma once
++
++#include <atomic>
++#include <chrono>
++#include <cstdarg>
++#include <cstdio>
++#include <mutex>
++#include <string>
++#include <vector>
++
++namespace bozo::audio::trace
++{
++    struct Entry
++    {
++        double seconds;
++        char text[120];
++    };
++
++    inline std::atomic<bool> g_on{false};
++    inline std::mutex g_mutex;
++    inline std::vector<Entry> g_entries;
++    inline std::chrono::steady_clock::time_point g_since;
++
++    inline bool on() { return g_on.load(std::memory_order_relaxed); }
++
++    // Starts a trace (time 0 now), the entries before it dropped.
++    inline void start()
++    {
++        std::lock_guard<std::mutex> lock(g_mutex);
++        g_entries.clear();
++        g_entries.reserve(65536);
++        g_since = std::chrono::steady_clock::now();
++        g_on.store(true, std::memory_order_relaxed);
++    }
++
++    inline void stop() { g_on.store(false, std::memory_order_relaxed); }
++
++    inline void note(const char *format, ...)
++    {
++        if (!on())
++            return;
++        Entry e;
++        va_list args;
++        va_start(args, format);
++        std::vsnprintf(e.text, sizeof(e.text), format, args);
++        va_end(args);
++        std::lock_guard<std::mutex> lock(g_mutex);
++        e.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_since).count();
++        if (g_entries.size() < 400000u)
++            g_entries.push_back(e);
++    }
++
++    // The entries so far, each line `prefix` then the time then the text; then none kept.
++    inline void flush(std::FILE *out, const char *prefix)
++    {
++        std::vector<Entry> entries;
++        {
++            std::lock_guard<std::mutex> lock(g_mutex);
++            entries.swap(g_entries);
++        }
++        for (const Entry &e : entries)
++            std::fprintf(out, "%s %8.3f %s\n", prefix, e.seconds, e.text);
++        std::fflush(out);
++    }
++}
+diff -ruN a/BozoEngine/runtime/libs/snd989.cpp b/BozoEngine/runtime/libs/snd989.cpp
+--- a/BozoEngine/runtime/libs/snd989.cpp	2026-12-05 19:29:07.045029111 +0000
++++ b/BozoEngine/runtime/libs/snd989.cpp	2026-12-05 19:29:07.053098004 +0000
+@@ -3,6 +3,7 @@
+ //
+ // 989SND's behaviour on the native mixer. Section references are to docs/specs/989snd.md (Part A programs, voices
+ // and the tick; Part B MIDI; Part C streams) and docs/specs/iop-timing.md for the clock. See bozo/libs/snd989.h.
++#include "bozo/audio/trace.h"
+ #include "bozo/libs/snd989.h"
+ #include "bozo/state.h"
+ 
+@@ -2926,6 +2927,7 @@
+ 
+     bool Engine::command(uint32_t id, const uint32_t a[7], uint64_t ee, uint32_t &result)
+     {
++        audio::trace::note("cmd %#x %#x %#x %#x %#x %#x", id, a[0], a[1], a[2], a[3], a[4]);
+         const uint64_t P = paid(ee);
+         if (!m_started)
+         {
