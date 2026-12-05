@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 ## [Unreleased]
 
 ### Added
+- RecompLauncher support: releases carry a `recomplauncher.json`. [RecompLauncher](https://recomplauncher.com) checks the
+  disc against the USA, European and Korean serials, prepares the game with the release's own build, starts it, shows the
+  video settings (display mode, frame rate, render scale, texture upscaling and its filter) and the Game tab's
+  anti-flicker filter and mip levels on the game's page, and backs up the memory cards. A game set up there keeps its
+  saves, settings and logs in its `recompdata` folder. `sc3_build.py` has `--progress-lines` (RecompLauncher's
+  "progress" lines), preparing again without `--disc` uses the disc image the earlier preparation kept in the game folder
+  (so an update can be built after the original image was deleted), and the game folder has the boot ELF a second time
+  as `sc3_boot.elf`, the same for every region, which `recomplauncher.json` starts the game with.
 - The settings window (F2) has a Game tab: the PS2's anti-flicker filter and the stage textures' mip levels, both on
   as before, can be turned off there, at once, without environment variables. They are kept in `sc3.ini` in the user
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
