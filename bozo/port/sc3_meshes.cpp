@@ -1276,7 +1276,10 @@ namespace sc3
                 float q1 = 0.0f;
                 for (const GsVertex &v : triangles)
                     q1 = std::max(q1, v.q);
-                draw.far = !triangles.empty() && q1 < kFarQ;
+                // Test: SC3_FAR_DEPTH=1, the far scenery's depth written as before (the burning arena's mountain over its
+                // tower, dark gaps in its far scenery: whether this is the cause).
+                static const bool farDepth = [] { const char *v = std::getenv("SC3_FAR_DEPTH"); return v != nullptr && *v == '1'; }();
+                draw.far = !farDepth && !triangles.empty() && q1 < kFarQ;
             }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
