@@ -728,6 +728,10 @@ namespace sc3::draw
         // rest of the 2D, the rings came out taller than wide).
         // Known by its depths (its glow at 13346759, its glare and rings at 13214612): its texture page is the arena's.
         constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u;
+        // Test (SC3_2D_DUMP): the arena select's preview, one frame every two seconds: each 2D draw (where, its depth, its texture).
+        if (scene == kCharacterSelect && meshes::arenaPreview() && twoD::dump2d() && g_frames % 120u == 0u)
+            std::fprintf(stderr, "[sc3:prev2d] frame %llu z %u..%u x %.0f..%.0f y %.0f..%.0f tex %#llx n %zu\n", static_cast<unsigned long long>(g_frames),
+                         zBack, zFront, x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop, static_cast<unsigned long long>(texture), count);
         if (scene == kCharacterSelect && textured && zBack == zFront && (zBack == 13346759u || zBack == 13214612u) && !meshes::arenaPreview() && twoD::dump2d())
             std::fprintf(stderr, "[sc3:flare] select, not a preview: z %u x %.0f..%.0f\n", zBack, x0 - kLeft, x1 - kLeft);
         // The arena select's preview draws the same flare (the same rule; the fight's is unchanged by it).
