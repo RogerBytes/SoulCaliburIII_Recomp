@@ -1561,6 +1561,8 @@ namespace sc3
         // XYOFFSET_1 where 0x12CB40 links it (mode > 0 with bit 0: the VIF1 list, with bit 0x4000 the GIF list too), as a
         // move of the screen origin's (0x6C00, 0x7200) for the context 1 parts played after it.
         float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        // The origin's move as the game last set it while making its parts (the screen origin's, as above).
+        float g_submitOffset[2] = {0.0f, 0.0f};
 
         void setOffset(float x, float y)
         {
@@ -1576,20 +1578,27 @@ namespace sc3
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
+            g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
         }
 
-        ot::Draw asDraw(Sc3Draw &&part)
+        // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
+        // back: the origin as the game had it when the part was made, kept with it (the colours page's fighter, moved
+        // left into its frame: its see-through parts, hair and feathers, sorted by depth, stayed where it would be
+        // unmoved, behind the page's panels).
+        ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            return [held](bozo::render::Renderer &renderer)
+            const float ox = g_submitOffset[0], oy = g_submitOffset[1];
+            return [held, sorted, ox, oy](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
-                const float *matrix = held->secondContext ? kIdentity : g_offset;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
+                const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
@@ -1613,7 +1622,7 @@ namespace sc3
         {
             State &s = g_state;
             for (size_t i : s.unflushed)
-                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]))))
+                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]), true)))
                     ++s.stats.drawsSubmitted;
             s.unflushed.clear();
             s.pendingDraws.clear();
