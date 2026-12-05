@@ -973,20 +973,12 @@ namespace sc3
             if (std::fabs(centre) < kAcross)
                 return;
             const int side = centre < 0.0f ? 0 : 1;
-            if (!g_versusShiftSet[side])
-            {
-                float body = 0.0f, area = 0.0f;
-                for (const auto &[key, other] : g_versusBefore)
-                {
-                    const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
-                    if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
-                        area = a, body = c;
-                }
-                if (area <= 0.0f)
-                    return; // no body seen yet on this side: nothing to measure the shift by
-                g_versusShift[side] = body / 6.0f;
-                g_versusShiftSet[side] = true;
-            }
+            // A set amount out, the same on both sides (kVersusOut, about what a sixth of a fighter's middle gave). Measured
+            // per side from the largest model (a sixth of its box's middle), the two differed with the pose (Siegfried's
+            // feathers), and with no body seen yet the move was not made at all: now and then a fighter stood unmoved.
+            constexpr float kVersusOut = 20.0f;
+            g_versusShift[side] = side == 0 ? -kVersusOut : kVersusOut;
+            g_versusShiftSet[side] = true;
             const float shift = g_versusShift[side];
             for (GsVertex &v : triangles)
                 v.x += shift;
