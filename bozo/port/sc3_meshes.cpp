@@ -1037,44 +1037,25 @@ namespace sc3
             // Where most of it is (its vertices' mean), not its box's middle: a close-up's cape or sword reaching over the
             // centre line moved its box's middle to the other side, and the fighter jumped from side to side (Raphael).
             const float centre = seen.meanX() - kCentreX;
-            // Its owner: of the models drawn the frame before larger than it, the one it overlaps most (a weapon, a
-            // hand-held piece: its fighter's body); a model that is its own owner, a body, has its own side. A weapon took
-            // the side of its own middle: a long sword reaching over the centre line was moved the other way and floated
-            // beside its fighter. The largest it touched: with two fighters, Siegfried's sword reaching the other's box
-            // was given to the other fighter, moved to the right, away from his hand.
+            // Its owner: the fighter's body it belongs to. A body is a model with many vertices (two fifths of the most
+            // and more, the frame before); any other (a weapon, a cape, a held piece) belongs to the body loaded nearest to
+            // it in memory (a fighter's body and weapon are loaded together: Siegfried's 0xdd8800 and 0xf0e800, Tira's
+            // 0x12f8800 and 0x1444000). By their boxes (the largest overlapping, then the one overlapping most), with two
+            // fighters a long sword reaching the other's box was given to the other one, and a body to its own sword
+            // (larger as a box): Siegfried went to the right, apart from his sword, and Tira to the middle.
+            uint32_t most = 0u;
+            for (const auto &[key, other] : g_selectBefore)
+                most = std::max(most, other.vertices);
+            const auto isBody = [&](const VersusModel &other) { return other.vertices * 5u >= most * 2u; };
             const VersusModel *owner = nullptr;
             uint32_t ownerKey = model;
-            float area = 0.0f, shared = 0.0f;
-            const float ownSize = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
-            for (const auto &[key, other] : g_selectBefore)
-                if (other.x0 <= seen.x1 && other.x1 >= seen.x0 && other.y0 <= seen.y1 && other.y1 >= seen.y0)
-                {
-                    const float a = (other.x1 - other.x0) * (other.y1 - other.y0);
-                    if (key == model || a <= ownSize)
-                        continue;
-                    const float both = (std::min(other.x1, seen.x1) - std::max(other.x0, seen.x0)) *
-                                       (std::min(other.y1, seen.y1) - std::max(other.y0, seen.y0));
-                    if (both > shared || (both == shared && a > area))
-                        shared = both, area = a, owner = &other, ownerKey = key;
-                }
-            // A piece that touches nothing larger (a weapon held away, thrown, a separate part): the nearest of the large
-            // models (a fifth of the largest's size and more), its fighter.
-            const float ownArea = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
-            if (owner == nullptr || area <= ownArea)
+            if (!isBody(seen))
             {
-                float largest = 0.0f;
+                uint32_t gap = ~0u;
                 for (const auto &[key, other] : g_selectBefore)
-                    largest = std::max(largest, (other.x1 - other.x0) * (other.y1 - other.y0));
-                float gap = 1e9f;
-                for (const auto &[key, other] : g_selectBefore)
-                {
-                    const float a = (other.x1 - other.x0) * (other.y1 - other.y0);
-                    if (key == model || a < 0.2f * largest || a <= ownArea)
-                        continue;
-                    const float g = std::max({0.0f, other.x0 - seen.x1, seen.x0 - other.x1});
-                    if (g < gap)
-                        gap = g, owner = &other, ownerKey = key;
-                }
+                    if (key != model && isBody(other))
+                        if (const uint32_t g = key > model ? key - model : model - key; g < gap)
+                            gap = g, owner = &other, ownerKey = key;
             }
             const auto sideOf = [&](uint32_t key, float middle) {
                 // The side it was on, until it is well over on the other (60 pixels): a body near the centre line (a
@@ -1088,9 +1069,9 @@ namespace sc3
                                                                    : sideOf(model, centre);
             g_selectSide[model] = side;
             if (dumping2d())
-                std::fprintf(stderr, "[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f owner %#x (overlap %.0f) side %d\n", model,
-                             seen.x0 - 1728.0f, seen.x1 - 1728.0f, seen.y0 - 1824.0f, seen.y1 - 1824.0f, seen.meanX() - 1728.0f, q0, ownerKey,
-                             shared, side);
+                std::fprintf(stderr, "[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f vertices %u owner %#x side %d\n", model,
+                             seen.x0 - 1728.0f, seen.x1 - 1728.0f, seen.y0 - 1824.0f, seen.y1 - 1824.0f, seen.meanX() - 1728.0f, q0, seen.vertices,
+                             ownerKey, side);
             // A set amount out (kSelectOut), the same for all of a fighter's models.
             const float shift = static_cast<float>(side) * kSelectOut;
             for (GsVertex &v : triangles)
@@ -2290,7 +2271,7 @@ namespace sc3
         }
     }
 
-    float meshes::selectShift(float centreX)
+    float meshes::selectShift(float centreX, bool ownSide)
     {
         constexpr float kCentreX = 2048.0f;
         if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || !fighterShown())
@@ -2303,6 +2284,8 @@ namespace sc3
         int side = centreX < kCentreX ? -1 : 1;
         for (const auto &[key, model] : g_selectBefore)
         {
+            if (ownSide)
+                break;
             const float g = std::max({0.0f, model.x0 - centreX, centreX - model.x1});
             if (g < gap)
             {

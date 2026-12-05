@@ -627,7 +627,7 @@ namespace sc3::draw
         constexpr uint64_t kSelectFog = 0x000027ef800c9eb0ull;
         if (scene == kCharacterSelect && textured && texture == kSelectFog)
         {
-            const float shift = meshes::selectShift((x0 + x1) * 0.5f);
+            const float shift = meshes::selectShift((x0 + x1) * 0.5f, true);
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x += shift;
             return;
