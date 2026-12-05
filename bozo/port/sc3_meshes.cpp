@@ -1600,10 +1600,7 @@ namespace sc3
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
         }
 
-        // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
-        // back: the origin as the game had it when the part was made, kept with it (the colours page's fighter, moved
-        // left into its frame: its see-through parts, hair and feathers, sorted by depth, stayed where it would be
-        // unmoved, behind the page's panels).
+        // sorted: played after the list has put the origin back, so with the origin the part was made with.
         ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
@@ -1614,7 +1611,7 @@ namespace sc3
                     return;
                 held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
-                const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
+                const float *matrix = held->secondContext ? kIdentity : sorted ? own : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
@@ -1840,6 +1837,7 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
+        g_submitOffset[0] = g_submitOffset[1] = 0.0f;
     }
 
     void meshes::frameDone()
