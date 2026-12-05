@@ -11,6 +11,11 @@
 #include <cstring>
 #include <vector>
 
+namespace sc3::audio
+{
+    void noteFrame(const uint8_t *rdram, uint32_t scene); // bozo/sound/sc3_audio_modules.cpp
+}
+
 namespace sc3::frame
 {
     namespace
@@ -99,6 +104,7 @@ namespace sc3::frame
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
+            audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             traceScene(rdram);
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
