@@ -1740,14 +1740,14 @@ namespace sc3::draw
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
+        // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
+        // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,
+        // the weapon's nearer pieces (Yoshimitsu's banners, Cheng Ying's blade) covered them, their depth written or not.
+        if (twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
+            vertices[0].z < kWeaponFrontTo)
+            late = true;
         if (late)
             batch.secondDepth = false, batch.late = true;
-        // The weapon select's 2D in front of the weapon (its effect icons, the icon data window): its depth written, as on
-        // the PS2. The weapon is drawn after it and kept behind it by that depth; unwritten, the weapon's pieces
-        // (Yoshimitsu's banners, the blades) covered the icons and the window.
-        else if (twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
-                 vertices[0].z < kWeaponFrontTo)
-            batch.material.depthWrite = true;
         g_keyed[key].push_back(std::move(batch));
     }
 
