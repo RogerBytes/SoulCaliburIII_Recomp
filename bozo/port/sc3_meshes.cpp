@@ -914,8 +914,17 @@ namespace sc3
         // The last frame a fighter was drawn (its body's routines, 0x1388, 0x1AB8, 0x1F00): the character select shows
         // one or two; the arena select (the same scene) shows an arena's preview and none. Its scenery is drawn by many
         // routines, far and near (0xD8, 0x2B0, 0x768, 0x1730...), and some arenas have no near part a test could count on.
-        uint64_t g_fighterFrame = 0;
-        bool fighterShown() { return g_fighterFrame != 0u && g_state.frames - g_fighterFrame <= 30u; }
+        // A fighter that loads (its fog growing) is not drawn for a second or two: the select stays the character select
+        // for 4 s without one. An arena's scenery routines that the character select never uses (0xD8, 0x768, 0x1D28,
+        // 0xF68) tell an arena at once.
+        uint64_t g_fighterFrame = 0, g_arenaFrame = 0;
+        bool fighterShown()
+        {
+            const uint64_t now = g_state.frames;
+            if (g_arenaFrame != 0u && now - g_arenaFrame <= 30u)
+                return false;
+            return g_fighterFrame != 0u && now - g_fighterFrame <= 240u;
+        }
 
         // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a sixth of
         // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
@@ -981,9 +990,8 @@ namespace sc3
         }
 
         // The character select in 16:9 (scene 0xB, not an arena's preview): each fighter (a model drawn near: 1 / w 0.1 and
-        // more, not the sky, the clouds nor the frame's ornament) moved out from the centre by a sixth of its distance to
-        // it (the game places them for its own 16:9 width; at 0.75 they stood too near the middle). The shift is read each
-        // frame from the largest model on its side the frame before (the body: its weapon, another model, moves with it).
+        // more, not the sky, the clouds nor the frame's ornament) moved out from the centre, to its side (the game places
+        // them for its own 16:9 width; at 0.75 they stood too near the middle).
         std::map<uint32_t, VersusModel> g_selectNow, g_selectBefore;
         uint64_t g_selectFrame = ~0ull;
 
@@ -1014,16 +1022,10 @@ namespace sc3
             const float centre = (seen.x0 + seen.x1) * 0.5f - kCentreX;
             if (std::fabs(centre) < kAcross)
                 return;
-            float body = 0.0f, area = 0.0f;
-            for (const auto &[key, other] : g_selectBefore)
-            {
-                const float c = (other.x0 + other.x1) * 0.5f - kCentreX, a = (other.x1 - other.x0) * (other.y1 - other.y0);
-                if ((c < 0.0f) == (centre < 0.0f) && std::fabs(c) >= kAcross && a > area)
-                    area = a, body = c;
-            }
-            if (area <= 0.0f)
-                body = centre;
-            const float shift = body / 6.0f;
+            // A set amount out (40 pixels of the 4:3 screen's 640), the same for all of a fighter's models: read from their
+            // sizes and places, which change as a fighter appears and moves, the shift made it tremble.
+            constexpr float kOut = 40.0f;
+            const float shift = centre < 0.0f ? -kOut : kOut;
             for (GsVertex &v : triangles)
                 v.x += shift;
         }
@@ -1048,6 +1050,8 @@ namespace sc3
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
             if ((routine == 0x1388u || routine == 0x1AB8u || routine == 0x1F00u) && q1 >= 0.1f)
                 g_fighterFrame = frame;
+            if (routine == 0xD8u || routine == 0x768u || routine == 0x1D28u || routine == 0xF68u)
+                g_arenaFrame = frame;
             if (q1 >= kFarQ)
                 return;
             // An arena's preview (no fighter drawn in the last 30 frames): left as the game projects it. Zoomed in its far
