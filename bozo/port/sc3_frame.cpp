@@ -330,7 +330,12 @@ namespace sc3::frame
                     ++f.skipped;
                 const bool key = draw::markKeyDown();
                 if (key && !f.keyBefore)
+                {
+                    // Written at once (in one go, a moment): kept if the game stops before the fight is over.
                     bozo::audio::trace::note("---- F7 ----");
+                    searchReport(rdram, f);
+                    bozo::audio::trace::flush(stderr, "[sc3:fight]");
+                }
                 f.keyBefore = key;
             }
             else if (!fight && f.active)
