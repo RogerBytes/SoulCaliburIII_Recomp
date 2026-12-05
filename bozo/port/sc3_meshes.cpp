@@ -1291,6 +1291,9 @@ namespace sc3
                 // burning arena's smoke: without its depth, its far scenery came through it).
                 constexpr uint64_t kEgyptSky = 0x2005a806a9322c40ull;
                 draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && skyTexture == kEgyptSky && skyFrame == s.frames;
+                if (draw.overlay)
+                    for (bozo::render::Vertex &v : draw.vertices)
+                        v.z += 32.0f; // nearer by a little (the GS's Z: larger nearer)
                 // Test (SC3_2D_DUMP): each far texture of routine 0xC18 once, and again when its depth range grows (which
                 // is the Egyptian sea's glare, the burning arena's tower and mountain: their 1 / w, to tell them apart).
                 if (twoD::dump2d())
