@@ -695,6 +695,17 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
+        // from the left): with the plate, held to the left (brought in about the centre, a long name, "Digamma Sword &
+        // Nemea Shield", ran out of its plate to the right). Its line's letters run far below the screen unseen.
+        constexpr uint32_t kNameDepth = 15516832u;
+        if (scene == kCharacterSelect && zBack == kNameDepth && zFront == kNameDepth && y0 - kTop >= 230.0f && y0 - kTop <= 275.0f &&
+            x1 - kLeft <= 300.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kLeft + (vertices[i].x - kLeft) * across;
+            return;
+        }
         // The weapon select's effect icons (64 by 64, at 8.9 M, in a row from x 32): square on the 16:9 screen. Its pixels
         // are taller than wide by 0.8036 (640 by 448 across 16:9): the row narrowed by that from its start, the start
         // brought in as the rest (narrowed by 0.75 as the rest, each was taller than wide; kept, wider).
