@@ -1046,6 +1046,25 @@ namespace sc3
                 if (other.x0 <= seen.x1 && other.x1 >= seen.x0 && other.y0 <= seen.y1 && other.y1 >= seen.y0)
                     if (const float a = (other.x1 - other.x0) * (other.y1 - other.y0); a > area)
                         area = a, owner = &other, ownerKey = key;
+            // A piece that touches nothing larger (a weapon held away, thrown, a separate part): the nearest of the large
+            // models (a fifth of the largest's size and more), its fighter.
+            const float ownArea = (seen.x1 - seen.x0) * (seen.y1 - seen.y0);
+            if (owner == nullptr || area <= ownArea)
+            {
+                float largest = 0.0f;
+                for (const auto &[key, other] : g_selectBefore)
+                    largest = std::max(largest, (other.x1 - other.x0) * (other.y1 - other.y0));
+                float gap = 1e9f;
+                for (const auto &[key, other] : g_selectBefore)
+                {
+                    const float a = (other.x1 - other.x0) * (other.y1 - other.y0);
+                    if (key == model || a < 0.2f * largest || a <= ownArea)
+                        continue;
+                    const float g = std::max({0.0f, other.x0 - seen.x1, seen.x0 - other.x1});
+                    if (g < gap)
+                        gap = g, owner = &other, ownerKey = key;
+                }
+            }
             const auto sideOf = [&](uint32_t key, float middle) {
                 // The side it was on, until it is well over on the other (60 pixels): a body near the centre line (a
                 // close-up) would go from one side to the other from frame to frame.
@@ -1092,7 +1111,9 @@ namespace sc3
             float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q1 = 0.0f;
             for (const GsVertex &v : triangles)
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
-            if ((routine == 0x1388u || routine == 0x1AB8u || routine == 0x1F00u) && q1 >= 0.1f)
+            // A fighter: anything drawn near (1 / w 0.1 and more) that is not an arena's (some fighters, Olcadan, draw
+            // with none of the usual body routines, 0x1388, 0x1AB8, 0x1F00: the backdrop's zoom stopped with them).
+            if (q1 >= 0.1f && routine != 0xD8u && routine != 0x1D28u && routine != 0xF68u)
                 g_fighterFrame = frame;
             if (routine == 0xD8u || routine == 0x1D28u || routine == 0xF68u)
                 g_arenaFrame = frame;
