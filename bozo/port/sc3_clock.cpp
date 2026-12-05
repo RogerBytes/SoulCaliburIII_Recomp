@@ -124,6 +124,8 @@ namespace sc3::clock
         g_anchored = true;
     }
 
+    void stateLoaded() { g_anchored = false; }
+
     uint64_t fieldCycles(PS2Runtime *runtime)
     {
         return bozo::port::kernel(runtime).field();

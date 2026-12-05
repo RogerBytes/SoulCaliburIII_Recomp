@@ -42,6 +42,7 @@ namespace sc3
         // In real time, the frame's start on the EE clock and on the host's (each frame end): the polls of the lines
         // and of the frame clock keep the EE no further ahead of the host than it is here.
         void anchor(PS2Runtime *runtime);
+        void stateLoaded();
         // A field in EE cycles and in seconds, at the rate the game set the display to (PAL 50 Hz, NTSC and PAL60
         // 59.94 Hz).
         constexpr uint64_t kNtscFieldCycles = bozo::port::kEeClockHz * 1001u / 60000u;
