@@ -961,10 +961,6 @@ namespace sc3
             toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
-            // The sky (routine 0xC18's first far texture of the frame, 1 / w under 0.004, and its other pieces): drawn
-            // with no depth written (the sky and the sea, both as far, fought over the horizon: a flickering band of
-            // stripes, the Egyptian arena's). Only the sky, drawn first and behind everything: the rest of the far scenery
-            // keeps its depth (with none, drawn in the game's order, the burning arena's mountain came over its tower).
             if (routine == 0xC18u && !triangles.empty())
             {
                 constexpr float kFarQ = 0.004f;
