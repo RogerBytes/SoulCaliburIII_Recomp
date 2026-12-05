@@ -87,6 +87,16 @@ namespace sc3
         void stateLoaded();
     }
     namespace audio { void install(Registry &runtime); }
+    namespace options
+    {
+        // The display copy's 1, 2, 1 blur over three lines, the TV's anti-flicker filter (SC3_NO_DEFLICKER=1: off).
+        bool deflicker();
+        // Textures sampled with the mip levels TEX1 asks for (SC3_MIPMAPS=0: level 0 only).
+        bool mipmaps();
+        // Any thread; the next frame draws with it (sc3's settings window, bozo/sc3_settings.h).
+        void setDeflicker(bool on);
+        void setMipmaps(bool on);
+    }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
     // five), English when unset. Set at _InitSys, before the game reads it.

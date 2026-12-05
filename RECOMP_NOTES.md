@@ -80,7 +80,8 @@ disc, never read from packets at run time.
 - **Textures** (`sc3_textures.cpp`, `sc3_texture_pack.cpp`, `scripts/sc3_texture_pack.py`). Each upload list of a
   model is played offline into a picture of GS memory and every texture a material selects becomes a record, keyed by
   the list's place in `ROOT.OLK` and the material's TEX0 (`.keys`). Stage materials carry the game's own mip levels
-  (589 materials, MXL 1-3), sampled with the game's TEX1 (BozoEngine #71); `SC3_MIPMAPS=0` turns them off.
+  (589 materials, MXL 1-3), sampled with the game's TEX1 (BozoEngine #71); the settings' Game tab (`sc3.ini`
+  `mipmaps`) or `SC3_MIPMAPS=0` turns them off.
   Characters, weapons and menus are LCM 1, K 0, MXL 0: bilinear, as on the GS.
 - **Two lists on the same pages.** A part takes the newest CALLed list whose record matches its TEX0, CALLed for its own
   VIF1 list first (0x10EA38's selector, Renderer + 0x8C, when the CALL is noted and when the part is drawn). Custom

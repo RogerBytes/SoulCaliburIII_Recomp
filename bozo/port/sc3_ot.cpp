@@ -12,6 +12,7 @@
 #include "sc3_textures.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -224,6 +225,41 @@ namespace sc3::ot
         return slot;
     }
 
+    // The gallery (scene 0x1F) left black. The menu leaving for it dims the screen (0x1A2D10: Scene + 0x54 and the display's
+    // brightness, display + 0x54, stepped down to 0, Scene + 0xCB8 the step) while the gallery loads, and the gallery, once
+    // its two files are in, starts its screen fade-in (0x1A2A20 kind 2, stepped by 0x1A2BA8), which brings the brightness
+    // back to 1 each frame it runs. On the console the files take longer than the dimming; read at once here, the fade-in
+    // ran first, under the dimming, and the dimming then ended at 0 with nothing to bring it back. In the gallery, a
+    // screen at brightness 0 with neither running starts the fade-in again, as the gallery's own call does.
+    static void galleryFadeIn(uint8_t *rdram)
+    {
+        static uint32_t dark = 0;
+        const uint32_t display = word(rdram, addr::Display);
+        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= 0x2000000u)
+        {
+            dark = 0;
+            return;
+        }
+        float brightness = 1.0f;
+        std::memcpy(&brightness, rdram + display + 0x54u, 4u);
+        const bool fading = word(rdram, addr::Scene + 0x30u) != 0u, dimming = word(rdram, addr::Scene + 0xCB8u) != 0u;
+        if (brightness != 0.0f || fading || dimming)
+        {
+            dark = 0;
+            return;
+        }
+        if (++dark < 3u)
+            return;
+        dark = 0;
+        const float one = 1.0f, step = -1.0f / 30.0f;
+        const uint32_t kind = 2u, zero = 0u;
+        std::memcpy(rdram + addr::Scene + 0x34u, &zero, 4u);
+        std::memcpy(rdram + addr::Scene + 0x38u, &zero, 4u);
+        std::memcpy(rdram + addr::Scene + 0x40u, &step, 4u);
+        std::memcpy(rdram + addr::Scene + 0x44u, &one, 4u);
+        std::memcpy(rdram + addr::Scene + 0x30u, &kind, 4u);
+    }
+
     static void drawPicture(bozo::render::Renderer &renderer, const float rect[4], std::shared_ptr<const bozo::render::Texture> picture)
     {
         bozo::render::Material m;
@@ -368,6 +404,7 @@ namespace sc3::ot
             }
         }
         frame.movie = false;
+        galleryFadeIn(rdram);
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;

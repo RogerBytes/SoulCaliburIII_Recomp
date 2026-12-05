@@ -7,9 +7,10 @@
 //       [--print] [--no-sound] [--audio-latency ms] [--wav file] [--save-state file --save-state-at n]
 //       [--load-state file [--load-state-at n]]  F5 saves, F7 loads, F6 / Shift+F6 pick the slot
 //
-// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini,
-// the memory cards (mc0, mc1) and the logs.
+// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini, sc3.ini (the settings'
+// Game tab, bozo/sc3_settings.h), the memory cards (mc0, mc1) and the logs.
 #include "sc3_main.h"
+#include "sc3_settings.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/audio_device.h"
@@ -50,6 +51,12 @@ int main(int argc, char **argv)
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
+    // A slow disc read on the host (50 ms seen at character select) stalls a frame. With the engine's 32 ms target and
+    // 64 ms limit the queue ran dry during the stall (a crackle), then went past the limit when the frame after brought
+    // its sound, and what was pushed next was dropped (the music jumped ahead). A 64 ms target rides out such a stall,
+    // and a 250 ms limit keeps the burst: the ratio brings the queue back without anything dropped.
+    audio.latencyMs = 64.0;
+    audio.maxQueueMs = 250.0;
     bool sound = true;
     std::string wavPath;
     int width = 0, height = 0;
@@ -125,6 +132,7 @@ int main(int argc, char **argv)
             v.renderScale = renderScale;
     }
     window.videoSettings = true;
+    sc3::settings::install();
     std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {

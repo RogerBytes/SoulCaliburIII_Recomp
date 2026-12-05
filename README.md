@@ -135,7 +135,7 @@ disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of the
 
 | Key | |
 |---|---|
-| F2 | Settings: controls, video, save states |
+| F2 | Settings: controls, video, the game's picture options, save states |
 | F3 | Frame rate overlay |
 | F5 | Save state in the current slot |
 | F6, Shift+F6 | Next, previous slot (0-9) |
@@ -152,13 +152,20 @@ render scale: that one sets the 3D's resolution, upscaling the detail of the tex
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
 
+**Anti-flicker filter and mip levels** (both on by default, as on the PS2): the Game tab (F2) turns them off, at once,
+and keeps them in `sc3.ini` (`deflicker`, `mipmaps`). The anti-flicker filter is the PS2's blur of each line over
+three, made for a TV; off, the picture is sharper. The mip levels are the stage textures' smaller copies the game
+samples in the distance; off, every texture is sampled at its full size. When set, `SC3_NO_DEFLICKER` and
+`SC3_MIPMAPS` win over `sc3.ini` whatever their value: `SC3_NO_DEFLICKER=0` keeps the filter on, and any
+`SC3_MIPMAPS` other than `0` keeps the mip levels on. `sc3-headless` reads only these variables, never `sc3.ini`.
+
 ### Saves, settings and logs
 
 | | Linux | Windows |
 |---|---|---|
 | User folder | `$XDG_DATA_HOME/soulcalibur3_recomp` (`~/.local/share/soulcalibur3_recomp`) | `%APPDATA%\SoulCaliburIII_Recomp` |
 
-It holds the memory cards (`mc0/`, `mc1/`), the save states (`states/`), `input.ini`, `video.ini` and the logs. It is the same folder, with the same
+It holds the memory cards (`mc0/`, `mc1/`), the save states (`states/`), `input.ini`, `video.ini`, `sc3.ini` and the logs. It is the same folder, with the same
 card layout, as the PS2Recomp build's.
 
 ## Build (developers)
@@ -230,7 +237,8 @@ mid-run.
 | `SC3_SYMBOL_MAP`, `SC3_ISO` | The symbol map, the disc image |
 | `SC3_LANGUAGE=en\|fr\|de\|es\|it` | The European disc's language (the console setting it reads); English when unset |
 | `SC3_NO_MOVIES=1` | Skip the one-shot movies (menu preview loops still play) |
-| `SC3_MIPMAPS=0` | Textures at level 0 only (by default stage materials use the game's own mip levels) |
+| `SC3_NO_DEFLICKER=1` | The anti-flicker filter off (overrides `sc3.ini`'s `deflicker`) |
+| `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
 | `SC3_NATIVE_2D=0`, `SC3_NATIVE_MESHES=0` | That layer's hooks not installed: nothing of it is drawn (diagnostic) |
 | `SC3_HOLD_FRAMES=n,...` | The game stands 1 s at the end of those frames, so a capture by frame (`--capture-frames`) has that frame's picture |
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
