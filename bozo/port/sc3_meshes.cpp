@@ -1068,7 +1068,17 @@ namespace sc3
                 v.x += shift;
         }
 
-        void widenBackdrop(uint32_t routine, std::vector<GsVertex> &triangles)
+        // A model of an arena's own leaf (ROOT.OLK's /4/: the arenas, about 4 MB each): the arena select's preview. Some
+        // arenas' previews (Battle in the Strait) draw none of the scenery routines above, and their near scenery (1 / w 0.1
+        // and more) was taken for a fighter: moved out to a side (a part to the left, a part to the right, from frame to
+        // frame) and the sky zoomed as the character select's backdrop: the preview jumped, was cut, its sun moved.
+        bool arenaModel(uint32_t model)
+        {
+            packs::LoadedImages::Image image;
+            return findImage(model, image) && image.file && image.file->name.rfind("/4/", 0) == 0u;
+        }
+
+        void widenBackdrop(uint32_t routine, uint32_t model, std::vector<GsVertex> &triangles)
         {
             // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
             // too, and zoomed it moved as the camera turned (the zoom read from its quads changed with the view).
@@ -1099,9 +1109,10 @@ namespace sc3
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
             // A fighter: anything drawn near (1 / w 0.1 and more) that is not an arena's (some fighters, Olcadan, draw
             // with none of the usual body routines, 0x1388, 0x1AB8, 0x1F00: the backdrop's zoom stopped with them).
-            if (q1 >= 0.1f && routine != 0xD8u && routine != 0x1D28u && routine != 0xF68u)
+            const bool arena = routine == 0xD8u || routine == 0x1D28u || routine == 0xF68u || (q1 >= 0.1f && arenaModel(model));
+            if (q1 >= 0.1f && !arena)
                 g_fighterFrame = frame;
-            if (routine == 0xD8u || routine == 0x1D28u || routine == 0xF68u)
+            if (arena)
                 g_arenaFrame = frame;
             if (q1 >= kFarQ)
                 return;
@@ -1197,7 +1208,7 @@ namespace sc3
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
-            widenBackdrop(routine, triangles);
+            widenBackdrop(routine, source.object - source.offset, triangles);
             widenVersus(source.object - source.offset, triangles);
             widenSelect(source.object - source.offset, triangles);
             if (dumping2d() && !triangles.empty())
@@ -2151,6 +2162,12 @@ namespace sc3
             s.unflushed.clear();
             s.pendingDraws.clear();
         }
+    }
+
+    bool meshes::arenaPreview()
+    {
+        // No fighter drawn lately is enough (an arena's scenery may draw none of the routines nor near parts that tell it).
+        return peek32(addr::Scene) == 0xBu && !fighterShown();
     }
 
     float meshes::selectShift(float centreX, bool ownSide)

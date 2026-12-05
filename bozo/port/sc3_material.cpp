@@ -706,6 +706,25 @@ namespace sc3::draw
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across * (487.0f / 498.0f);
             return;
         }
+        // The sun's flare (its glow, its glare and the lens's rings): the game places it by the sun through
+        // the view's matrix (+0x448), which has the 3D's 16:9 width in it (the sky's matrix and it scale alike: 509.6 across,
+        // 617.7 down): left where the game puts it, as the 3D's effects are (brought in about the centre as the rest of the 2D,
+        // it slid across the sky as the camera turned). Each piece's size: the fight's come narrowed by the game's own 16:9
+        // factor (0.8036, kGameNarrow), the rest of the way taken about its own middle (narrowed by 0.75 as the rest of the
+        // 2D, the rings came out taller than wide).
+        // Known by its depths, not its texture page (each arena has its own): in a fight its glow at 13346759, its glare and
+        // rings at 13214612; in the arena select's preview, its camera's, 4497768 and 4453236 (the same 1.01 apart), its pieces
+        // at the 4:3 size (its rings 24 by 22, 67 by 61: round once brought in by 0.75).
+        constexpr uint32_t kFlareGlow = 13346759u, kFlareRings = 13214612u, kPreviewGlow = 4497768u, kPreviewRings = 4453236u;
+        const bool fightFlare = scene == kFight && (zBack == kFlareGlow || zBack == kFlareRings);
+        const bool previewFlare = scene == kCharacterSelect && (zBack == kPreviewGlow || zBack == kPreviewRings) && meshes::arenaPreview();
+        if ((fightFlare || previewFlare) && textured && zBack == zFront)
+        {
+            const float middle = (x0 + x1) * 0.5f, size = previewFlare ? across : across / std::pow(kGameNarrow, amount);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * size;
+            return;
+        }
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
         // from the left): with the plate, held to the left (brought in about the centre, a long name, "Digamma Sword &
         // Nemea Shield", ran out of its plate to the right). Its line's letters run far below the screen unseen.
