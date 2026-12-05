@@ -1087,6 +1087,10 @@ namespace sc3
             const int side = owner != nullptr && ownerKey != model ? sideOf(ownerKey, owner->meanX() - kCentreX)
                                                                    : sideOf(model, centre);
             g_selectSide[model] = side;
+            if (dumping2d())
+                std::fprintf(stderr, "[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f owner %#x (overlap %.0f) side %d\n", model,
+                             seen.x0 - 1728.0f, seen.x1 - 1728.0f, seen.y0 - 1824.0f, seen.y1 - 1824.0f, seen.meanX() - 1728.0f, q0, ownerKey,
+                             shared, side);
             // A set amount out (kSelectOut), the same for all of a fighter's models.
             const float shift = static_cast<float>(side) * kSelectOut;
             for (GsVertex &v : triangles)
@@ -2307,6 +2311,8 @@ namespace sc3
                 side = known != g_selectSide.end() ? known->second : model.meanX() < kCentreX ? -1 : 1;
             }
         }
+        if (dumping2d())
+            std::fprintf(stderr, "[sc3:select] 2D at x %.0f: side %d (on a model: %s)\n", centreX - 1728.0f, side, gap <= 0.0f ? "yes" : "no");
         return static_cast<float>(side) * kSelectOut;
     }
 
