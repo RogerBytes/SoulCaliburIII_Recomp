@@ -380,29 +380,10 @@ namespace sc3::ot
         static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
         if (frame.movie)
             std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
-        // While a film plays the window shows the game's frames as they come, not made up between two of them (the
-        // frame-rate setting's smoothing mixed two pictures of the film: the films shook); the setting is back after it.
-        static int smoothing = 0;
-        static bool held = false;
-        std::shared_ptr<const bozo::render::Texture> film;
-        if (std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture())
-        {
-            if (!held)
-            {
-                smoothing = renderer.frameRate();
-                renderer.setFrameRate(0);
-                held = true;
-            }
-            film = std::move(picture);
-        }
-        else
-        {
-            if (held)
-            {
-                renderer.setFrameRate(smoothing);
-                held = false;
-            }
-        }
+        std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
+        // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
+        // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
+        renderer.setPresentsAlone(!film);
         frame.movie = false;
         galleryFadeIn(rdram);
         if (frame.displayCopy)
