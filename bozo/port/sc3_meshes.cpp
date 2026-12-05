@@ -911,10 +911,11 @@ namespace sc3
         constexpr float kFarQ = 0.004f; // 1 / w: the backdrop's layers (0.0003 .. 0.0016), not the scenery before them
         float g_backdropZoom = 1.0f, g_backdropNext = 1.0f;
         uint64_t g_backdropFrame = ~0ull;
-        // The last frame an arena's own scenery was drawn (the arena select's preview: its 0xC18 parts nearer than 1 / w
-        // 0.02; the character select's sky has only far ones, and its frame's ornament at 0.0147).
-        uint64_t g_arenaFrame = 0;
-        constexpr float kSceneryQ = 0.02f;
+        // The last frame a fighter was drawn (its body's routines, 0x1388, 0x1AB8, 0x1F00): the character select shows
+        // one or two; the arena select (the same scene) shows an arena's preview and none. Its scenery is drawn by many
+        // routines, far and near (0xD8, 0x2B0, 0x768, 0x1730...), and some arenas have no near part a test could count on.
+        uint64_t g_fighterFrame = 0;
+        bool fighterShown() { return g_fighterFrame != 0u && g_state.frames - g_fighterFrame <= 30u; }
 
         // The VS screen in 16:9: each fighter (body, weapon: every model on its side of the screen) moved out by a sixth of
         // its body's distance from the centre, so the fighters stand under their names as the 4:3 screen had them (the 16:9
@@ -990,7 +991,7 @@ namespace sc3
         {
             constexpr uint32_t kCharacterSelect = 0xBu;
             if (triangles.empty() || !twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect ||
-                (g_arenaFrame != 0u && g_state.frames - g_arenaFrame <= 20u))
+                !fighterShown())
                 return;
             float q0 = triangles[0].q;
             for (const GsVertex &v : triangles)
@@ -1045,14 +1046,14 @@ namespace sc3
             float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q1 = 0.0f;
             for (const GsVertex &v : triangles)
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q1 = std::max(q1, v.q);
-            if (routine == 0xC18u && q1 >= kSceneryQ)
-                g_arenaFrame = frame;
+            if ((routine == 0x1388u || routine == 0x1AB8u || routine == 0x1F00u) && q1 >= 0.1f)
+                g_fighterFrame = frame;
             if (q1 >= kFarQ)
                 return;
-            // An arena's preview (its scenery seen in the last 20 frames): its sky left as the game projects it. Zoomed with
-            // its far layers and not its nearer scenery, by a zoom read again each frame from a sky the camera turns, the
-            // preview jumped from one zoom to another and its far scenery flickered.
-            if (g_arenaFrame != 0u && frame - g_arenaFrame <= 20u)
+            // An arena's preview (no fighter drawn in the last 30 frames): left as the game projects it. Zoomed in its far
+            // layers and not its nearer scenery, by a zoom read again each frame from a sky the camera turns, the preview
+            // jumped from one zoom to another, its sun moved and its scenery flickered or was cut.
+            if (!fighterShown())
                 return;
             // The sky: across most of the width, a good part of the height, either side of the centre. At most half again
             // as large (a quad far short of the sides is not a backdrop).
