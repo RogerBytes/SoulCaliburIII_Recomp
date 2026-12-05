@@ -1,5 +1,6 @@
 """The release tools (scripts/sc3_build.py, make_release.py, apply_update.py) without game data."""
 import io
+import json
 import os
 import subprocess
 import sys
@@ -149,6 +150,161 @@ class BuildTests(unittest.TestCase):
             stamp = sc3_build.tree_stamp(str(root), sc3_build.SOURCE_EXTS)
             self.assertEqual(sc3_build.clamp_future_mtimes([str(root)], now), 0)
             self.assertEqual(sc3_build.tree_stamp(str(root), sc3_build.SOURCE_EXTS), stamp)
+
+    @staticmethod
+    def release_source(folder, files):
+        root = Path(folder) / 'source'
+        for name, data in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(data)
+        (root / 'release_files.txt').write_text(''.join(n + '\n' for n in sorted(files)) + 'release_files.txt\n',
+                                                encoding='utf-8')
+        return root
+
+    @staticmethod
+    def date(root, ns):
+        for p in root.rglob('*'):
+            if p.is_file():
+                os.utime(p, ns=(ns, ns))
+
+    @staticmethod
+    def settle(root, out, now, kit=None):
+        with patch.object(sc3_build, 'ROOT', str(root)), redirect_stdout(io.StringIO()):
+            sc3_build.settle_source_times(str(out), kit, now_ns=now)
+
+    def test_update_over_a_newer_build_dates_changed_files_now_and_restores_the_others(self):
+        built, commit, now = 1_800_000_000 * 10**9, 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/same.cpp': b'same', 'bozo/port/fixed.cpp': b'old',
+                                                'BozoEngine/.release': b'0.1.0', 'BozoEngine/runtime/gs.cpp': b'old'})
+            kit = Path(folder) / 'kit'
+            (kit / 'deps/sdl3-src').mkdir(parents=True)
+            (kit / 'deps/sdl3-src/SDL.c').write_bytes(b'old')
+            (kit / 'deps/imgui-src').mkdir()
+            (kit / 'deps/imgui-src/imgui.cpp').write_bytes(b'same')
+            self.date(root, built - 10**12)
+            self.date(kit, built - 10**12)
+            out = Path(folder) / 'work'
+            out.mkdir()
+            self.settle(root, out, built, str(kit))
+            for name, data in (('bozo/port/fixed.cpp', b'new'), ('bozo/port/added.cpp', b'added'),
+                               ('BozoEngine/.release', b'0.1.1'), ('BozoEngine/runtime/gs.cpp', b'new')):
+                (root / name).write_bytes(data)
+            with open(root / 'release_files.txt', 'a', encoding='utf-8') as f:
+                f.write('bozo/port/added.cpp\n')
+            (kit / 'deps/sdl3-src/SDL.c').write_bytes(b'new')
+            self.date(root, commit)
+            self.date(kit, commit)
+            self.settle(root, out, now, str(kit))
+            for p in (root / 'bozo/port/same.cpp', kit / 'deps/imgui-src/imgui.cpp'):
+                self.assertEqual(p.stat().st_mtime_ns, built - 10**12)
+            for name in ('bozo/port/fixed.cpp', 'bozo/port/added.cpp', 'BozoEngine/.release', 'BozoEngine/runtime/gs.cpp'):
+                self.assertEqual((root / name).stat().st_mtime_ns, now)
+            self.assertEqual((kit / 'deps/sdl3-src/SDL.c').stat().st_mtime_ns, now)
+            record = json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8'))
+            self.assertIn('source/BozoEngine/runtime/gs.cpp', record)
+            self.assertIn('deps/sdl3-src/SDL.c', record)
+            self.settle(root, out, now + 10**9, str(kit))
+            self.assertEqual(json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8')), record)
+            self.assertEqual((root / 'bozo/port/same.cpp').stat().st_mtime_ns, built - 10**12)
+            self.assertEqual((root / 'bozo/port/fixed.cpp').stat().st_mtime_ns, now)
+
+    def test_a_coarse_file_system_records_the_time_it_kept(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9 + 123_456_789
+        utime = os.utime
+
+        def coarse(path, ns):
+            utime(path, ns=tuple(t - t % (2 * 10**9) for t in ns))
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            with patch.object(sc3_build.os, 'utime', coarse):
+                self.settle(root, out, now)
+                kept = (root / 'bozo/port/a.cpp').stat().st_mtime_ns
+                with patch.object(sc3_build, 'sha1_file', side_effect=AssertionError('hashed again')):
+                    self.settle(root, out, now + 10**9)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, kept)
+
+    def test_a_corrupt_record_or_a_missing_file_is_not_an_error(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a', 'bozo/port/gone.cpp': b'g'})
+            (root / 'bozo/port/gone.cpp').unlink()
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            (out / sc3_build.SOURCE_TIMES).write_text('{not json', encoding='utf-8')
+            self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now)
+            record = json.loads((out / sc3_build.SOURCE_TIMES).read_text(encoding='utf-8'))
+            self.assertNotIn('source/bozo/port/gone.cpp', record)
+
+    def test_a_file_it_cannot_date_is_skipped(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            with patch.object(sc3_build.os, 'utime', side_effect=PermissionError('not yours')):
+                self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, commit)
+
+    @unittest.skipIf(os.name == 'nt', 'symbolic links need privileges on Windows')
+    def test_a_linked_file_is_not_followed(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            outside = Path(folder) / 'outside.c'
+            outside.write_bytes(b'x')
+            os.utime(outside, ns=(commit, commit))
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            kit = Path(folder) / 'kit'
+            (kit / 'deps').mkdir(parents=True)
+            (kit / 'deps/link.c').symlink_to(outside)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            self.settle(root, out, now, str(kit))
+            self.assertEqual(outside.stat().st_mtime_ns, commit)
+
+    def test_first_build_keeps_past_times_and_dates_future_ones_now(self):
+        now = 1_800_000_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a', 'CMakeLists.txt': b'project'})
+            self.date(root, now - 10**12)
+            os.utime(root / 'CMakeLists.txt', ns=(now + 3 * 3600 * 10**9,) * 2)
+            out = Path(folder) / 'work'
+            out.mkdir()
+            self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now - 10**12)
+            self.assertEqual((root / 'CMakeLists.txt').stat().st_mtime_ns, now)
+
+    def test_update_without_a_record_over_a_build_dates_everything_now(self):
+        commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            self.date(root, commit)
+            out = Path(folder) / 'work'
+            (out / 'build').mkdir(parents=True)
+            (out / 'build/build.ninja').write_bytes(b'')
+            self.settle(root, out, now)
+            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now)
+
+    def test_a_checkout_keeps_its_times(self):
+        now = 1_800_000_000 * 10**9
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'source'
+            root.mkdir()
+            (root / 'CMakeLists.txt').write_bytes(b'project')
+            os.utime(root / 'CMakeLists.txt', ns=(now - 10**12,) * 2)
+            self.settle(root, Path(folder), now)
+            self.assertEqual((root / 'CMakeLists.txt').stat().st_mtime_ns, now - 10**12)
+            self.assertFalse((Path(folder) / sc3_build.SOURCE_TIMES).exists())
 
     def disc_folder(self, folder, name, data=b'elf'):
         (Path(folder) / name).write_bytes(data)
