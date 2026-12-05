@@ -458,7 +458,7 @@ namespace sc3
             }
             packs::TextureRecord record;
             record.psm = 0u, record.width = w, record.height = h;
-            record.texels = packs::TexelBytes(std::move(texels));
+            record.texels = std::move(texels);
             auto texture = std::make_shared<bozo::render::Texture>();
             uint32_t none[256] = {};
             packs::decodeRecord(*texture, w, h, 0u, record, none, 0);
