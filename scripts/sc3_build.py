@@ -1102,35 +1102,41 @@ def settle_source_times(out, kit, now_ns=None):
     built_before = os.path.isfile(os.path.join(out, 'build', 'build.ninja'))
     record, changed, future = {}, 0, 0
     for key, path in files:
+        if os.path.islink(path):
+            continue
         try:
             st = os.stat(path)
+            mtime = st.st_mtime_ns
+            rec = old.get(key) if old else None
+            if not (isinstance(rec, list) and len(rec) == 3):
+                rec = None
+            if rec and rec[0] == st.st_size and rec[1] == mtime:
+                digest, target = rec[2], mtime
+            else:
+                digest = sha1_file(path)
+                if rec and rec[2] == digest:
+                    target = rec[1]
+                elif rec or old is not None or built_before:
+                    target = now
+                    changed += 1
+                else:
+                    target = mtime
+            if target > now:
+                target = now
+                future += 1
+            if target != mtime:
+                os.utime(path, ns=(target, target))
+                target = os.stat(path).st_mtime_ns
         except OSError:
             continue
-        mtime = st.st_mtime_ns
-        rec = old.get(key) if old else None
-        if not (isinstance(rec, list) and len(rec) == 3):
-            rec = None
-        if rec and rec[0] == st.st_size and rec[1] == mtime:
-            digest, target = rec[2], mtime
-        else:
-            digest = sha1_file(path)
-            if rec and rec[2] == digest:
-                target = rec[1]
-            elif rec or old is not None or built_before:
-                target = now
-                changed += 1
-            else:
-                target = mtime
-        if target > now:
-            target = now
-            future += 1
-        if target != mtime:
-            os.utime(path, ns=(target, target))
         record[key] = [st.st_size, target, digest]
     tmp = record_path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(record, f, separators=(',', ':'))
-    os.replace(tmp, record_path)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(record, f, separators=(',', ':'))
+        os.replace(tmp, record_path)
+    except OSError as e:
+        emit('INFO', 'update', 'could not write %s: %s' % (record_path, e))
     if changed or future:
         emit('INFO', 'update', '%d source files dated now (%d changed or new, %d were dated in the future)'
              % (changed + future, changed, future))
