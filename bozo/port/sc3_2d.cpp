@@ -4534,10 +4534,13 @@ namespace sc3
 
         bool cardHoldsSave()
         {
+            // A save's folder carries the disc's serial (BESCES-53312SC3): its first ten characters (SCES-53312; a mod's
+            // serial goes on after them, SCES-53312-RAE).
+            const std::string serial = std::string(region::kSerial).substr(0, 10);
             std::error_code error;
             for (const char *card : {"mc0", "mc1"})
                 for (const auto &entry : std::filesystem::directory_iterator(g_cardFolder / card, error))
-                    if (entry.is_directory(error) && entry.path().filename().string().find(region::kSerial) != std::string::npos)
+                    if (entry.is_directory(error) && entry.path().filename().string().find(serial) != std::string::npos)
                         return true;
             return false;
         }
