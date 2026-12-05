@@ -1008,8 +1008,23 @@ namespace sc3
                 return;
             // The sky: across most of the width, a good part of the height, either side of the centre. At most half again
             // as large (a quad far short of the sides is not a backdrop).
-            if (routine == 0xC18u && triangles.size() <= 48u && x1 - x0 >= 1.5f * kHalfWidth && y1 - y0 >= 96.0f && x0 < kCentreX && x1 > kCentreX)
+            const bool across = x1 - x0 >= 1.5f * kHalfWidth && y1 - y0 >= 96.0f && x0 < kCentreX && x1 > kCentreX;
+            if (routine == 0xC18u && triangles.size() <= 48u && across)
                 g_backdropNext = std::max(g_backdropNext, std::min(1.5f, std::max({1.0f, kHalfWidth / (kCentreX - x0), kHalfWidth / (x1 - kCentreX)})));
+            // Its other far layers (the Legend of Souls' clouds, other routines): a side within 30 pixels of the screen's
+            // brought to it too (their right side stopped at x 626 and left a thin moving line there); a side further in
+            // is where the layer ends.
+            else if (triangles.size() <= 96u && across)
+            {
+                constexpr float kNear = 30.0f;
+                const float left = x0 - (kCentreX - kHalfWidth), right = (kCentreX + kHalfWidth) - x1;
+                float zoom = 1.0f;
+                if (left > 0.0f && left < kNear)
+                    zoom = std::max(zoom, kHalfWidth / (kCentreX - x0));
+                if (right > 0.0f && right < kNear)
+                    zoom = std::max(zoom, kHalfWidth / (x1 - kCentreX));
+                g_backdropNext = std::max(g_backdropNext, std::min(1.5f, zoom));
+            }
             if (g_backdropZoom <= 1.0f)
                 return;
             for (GsVertex &v : triangles)
