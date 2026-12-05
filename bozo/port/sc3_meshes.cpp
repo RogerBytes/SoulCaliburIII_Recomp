@@ -1163,6 +1163,9 @@ namespace sc3
 
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
         // the header and material the game sent last. False: nothing drawn, the reason counted.
+        // The origin's move as the game last set it while making its parts (the screen origin's, see screenOffset).
+        float g_submitOffset[2] = {0.0f, 0.0f};
+
         bool drawVertices(uint32_t routine, const Material &part, const Shade &mode, const uint32_t tag[4], const std::vector<In> &in, const PartSource &source, Sc3Draw &draw,
                           const std::vector<Out> *shaded = nullptr)
         {
@@ -1240,8 +1243,9 @@ namespace sc3
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
                 for (const GsVertex &v : triangles)
                     x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
-                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f q %.4f..%.4f routine %#x n %zu tex %#llx\n", x0 - 1728.0f, x1 - 1728.0f,
-                             y0 - 1824.0f, y1 - 1824.0f, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0));
+                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f q %.4f..%.4f routine %#x n %zu tex %#llx ctxt %d origin %.0f %.0f\n", x0 - 1728.0f, x1 - 1728.0f,
+                             y0 - 1824.0f, y1 - 1824.0f, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0),
+                             material.prim.ctxt ? 1 : 0, g_submitOffset[0], g_submitOffset[1]);
             }
             s.stats.triangles += triangles.size() / 3u;
             material.prim.type = GS_PRIM_TRIANGLE;
@@ -1860,7 +1864,6 @@ namespace sc3
         // move of the screen origin's (0x6C00, 0x7200) for the context 1 parts played after it.
         float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         // The origin's move as the game last set it while making its parts (the screen origin's, as above).
-        float g_submitOffset[2] = {0.0f, 0.0f};
         // The same move given to the 2D (ScreenOffset with 0x4000), where the frame's playback is.
         float g_gifOffset[2] = {0.0f, 0.0f};
 
@@ -1875,6 +1878,8 @@ namespace sc3
             const int32_t mode = getRegS32(ctx, 6);
             const float x = static_cast<float>(0x6C00 - static_cast<int32_t>(getRegU32(ctx, 4) & 0xFFFFu)) / 16.0f;
             const float y = static_cast<float>(0x7200 - static_cast<int32_t>(getRegU32(ctx, 5) & 0xFFFFu)) / 16.0f;
+            if (dumping2d())
+                std::fprintf(stderr, "[sc3:2ddump] screen origin %.0f %.0f mode %#x\n", x, y, static_cast<unsigned>(mode));
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
