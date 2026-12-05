@@ -70,8 +70,8 @@ namespace sc3
     {
         void install(Registry &runtime);
         void shutdown();
-        // Context 2's XYOFFSET against context 1's (0x6C00, 0x7200), in pixels, as the game last set it (0 when the same):
-        // a context 2 draw lands at its coordinates minus this.
+        // Context 2's XYOFFSET against the frame's origin (0x6C00, 0x7200), in pixels, as the game last set it (0 when the
+        // same): a context 2 draw lands at its coordinates minus this.
         void contextOffset(float &dx, float &dy);
     }
     namespace meshes { void install(Registry &runtime); void shutdown(); }

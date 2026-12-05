@@ -4207,6 +4207,8 @@ namespace sc3
         const uint32_t ofx = peek16(addr::XyoffsetShadow + 0x28u), ofy = peek16(addr::XyoffsetShadow + 0x2Cu);
         if (ofx == 0u && ofy == 0u)
             return; // not written yet
+        // Against the frame's origin, not the stored XYOFFSET_1: at the character select 0x12CB40 writes both to
+        // (0x7600, 0x77E0).
         dx = (static_cast<float>(ofx) - static_cast<float>(0x6C00)) / 16.0f;
         dy = (static_cast<float>(ofy) - static_cast<float>(0x7200)) / 16.0f;
     }
