@@ -104,6 +104,12 @@ namespace sc3
             std::vector<TextWrite> writes;
         };
 
+        struct LivePicture
+        {
+            uint64_t sample = 0;
+            std::shared_ptr<bozo::render::Texture> texture;
+        };
+
         struct State
         {
             bool ready = false;
@@ -162,6 +168,8 @@ namespace sc3
             std::map<uint32_t, Movie> movies;
             std::map<uint32_t, uint32_t> movieDests, moviePages;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
+            std::map<std::pair<uint32_t, uint32_t>, LivePicture> livePictures; // (file base, TBP)
         };
 
         void io(bozo::state::Archive &a, State::Movie &movie) { bozo::state::fields(a, movie.number, movie.slot, movie.copied); }
@@ -380,14 +388,6 @@ namespace sc3
         // texels are taken from the game's memory, from the file's own upload: after the A+D write of BITBLTBUF to the
         // page's TBP (CT32) and TRXREG, each IMAGE GIF tag's data, inline or where the DMA REF after it points. Decoded
         // again when what it reads changes (sampled), kept by page.
-        struct LivePicture
-        {
-            uint64_t sample = 0;
-            std::shared_ptr<bozo::render::Texture> texture;
-        };
-        std::map<std::pair<uint32_t, uint32_t>, LivePicture> g_live;
-        std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> g_blank; // (pack file, block offset, TBP): the pack's page is empty
-
         std::shared_ptr<bozo::render::Texture> livePage(const packs::LoadedImages::Image &image, uint32_t block, const Page &out,
                                                         const bozo::render::Texture &packed)
         {
@@ -396,7 +396,7 @@ namespace sc3
             const uint32_t w = packed.width, h = packed.height;
             if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
                 return nullptr;
-            auto [blank, fresh] = g_blank.try_emplace({image.index, block - image.base, tbp}, false);
+            auto [blank, fresh] = s.blankPages.try_emplace({image.index, block - image.base, tbp}, false);
             if (fresh)
             {
                 size_t lit = 0;
@@ -442,7 +442,7 @@ namespace sc3
             for (const auto &[at, bytes] : pieces)
                 for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
                     sample = (sample ^ peek64(at + o)) * 0x100000001B3ull;
-            LivePicture &picture = g_live[{image.base, tbp}];
+            LivePicture &picture = s.livePictures[{image.base, tbp}];
             if (picture.texture && picture.sample == sample && picture.texture->width == w && picture.texture->height == h)
                 return picture.texture;
             std::vector<uint8_t> texels;
