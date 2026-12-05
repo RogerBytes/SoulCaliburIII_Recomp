@@ -101,6 +101,7 @@ namespace sc3
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
             bool far = false; // the sky: no depth written
+            bool overlay = false; // a see-through far layer: depth tested, not written, its Z a little nearer
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
         };
 
@@ -1280,11 +1281,15 @@ namespace sc3
                 static uint64_t skyFrame = ~0ull, skyTexture = 0u;
                 if (q1 < kFarQ && skyFrame != s.frames)
                     skyFrame = s.frames, skyTexture = part.tex0;
-                // And the far scenery's see-through layers (blended over what is under them: the sun's glitter on the
-                // Egyptian sea, laid at the sea's depth): no depth either, drawn over in the game's order (with depth,
-                // the two fought: bands of stripes on the water). The solid far scenery keeps its depth (a mountain and
-                // the tower before it).
-                draw.far = q1 < kFarQ && ((skyFrame == s.frames && part.tex0 == skyTexture) || material.prim.abe);
+                draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
+                // The far scenery's see-through layers (blended over what is under them: the sun's glitter on the Egyptian
+                // sea, laid at the sea's depth): tested against the depth, not writing it, a little nearer than they are
+                // (with depth written, the glitter and the sea fought: bands of stripes on the water; with no depth test,
+                // the burning arena's smoke came over its towers and left dark blocks).
+                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe;
+                if (draw.overlay)
+                    for (bozo::render::Vertex &v : draw.vertices)
+                        v.z += 32.0f; // nearer by a little (the GS's Z: larger nearer)
                 // Test (SC3_2D_DUMP): each far texture of routine 0xC18 once, and again when its depth range grows (which
                 // is the Egyptian sea's glare, the burning arena's tower and mountain: their 1 / w, to tell them apart).
                 if (twoD::dump2d())
@@ -1948,7 +1953,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !held->far && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
                 const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)
