@@ -42,7 +42,7 @@ namespace sc3::clock
             bozo::port::accountCycles(runtime, ctx, cycles);
             if (!g_anchored || !bozo::port::realTime(runtime))
                 return;
-            const uint64_t ahead = bozo::port::now(runtime) - g_anchorCycle;
+            const uint64_t ahead = std::min<uint64_t>(bozo::port::now(runtime) - g_anchorCycle, bozo::port::kEeClockHz);
             const auto due = g_anchorTime + std::chrono::nanoseconds(ahead * 1000000000ull / bozo::port::kEeClockHz);
             // A wait past a few fields is no poll's (a load charged on the clock): left to the host's own pacing.
             const auto limit = Steady::now() + std::chrono::milliseconds(100);
