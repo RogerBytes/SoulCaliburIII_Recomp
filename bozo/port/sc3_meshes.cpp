@@ -1861,6 +1861,8 @@ namespace sc3
         float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         // The origin's move as the game last set it while making its parts (the screen origin's, as above).
         float g_submitOffset[2] = {0.0f, 0.0f};
+        // The same move given to the 2D (ScreenOffset with 0x4000), where the frame's playback is.
+        float g_gifOffset[2] = {0.0f, 0.0f};
 
         void setOffset(float x, float y)
         {
@@ -1879,7 +1881,10 @@ namespace sc3
             g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
-                ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
+                ot::appendGif(rdram, [x, y](bozo::render::Renderer &) {
+                    setOffset(x, y);
+                    g_gifOffset[0] = x, g_gifOffset[1] = y;
+                });
         }
 
         // sorted: a part linked into a depth bucket is played with the other buckets, after the list has put the origin
@@ -2122,6 +2127,7 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
+        g_gifOffset[0] = g_gifOffset[1] = 0.0f;
         // F3 (test): the next routine of the last frame's hidden; after the last, none.
         static bool keyBefore = false;
         const bool key = twoD::dump2d() && draw::hideKeyDown();
@@ -2276,6 +2282,12 @@ namespace sc3
             }
         }
         return static_cast<float>(side) * kSelectOut;
+    }
+
+    void meshes::gifOffset(float &x, float &y)
+    {
+        x = g_gifOffset[0];
+        y = g_gifOffset[1];
     }
 
     void meshes::shutdown()
