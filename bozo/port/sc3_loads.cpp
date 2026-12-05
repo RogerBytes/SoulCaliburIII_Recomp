@@ -70,6 +70,19 @@ namespace sc3::loads
             {
                 std::memcpy(before[i].data(), rdram + at, 32);
                 watchShow(rdram, at, "changed by the frame's code");
+                // The memory around, written once per change (watch_<frame>.bin, 0x1E00000..0x2000000), to read what holds
+                // the text and what lies before it.
+                const uint32_t frame = *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber);
+                if (frame > 200u)
+                {
+                    char name[64];
+                    std::snprintf(name, sizeof(name), "watch_%u.bin", frame);
+                    if (std::FILE *out = std::fopen(name, "wb"))
+                    {
+                        std::fwrite(rdram + 0x1E00000u, 1, 0x200000u, out);
+                        std::fclose(out);
+                    }
+                }
             }
         }
     }
