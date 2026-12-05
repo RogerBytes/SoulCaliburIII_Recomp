@@ -619,6 +619,17 @@ namespace sc3::draw
         const uint32_t scene = twoD::scene();
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
+        // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
+        // fighter as projected, which the 16:9 already narrows: as placed (brought in again, they stood off towards the
+        // middle), moved out to the fighter's side with it.
+        constexpr uint64_t kSelectFog = 0x000027ef800c9eb0ull;
+        if (scene == kCharacterSelect && textured && texture == kSelectFog)
+        {
+            const float shift = meshes::selectShift((x0 + x1) * 0.5f);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift;
+            return;
+        }
         // The gallery's selection glow, centred across on the words it lights (the game put it a few pixels left of
         // them): by last frame's glow and words, the words being drawn after it.
         if (scene == kGallery)
