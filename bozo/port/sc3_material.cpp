@@ -2,6 +2,7 @@
 // triangles.
 #include "sc3_draw.h"
 #include "sc3_port.h"
+#include "sc3_texture_dump.h"
 
 #include <cstdlib>
 
@@ -202,6 +203,7 @@ namespace sc3::draw
                     out->rgba[static_cast<size_t>(y) * u.size + x] = image->rgba[static_cast<size_t>(v.first + y) * image->width + u.first + x];
             out->key = (image->key * 0x9E3779B97F4A7C15ull) ^ clamp;
             out->asset = image->asset;
+            texture_dump::write(*out);
             windows.emplace(key, out);
             return out;
         }

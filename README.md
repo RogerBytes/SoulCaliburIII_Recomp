@@ -247,6 +247,8 @@ mid-run.
 | Variable | Effect |
 |---|---|
 | `SC3_TEXTURE_PACK`, `SC3_MESH_PACK`, `SC3_2D_PACK` | The packs. Without the mesh or 2D pack that layer is not drawn; the game still runs |
+| `SC3_TEXTURE_DUMP=<folder>` | Each texture the game decodes written once to the folder as `<identity>.png`, the name the `texture_pack` folder takes: a start for a texture pack. Names already there are skipped, so the folder fills over several sessions |
+| `SC3_TEXTURE_EXPORT=1` | With `SC3_TEXTURE_DUMP`: every texture of the packs written at start, without playing (the 3D pack's in `3d/`, the 2D pack's pages in `2d/`) |
 | `SC3_SYMBOL_MAP`, `SC3_ISO` | The symbol map, the disc image |
 | `SC3_LANGUAGE=en\|fr\|de\|es\|it` | The European disc's language (the console setting it reads); English when unset |
 | `SC3_NO_MOVIES=1` | Skip the one-shot movies (menu preview loops still play) |

@@ -3,6 +3,7 @@
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/render/texture_replace.h"
 
@@ -279,10 +280,12 @@ namespace sc3::textures
         std::fprintf(stderr, "[sc3:textures] %s, %zu upload lists, %zu entries, %zu records\n", path, g_pack.lists(), g_pack.entries(), g_pack.records());
         g_ready = true;
         runtime.registerFunction(addr::GifPacketClose, &gifPacketClose);
+        texture_dump::startExport("the 3D texture pack", "3d", [] { g_pack.exportAll(); });
     }
 
     void shutdown()
     {
+        texture_dump::stopExports();
         g_ready = false;
         g_building.clear();
         g_packOwner.reset();

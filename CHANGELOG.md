@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - The settings window (F2) has a Game tab: the PS2's anti-flicker filter and the stage textures' mip levels, both on
   as before, can be turned off there, at once, without environment variables. They are kept in `sc3.ini` in the user
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
+- `SC3_TEXTURE_DUMP=<folder>` writes the game's textures as PNGs named as the `texture_pack` folder wants them, to
+  start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
 
 ### Changed
 - The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
