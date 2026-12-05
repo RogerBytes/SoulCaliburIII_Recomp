@@ -1598,7 +1598,7 @@ namespace sc3
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
-                const float *matrix = sorted ? own : held->secondContext ? kIdentity : g_offset;
+                const float *matrix = held->secondContext ? kIdentity : sorted ? own : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
