@@ -3892,8 +3892,9 @@ namespace sc3
             const bool aspect = objectsAspect();
             // The gallery (scene 0x1F) lays out all its 2D narrowed by the game's factor (its words, shadows and glow by its own
             // code), the sprites too: each one corrected alike, a picture zoomed in (marked wide) as well, so that one
-            // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes).
-            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect;
+            // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes). Only
+            // with that correction on (SC3_WIDE_2D): in plain 16:9 the game's own sprites are as the game makes them.
+            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect && twoD::wide2d() > 0.0f;
             const bool corrected = gallery ? true : wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {

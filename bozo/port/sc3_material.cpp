@@ -604,7 +604,7 @@ namespace sc3::draw
     void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
         const float amount = twoD::wide2d();
-        if (amount <= 0.0f || count == 0u || !twoD::screenWide())
+        if (count == 0u || !twoD::screenWide())
             return;
         float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
         uint32_t zBack = vertices[0].z, zFront = vertices[0].z;
@@ -614,6 +614,12 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
+        // A fight's bars (their frame at the 2D's greatest depth, at the screen's top) noted whatever SC3_WIDE_2D: the camera's
+        // zoom (SC3_WIDE_ZOOM) eases in by them.
+        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f)
+            g_barsNow = true;
+        if (amount <= 0.0f)
+            return;
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
         // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
