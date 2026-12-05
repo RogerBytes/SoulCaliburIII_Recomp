@@ -725,12 +725,18 @@ namespace sc3::draw
         // 16:9 factor (0.8036, kGameNarrow). Each piece's middle brought in about the screen's centre as the 3D is, its size
         // only the rest of the way (narrowed by 0.75 as the rest of the 2D, the rings came out taller than wide; the glow,
         // left as placed when large, sat off the sun and jumped as it changed size).
+        // Its height too: it came out twice as far above (or below) the screen's middle as the sun it is on (above it, the
+        // sun drawn by the sky near the horizon), its middle brought half way to the middle.
         if (scene == kFight && textured && (texture >> 32) == 0x0002a1f0ull)
         {
             const float middle = (x0 + x1) * 0.5f, now = kCentreX + (middle - kCentreX) * across;
+            const float height = (y0 + y1) * 0.5f, down = kCentreY + (height - kCentreY) * 0.5f - height;
             const float size = across / std::pow(kGameNarrow, amount);
             for (size_t i = 0; i < count; ++i)
+            {
                 vertices[i].x = now + (vertices[i].x - middle) * size;
+                vertices[i].y += down;
+            }
             return;
         }
         // The character select's name plate (a weapon's or a fighter's name, its arrows: at 15.5 M, on the plate's line,
