@@ -16,4 +16,14 @@ namespace sc3::draw
         return false;
 #endif
     }
+
+    // F9 (test, SC3_2D_DUMP): the next kind of 3D part hidden (sc3_meshes.cpp), to find which one a glitch is.
+    bool hideKeyDown()
+    {
+#ifdef _WIN32
+        return (GetAsyncKeyState(VK_F9) & 0x8000) != 0;
+#else
+        return false;
+#endif
+    }
 }

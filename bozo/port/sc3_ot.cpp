@@ -374,7 +374,6 @@ namespace sc3::ot
         meshes::frameStart();
         draw::frameStart();
         walk(frame, renderer);
-        draw::drawLate(renderer);
         // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
         // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
         // at its sides).
@@ -405,6 +404,10 @@ namespace sc3::ot
             }
         }
         frame.movie = false;
+        draw::setFilm(film != nullptr);
+        // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
+        if (!film)
+            draw::drawLate(renderer);
         galleryFadeIn(rdram);
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
@@ -413,7 +416,10 @@ namespace sc3::ot
         // window then showed the film's backdrop under it on those frames and the frame's own picture on the others,
         // the two not quite in the same place (the film shook, at its left edge most).
         if (film)
+        {
             drawPicture(renderer, lastRect, std::move(film));
+            draw::drawLate(renderer);
+        }
         renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();

@@ -25,6 +25,10 @@
 
 namespace sc3
 {
+    namespace draw
+    {
+        bool hideKeyDown(); // sc3_dump_key.cpp
+    }
     namespace meshes
     {
     namespace
@@ -1002,6 +1006,11 @@ namespace sc3
             }
         }
 
+        // Test (F9): the routines seen this frame, the last frame's, the one hidden (0: none).
+        std::set<uint32_t> g_routinesNow;
+        std::vector<uint32_t> g_routinesLast;
+        uint32_t g_hiddenRoutine = 0u;
+
         // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
         // the header and material the game sent last. False: nothing drawn, the reason counted.
         bool drawVertices(uint32_t routine, const Material &part, const Shade &mode, const uint32_t tag[4], const std::vector<In> &in, const PartSource &source, Sc3Draw &draw,
@@ -1061,6 +1070,11 @@ namespace sc3
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
             toTriangles(prim, *out, triangles);
+            // Test (SC3_2D_DUMP, F9): the 3D parts of one routine hidden, routine after routine at each press (a glitch's
+            // routine: the one hidden when it goes away, written in erreur.txt).
+            g_routinesNow.insert(routine);
+            if (g_hiddenRoutine != 0u && routine == g_hiddenRoutine)
+                triangles.clear();
             widenBackdrop(routine, triangles);
             widenVersus(source.object - source.offset, triangles);
             if (dumping2d() && !triangles.empty())
@@ -1934,6 +1948,20 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
+        // F9 (test): the next routine of the last frame's hidden; after the last, none.
+        static bool keyBefore = false;
+        const bool key = twoD::dump2d() && draw::hideKeyDown();
+        if (!g_routinesNow.empty())
+            g_routinesLast.assign(g_routinesNow.begin(), g_routinesNow.end()), g_routinesNow.clear();
+        if (key && !keyBefore)
+        {
+            const auto at = std::find(g_routinesLast.begin(), g_routinesLast.end(), g_hiddenRoutine);
+            const size_t next = g_hiddenRoutine == 0u || at == g_routinesLast.end() ? 0u : static_cast<size_t>(at - g_routinesLast.begin()) + 1u;
+            g_hiddenRoutine = next < g_routinesLast.size() ? g_routinesLast[next] : 0u;
+            std::fprintf(stderr, "[sc3:hide] F9: 3D routine %#x hidden (%zu of %zu in the scene; 0: none)\n", g_hiddenRoutine,
+                         g_hiddenRoutine ? next + 1u : 0u, g_routinesLast.size());
+        }
+        keyBefore = key;
     }
 
     // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model

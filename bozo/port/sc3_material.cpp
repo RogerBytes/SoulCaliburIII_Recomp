@@ -385,6 +385,8 @@ namespace sc3::draw
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
         // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
         std::vector<KeyedBatch> g_late;
+        // A film playing (the last frame drawn showed one): its subtitles are drawn over it.
+        bool g_film = false;
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -1576,6 +1578,11 @@ namespace sc3::draw
                         break;
                     }
         }
+        // While a film plays, the words (its subtitles): drawn after the film's picture (drawLate), which the window puts
+        // over the frame (the film shook otherwise): they were under it, unseen.
+        if (g_film && material.texture && material.frameSource < 0 &&
+            ((material.texture->key >> 32) == 0x001340efull || (material.texture->key >> 32) == 0x000020dfull))
+            late = true;
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
         // its depth did not keep them in front (they came out dimmed under it).
         if (twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
@@ -1660,6 +1667,8 @@ namespace sc3::draw
             batch.secondDepth = false, batch.late = true;
         g_keyed[key].push_back(std::move(batch));
     }
+
+    void setFilm(bool playing) { g_film = playing; }
 
     void drawLate(bozo::render::Renderer &renderer)
     {
