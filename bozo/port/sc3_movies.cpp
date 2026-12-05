@@ -146,7 +146,7 @@ namespace sc3::movies
                 if (!m_active)
                     return;
                 const auto ready = [&] { return m_quit || m_decoderDone || fullLocked(); };
-                if (!realTime || m_fullScreen)
+                if (!realTime || !m_opened || m_fullScreen)
                     m_wake.wait(lock, ready);
                 m_now = now;
                 advanceLocked();
@@ -385,6 +385,7 @@ namespace sc3::movies
                     }
                     std::lock_guard<std::mutex> lock(m_mutex);
                     m_hasAudio = resampler != nullptr;
+                    m_opened = true;
                     if (video)
                         m_fullScreen = static_cast<uint32_t>(video->width) >= kFullScreenWidth;
                 }
@@ -478,7 +479,7 @@ namespace sc3::movies
             std::vector<uint8_t> m_current;
             std::shared_ptr<const bozo::render::Texture> m_picture;
             uint32_t m_width = 0, m_height = 0, m_number = 0, m_file = 0, m_backdropNumber = 0;
-            bool m_loop = false, m_fullScreen = false, m_decoderDone = false, m_hasAudio = false, m_backdropShown = false, m_reported = false, m_active = true;
+            bool m_loop = false, m_opened = false, m_fullScreen = false, m_decoderDone = false, m_hasAudio = false, m_backdropShown = false, m_reported = false, m_active = true;
             std::atomic<bool> m_quit{false};
         };
 
