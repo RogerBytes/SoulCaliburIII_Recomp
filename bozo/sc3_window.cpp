@@ -7,9 +7,10 @@
 //       [--print] [--no-sound] [--audio-latency ms] [--wav file] [--save-state file --save-state-at n]
 //       [--load-state file [--load-state-at n]]  F5 saves, F7 loads, F6 / Shift+F6 pick the slot
 //
-// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini,
-// the memory cards (mc0, mc1) and the logs.
+// The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini, sc3.ini (the settings'
+// Game tab, bozo/sc3_settings.h), the memory cards (mc0, mc1) and the logs.
 #include "sc3_main.h"
+#include "sc3_settings.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/audio_device.h"
@@ -21,12 +22,61 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <sstream>
 #include <string>
 #include <string_view>
+
+#if defined(_WIN32)
+#include <io.h>
+#include <windows.h>
+
+// A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
+// the unhandled-exception filter, no report, the log cut mid-line (seen at the end of a Tales of Souls ending). Both
+// name what happened on stderr, then raise an exception the filter does catch: a report with the stack, in crashes/.
+namespace
+{
+    [[noreturn]] void reportAndRaise()
+    {
+        RaiseException(0xE0530301u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+        std::_Exit(3);
+    }
+
+    void onTerminate()
+    {
+        std::string what = "no exception";
+        if (const std::exception_ptr current = std::current_exception())
+        {
+            try
+            {
+                std::rethrow_exception(current);
+            }
+            catch (const std::exception &e)
+            {
+                what = std::string("std::exception: ") + e.what();
+            }
+            catch (...)
+            {
+                what = "an exception that is no std::exception";
+            }
+        }
+        std::fprintf(stderr, "\nsc3: std::terminate (%s)\n", what.c_str());
+        std::fflush(stderr);
+        reportAndRaise();
+    }
+
+    void onAbort(int)
+    {
+        static constexpr char kMessage[] = "\nsc3: abort()\n";
+        _write(2, kMessage, sizeof kMessage - 1);
+        reportAndRaise();
+    }
+}
+#endif
 
 int main(int argc, char **argv)
 {
@@ -39,6 +89,11 @@ int main(int argc, char **argv)
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
     bozo::app::installCrashHandler();
+#if defined(_WIN32)
+    std::set_terminate(onTerminate);
+    std::signal(SIGABRT, onAbort);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
 
     bozo::host::FreeOptions opt;
     opt.profileIo = true;
@@ -50,6 +105,12 @@ int main(int argc, char **argv)
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
+    // A slow disc read on the host (50 ms seen at character select) stalls a frame. With the engine's 32 ms target and
+    // 64 ms limit the queue ran dry during the stall (a crackle), then went past the limit when the frame after brought
+    // its sound, and what was pushed next was dropped (the music jumped ahead). A 64 ms target rides out such a stall,
+    // and a 250 ms limit keeps the burst: the ratio brings the queue back without anything dropped.
+    audio.latencyMs = 64.0;
+    audio.maxQueueMs = 250.0;
     bool sound = true;
     std::string wavPath;
     int width = 0, height = 0;
@@ -125,6 +186,7 @@ int main(int argc, char **argv)
             v.renderScale = renderScale;
     }
     window.videoSettings = true;
+    sc3::settings::install();
     std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {

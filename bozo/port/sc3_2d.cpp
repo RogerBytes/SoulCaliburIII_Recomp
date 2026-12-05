@@ -2,6 +2,7 @@
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_draw.h"
 #include "sc3_state.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -104,6 +105,12 @@ namespace sc3
             std::vector<TextWrite> writes;
         };
 
+        struct LivePicture
+        {
+            uint64_t sample = 0;
+            std::shared_ptr<bozo::render::Texture> texture;
+        };
+
         struct State
         {
             bool ready = false;
@@ -140,6 +147,10 @@ namespace sc3
             // Packets the game still builds for 2D, by the return address of their insertion (ra: the builder) and the
             // insertion function: calls and quadwords.
             uint64_t frames = 0, bound = 0, boundBad = 0;
+            // The snapshot a fade draws over the next scene (framePage): the frame its first picture was in, the last frame
+            // it was drawn in, the frame its copy was made in.
+            uint64_t snapshotStart = 0, snapshotLast = 0, snapshotCopied = ~0ull;
+            bool snapshotSeen = false;
             // Texture files of draw items: the last frame an item of theirs linked a game packet, the first frame their upload
             // item (0x115600) was seen, and the file of the item type still the game's that runs now.
             std::map<uint32_t, uint64_t> uploadFilesSeen;
@@ -158,6 +169,9 @@ namespace sc3
             std::map<uint32_t, Movie> movies;
             std::map<uint32_t, uint32_t> movieDests, moviePages;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
+            std::map<std::pair<uint32_t, uint32_t>, LivePicture> livePictures; // (file base, TBP)
         };
 
         void io(bozo::state::Archive &a, State::Movie &movie) { bozo::state::fields(a, movie.number, movie.slot, movie.copied); }
@@ -363,12 +377,168 @@ namespace sc3
             return true;
         }
 
+        // SC3_TEXTURE_EXPORT: every page of every 2D file decoded as imagePage decodes it with the palette its TEX0
+        // names, none kept. A page the game draws with another CLUT the file uploads is dumped when it is drawn.
+        void exportPages()
+        {
+            const State &s = g_state;
+            uint64_t pages = 0;
+            for (const packs::MeshFile &file : s.pack.files())
+            {
+                const std::vector<packs::TextureRecord> *records = s.textures.file(file.name);
+                if (!records)
+                    continue;
+                for (const packs::RegisterBlock &block : file.blocks)
+                {
+                    if (texture_dump::exportStopping())
+                        return;
+                    uint64_t texels = kNoRecord, palette = kNoRecord;
+                    uint32_t width = 0, height = 0;
+                    for (const auto &[reg, value] : block.writes)
+                    {
+                        if (reg == kTexelsReg)
+                            texels = value;
+                        if (reg == kPaletteReg)
+                            palette = value;
+                        if (reg == kTagRegs)
+                        {
+                            width = static_cast<uint32_t>((value >> 32) & 0xFFFFu);
+                            height = static_cast<uint32_t>((value >> 48) & 0xFFFFu);
+                        }
+                    }
+                    if (texels >= records->size())
+                        continue;
+                    const packs::TextureRecord &t = (*records)[texels];
+                    bozo::render::Texture image;
+                    uint32_t colours[256] = {};
+                    if (palette < records->size())
+                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
+                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                    texture_dump::write(image);
+                    ++pages;
+                }
+            }
+            std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+        }
+
         // A register block inside a loaded leaf, as the 2D pack has it (a page's TEX0 / TEX1 / CLAMP and its texture).
         bool blockPage(uint32_t block, Page &out, BuilderStats &stats, uint32_t cbp)
         {
             packs::LoadedImages::Image image;
             const bool found = g_state.loaded.find(block, image);
             return imagePage(found ? &image : nullptr, block, out, stats, cbp);
+        }
+
+        // The A+D writes after a BITBLTBUF: TRXPOS at the page's origin and TRXREG of the page's size.
+        bool wholePage(uint32_t q, uint32_t w, uint32_t h)
+        {
+            bool sized = false;
+            for (uint32_t r = q; r < q + 48u; r += 16u)
+            {
+                const uint64_t value = peek64(r), reg = peek64(r + 8u);
+                if (reg == 0x51u && (value & 0x07FF07FF00000000ull) != 0u)
+                    return false;
+                if (reg == 0x52u)
+                {
+                    if ((value & 0xFFFu) != w || ((value >> 32) & 0xFFFu) != h)
+                        return false;
+                    sized = true;
+                }
+                if (reg != 0x51u && reg != 0x52u && reg != 0x53u)
+                    break;
+            }
+            return sized;
+        }
+
+        // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
+        // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them is transparent black but
+        // for a few texels; a page with any alpha is not one). Its texels are taken from the game's memory, from the
+        // file's own upload: after the A+D write of BITBLTBUF to the page's TBP (CT32) and TRXREG, each IMAGE GIF tag's
+        // data, inline or where the DMA REF after it points. Decoded again when what it reads changes (sampled), kept by
+        // page.
+        std::shared_ptr<bozo::render::Texture> livePage(const packs::LoadedImages::Image &image, uint32_t block, const Page &out,
+                                                        const bozo::render::Texture &packed)
+        {
+            State &s = g_state;
+            const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
+            const uint32_t w = packed.width, h = packed.height, want = w * h * 4u;
+            if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
+                return nullptr;
+            auto [blank, fresh] = s.blankPages.try_emplace({image.index, block - image.base, tbp}, false);
+            if (fresh)
+            {
+                size_t lit = 0;
+                for (uint32_t c : packed.rgba)
+                    lit += c != 0u ? 1u : 0u;
+                blank->second = lit * 100u < packed.rgba.size();
+            }
+            if (!blank->second)
+                return nullptr;
+            auto [upload, scanned] = s.liveUploads.try_emplace({image.index, image.base, tbp});
+            std::vector<std::pair<uint32_t, uint32_t>> &pieces = upload->second;
+            if (scanned)
+            {
+                const uint32_t end = image.base + image.size;
+                uint32_t got = 0;
+                bool found = false;
+                for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
+                {
+                    const uint64_t lo = peek64(q), hi = peek64(q + 8u);
+                    if (!found)
+                    {
+                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u && wholePage(q + 16u, w, h);
+                        continue;
+                    }
+                    if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
+                        continue;
+                    const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
+                    const uint64_t next = peek64(q + 16u);
+                    if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
+                    {
+                        pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
+                        q += 16u; // past the REF
+                    }
+                    else
+                    {
+                        pieces.push_back({q + 16u, n});
+                        q += n;
+                    }
+                    got += n;
+                }
+                if (got < want)
+                    pieces.clear();
+            }
+            if (pieces.empty())
+                return nullptr;
+            // A sample of the texels: a picture read into the same place again is decoded again.
+            uint64_t sample = 0xCBF29CE484222325ull;
+            for (const auto &[at, bytes] : pieces)
+                for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
+                    sample = (sample ^ peek64(at + o)) * 0x100000001B3ull;
+            LivePicture &picture = s.livePictures[{image.base, tbp}];
+            if (picture.texture && picture.sample == sample && picture.texture->width == w && picture.texture->height == h)
+                return picture.texture;
+            std::vector<uint8_t> texels;
+            texels.reserve(want);
+            for (const auto &[at, bytes] : pieces)
+            {
+                if ((at & kRamMask) + static_cast<uint64_t>(bytes) > kRamMask + 1ull)
+                    return nullptr;
+                const uint8_t *from = s.rdram + (at & kRamMask);
+                texels.insert(texels.end(), from, from + std::min(bytes, want - static_cast<uint32_t>(texels.size())));
+                if (texels.size() >= want)
+                    break;
+            }
+            packs::TextureRecord record;
+            record.psm = 0u, record.width = w, record.height = h;
+            record.texels = std::move(texels);
+            auto texture = std::make_shared<bozo::render::Texture>();
+            uint32_t none[256] = {};
+            packs::decodeRecord(*texture, w, h, 0u, record, none, 0);
+            texture->key = packed.key ^ (sample << 1);
+            picture.sample = sample;
+            picture.texture = texture;
+            return texture;
         }
 
         bool imagePage(const packs::LoadedImages::Image *found, uint32_t block, Page &out, BuilderStats &stats, uint32_t cbp)
@@ -467,10 +637,13 @@ namespace sc3
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
+                    texture_dump::write(*it->second);
                 }
                 if (!it->second->rgba.empty())
                 {
                     out.texture = it->second;
+                    if (std::shared_ptr<bozo::render::Texture> live = livePage(image, block, out, *it->second))
+                        out.texture = std::move(live);
                     return true;
                 }
             }
@@ -521,12 +694,63 @@ namespace sc3
             return true;
         }
 
+        // The image a fade's snapshot is kept in (an auxiliary image keeps its pixels until a later frame draws into it).
+        constexpr uint8_t kSnapshot = 9u;
+
         // A CT32 / CT24 page at TBP 0 (the frame) or 0x2C40 (the glow's half picture, FBP 0x162): what the game drew there.
         bool framePage(Page &out)
         {
             const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
             if (psm > 1u || (tbp != 0u && tbp != kGlowPage))
                 return false;
+            // 0x2C40 read 640 wide (TBW 10, u 0..640, v 0..448): not the glow's half picture but a whole frame the game kept
+            // there, the scene before a fade, drawn over the next one as it fades out (the VS screen into the arena, a fight
+            // into the title). Read as the 320 x 224 half picture, it filled a quarter of the screen with whatever the glow
+            // left there, and its clamped edge smeared over the rest. The frame before the fade's first picture is that
+            // scene: the first picture samples it (the previous presentation) and copies it into kSnapshot, which the next
+            // ones sample.
+            if (tbp == kGlowPage && ((out.tex0 >> 14) & 0x3Fu) == 10u)
+            {
+                State &s = g_state;
+                if (!s.snapshotSeen || s.snapshotLast + 1u < s.frames)
+                    s.snapshotStart = s.frames;
+                s.snapshotSeen = true;
+                s.snapshotLast = s.frames;
+                bool first = s.frames == s.snapshotStart;
+                if (first && s.snapshotCopied != s.frames && s.rdram)
+                {
+                    s.snapshotCopied = s.frames;
+                    if (!ot::appendGif(s.rdram, [](bozo::render::Renderer &renderer)
+                                       {
+                                           bozo::render::Material m;
+                                           m.textured = true;
+                                           m.blend = bozo::render::Material::Blend::Opaque;
+                                           m.depthTest = m.depthWrite = false;
+                                           m.fromFrame = 1u;
+                                           m.target = kSnapshot;
+                                           m.source = bozo::render::Material::kPreviousFrame;
+                                           m.frameWidth = 640u;
+                                           m.frameHeight = 448u;
+                                           bozo::render::Vertex v[6];
+                                           const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
+                                           for (int i = 0; i < 6; ++i)
+                                           {
+                                               v[i].x = 2048.0f - 320.0f - 0.5f + corners[i][0] * 640.0f;
+                                               v[i].y = 2048.0f - 224.0f - 0.5f + corners[i][1] * 448.0f;
+                                               v[i].u = corners[i][0];
+                                               v[i].v = corners[i][1];
+                                               v[i].rgba = 0x80808080u;
+                                           }
+                                           renderer.draw(m, draw::kIdentity, v, 6u);
+                                       }))
+                        s.snapshotCopied = ~0ull; // no copy: every picture of this fade samples the previous presentation
+                }
+                out.frameSource = static_cast<int8_t>(first || s.snapshotCopied == ~0ull ? bozo::render::Material::kPreviousFrame : kSnapshot);
+                out.sourceWidth = 640u;
+                out.sourceHeight = 448u;
+                ++g_state.frameTextures;
+                return true;
+            }
             out.frameSource = tbp == 0u ? 0 : static_cast<int8_t>(offscreen::kGlowHalf);
             out.sourceWidth = tbp == 0u ? 640u : 320u;
             out.sourceHeight = tbp == 0u ? 448u : 224u;
@@ -4163,7 +4387,25 @@ namespace sc3
     }
     }
 
-    void twoD::shutdown() { g_owner.reset(); }
+    void twoD::shutdown()
+    {
+        texture_dump::stopExports();
+        g_owner.reset();
+    }
+
+    void twoD::contextOffset(float &dx, float &dy)
+    {
+        dx = dy = 0.0f;
+        if (!g_state.ready || g_state.rdram == nullptr)
+            return;
+        const uint32_t ofx = peek16(addr::XyoffsetShadow + 0x28u), ofy = peek16(addr::XyoffsetShadow + 0x2Cu);
+        if (ofx == 0u && ofy == 0u)
+            return; // not written yet
+        // Against the frame's origin, not the stored XYOFFSET_1: at the character select 0x12CB40 writes both to
+        // (0x7600, 0x77E0).
+        dx = (static_cast<float>(ofx) - static_cast<float>(0x6C00)) / 16.0f;
+        dy = (static_cast<float>(ofy) - static_cast<float>(0x7200)) / 16.0f;
+    }
 
     void twoD::state(bozo::state::Archive &a, Runtime *runtime)
     {
@@ -4219,6 +4461,7 @@ namespace sc3
             std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());
             return;
         }
+        texture_dump::startExport("the 2D pack", "2d", [] { exportPages(); });
         runtime.registerFunction(addr::GameStart, &gameStart);
         runtime.registerFunction(addr::Labels, &hooked<labels>);
         runtime.registerFunction(addr::Triangle, &hooked<triangle>);

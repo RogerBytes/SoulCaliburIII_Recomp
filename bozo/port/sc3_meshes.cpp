@@ -1185,7 +1185,7 @@ namespace sc3
                     draw = Sc3Draw{};
                     return true;
                 }
-                if (mipmapsOn() && bozo::render::mipmapOf(part.tex1).levels != 0u)
+                if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
                 {
                     TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object & kRamMask);
                     ++(joined ? s.stats.mipOwn : s.stats.mipMade);
@@ -1707,7 +1707,7 @@ namespace sc3
                 std::memcpy(entry, batches->data + 8u * i, 8);
                 const packs::MeshObject *object = image.file->object(entry[0]);
                 const packs::MeshSection *block = object && object->kind == kVuBlockKind ? object->section(packs::fourcc("SC3B")) : nullptr;
-                if (!block || object->attribute<uint32_t>(0) != entry[1] * 16u)
+                if (!block || object->attribute<uint32_t>(0) < entry[1] * 16u)
                 {
                     ++s.stats.chainNotInPack;
                     return dropPart(rdram, ctx, runtime, n);
@@ -1857,8 +1857,10 @@ namespace sc3
         // A part is played with the screen origin as the game had it when the part was made, kept with it: one whose
         // packet is sent after the origin was put back would be played unmoved (the weapon select's weapon, moved left:
         // its glowing pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
-        ot::Draw asDraw(Sc3Draw &&part)
+        // sorted: kept for the callers (master's); every part keeps its own origin.
+        ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
+            (void)sorted;
             auto held = std::make_shared<Sc3Draw>(std::move(part));
             return [held](bozo::render::Renderer &renderer)
             {
@@ -1890,7 +1892,7 @@ namespace sc3
         {
             State &s = g_state;
             for (size_t i : s.unflushed)
-                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]))))
+                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]), true)))
                     ++s.stats.drawsSubmitted;
             s.unflushed.clear();
             s.pendingDraws.clear();
@@ -2095,6 +2097,45 @@ namespace sc3
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
         g_gifOffset[0] = g_gifOffset[1] = 0.0f;
+        g_submitOffset[0] = g_submitOffset[1] = 0.0f;
+    }
+
+    // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
+    // (newest first), else a leaf loaded in place. lo/hi: the EE bytes that hold that copy or leaf.
+    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, uint32_t &lo, uint32_t &hi)
+    {
+        if (!g_ready)
+            return false;
+        const State &s = g_state;
+        address &= kRamMask;
+        packs::LoadedImages::Image image;
+        bool found = false;
+        for (size_t i = s.copies.size(); i-- > 0 && !found;)
+            if (address >= s.copies[i].to && address - s.copies[i].to < s.copies[i].size)
+            {
+                image = s.copies[i].image;
+                lo = s.copies[i].to;
+                hi = s.copies[i].to + s.copies[i].size;
+                found = true;
+            }
+        if (!found)
+        {
+            if (!g_state.loaded.find(address, image))
+                return false;
+            lo = image.base;
+            hi = image.base + image.size;
+        }
+        if (!image.file || address < image.base)
+            return false;
+        static std::unordered_map<std::string, uint64_t> offsets;
+        if (offsets.empty())
+            for (const Leaf &leaf : s.leaves)
+                offsets.emplace(leaf.name, leaf.offset);
+        const auto leaf = offsets.find(image.file->name);
+        if (leaf == offsets.end())
+            return false;
+        olk = leaf->second + (address - image.base);
+        return true;
     }
 
     void meshes::frameDone()

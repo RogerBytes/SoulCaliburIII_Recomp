@@ -2,6 +2,7 @@
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_port.h"
+#include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
 
@@ -21,6 +22,10 @@ namespace sc3::frame
         constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
         // And the camera's zoom in 16:9 (recomp/pal/sc3_patches.txt scales the screen distance by it): 1 none.
         constexpr uint32_t kCameraZoomWord = 0x000FFFE8u;
+        // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
+        // on (one load from $zero reaches it): its first page, or its PAL60 choice.
+        constexpr uint32_t kPalDialogEventWord = 0x00007FFCu;
+        constexpr uint32_t kPalDialogAsk = 0u, kPalDialogPal60 = 5u;
 
         bool g_frameOpen = false;
         bozo::app::FramePacer g_pacer;
@@ -112,6 +117,7 @@ namespace sc3::frame
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
+            clock::anchor(runtime);
             noteField(rdram, runtime);
         }
 
@@ -121,6 +127,7 @@ namespace sc3::frame
         {
             const uint32_t returnTo = getRegU32(ctx, 31);
             applyLanguage(runtime);
+            put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
             fn::InitSysRest(rdram, ctx, runtime);
             setReturnS32(ctx, 0);
             ctx->pc = returnTo;

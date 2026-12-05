@@ -1,0 +1,182 @@
+#include "sc3_texture_dump.h"
+
+#include "bozo/app/png.h"
+#include "bozo/render/texture.h"
+#include "bozo/render/texture_replace.h"
+
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <filesystem>
+#include <initializer_list>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <unordered_set>
+#include <vector>
+
+namespace sc3::texture_dump
+{
+    namespace
+    {
+        struct Job
+        {
+            std::string path;
+            uint32_t width, height;
+            std::vector<uint32_t> rgba;
+        };
+
+        thread_local bool t_exporting = false;
+        thread_local std::string t_subfolder;
+        std::atomic<bool> g_stopping{false};
+
+        struct Dumper
+        {
+            static constexpr size_t kExportQueue = 256, kGameQueue = 1024;
+            std::string folder;
+            bool exportAll = false;
+            std::mutex mutex;
+            std::condition_variable wake, room;
+            std::deque<Job> jobs;
+            std::unordered_set<uint64_t> seen;
+            uint64_t written = 0;
+            std::vector<std::thread> exports;
+
+            Dumper()
+            {
+                const char *env = std::getenv("SC3_TEXTURE_DUMP");
+                if (!env || !*env)
+                    return;
+                folder = env;
+                const char *all = std::getenv("SC3_TEXTURE_EXPORT");
+                exportAll = all != nullptr && *all != '\0' && *all != '0';
+                std::error_code error;
+                std::filesystem::create_directories(std::filesystem::path(folder), error);
+                // What is already in the folder is not written again (a dump grows over several sessions); a .tmp is
+                // a write the last session's quit cut short.
+                std::vector<std::filesystem::path> unfinished;
+                for (const char *sub : {"", "2d", "3d"})
+                    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                    {
+                        const std::string name = entry.path().filename().string();
+                        if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
+                            seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                        else if (name.size() == 24 && name.compare(16, 8, ".png.tmp") == 0)
+                            unfinished.push_back(entry.path());
+                    }
+                for (const std::filesystem::path &path : unfinished)
+                    std::filesystem::remove(path, error);
+                std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
+                             exportAll ? ", every texture of the packs exported" : "");
+                // A worker per core but one (at least one): the export decodes faster than one thread compresses.
+                const unsigned workers = std::max(1u, std::thread::hardware_concurrency() > 1u ? std::thread::hardware_concurrency() - 1u : 1u);
+                for (unsigned w = 0; w < (exportAll ? workers : 1u); ++w)
+                    std::thread([this] { run(); }).detach();
+            }
+
+            void run()
+            {
+                for (;;)
+                {
+                    Job job;
+                    {
+                        std::unique_lock<std::mutex> lock(mutex);
+                        wake.wait(lock, [this] { return !jobs.empty(); });
+                        job = std::move(jobs.front());
+                        jobs.pop_front();
+                    }
+                    room.notify_all();
+                    const std::string tmp = job.path + ".tmp";
+                    std::error_code error;
+                    const bool ok = bozo::app::writePng(tmp, reinterpret_cast<const uint8_t *>(job.rgba.data()), job.width, job.height, true);
+                    if (ok)
+                        std::filesystem::rename(std::filesystem::path(tmp), std::filesystem::path(job.path), error);
+                    if (!ok || error)
+                    {
+                        std::error_code ignored;
+                        std::filesystem::remove(std::filesystem::path(tmp), ignored);
+                    }
+                    uint64_t count = 0;
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        count = ok && !error ? ++written : 0u;
+                    }
+                    if (count && count % 1000u == 0u)
+                        std::fprintf(stderr, "[sc3:dump] %llu textures written\n", static_cast<unsigned long long>(count));
+                }
+            }
+        };
+
+        // Never destroyed: its workers may still be writing when the program ends.
+        Dumper &dumper()
+        {
+            static Dumper *d = new Dumper();
+            return *d;
+        }
+    }
+
+    void write(const bozo::render::Texture &texture)
+    {
+        Dumper &d = dumper();
+        if (d.folder.empty() || !texture.asset || texture.width == 0u || texture.height == 0u ||
+            texture.rgba.size() != static_cast<size_t>(texture.width) * texture.height)
+            return;
+        const uint64_t identity = bozo::render::textureIdentity(texture);
+        std::unique_lock<std::mutex> lock(d.mutex);
+        if (!d.seen.insert(identity).second)
+            return;
+        const size_t limit = t_exporting ? Dumper::kExportQueue : Dumper::kGameQueue;
+        d.room.wait(lock, [&] { return d.jobs.size() < limit || g_stopping.load(); });
+        char name[24];
+        std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
+        d.jobs.push_back({(std::filesystem::path(d.folder) / t_subfolder / name).string(), texture.width, texture.height, texture.rgba});
+        d.wake.notify_one();
+    }
+
+    bool exportWanted()
+    {
+        const Dumper &d = dumper();
+        return !d.folder.empty() && d.exportAll;
+    }
+
+    void startExport(const char *what, const char *subfolder, std::function<void()> work)
+    {
+        if (!exportWanted())
+            return;
+        Dumper &d = dumper();
+        const std::string name = what, sub = subfolder;
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(d.folder) / sub, error);
+        std::lock_guard<std::mutex> lock(d.mutex);
+        d.exports.emplace_back([name, sub, work = std::move(work)]
+        {
+            t_exporting = true;
+            t_subfolder = sub;
+            std::fprintf(stderr, "[sc3:dump] export of %s started\n", name.c_str());
+            work();
+            std::fprintf(stderr, "[sc3:dump] export of %s %s\n", name.c_str(), g_stopping.load() ? "stopped" : "done");
+        });
+    }
+
+    bool exportStopping() { return g_stopping.load(); }
+
+    void stopExports()
+    {
+        Dumper &d = dumper();
+        std::vector<std::thread> threads;
+        {
+            std::lock_guard<std::mutex> lock(d.mutex);
+            g_stopping = true;
+            threads.swap(d.exports);
+        }
+        d.room.notify_all();
+        for (std::thread &t : threads)
+            if (t.joinable())
+                t.join();
+        g_stopping = false;
+    }
+}
