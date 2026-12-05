@@ -23,6 +23,11 @@ namespace sc3::draw
     bool markKeyDown(); // sc3_dump_key.cpp
 }
 
+namespace sc3::audio
+{
+    void noteFrame(const uint8_t *rdram, uint32_t scene); // bozo/sound/sc3_audio_modules.cpp
+}
+
 namespace sc3::frame
 {
     namespace
@@ -372,6 +377,7 @@ namespace sc3::frame
         {
             const auto workEnd = std::chrono::steady_clock::now();
             loads::watchFrame(rdram);
+            audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             skipLogos(rdram, runtime);
