@@ -192,10 +192,10 @@ namespace sc3::movies
                 report();
             }
 
-            // At the frame ends: the clock moves on, the picture of that time is the current one. A deterministic run waits for
-            // the decoder to be ahead; in real time the game is held 4 ms at most: a preview that starts (the mode menu
-            // starts one at each move of the cursor) had the game wait for 8 pictures and half a second of sound, a frame of
-            // 30 ms and more each time, and the game's sound starved (it crackled while the cursor was held).
+            // At the frame ends: the clock moves on, the picture of that time is the current one. A deterministic run, and a
+            // full-screen film, wait for the decoder to be ahead; in real time a preview (a movie in a texture) does not: the
+            // mode menu starts one at each move of the cursor, and the game waited for 8 pictures and half a second of sound
+            // each time (frames of 20 to 30 ms, the game's sound starved: it crackled while the cursor was held).
             void update(double field, bool realTime)
             {
                 const double now = static_cast<double>(++m_ticks) * field;
@@ -203,9 +203,7 @@ namespace sc3::movies
                 if (!m_active)
                     return;
                 const auto ready = [&] { return m_quit || m_decoderDone || fullLocked(); };
-                if (realTime)
-                    m_wake.wait_for(lock, std::chrono::milliseconds(4), ready);
-                else
+                if (!realTime || m_fullScreen)
                     m_wake.wait(lock, ready);
                 m_now = now;
                 advanceLocked();
