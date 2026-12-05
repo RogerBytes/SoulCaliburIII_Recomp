@@ -404,6 +404,8 @@ namespace sc3::ot
             }
         }
         frame.movie = false;
+        // What the frame put off to its end (the gallery's help band, its words and buttons).
+        draw::drawLate(renderer);
         galleryFadeIn(rdram);
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);

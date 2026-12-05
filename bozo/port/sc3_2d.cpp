@@ -3664,7 +3664,11 @@ namespace sc3
             screenView(vu, view, kView2dMatrix);
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
             const bool aspect = objectsAspect();
-            const bool corrected = wideFlag ? !aspect : aspect;
+            // The gallery (scene 0x1F) lays out all its 2D narrowed by the game's factor (its words, shadows and glow by its own
+            // code), the sprites too: each one corrected alike, a picture zoomed in (marked wide) as well, so that one
+            // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes).
+            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect;
+            const bool corrected = gallery ? true : wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
                 if (peek8(e + 0x4Cu) == 0u)
@@ -3716,7 +3720,7 @@ namespace sc3
                 if (fix)
                 {
                     const Vec a = loadVec(addr::ScreenSpriteAspect);
-                    const Vec factor = lane(a, wideFlag ? 3 : 2);
+                    const Vec factor = lane(a, wideFlag && !gallery ? 3 : 2);
                     if ((flags & 0x80u) != 0u)
                         v3 = put(v3, ps2_vsub(v3, lane(a, 0)), 1u);
                     v6 = put(v6, ps2_vmul(v6, factor), 1u);
