@@ -87,7 +87,19 @@ namespace sc3
             Xbox = 1,
             Switch = 2
         };
-        // The kind of the first controller plugged in (the window's, SDL's), for SC3_BUTTONS=auto.
+        // The settings window's choice (Game tab, sc3.ini; SC3_BUTTONS at launch): Auto the first controller's kind, Game
+        // the game's own page. Any thread.
+        enum class Choice : uint8_t
+        {
+            Auto = 0,
+            PlayStation = 1,
+            Xbox = 2,
+            Switch = 3,
+            Game = 4
+        };
+        Choice choice();
+        void setChoice(Choice choice);
+        // The kind of the first controller plugged in (the window's, SDL's), for Auto.
         void setDetector(Kind (*detect)());
         // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
         std::shared_ptr<const bozo::render::Texture> page();

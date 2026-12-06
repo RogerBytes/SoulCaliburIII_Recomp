@@ -4,9 +4,9 @@
 // built into the program (scripts/sc3_buttons_embed.py). Each button at the same place on the controller as the
 // PlayStation's: Xbox's A where the cross is, the Switch's B.
 //
-// SC3_BUTTONS: auto (the default: the first controller's kind, looked at again every second; PlayStation's when it
-// is none of the three or there is none), playstation, xbox, switch, or game (the game's own page, the texture pack's
-// copy with it).
+// Chosen in the settings window's Game tab (F2, kept in sc3.ini) or by SC3_BUTTONS: auto (the default: the first
+// controller's kind, looked at again every second; PlayStation's when it is none of the three or there is none),
+// playstation, xbox, switch, or game (the game's own page, the texture pack's copy with it).
 #include "sc3_port.h"
 
 #include "bozo/render/png_read.h"
@@ -29,42 +29,30 @@ namespace sc3::buttons
     {
         using TexturePtr = std::shared_ptr<const bozo::render::Texture>;
 
-        enum class Setting
-        {
-            Auto,
-            Fixed,
-            Game
-        };
-
         std::atomic<Kind (*)()> g_detect{nullptr};
         std::mutex g_mutex;
         TexturePtr g_pages[3];
         bool g_tried[3] = {};
 
-        Setting setting(Kind &fixed)
+        Choice fromEnvironment()
         {
-            static Kind kind = Kind::PlayStation;
-            static const Setting value = []
-            {
-                std::string text;
-                if (const char *env = std::getenv("SC3_BUTTONS"))
-                    for (const char *c = env; *c; ++c)
-                        text += static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
-                if (text.empty() || text == "auto")
-                    return Setting::Auto;
-                if (text == "game" || text == "off" || text == "0")
-                    return Setting::Game;
-                if (text == "xbox")
-                    kind = Kind::Xbox;
-                else if (text == "switch" || text == "nintendo")
-                    kind = Kind::Switch;
-                else if (text != "playstation" && text != "ps")
-                    std::fprintf(stderr, "[sc3:buttons] SC3_BUTTONS=%s not known (auto, playstation, xbox, switch, game): PlayStation's\n", text.c_str());
-                return Setting::Fixed;
-            }();
-            fixed = kind;
-            return value;
+            std::string text;
+            if (const char *env = std::getenv("SC3_BUTTONS"))
+                for (const char *c = env; *c; ++c)
+                    text += static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+            if (text.empty() || text == "auto")
+                return Choice::Auto;
+            if (text == "game" || text == "off" || text == "0")
+                return Choice::Game;
+            if (text == "xbox")
+                return Choice::Xbox;
+            if (text == "switch" || text == "nintendo")
+                return Choice::Switch;
+            if (text != "playstation" && text != "ps")
+                std::fprintf(stderr, "[sc3:buttons] SC3_BUTTONS=%s not known (auto, playstation, xbox, switch, game): PlayStation's\n", text.c_str());
+            return Choice::PlayStation;
         }
+        std::atomic<Choice> g_choice{fromEnvironment()};
 
         // The page's texels as the port holds them (alpha 0x80 opaque), under a key of its own.
         TexturePtr decode(Kind kind)
@@ -88,14 +76,17 @@ namespace sc3::buttons
 
     void setDetector(Kind (*detect)()) { g_detect.store(detect); }
 
+    Choice choice() { return g_choice.load(std::memory_order_relaxed); }
+    void setChoice(Choice choice) { g_choice.store(choice, std::memory_order_relaxed); }
+
     std::shared_ptr<const bozo::render::Texture> page()
     {
-        Kind kind = Kind::PlayStation;
-        const Setting how = setting(kind);
-        if (how == Setting::Game)
+        const Choice how = choice();
+        if (how == Choice::Game)
             return nullptr;
+        Kind kind = how == Choice::Xbox ? Kind::Xbox : how == Choice::Switch ? Kind::Switch : Kind::PlayStation;
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (how == Setting::Auto)
+        if (how == Choice::Auto)
         {
             using Clock = std::chrono::steady_clock;
             static Kind seen = Kind::PlayStation;
