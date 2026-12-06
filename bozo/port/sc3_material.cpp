@@ -1376,15 +1376,27 @@ namespace sc3::draw
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = side + (vertices[i].x - side) * across;
-                // The highlight exactly over its band's dark part: its coloured rows (0 to 18.5 of its texture, the last one half
-                // transparent) stretched over the band's (0 to 22), from the band's top whatever the highlight's own offset
-                // (2 or 3 lines lower), so that nothing of it hangs under the band. Its label stays where it is.
+                // The highlight exactly over its band's dark part (its 22 lines), from the band's top whatever the highlight's
+                // own offset (2 or 3 lines lower): its full rows only (0 to 17.5 of its texture: the rows under them fade out,
+                // they left the band's foot uncovered or hung under it), stretched over the band's. Its label stays where it is.
                 if (under)
                 {
-                    constexpr float kLitTop = 0.0f, kLitBottom = 18.5f, kDarkTop = 0.0f, kDarkBottom = 22.0f;
-                    constexpr float kStretch = (kDarkBottom - kDarkTop) / (kLitBottom - kLitTop);
+                    constexpr float kLitRows = 17.5f, kDarkLines = 22.0f;
+                    float tTop = vertices[0].t, tBottom = vertices[0].t;
                     for (size_t i = 0; i < count; ++i)
-                        vertices[i].y = bandTop + kDarkTop + (vertices[i].y - y0 - kLitTop) * kStretch;
+                    {
+                        if (vertices[i].y <= y0 + 0.5f)
+                            tTop = vertices[i].t;
+                        if (vertices[i].y >= y1 - 0.5f)
+                            tBottom = vertices[i].t;
+                    }
+                    const float tCut = tTop + (tBottom - tTop) * kLitRows / std::max(1.0f, y1 - y0);
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        const float along = (vertices[i].y - y0) / std::max(1.0f, y1 - y0);
+                        vertices[i].y = bandTop + along * kDarkLines;
+                        vertices[i].t = tTop + (tCut - tTop) * along;
+                    }
                 }
                 return;
             }
