@@ -490,6 +490,7 @@ namespace sc3::draw
             float x0, x1, y0, y1;
             bool textured;
             size_t count;
+            bool button = false; // a button (kButtonsPage): 22 high, its top on its line's
         };
         std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
         // The character select's weapon row backdrop (against a side, above the wall), per side: this frame's, the last's.
@@ -528,7 +529,9 @@ namespace sc3::draw
         // The Chronicles' panels (the dialogue's or the unit's box, its name plate, its portrait's round frame), laid out
         // by the game for 16:9.
         // The dialogue's box narrower at its left (its lines used little more than half of it), its name plate shorter.
-        constexpr float kDialogueNarrower = 150.0f, kPlateShorter = 100.0f;
+        // The dialogue's box narrower at its left (120: 30 wider than at first, Harry's ask), its lines 30 further left with
+        // its left side (kDialogueLinesLeft).
+        constexpr float kDialogueNarrower = 120.0f, kPlateShorter = 100.0f, kDialogueLinesLeft = 30.0f;
         // Its lines and name against its right side, this far from it (the portrait's frame overlaps the box's end).
         constexpr float kLineMargin = 40.0f, kPlateMargin = 36.0f;
         // The right ends of the dialogue's lines and of its name, this frame's and the last's (0: none).
@@ -850,6 +853,67 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // The fighters' names on the character select (under the fighters, 13.36 M) and on the VS screen (at their feet):
+        // each one centred on its side's quarter of the screen (the game puts the left one against the middle, the right
+        // one from it). Its letters brought in about its middle; its shadows (the same words, a few pixels off, after it)
+        // moved as it was, so they stay under it. A long name kept on the screen.
+        {
+            constexpr uint64_t kNameWords = 0x001340eff8000900ull, kNameShadow = 0x001340eff0000900ull;
+            const bool nameTexture = textured && (texture == kNameWords || texture == kNameShadow);
+            const bool selectName = scene == kCharacterSelect && nameTexture && zBack == 13359974u && zFront == 13359974u &&
+                                    y0 - kTop >= 225.0f && y1 - kTop <= 290.0f;
+            const bool versusName = scene == kFight && nameTexture && versusScreen() && y0 - kTop >= 355.0f && y1 - kTop <= 410.0f &&
+                                    y1 - y0 >= 24.0f && y1 - y0 <= 36.0f;
+            if (selectName || versusName)
+            {
+                static float centre[2][2] = {}, shift[2][2] = {};
+                static uint64_t seen[2][2] = {};
+                const int screen = selectName ? 0 : 1, side = (x0 + x1) * 0.5f < kCentreX ? 0 : 1;
+                const float middle = (x0 + x1) * 0.5f, target = kLeft + (side == 0 ? 160.0f : 480.0f);
+                const bool words = (vertices[0].rgba >> 24) >= 0x7Fu && texture == kNameWords;
+                if (words || seen[screen][side] != g_frames)
+                {
+                    centre[screen][side] = middle;
+                    const float half = (x1 - x0) * 0.5f * across;
+                    shift[screen][side] = std::max(0.0f, kLeft + 4.0f - (target - half)) - std::max(0.0f, target + half - (kRight - 4.0f));
+                    seen[screen][side] = g_frames;
+                }
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = target + shift[screen][side] + (vertices[i].x - centre[screen][side]) * across;
+                return;
+            }
+        }
+        // The move demonstration's info box (the practice's move list, a move played: its name, buttons and inputs at the
+        // screen's top, 16.15 M, in a box drawn at 15.70 M): as the 2D, in its box (taken for the move list, it was made
+        // smaller about the list's foot: below its box). Not while the list itself is shown (its rows or its frame).
+        constexpr uint32_t kDemoInfo = 16153014u, kDemoHelp = 15990420u;
+        if (scene == kFight && zBack == kDemoInfo && zFront == kDemoInfo && y1 - kTop <= 150.0f && !g_listPartNow && !g_listPartBefore &&
+            !g_barsNow && !g_barsBefore)
+        {
+            aboutCentre();
+            return;
+        }
+        // Its help line (Activer les infos, Retour: a line at y 380, no band under it): down at the help band's height.
+        if (scene == kFight && zBack == kDemoHelp && zFront == kDemoHelp && y0 - kTop >= 370.0f && y1 - kTop <= 405.0f && !g_barsNow &&
+            !g_barsBefore && !g_listPartNow && !g_listPartBefore)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += 44.0f;
+            aboutCentre();
+            return;
+        }
+        // The World Competition's scrolling band (its rounds and arenas, a line at y 92 running right to left): each word at
+        // its place across the whole screen (as its band, stretched), its letters brought in about its middle. Brought in
+        // about the screen's middle while in it and left stretched as it crossed a side, a word jumped as it came in and
+        // went out, and they ran at different speeds.
+        if (scene == kTournament && textured && (texture >> 32) == 0x001340efull && y0 - kTop >= 86.0f && y1 - kTop <= 116.0f &&
+            y1 - y0 <= 24.0f && x1 - x0 >= 30.0f)
+        {
+            const float middle = (x0 + x1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
+            return;
+        }
         // A slider (the Overdrive setting): its line, its ends' words (OFF, MAX: the game centres them above its ends)
         // and its cursor. The words level with the line, OFF before its left end and MAX after its right end, by their
         // own width (any language); the cursor on the line. All then brought in about the centre, as the rest (the help
@@ -995,7 +1059,7 @@ namespace sc3::draw
             if (!listFrame && !fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
-                g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
+                g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count, textured && texture == kButtonsPage});
                 if (helpSettling)
                 {
                     for (size_t i = 0; i < count; ++i)
@@ -1075,9 +1139,19 @@ namespace sc3::draw
                 const std::vector<HelpItem> &items = g_helpItemsBefore.empty() ? g_helpItemsNow : g_helpItemsBefore;
                 // Words and buttons only: a cell 18 to 26 high, or a line of letters (4 or more sprites: its unseen
                 // letters run its foot anywhere below); not a spark or a flash (a quad, any size) when a fighter appears.
+                // With buttons on the band, by the buttons' tops alone: a line's words start a line or two higher when they
+                // have a capital's accent (CHOISIR ARÈNE, at the arena select's left: the whole band went down a pixel or
+                // two each time it came and went).
+                bool buttons = false;
                 for (const HelpItem &h : items)
-                    if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u))
-                        top = std::min(top, h.y0), last = std::max(last, h.y0);
+                    buttons = buttons || h.button;
+                bool first = true;
+                for (const HelpItem &h : items)
+                    if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u) && (!buttons || h.button))
+                    {
+                        top = first ? h.y0 : std::min(top, h.y0), last = first ? h.y0 : std::max(last, h.y0);
+                        first = false;
+                    }
                 const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
                 for (size_t i = 0; i < count; ++i)
@@ -1197,7 +1271,7 @@ namespace sc3::draw
                         // lays out (x 480) against the right side, the letters brought in from there (by the ends of the
                         // lines typed so far, the block slid left letter by letter as the message was written).
                         constexpr float kLinesEnd = 480.0f;
-                        const float anchor = kLeft + kLinesEnd, to = std::min(panel.x1, kRight) - kLineMargin;
+                        const float anchor = kLeft + kLinesEnd, to = std::min(panel.x1, kRight) - kLineMargin - kDialogueLinesLeft;
                         for (size_t i = 0; i < count; ++i)
                             vertices[i].x = to + (vertices[i].x - anchor) * across;
                         return;
