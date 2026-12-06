@@ -7,6 +7,7 @@
 #include "sc3_textures.h"
 
 #include "bozo/render/mesh_pack.h"
+#include "bozo/render/texture_replace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -968,12 +969,18 @@ namespace sc3
                 float q1 = 0.0f;
                 for (const GsVertex &v : triangles)
                     q1 = std::max(q1, v.q);
+                constexpr uint64_t kEgyptSky = 0xa756957417be142dull;
                 static uint64_t skyFrame = ~0ull, skyTexture = 0u;
+                static TexturePtr skyImage;
+                static bool egyptSky = false;
                 if (q1 < kFarQ && skyFrame != s.frames)
+                {
                     skyFrame = s.frames, skyTexture = part.tex0;
+                    if (material.texture != skyImage)
+                        skyImage = material.texture, egyptSky = skyImage && bozo::render::textureIdentity(*skyImage) == kEgyptSky;
+                }
                 draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
-                constexpr uint64_t kEgyptSky = 0x2005a806a9322c40ull;
-                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && skyTexture == kEgyptSky && skyFrame == s.frames;
+                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && egyptSky && skyFrame == s.frames;
                 if (draw.overlay)
                     for (bozo::render::Vertex &v : draw.vertices)
                         v.z += 32.0f;
