@@ -1628,6 +1628,26 @@ namespace sc3::draw
             x1 - x0 < 300.0f && y1 - y0 >= 50.0f && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
             g_rowNow[x0 <= kLeft + 1.0f ? 0 : 1] = true;
         const bool rowSide[2] = {g_rowNow[0] || g_rowBefore[0], g_rowNow[1] || g_rowBefore[1]};
+        // Words and marks in a player's row zone with no row seen on that side: not drawn for their first 2 frames (the
+        // row's backdrop is drawn after them: on the frame it appeared, a player's row was left in the middle, then jumped
+        // to its side). Shown after that (the Random, memory card and bonus panels sit there too, with no row).
+        if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f)
+        {
+            static uint64_t lastSeen[2] = {0, 0}, since[2] = {0, 0};
+            const int sideOf = x1 <= kCentreX - 20.0f ? 0 : x0 >= kCentreX + 20.0f ? 1 : -1;
+            if (sideOf >= 0 && !rowSide[sideOf])
+            {
+                if (lastSeen[sideOf] + 1u < g_frames)
+                    since[sideOf] = g_frames;
+                lastSeen[sideOf] = g_frames;
+                if (g_frames <= since[sideOf] + 1u)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                    return;
+                }
+            }
+        }
         if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f &&
             ((x1 <= kCentreX - 20.0f && rowSide[0]) || (x0 >= kCentreX + 20.0f && rowSide[1])))
         {
