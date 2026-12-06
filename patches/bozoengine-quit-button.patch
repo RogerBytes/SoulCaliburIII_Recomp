@@ -1,6 +1,6 @@
 diff -ru a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
 --- a/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:48:46.869891373 +0000
-+++ b/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:54:18.273032632 +0000
++++ b/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:55:24.513161661 +0000
 @@ -451,6 +451,33 @@
          }
          if (!settings)
@@ -11,7 +11,7 @@ diff -ru a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
 +            const ImVec2 row = ImGui::GetCursorPos();
 +            const char *label = "Quit";
 +            const float width = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-+            ImGui::SetCursorPos(ImVec2(ImGui::GetWindowContentRegionMax().x - width, row.y));
++            ImGui::SetCursorPos(ImVec2(row.x + ImGui::GetContentRegionAvail().x - width, row.y));
 +            if (ImGui::Button(label))
 +                ImGui::OpenPopup("Quit the game?");
 +            if (ImGui::BeginPopupModal("Quit the game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
