@@ -44,6 +44,8 @@ override the kit's.
 (no work folder): OK <message>, or ERROR verify <message> and exit code 1.
 Every successful run writes <game>/built_from.ini: the release stamp (<SoulCaliburIII_Recomp>/release.ini, from
 scripts/make_release.py) of the code the game was built from; the launcher offers Rebuild when the source's differs.
+In a release, every run first dates now the source and kit deps/ files that changed since the last one (the zip dates
+them at the commit, maybe before the last build) and gives the others back their time: <out>/source_times.json.
 
 Output for a launcher, one line each on stdout (everything else goes to <out>/logs/<step>.log):
   PROGRESS <step> <i>/<n> <message>     a step starts
@@ -52,6 +54,9 @@ Output for a launcher, one line each on stdout (everything else goes to <out>/lo
   DONE <step> <i>/<n> <seconds>
   ERROR <step> <message>                then exit code 1
   RESULT <game folder> <launcher>       all done
+--progress-lines adds RecompLauncher's "progress <0 to 1> <text>" lines (recomplauncher.json at the repo's top, its
+prepare step): the share of the whole build done and the step's title, and "progress 1 Already built" when nothing ran.
+Without --disc, the disc.iso an earlier run left in the game folder is used (RecompLauncher's keeps_copy).
 
 Standard library only (Python 3.8+): runs on a bundled Windows embeddable Python.
 """
@@ -122,14 +127,38 @@ PACK_FILES = ('sc3_textures.pack', 'sc3_textures.keys', 'sc3_meshes.pack', 'sc3_
               'sc3_2d.leaves', 'sc3_2d_textures.pack')
 PLAY_CMD = 'Play SC3.cmd'
 PLAY_SH = 'play_sc3.sh'
+BOOT_COPY = 'sc3_boot.elf'  # <game>/ the boot ELF under a region-free name (recomplauncher.json's --elf)
 
 
 class BuildError(Exception):
     pass
 
 
+# --progress-lines: RecompLauncher's setup step (recomplauncher.json's prepare) reads "progress <0 to 1> <text>" lines.
+PROGRESS_LINES = False
+# Each step's share of the bar: its usual weight on a first build (launcher/src/build_model.cpp's kSteps).
+STEP_WEIGHTS = {'verify': 1, 'extract': 15, 'configure': 60, 'tools': 12, 'recompile': 2, 'packs': 1000, 'compile': 150,
+                'stage': 1}
+
+
 def emit(*parts):
     print(' '.join(str(p) for p in parts), flush=True)
+    if PROGRESS_LINES:
+        line = progress_line(parts)
+        if line:
+            print(line, flush=True)
+
+
+def progress_line(parts):
+    """RecompLauncher's line for a PROGRESS (a step starts) or PERCENT (it moves on) line, else None: the share of the
+    whole build done, and the step's title (recomplauncher.com/sdk, prepare)."""
+    if len(parts) < 3 or parts[0] not in ('PROGRESS', 'PERCENT') or parts[1] not in STEP_WEIGHTS:
+        return None
+    step = parts[1]
+    pct = int(parts[2]) if parts[0] == 'PERCENT' else 0
+    before = sum(STEP_WEIGHTS[s] for s in STEPS[:STEPS.index(step)])
+    done = (before + STEP_WEIGHTS[step] * min(max(pct, 0), 100) / 100) / sum(STEP_WEIGHTS.values())
+    return 'progress %.3f %s%s' % (min(done, 0.999), STEP_TITLES[step], ' (%d%%)' % pct if parts[0] == 'PERCENT' else '')
 
 
 def load_engine(path=None):
@@ -757,6 +786,15 @@ class Build:
                 os.remove(os.path.join(self.game, other))
         boot = self.boot()
         shutil.copy2(self.elf(), os.path.join(self.game, boot))
+        # The same ELF under a name that does not depend on the disc's region, for recomplauncher.json's start.args
+        # (--elf): a hard link to the one just copied, else a copy.
+        link = os.path.join(self.game, BOOT_COPY)
+        if os.path.exists(link):
+            os.remove(link)
+        try:
+            os.link(os.path.join(self.game, boot), link)
+        except OSError:
+            shutil.copy2(os.path.join(self.game, boot), link)
         shutil.copy2(self.symbol_map(), os.path.join(self.game, 'sc3_symbols.txt'))
         packs = os.path.join(self.game, 'packs')
         os.makedirs(packs, exist_ok=True)
@@ -825,7 +863,7 @@ class Build:
             emit('INFO', 'clock', '%d files dated in the future set to now' % clamped)
         redo_from = STEPS.index(self.args.redo) if self.args.redo else len(STEPS)
         n = len(STEPS)
-        dirty = False
+        dirty = ran = False
         total_start = time.time()
         for i, step in enumerate(STEPS, 1):
             self.step = step
@@ -838,7 +876,7 @@ class Build:
                         emit('INFO', 'stopped', 'after ' + step)
                         return 0
                     continue
-                dirty = True  # every later step runs again (Ninja only redoes what changed)
+                dirty = ran = True  # every later step runs again (Ninja only redoes what changed)
                 emit('PROGRESS', step, '%d/%d' % (i, n), STEP_TITLES[step])
                 t = time.time()
                 self.state[step] = {'done': False}
@@ -867,6 +905,8 @@ class Build:
         launcher = os.path.join(self.game, PLAY_CMD if os.name == 'nt' else PLAY_SH)
         emit('INFO', 'total', '%.1f s' % (time.time() - total_start))
         emit('RESULT', self.game, launcher)
+        if PROGRESS_LINES:
+            print('progress 1 %s' % ('Ready to play' if ran else 'Already built'), flush=True)
         return 0
 
 
@@ -993,7 +1033,8 @@ def check_disc(path):
 def main():
     ap = argparse.ArgumentParser(description='Builds Soulcalibur III (USA, Europe, Korea or the Arcade Edition mod) as a native PC game '
                                              'from your own disc.')
-    ap.add_argument('--disc', required=True, help='the disc image (.iso, .bin, .cue) or an extracted disc folder')
+    ap.add_argument('--disc', help='the disc image (.iso, .bin, .cue) or an extracted disc folder (default: the '
+                    'disc.iso an earlier build left in the game folder)')
     ap.add_argument('--out', default='sc3_build', help='the work folder; the game ends up in <out>/SC3')
     ap.add_argument('--game', help='the game folder to stage (default: <out>/SC3)')
     ap.add_argument('--check', action='store_true', help='only check the disc (no work folder): OK <message> or '
@@ -1011,13 +1052,28 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     ap.add_argument('--redo', choices=STEPS, help='run this step and the ones after it again')
     ap.add_argument('--stop-after', choices=STEPS, help='stop once this step is done')
+    ap.add_argument('--progress-lines', action='store_true', help='also print "progress <0 to 1> <text>" lines, for '
+                    'RecompLauncher (recomplauncher.json)')
     args = ap.parse_args()
+    global PROGRESS_LINES
+    PROGRESS_LINES = args.progress_lines
+    if not args.disc:
+        # Built before: the game folder keeps the disc image (a link to the player's, or a copy), so an update builds
+        # again without it (RecompLauncher's keeps_copy, after the player deleted their own).
+        kept = os.path.join(os.path.abspath(args.game) if args.game else os.path.join(os.path.abspath(args.out), 'SC3'),
+                            'disc.iso')
+        if not os.path.isfile(kept):
+            emit('ERROR', 'verify', 'no disc image given (--disc) and none kept from an earlier build: pick your '
+                 'Soulcalibur III disc image (%s)' % SUPPORTED)
+            sys.exit(1)
+        args.disc = kept
     load_engine(args.engine)
     if args.check:
         sys.exit(check_disc(args.disc))
     os.makedirs(os.path.abspath(args.out), exist_ok=True)
     if not os.environ.get(ALIAS_ENV):
         remove_stale_sources()
+        settle_source_times(os.path.abspath(args.out), find_kit(args))
     if needs_ascii_aliases(args):
         sys.exit(run_through_aliases(args))
     sys.exit(Build(args).main())
@@ -1060,6 +1116,83 @@ def remove_stale_sources():
                 os.rmdir(dirpath)
     if removed:
         emit('INFO', 'update', '%d files of an earlier release removed from %s' % (removed, ROOT))
+
+
+SOURCE_TIMES = 'source_times.json'
+
+
+def settle_source_times(out, kit, now_ns=None):
+    """A release zip dates every file at its commit's time (scripts/make_release.py). An update unzipped over a game
+    built after that commit leaves each changed file older than its object, and Ninja, which only compares times, does
+    not compile it again. So the release's files (release_files.txt: the code and source\\BozoEngine, whose .release
+    stamp keeps cmake/bozo_engine_fetch.cmake from unpacking and dating it again) and the kit's FetchContent sources
+    (deps/) are re-dated here from <out>/source_times.json, each file's size, time and SHA-1 as the last run left them:
+    a file whose content changed, or new to this release, is dated now; one unchanged gets its time back; nothing stays
+    in the future (the rest of the kit and the work folder: clamp_future_mtimes). Without that record and with a build
+    folder from before, every file is dated now: everything is built again, once. A git checkout (no
+    release_files.txt) is left alone: git dates the files it writes now."""
+    listing = os.path.join(ROOT, 'release_files.txt')
+    if not os.path.isfile(listing):
+        return
+    now = now_ns if now_ns is not None else time.time_ns()
+    with open(listing, encoding='utf-8') as f:
+        files = [('source/' + l.strip(), os.path.join(ROOT, *l.strip().split('/'))) for l in f if l.strip()]
+    deps = os.path.join(kit, 'deps') if kit else None
+    if deps and os.path.isdir(deps):
+        for dirpath, dirs, names in os.walk(deps):
+            dirs.sort()
+            for n in sorted(names):
+                p = os.path.join(dirpath, n)
+                files.append(('deps/' + os.path.relpath(p, deps).replace('\\', '/'), p))
+    record_path = os.path.join(out, SOURCE_TIMES)
+    try:
+        with open(record_path, encoding='utf-8') as f:
+            old = json.load(f)
+        if not isinstance(old, dict):
+            old = None
+    except (OSError, ValueError):
+        old = None
+    built_before = os.path.isfile(os.path.join(out, 'build', 'build.ninja'))
+    record, changed, future = {}, 0, 0
+    for key, path in files:
+        if os.path.islink(path):
+            continue
+        try:
+            st = os.stat(path)
+            mtime = st.st_mtime_ns
+            rec = old.get(key) if old else None
+            if not (isinstance(rec, list) and len(rec) == 3):
+                rec = None
+            if rec and rec[0] == st.st_size and rec[1] == mtime:
+                digest, target = rec[2], mtime
+            else:
+                digest = sha1_file(path)
+                if rec and rec[2] == digest:
+                    target = rec[1]
+                elif rec or old is not None or built_before:
+                    target = now
+                    changed += 1
+                else:
+                    target = mtime
+            if target > now:
+                target = now
+                future += 1
+            if target != mtime:
+                os.utime(path, ns=(target, target))
+                target = os.stat(path).st_mtime_ns
+        except OSError:
+            continue
+        record[key] = [st.st_size, target, digest]
+    tmp = record_path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(record, f, separators=(',', ':'))
+        os.replace(tmp, record_path)
+    except OSError as e:
+        emit('INFO', 'update', 'could not write %s: %s' % (record_path, e))
+    if changed or future:
+        emit('INFO', 'update', '%d source files dated now (%d changed or new, %d were dated in the future)'
+             % (changed + future, changed, future))
 
 
 # ---- folders whose path is not ASCII (Windows) ----

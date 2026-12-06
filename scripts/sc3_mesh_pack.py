@@ -160,7 +160,7 @@ def model_starts(d):
     count = struct.unpack_from('<I', d, 0)[0] if len(d) >= 4 else 0
     if 0 < count < 64 and len(d) >= 4 + 4 * count:
         offsets = struct.unpack_from('<%dI' % count, d, 4)
-        if all(0 < o < len(d) and o % 16 == 0 for o in offsets) and list(offsets) == sorted(offsets):
+        if all(0 < o <= len(d) and o % 16 == 0 for o in offsets) and list(offsets) == sorted(offsets):
             starts.update(offsets)
     starts.update(q for q in range(0, len(d) - 4, 16) if struct.unpack_from('<I', d, q)[0] in (MODEL_MAGIC, CHARACTER_MAGIC))
     return sorted(starts)
@@ -265,12 +265,18 @@ def convert_leaf(job):
     for q, n in parts:
         add_raw_part(f, d, q, n)
     raw = {q for q, _ in parts}
-    blocks = set()
+    blocks = {}
     for q, batches in chains:
+        if q in raw:
+            continue
         add_chain_part(f, q, batches)
-        blocks.update((at, qwc) for at, qwc in batches if at not in raw)
-    for at, qwc in sorted(blocks):
-        add_vu_block(f, d, at, qwc)
+        for at, qwc in batches:
+            if at not in raw:
+                blocks[at] = max(qwc, blocks.get(at, 0))
+    chained = {q for q, _ in chains}
+    for at, qwc in sorted(blocks.items()):
+        if at not in chained:
+            add_vu_block(f, d, at, qwc)
     for q, writes in register_blocks(d):
         f.add_register_block(q, writes)
     return path, offset, size, f.encode()

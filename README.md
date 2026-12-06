@@ -133,9 +133,16 @@ ELF, `ROOT.OLK`, three sound modules), builds BozoEngine's recompiler, generates
 disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of them the packs; the work folder takes
 8.9 GB.
 
+**RecompLauncher.** Releases carry a [`recomplauncher.json`](recomplauncher.json), so
+[RecompLauncher](https://recomplauncher.com) can install SoulCaliburIII_Recomp, check your disc, prepare the game with the
+same build (its setup step), show the video settings (display mode, frame rate, render scale, texture upscaling) and the
+anti-flicker filter and mip levels on the game's page, and back up the memory cards. A game set up there keeps its saves,
+settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburIII_Recomp`: copy `mc0` and `mc1` (`arcade-edition/mc0` and
+`mc1` for the Arcade Edition) across to bring saves from the launcher. The European disc plays in English there; its language is the `SC3_LANGUAGE` variable.
+
 | Key | |
 |---|---|
-| F2 | Settings: controls, video, save states |
+| F2 | Settings: controls, video, the game's picture options, save states |
 | F3 | Frame rate overlay |
 | F5 | Save state in the current slot |
 | F6, Shift+F6 | Next, previous slot (0-9) |
@@ -145,6 +152,9 @@ disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of the
 A controller is used when one is connected, otherwise the keyboard; both are rebound in the settings window and kept
 in `input.ini`.
 
+Any button during the start-up logos cuts them short: the game goes on to the intro film, with a "Loading..." line
+(in French with the console's French) while it finishes loading.
+
 **Texture upscaling** (off by default, so the game looks as on the PS2): the game's textures drawn from copies made
 2x or 4x as large, with an edge-directed filter (sharp outlines and text, smooth diagonals) or a smooth one. Set in
 the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_upscale`, `texture_filter`). It is not the
@@ -152,13 +162,30 @@ render scale: that one sets the 3D's resolution, upscaling the detail of the tex
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
 
+**Anti-flicker filter and mip levels** (both on by default, as on the PS2): the Game tab (F2) turns them off, at once,
+and keeps them in `sc3.ini` (`deflicker`, `mipmaps`). The anti-flicker filter is the PS2's blur of each line over
+three, made for a TV; off, the picture is sharper. The mip levels are the stage textures' smaller copies the game
+samples in the distance; off, every texture is sampled at its full size. When set, `SC3_NO_DEFLICKER` and
+`SC3_MIPMAPS` win over `sc3.ini` whatever their value: `SC3_NO_DEFLICKER=0` keeps the filter on, and any
+`SC3_MIPMAPS` other than `0` keeps the mip levels on. `sc3-headless` reads only these variables, never `sc3.ini`.
+
+**PAL50 / PAL60 question** (the European disc, off by default): the disc asks at every boot for PAL50 or PAL60, a
+choice made for TVs that could not show 60 Hz. The game starts in PAL60 without asking; to play in PAL50, turn the
+question on in the Game tab (F2, applies at the next boot, kept in `sc3.ini` as `pal_dialog`) or set
+`SC3_PAL_DIALOG=1`, which wins over `sc3.ini` as the two above do (`SC3_PAL_DIALOG=0` keeps it off). Picking PAL60
+there starts the game without the disc's "can you see this?" check.
+
+**THX film** (off by default): the THX Certified Game film the game plays after the logos at start-up is left out.
+Turn it on in the Game tab (F2, kept in `sc3.ini` as `thx_film`) or set `SC3_THX_FILM=1`, which wins over `sc3.ini`
+(`SC3_THX_FILM=0` keeps it off).
+
 ### Saves, settings and logs
 
 | | Linux | Windows |
 |---|---|---|
 | User folder | `$XDG_DATA_HOME/soulcalibur3_recomp` (`~/.local/share/soulcalibur3_recomp`) | `%APPDATA%\SoulCaliburIII_Recomp` |
 
-It holds the memory cards (`mc0/`, `mc1/`), the save states (`states/`), `input.ini`, `video.ini` and the logs. It is the same folder, with the same
+It holds the memory cards (`mc0/`, `mc1/`), the save states (`states/`), `input.ini`, `video.ini`, `sc3.ini` and the logs. It is the same folder, with the same
 card layout, as the PS2Recomp build's.
 
 ## Build (developers)
@@ -227,10 +254,18 @@ mid-run.
 | Variable | Effect |
 |---|---|
 | `SC3_TEXTURE_PACK`, `SC3_MESH_PACK`, `SC3_2D_PACK` | The packs. Without the mesh or 2D pack that layer is not drawn; the game still runs |
+| `SC3_TEXTURE_DUMP=<folder>` | Each texture the game decodes written once to the folder as `<identity>.png`, the name the `texture_pack` folder takes: a start for a texture pack. Names already there are skipped, so the folder fills over several sessions |
+| `SC3_TEXTURE_EXPORT=1` | With `SC3_TEXTURE_DUMP`: every texture of the packs written at start, without playing (the 3D pack's in `3d/`, the 2D pack's pages in `2d/`) |
 | `SC3_SYMBOL_MAP`, `SC3_ISO` | The symbol map, the disc image |
 | `SC3_LANGUAGE=en\|fr\|de\|es\|it` | The European disc's language (the console setting it reads); English when unset |
 | `SC3_NO_MOVIES=1` | Skip the one-shot movies (menu preview loops still play) |
-| `SC3_MIPMAPS=0` | Textures at level 0 only (by default stage materials use the game's own mip levels) |
+| `SC3_NO_DEFLICKER=1` | The anti-flicker filter off (overrides `sc3.ini`'s `deflicker`) |
+| `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
+| `SC3_PAL_DIALOG=1` | The European disc asks for PAL50 or PAL60 at boot (overrides `sc3.ini`'s `pal_dialog`; by default it starts in PAL60) |
+| `SC3_THX_FILM=1` | The THX film after the logos at start-up plays (overrides `sc3.ini`'s `thx_film`; by default it is left out) |
+| `SC3_WIDE_2D=0..1` | (Also the Game tab's "2D at its own proportions", F2, kept in `sc3.ini`.) In the game's 16:9 setting, the 2D (menus, the fight's bars, help lines) brought back towards its own proportions, screen by screen: `0` left stretched (default), `1` its 4:3 shape; full-screen pictures stay stretched. Nothing in 4:3 |
+| `SC3_WIDE_ZOOM=1..1.333` | (Also the Game tab's "Fight zoom", F2, on: 1.1, kept in `sc3.ini`.) In the game's 16:9 setting, the camera framed closer in a fight once the bars are on (eased in over half a second): `1` none (default). Nothing in 4:3 |
+| `SC3_2D_DUMP=1` | Every 2D draw and mesh of one frame, two seconds into each scene, in the log (place, size, depth, texture): what the 16:9 rules for a screen are made from (diagnostic) |
 | `SC3_NATIVE_2D=0`, `SC3_NATIVE_MESHES=0` | That layer's hooks not installed: nothing of it is drawn (diagnostic) |
 | `SC3_HOLD_FRAMES=n,...` | The game stands 1 s at the end of those frames, so a capture by frame (`--capture-frames`) has that frame's picture |
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
@@ -284,7 +319,7 @@ your disc ──► sc3_build.py / CMake
 | | |
 |---|---|
 | Boot ELF | `SLUS_212.16` (USA, and the Arcade Edition mod's own), `SCES_533.12` (Europe), `SCKA_200.59` (Korea); entry `0x100008`, stripped |
-| Video mode | NTSC (`SYSTEM.CNF` `VER = 1.01`); PAL (`VER = 2.00`), PAL50 or PAL60 chosen at boot; Korea NTSC (`VER = 1.00`) |
+| Video mode | NTSC (`SYSTEM.CNF` `VER = 1.01`); PAL (`VER = 2.00`), PAL60 at boot, or PAL50 or PAL60 chosen at boot with `SC3_PAL_DIALOG`; Korea NTSC (`VER = 1.00`) |
 | IOP modules | `IRX/*.IRX`: CRI_ADXI, LIBSD, MCMAN, MCSERV, NUSOUND, PADMAN, SDRDRV, SIO2MAN |
 | Data | `ROOT.OLK`, `BGM.AFS`, `SE.AFS`, `VOICE.AFS`, `MOVIE.AFS` (Sofdec) |
 

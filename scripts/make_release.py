@@ -26,7 +26,8 @@ What it does, from <commit> (default HEAD; only committed files count, the worki
   changelog  CHANGELOG.md's section for the version (## [x.y.z], Keep a Changelog), from the commit: the release
              refuses to be made without one (an empty one, or only "Unreleased", too) unless
              --allow-missing-changelog (test builds). CHANGELOG.md is shipped at the zip's top (the launcher's
-             "What's new" reads it) and the section is the release notes' "What's new".
+             "What's new" reads it) and the section is the release notes' "What's new". recomplauncher.json (the
+             commit's) is shipped at the top too, where RecompLauncher reads it.
   zip        SoulCaliburIII_Recomp-<version>.zip (deflate, entries sorted, every timestamp the commit's), <zip>.sha256,
              RELEASE_NOTES.md (the changelog section, the hashes, the source offer: the GitHub release's body). The
              zip's names are audited again.
@@ -66,6 +67,8 @@ NAME = 'SoulCaliburIII_Recomp'
 TOP = NAME
 # The Linux release: <NAME>-<version>-linux.tar.gz, the same top folder, the launcher built for Linux.
 LINUX_SUFFIX = '-linux.tar.gz'
+# RecompLauncher's manifest (recomplauncher.com/sdk): at the repo's top, shipped at the archive's top.
+RECOMPLAUNCHER_JSON = 'recomplauncher.json'
 LINUX_LAUNCHER = 'sc3-launcher'
 VERSION_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$')
 MSYS2_SOURCES = 'https://repo.msys2.org/mingw/sources/'
@@ -765,6 +768,10 @@ class Release:
                 at = at + 1 if at >= 0 else len(text)
                 text = text[:at] + '## [%s] - test build\n\n%s\n\n' % (self.version, self.changelog_section) + text[at:]
             write_text(os.path.join(self.stage, 'CHANGELOG.md'), text, crlf=True)
+        # RecompLauncher's manifest at the top, next to the launcher, where RecompLauncher reads it: the commit's.
+        manifest = git('show', '%s:%s' % (self.commit, RECOMPLAUNCHER_JSON), binary=True)
+        with open(os.path.join(self.stage, RECOMPLAUNCHER_JSON), 'wb') as f:
+            f.write(manifest)
 
     # -- the changelog
 
@@ -981,6 +988,9 @@ class LinuxRelease(Release):
         for name in ('sdl3', 'imgui'):
             if not os.path.isdir(os.path.join(self.kit, 'deps', name + '-src')):
                 raise ReleaseError('the Linux kit has no deps/%s-src' % name)
+        # recomplauncher.json's prepare runs kit/python/python.exe on Windows and this on Linux: the system's python3.
+        write_text(os.path.join(self.kit, 'python3'), LINUX_PYTHON3)
+        os.chmod(os.path.join(self.kit, 'python3'), 0o755)
         self.manifest = {'kit': NAME + ' build kit', 'kit_version': self.kit_version(), 'engine': 'BozoEngine',
                          'platform': 'linux', 'made_from': self.commit,
                          'layout': {'deps': '<name>-src FetchContent sources: sdl3, imgui (the compiler, Python and '
@@ -1059,6 +1069,9 @@ class LinuxRelease(Release):
                 at = at + 1 if at >= 0 else len(text)
                 text = text[:at] + '## [%s] - test build\n\n%s\n\n' % (self.version, self.changelog_section) + text[at:]
             write_text(os.path.join(self.stage, 'CHANGELOG.md'), text)
+        manifest = git('show', '%s:%s' % (self.commit, RECOMPLAUNCHER_JSON), binary=True)
+        with open(os.path.join(self.stage, RECOMPLAUNCHER_JSON), 'wb') as f:
+            f.write(manifest)
 
     def step_tar(self):
         problems = audit_tree(self.stage, allow_pe=True)
@@ -1202,7 +1215,7 @@ def verify_zip(path, top=TOP):
                 problems.append('%s: an ELF file' % n)
             if len(head) >= 0x8006 and head[0x8001:0x8006] == b'CD001':
                 problems.append('%s: an ISO9660 volume' % n)
-        for need in ('SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+        for need in ('SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', RECOMPLAUNCHER_JSON, 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
                      'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
                      'kit/python/python.exe', 'source/scripts/sc3_build.py', 'source/BozoEngine/CMakeLists.txt',
                      'kit/deps/sdl3-src/CMakeLists.txt', 'kit/deps/imgui-src/imgui.cpp'):
@@ -1211,7 +1224,14 @@ def verify_zip(path, top=TOP):
     return problems
 
 
-LINUX_REQUIRED = (LINUX_LAUNCHER, 'README.txt', 'CHANGELOG.md', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+# kit/python3 (Linux): what recomplauncher.json's prepare runs after kit/python/python.exe, the system's python3.
+LINUX_PYTHON3 = '''#!/bin/sh
+# The system's Python 3, for recomplauncher.json's prepare (Windows: kit/python/python.exe).
+exec python3 "$@"
+'''
+
+LINUX_REQUIRED = (LINUX_LAUNCHER, 'README.txt', 'CHANGELOG.md', RECOMPLAUNCHER_JSON, 'kit/python3',
+                  'LICENSES/SoulCaliburIII_Recomp/LICENSE',
                   'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
                   'source/scripts/sc3_build.py', 'source/BozoEngine/CMakeLists.txt', 'kit/deps/sdl3-src/CMakeLists.txt',
                   'kit/deps/imgui-src/imgui.cpp')
