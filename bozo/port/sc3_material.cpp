@@ -628,12 +628,16 @@ namespace sc3::draw
             copy->rgba.resize(static_cast<size_t>(width) * height);
             for (uint32_t y = 0; y < height; ++y)
             {
-                const float cover = std::clamp(rowAlpha[y] / inside, 0.0f, 1.0f);
+                // Where the band is half opaque or more (its foot as it shows): the highlight, as opaque as the band's darker
+                // rows are (its foot's last row darker: up to half again); none past it. Its fading rows under the foot (the
+                // pack's art soft there) showed as a light line under the band, the yellow brighter than the band's dark.
+                const float ratio = rowAlpha[y] / inside;
+                const float cover = ratio >= 0.5f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
                 const float fy = (static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows;
                 for (uint32_t x = 0; x < width; ++x)
                 {
                     const uint32_t c = cover > 0.0f ? texel((static_cast<float>(x) + 0.5f) / static_cast<float>(width), fy) : 0u;
-                    const uint32_t alpha = static_cast<uint32_t>(std::lround(static_cast<float>(c >> 24) * cover));
+                    const uint32_t alpha = std::min(128u, static_cast<uint32_t>(std::lround(static_cast<float>(c >> 24) * cover)));
                     copy->rgba[static_cast<size_t>(y) * width + x] = (c & 0x00FFFFFFu) | (alpha << 24);
                 }
             }
