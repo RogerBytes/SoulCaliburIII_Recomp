@@ -4532,6 +4532,7 @@ namespace sc3
         std::filesystem::path g_cardFolder;
         bool g_bootWide = false, g_bootOver = false;
         int g_noted = -1;
+        std::atomic<bool> g_shownWide{false};
 
         bool cardHoldsSave()
         {
@@ -4562,7 +4563,12 @@ namespace sc3
             return;
         std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
         g_bootWide = g_noted == 1 && cardHoldsSave();
+        g_shownWide = g_bootWide;
     }
+
+    void twoD::noteScreenWide() { g_shownWide = screenWide(); }
+
+    bool twoD::shownWide() { return g_shownWide; }
 
     bool twoD::screenWide()
     {

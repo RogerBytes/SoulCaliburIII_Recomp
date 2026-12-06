@@ -357,6 +357,7 @@ namespace sc3::ot
             renderer.beginFrame(screen());
             return;
         }
+        twoD::noteScreenWide();
         renderer.endFrame();
         renderer.beginFrame(screen());
     }
@@ -372,6 +373,7 @@ namespace sc3::ot
             renderer.setPresentsAlone(true);
             renderer.beginFrame(screen());
         }
+        twoD::noteScreenWide();
         FrameMirror &frame = s.frames[(word(rdram, addr::Renderer + 0x80u) & 0xFFFFu) & 1u];
         frame.draws = 0;
         meshes::frameStart();
