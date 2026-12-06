@@ -103,6 +103,9 @@ namespace sc3
         void setDetector(Kind (*detect)());
         // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
         std::shared_ptr<const bozo::render::Texture> page();
+        // The font's 8 d-pads in the same kind (null: the game's own), in a row: all lit, up and down, left and right, up,
+        // down, left, right, none.
+        std::shared_ptr<const bozo::render::Texture> dpads();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
