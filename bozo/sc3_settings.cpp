@@ -27,6 +27,7 @@ namespace sc3::settings
             bool wideZoom = false;
             std::string language; // en, fr, de, es, it ("": the console's, English)
             bool modernStart = true;
+            bool moviePack = true;
         };
         Saved g_saved;
         std::string g_status;
@@ -42,6 +43,7 @@ namespace sc3::settings
         constexpr const char *kLanguageCodes[] = {"en", "fr", "de", "es", "it"};
         constexpr const char *kLanguageNames[] = {"English", "Fran\xc3\xa7" "ais", "Deutsch", "Espa\xc3\xb1" "ol", "Italiano"};
         constexpr const char *kModernStart = "SC3_MODERN_START";
+        constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
 
         std::filesystem::path configPath()
         {
@@ -112,6 +114,8 @@ namespace sc3::settings
                 }
                 else if (name == "modern_start")
                     parseOnOff(value, g_saved.modernStart);
+                else if (name == "movie_pack")
+                    parseOnOff(value, g_saved.moviePack);
             }
         }
 
@@ -133,6 +137,7 @@ namespace sc3::settings
                     "# 1.1 in 16:9) or off.\n"
                     "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
+                    "# movie_pack: on (the HD movies of movie_pack/, when there are some) or off (the disc's), the Video tab's.\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -141,7 +146,8 @@ namespace sc3::settings
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
                  << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
                  << "language = " << g_saved.language << "\n"
-                 << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n";
+                 << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n"
+                 << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -275,6 +281,14 @@ namespace sc3::settings
             options::setLanguage(g_saved.language);
         if (!environment(kModernStart))
             loading::setModernStart(g_saved.modernStart);
+        if (!environment(kMoviePack))
+            options::setMoviePack(g_saved.moviePack);
         bozo::app::ui::registerTab("Game", &draw);
+        // The Video tab's: the HD movies, after the texture pack.
+        bozo::app::ui::registerVideoOptions([] {
+            option("HD movies", kMoviePack, &options::moviePack, &options::setMoviePack, &Saved::moviePack,
+                   "The upscaled movies of the movie_pack folder, in place of the disc's (from the next movie). Off: the "
+                   "disc's.");
+        });
     }
 }

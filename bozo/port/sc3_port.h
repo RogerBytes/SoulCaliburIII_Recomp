@@ -194,6 +194,10 @@ namespace sc3
         // Any thread; the next frame draws with it (sc3's settings window, bozo/sc3_settings.h).
         void setDeflicker(bool on);
         void setMipmaps(bool on);
+        // The movie pack's HD movies (movie_pack/) played in place of the disc's (SC3_MOVIE_PACK=0: the disc's): from the
+        // next movie opened.
+        bool moviePack();
+        void setMoviePack(bool on);
         // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
         // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
         std::string language();

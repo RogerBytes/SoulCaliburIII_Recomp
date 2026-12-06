@@ -1,0 +1,51 @@
+diff -ru a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
+--- a/BozoEngine/runtime/app/panel.cpp	2026-12-06 21:10:55.999263097 +0000
++++ b/BozoEngine/runtime/app/panel.cpp	2026-12-06 21:11:04.068159212 +0000
+@@ -647,6 +647,9 @@
+                 ImGui::TextDisabled("Your own replacement textures, in %s (applies at once; over texture upscaling).", folder.c_str());
+             }
+         }
++        // The port's own options for the picture (bozo::app::ui::registerVideoOptions).
++        if (const std::function<void()> portOptions = ui::videoOptions())
++            portOptions();
+ 
+         // The window's frame rate: the game's 60, or the monitor's with the frames between the game's interpolated (a set
+         // rate, from video.ini or PS2X_FRAME_RATE, is offered as it is).
+diff -ru a/BozoEngine/runtime/app/settings_tabs.cpp b/BozoEngine/runtime/app/settings_tabs.cpp
+--- a/BozoEngine/runtime/app/settings_tabs.cpp	2026-12-06 21:10:56.006616599 +0000
++++ b/BozoEngine/runtime/app/settings_tabs.cpp	2026-12-06 21:11:04.066700594 +0000
+@@ -31,4 +31,21 @@
+         std::lock_guard<std::mutex> lock(g_mutex);
+         return g_tabs;
+     }
++
++    namespace
++    {
++        std::function<void()> g_videoOptions;
++    }
++
++    void registerVideoOptions(std::function<void()> draw)
++    {
++        std::lock_guard<std::mutex> lock(g_mutex);
++        g_videoOptions = std::move(draw);
++    }
++
++    std::function<void()> videoOptions()
++    {
++        std::lock_guard<std::mutex> lock(g_mutex);
++        return g_videoOptions;
++    }
+ }
+diff -ru a/BozoEngine/runtime/include/bozo/app/settings_tabs.h b/BozoEngine/runtime/include/bozo/app/settings_tabs.h
+--- a/BozoEngine/runtime/include/bozo/app/settings_tabs.h	2026-12-06 21:10:56.014066886 +0000
++++ b/BozoEngine/runtime/include/bozo/app/settings_tabs.h	2026-12-06 21:11:04.066402690 +0000
+@@ -24,4 +24,9 @@
+     void registerTab(const std::string &name, std::function<void()> draw);
+     // A copy, in registration order.
+     std::vector<Tab> tabs();
++
++    // Options a port adds to the Video tab, drawn after its texture pack's (ImGui widgets, the window's thread). A second
++    // registration replaces the first; none: nothing drawn.
++    void registerVideoOptions(std::function<void()> draw);
++    std::function<void()> videoOptions();
+ }
