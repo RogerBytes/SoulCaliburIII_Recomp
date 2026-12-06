@@ -19,6 +19,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
 - Any button during the start-up logos (Namco's, the square logos, the screens after them) cuts them short and goes
   on to the intro film, with a "Loading..." line so that the player does not press again (#78).
+- The game's own 16:9 setting is played in 16:9: the window stretches the picture to 16:9 while it is on, the start-up
+  screens take the setting last seen with this game's save on the card, and the character select, the versus screen,
+  the Chronicles dialogue and the sun's flare are laid out for the wider screen (#51). The Game tab (F2, kept in `sc3.ini`) has **2D at
+  its own proportions**, the menus, the fight's bars and the help lines drawn at their 4:3 shape instead of stretched,
+  and **Fight zoom**, the fights' 3D framed a little closer (1.1); `SC3_WIDE_2D` and `SC3_WIDE_ZOOM` override them.
+  Nothing changes in 4:3.
 - `SC3_TEXTURE_DUMP=<folder>` writes the game's textures as PNGs named as the `texture_pack` folder wants them, to
   start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
 
