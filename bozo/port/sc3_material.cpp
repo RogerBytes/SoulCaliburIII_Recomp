@@ -543,6 +543,13 @@ namespace sc3::draw
         // The right ends of the dialogue's lines and of its name, this frame's and the last's (0: none).
         float g_lineEndsNow = 0.0f, g_lineEndsBefore = 0.0f, g_plateWordsNow = 0.0f, g_plateWordsBefore = 0.0f;
         constexpr uint64_t kPanelBox = 0x001315b8a0008990ull, kPanelPlate = 0x001315b390008950ull, kPanelFrame = 0x001315b200008910ull;
+        // The round frame (and its portrait or emblem) 7% wider about its middle: round (the PS2's pixels taller than wide,
+        // it came out an upright oval: 267 wide, 288 tall).
+        constexpr float kFrameRound = 1.07f;
+        // A unit's panel (its box in the screen) 20% narrower from the frame's right side: its plate, its box, its lines'
+        // places (their letters as they are), its buttons and arrows. Its L1 and R1 their width back, round (kButtonRound).
+        constexpr float kUnitNarrow = 0.8f;
+        constexpr uint64_t kShoulderPage = 0x001341d7ull;
         // An episode's map (Chronicles), the fight result's stats diamond, the fights' portrait page, the tournament's brackets.
         constexpr uint64_t kEpisodeMap = 0x000243cd00000180ull, kDiamond = 0x00001faf60001300ull, kPortraits = 0x00001faf500012c0ull;
         constexpr uint64_t kBrackets = 0x0000ebc2d0000ac0ull;
@@ -1257,6 +1264,12 @@ namespace sc3::draw
         // emblem), the game laying them out for 16:9: as it laid them, across the screen (brought in, the box left a wide
         // empty space at its left, the portrait an upright oval). Their lines of words in place, their letters brought in
         // (as the 2D's: the game does not narrow its letters) from the line's start, or its middle on the name plate.
+        // A unit's panel narrowed from its frame's right side (as the game laid it out).
+        const auto unitAnchor = [&] {
+            const Box &frame = g_frameBefore.any() ? g_frameBefore : g_frameNow;
+            const Box &panel = g_panelNow.any() ? g_panelNow : g_panelBefore;
+            return frame.any() ? frame.x1 : panel.x0;
+        };
         if (scene == kChronicleMap && textured && (texture == kPanelBox || texture == kPanelPlate || texture == kPanelFrame))
         {
             Box &box = texture == kPanelBox ? g_panelNow : texture == kPanelPlate ? g_plateNow : g_frameNow;
@@ -1266,6 +1279,16 @@ namespace sc3::draw
             const Box &panelBox = g_panelNow.any() ? g_panelNow : g_panelBefore;
             const bool dialogue = texture == kPanelBox && x0 < kLeft;
             const bool plateOfDialogue = texture == kPanelPlate && panelBox.any() && panelBox.x0 < kLeft;
+            if (texture == kPanelFrame)
+            {
+                const Box &frame = g_frameBefore.any() ? g_frameBefore : g_frameNow;
+                const float middle = (frame.x0 + frame.x1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) * kFrameRound;
+                return;
+            }
+            const bool unit = (texture == kPanelBox && !dialogue) || (texture == kPanelPlate && panelBox.any() && !plateOfDialogue);
+            const float anchor = unitAnchor();
             for (size_t i = 0; i < count; ++i)
             {
                 const bool leftSide = vertices[i].x < (x0 + x1) * 0.5f;
@@ -1274,6 +1297,8 @@ namespace sc3::draw
                     vertices[i].x = kLeft - 1.0f + kDialogueNarrower;
                 if (plateOfDialogue && leftSide)
                     vertices[i].x += kPlateShorter;
+                if (unit)
+                    vertices[i].x = anchor + (vertices[i].x - anchor) * kUnitNarrow;
             }
             return;
         }
@@ -1285,13 +1310,23 @@ namespace sc3::draw
             };
             const bool words = textured && ((texture >> 32) == 0x001340efull || (texture >> 32) == 0x000020dfull);
             if (textured && !words && within(g_frameNow, g_frameBefore, 0.0f))
-                return; // the portrait or the emblem in its round frame, as laid out
+            {
+                // The portrait or the emblem in its round frame: as laid out, wider with the frame about its middle.
+                const Box &frame = g_frameBefore.any() ? g_frameBefore : g_frameNow;
+                const float middle = (frame.x0 + frame.x1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) * kFrameRound;
+                return;
+            }
             const bool onPlate = within(g_plateNow, g_plateBefore, 2.0f), inBox = within(g_panelNow, g_panelBefore, 2.0f);
             // The dialogue's box (running out at the screen's left) 60 narrower at its left side (a wide empty space was
             // left of its lines): its lines with it.
             const Box &panel = g_panelNow.any() ? g_panelNow : g_panelBefore;
             const float narrower = inBox && panel.x0 < kLeft ? kDialogueNarrower : 0.0f;
             const Box &plate = g_plateNow.any() ? g_plateNow : g_plateBefore;
+            const bool unitPanel = panel.any() && panel.x0 >= kLeft && (onPlate || inBox);
+            const float anchor = unitAnchor();
+            const auto unitPlace = [&](float x) { return unitPanel ? anchor + (x - anchor) * kUnitNarrow - x : 0.0f; };
             if (words && (onPlate || inBox))
             {
                 const float from = onPlate ? (x0 + x1) * 0.5f : x0;
@@ -1321,16 +1356,20 @@ namespace sc3::draw
                         return;
                     }
                 }
+                shift += unitPlace(from);
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = from + (vertices[i].x - from) * across + shift;
                 return;
             }
-            // Its buttons and arrows (L1, R1, the arrows at its ends): at their place, their size brought in.
+            // Its buttons and arrows (L1, R1, the arrows at its ends): at their place, their size brought in; a unit's L1
+            // and R1 their width back, round.
             if (textured && inBox && x1 - x0 <= 40.0f && y1 - y0 <= 40.0f)
             {
                 const float middle = (x0 + x1) * 0.5f;
+                const float width = unitPanel && (texture >> 32) == kShoulderPage ? kButtonRound : across;
+                const float to = middle + narrower + unitPlace(middle);
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x = middle + (vertices[i].x - middle) * across + narrower;
+                    vertices[i].x = to + (vertices[i].x - middle) * width;
                 return;
             }
             // The selector on the map (its four corners): the game puts it narrowed towards the screen's middle for 16:9
