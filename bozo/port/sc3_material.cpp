@@ -2044,9 +2044,10 @@ namespace sc3::draw
                 // The timer's background, two sprites meeting at the screen's centre: the edge each has there put exactly on
                 // it and sampled a texel and a half inside (the HD art's lighter edge columns: a seam, even in 4:3).
                 // The mode menu's bands (Combat VS, Options): their top row sampled a texel and a half inside, its light
-                // edge showed as a thin line along the band's top.
+                // edge showed as a thin line along the band's top. Up to 60 high: with the 2D at its own proportions the
+                // bands are made taller (43 high, wideRules): at 40 at most, neither they nor the highlight were taken.
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && twoD::scene() == kModeMenu &&
-                    wide[0].z < 10000000u && std::fabs(wide[1].y - wide[0].y) <= 40.0f && std::fabs(wide[1].x - wide[0].x) >= 180.0f)
+                    wide[0].z < 10000000u && std::fabs(wide[1].y - wide[0].y) <= 60.0f && std::fabs(wide[1].x - wide[0].x) >= 180.0f)
                 {
                     const int top = wide[0].y < wide[1].y ? 0 : 1;
                     if (material.texture->key == kMenuHighlight)
