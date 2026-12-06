@@ -1770,6 +1770,29 @@ namespace sc3::draw
                 vertices[i].y += kListLower;
             return;
         }
+        // The colour pages' swatches (their fill and frame, x 402 to 626 where the game draws them, under R1): their left
+        // side with the list's values, their right side at its lines' end (x 600). The face's picture, its number and
+        // the voice's name (x 402, nearer) moved with their left side.
+        if (scene == kCreation && zFront < kPreviewDepth && x0 - kLeft >= 400.0f && x1 - kLeft <= 628.0f && y0 - kTop >= 30.0f &&
+            y1 - kTop <= 415.0f)
+        {
+            const float left = listPlace(kLeft + 402.0f), from = kLeft + 402.0f;
+            const bool swatch = (!textured && zFront >= 2560000u && zFront < 2580000u && y1 - y0 >= 18.0f && y1 - y0 <= 26.0f) ||
+                                (textured && texture == 0x000070b9b8001c00ull);
+            if (swatch)
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = left + (vertices[i].x - from) * ((kLeft + 600.0f - left) / 224.0f);
+                return;
+            }
+            if (zFront >= 2650000u && zFront < 2670000u && x0 - kLeft <= 406.0f)
+            {
+                const bool letters = textured && (texture >> 32) == 0x001340efull;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = letters ? left + (x0 - from) + (vertices[i].x - x0) * across : vertices[i].x + (left - from);
+                return;
+            }
+        }
         // The sub-list's scroll bar (drawn nearer, by the parchment's right side): at its place, brought in about its middle.
         if (scene == kCreation && textured && texture == 0x00001faf30001240ull && x0 - kLeft >= 600.0f && x1 - kLeft <= 640.0f)
         {
