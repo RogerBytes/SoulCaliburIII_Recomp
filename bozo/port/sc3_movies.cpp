@@ -153,6 +153,9 @@ namespace sc3::movies
         // Where the game last placed the film (0x217458's GS rectangle) and its 16:9 setting then.
         float g_filmRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
         bool g_filmWide = false;
+        // The game's 16:9 setting for the film's view: as the game last placed a film, or now (a film it does not place:
+        // the Chronicles of the Sword's, its view was left at 4:3, the bands and darker edges shown).
+        bool filmWide() { return g_filmWide || twoD::screenWide(); }
 
         class SfdPlayer
         {
@@ -358,7 +361,7 @@ namespace sc3::movies
                 {
                     std::lock_guard<std::mutex> lock(g_filmMutex);
                     g_film.see(picture->rgba, picture->width, picture->height);
-                    g_film.view(view, g_filmWide);
+                    g_film.view(view, filmWide());
                     std::copy(g_filmRect, g_filmRect + 4, rect);
                 }
                 const float width = (rect[2] - rect[0]) / (view[2] - view[0]), height = (rect[3] - rect[1]) / (view[3] - view[1]);
@@ -853,7 +856,7 @@ namespace sc3::movies
         view[0] = 0.0f, view[1] = 0.0f, view[2] = 1.0f, view[3] = 1.0f;
 #ifdef SC3_HAVE_FFMPEG
         std::lock_guard<std::mutex> lock(g_filmMutex);
-        g_film.view(view, g_filmWide);
+        g_film.view(view, filmWide());
 #endif
     }
 
