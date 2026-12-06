@@ -614,7 +614,21 @@ namespace sc3::draw
     namespace
     {
         void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture);
+        void fourThree(GsVertex *vertices, size_t count, bool textured, uint64_t texture, float rx0, float rx1, float ry0, float ry1);
         int g_ruleLine = 0; // the line of the 2D rule that placed the last draw (the 2D dump)
+        // An episode's map picture (320 x 224, a 4:3 picture: the unit panel's, the loading screen's) and the field's
+        // mini-map (the same picture, 140 x 120): the game narrows them for 16:9 (the mini-map's texture narrower still):
+        // made 4:3 by their height. Where the game drew it (raw), where the rules put it (from) and where it went (to):
+        // the marks on it (units, towns, numbers) moved with it, their shape kept. This frame's, the last's.
+        struct MapFit
+        {
+            float rx0 = 0, rx1 = 0, ry0 = 0, ry1 = 0, from0 = 0, from1 = 0, to0 = 0, to1 = 0;
+            bool any() const { return rx1 > rx0; }
+            float place(float x) const { return to0 + (x - from0) * (to1 - to0) / std::max(from1 - from0, 1.0f); }
+        };
+        MapFit g_mapNow, g_mapBefore, g_miniFitNow, g_miniFitBefore;
+        // The map's selector (its four corners, the field's) as the game drew it, this frame's and the last's.
+        float g_selX0Now = 1e9f, g_selX1Now = -1e9f, g_selX0Before = 1e9f, g_selX1Before = -1e9f;
     }
 
     // The controller's buttons (their texture page: circle, cross, triangle, square, R1...), wherever drawn: after their
@@ -638,6 +652,7 @@ namespace sc3::draw
         for (size_t i = 1; i < count; ++i)
             gx0 = std::min(gx0, vertices[i].x), gx1 = std::max(gx1, vertices[i].x);
         wideRules(vertices, count, textured, texture);
+        fourThree(vertices, count, textured, texture, gx0, gx1, r0, r1);
         // Jumps (SC3_2D_DUMP): in a screen's first 5 s, a draw the game placed as on the frame before (its texture, its
         // place) that the rules placed 1.5 pixels or more away from where they did then: written, with the rule.
         if (twoD::dump2d() && count && texture != 0u)
@@ -750,6 +765,99 @@ namespace sc3::draw
 
     namespace
     {
+    // After the rules: the Chronicles' map pictures made 4:3 (and what is drawn on them moved with them), the loading
+    // screen's banners out by as much, the unit list's icons square, the field's selector square.
+    void fourThree(GsVertex *vertices, size_t count, bool textured, uint64_t texture, float rx0, float rx1, float ry0, float ry1)
+    {
+        const float amount = twoD::wide2d();
+        if (count == 0u || !twoD::screenWide() || amount <= 0.0f)
+            return;
+        const uint32_t scene = twoD::scene();
+        if (scene != kChronicleMap && scene != kFight)
+            return;
+        const float across = std::pow(0.75f, amount);
+        // A width as high as this many lines, square on the screen (the 4:3 picture's columns brought in, on 16:9).
+        const float squareWide = 640.0f / 448.0f * 0.75f * across;
+        float ox0 = vertices[0].x, ox1 = ox0;
+        for (size_t i = 1; i < count; ++i)
+            ox0 = std::min(ox0, vertices[i].x), ox1 = std::max(ox1, vertices[i].x);
+        const float rw = rx1 - rx0, rh = ry1 - ry0;
+        const uint64_t low = texture & 0xFFFFFFFFull;
+        const auto fit = [&](MapFit &f, float to0, float to1) {
+            f = MapFit{rx0, rx1, ry0, ry1, ox0, ox1, to0, to1};
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = f.place(vertices[i].x);
+        };
+        const float wide43 = rh * squareWide * 4.0f / 3.0f;
+        // The unit panel's map (left side kept: the unit list is at its left), the loading screen's (about its middle).
+        if (textured && low == 0x00000180ull && rh >= 180.0f && rh <= 240.0f &&
+            ((scene == kChronicleMap && rw >= 200.0f && rw <= 280.0f && rx0 - kLeft >= 250.0f) ||
+             (scene == kFight && rw >= 250.0f && rw <= 300.0f && ry0 - kTop >= 60.0f && ry0 - kTop <= 100.0f)))
+        {
+            if (scene == kChronicleMap)
+                fit(g_mapNow, ox0, ox0 + wide43);
+            else
+                fit(g_mapNow, (ox0 + ox1 - wide43) * 0.5f, (ox0 + ox1 + wide43) * 0.5f);
+            return;
+        }
+        // The field's mini-map (right side kept, against the screen's).
+        if (scene == kChronicleMap && textured && low == 0x40000180ull && rw >= 80.0f && rw <= 200.0f && rh >= 80.0f && rh <= 200.0f &&
+            rx0 - kLeft >= 300.0f)
+        {
+            fit(g_miniFitNow, ox1 - wide43, ox1);
+            return;
+        }
+        // What is drawn on them: moved with them (by its middle), its shape kept.
+        for (const MapFit *f : {g_mapNow.any() ? &g_mapNow : &g_mapBefore, g_miniFitNow.any() ? &g_miniFitNow : &g_miniFitBefore})
+            if (f->any() && rx0 >= f->rx0 - 2.0f && rx1 <= f->rx1 + 2.0f && ry0 >= f->ry0 - 2.0f && ry1 <= f->ry1 + 2.0f &&
+                (rw < f->rx1 - f->rx0 - 4.0f || rh < f->ry1 - f->ry0 - 4.0f))
+            {
+                const float middle = (ox0 + ox1) * 0.5f, shift = f->place(middle) - middle;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x += shift;
+                return;
+            }
+        // The loading screen's banners (red at the map's left, blue at its right): out by as much as the map grew.
+        const MapFit &map = g_mapNow.any() ? g_mapNow : g_mapBefore;
+        if (scene == kFight && textured && map.any() && rh >= 240.0f && rh <= 270.0f && rw >= 50.0f && rw <= 80.0f &&
+            ry0 - kTop >= 60.0f && ry0 - kTop <= 85.0f)
+        {
+            const float grown = ((map.to1 - map.to0) - (map.from1 - map.from0)) * 0.5f;
+            const float shift = (rx0 + rx1) * 0.5f < (map.rx0 + map.rx1) * 0.5f ? -grown : grown;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift;
+            return;
+        }
+        if (scene != kChronicleMap || !textured)
+            return;
+        // The unit list's icons (the weapon, the number, at each name's left): square, as high as their bar, their
+        // right side kept against it.
+        if (((texture >> 32) == 0x001315bcull || (texture >> 32) == 0x001315bdull) && rw >= 18.0f && rw <= 32.0f && rh >= 24.0f &&
+            rh <= 36.0f)
+        {
+            const float left = ox1 - rh * squareWide;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = left + (vertices[i].x - ox0) * (ox1 - left) / std::max(ox1 - ox0, 1.0f);
+            return;
+        }
+        // The field's selector (its four corners): each corner square about its middle, the two columns as far apart as
+        // the two rows on the screen (they were wider apart: the selector a little wider than high).
+        if (((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
+            rw <= 40.0f && rh <= 40.0f)
+        {
+            g_selX0Now = std::min(g_selX0Now, rx0), g_selX1Now = std::max(g_selX1Now, rx1);
+            const float s0 = g_selX1Before > g_selX0Before ? g_selX0Before : g_selX0Now;
+            const float s1 = g_selX1Before > g_selX0Before ? g_selX1Before : g_selX1Now;
+            const float half = std::max(0.0f, (s1 - s0 - rw) * 0.5f), side = (rx0 + rx1) * 0.5f < (s0 + s1) * 0.5f ? -1.0f : 1.0f;
+            const float middle = (ox0 + ox1) * 0.5f;
+            const float to = middle - side * half * (across / kGameNarrow - squareWide);
+            const float width = rh * squareWide / std::max(ox1 - ox0, 1.0f);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = to + (vertices[i].x - middle) * width;
+            return;
+        }
+    }
+
     void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
 #define return for (g_ruleLine = __LINE__;;) return
@@ -1962,6 +2070,9 @@ namespace sc3::draw
         g_previewBefore = g_previewNow, g_previewNow = false;
         g_panelBefore = g_panelNow, g_panelNow = Box{};
         g_miniBefore = g_miniNow, g_miniNow = Box{};
+        g_mapBefore = g_mapNow, g_mapNow = MapFit{};
+        g_miniFitBefore = g_miniFitNow, g_miniFitNow = MapFit{};
+        g_selX0Before = g_selX0Now, g_selX1Before = g_selX1Now, g_selX0Now = 1e9f, g_selX1Now = -1e9f;
         g_lineEndsBefore = g_lineEndsNow, g_lineEndsNow = 0.0f;
         g_plateWordsBefore = g_plateWordsNow, g_plateWordsNow = 0.0f;
         g_episodeBefore = g_episodeNow, g_episodeNow = false;
