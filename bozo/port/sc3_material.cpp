@@ -1818,6 +1818,16 @@ namespace sc3::draw
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
+        // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
+        // cells four times larger, sampled smoothly (the game's page is sampled texel by texel).
+        if (batch.texture && batch.texture->key == kButtonsPage)
+            if (std::shared_ptr<const bozo::render::Texture> hd = buttons::page(g_frames))
+            {
+                batch.texture = std::move(hd);
+                batch.material.tex0 = batch.texture->key;
+                batch.material.nearest = false;
+                batch.material.mipmap = {};
+            }
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,

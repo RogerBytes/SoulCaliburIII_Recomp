@@ -38,12 +38,38 @@
 #include <windows.h>
 #endif
 
+#include <SDL3/SDL.h>
+
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
 #include "imstb_truetype.h"
 
 namespace
 {
+    // SC3_BUTTONS=auto: the first controller's kind, as SDL names it (sc3_buttons.cpp).
+    sc3::buttons::Kind padKind()
+    {
+        int count = 0;
+        SDL_JoystickID *pads = SDL_GetGamepads(&count);
+        SDL_GamepadType type = SDL_GAMEPAD_TYPE_UNKNOWN;
+        if (pads && count > 0)
+            type = SDL_GetGamepadTypeForID(pads[0]);
+        SDL_free(pads);
+        switch (type)
+        {
+        case SDL_GAMEPAD_TYPE_XBOX360:
+        case SDL_GAMEPAD_TYPE_XBOXONE:
+            return sc3::buttons::Kind::Xbox;
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+            return sc3::buttons::Kind::Switch;
+        default:
+            return sc3::buttons::Kind::PlayStation;
+        }
+    }
+
     // The loading screen's words ("Loading" in the game's language, SC3_LANGUAGE) drawn with the system's sans-serif font,
     // as Ludis's loading screen has them (sans-serif, regular, 16 pixels: here at 4 times that, 64), cut to their ink:
     // white, alpha 255 opaque. Nothing when no font is found (the spinner alone).
@@ -295,6 +321,7 @@ int main(int argc, char **argv)
     }
     sc3::twoD::setCardFolder(opt.cardDir);
     sc3::loading::setCard(opt.cardDir, sc3::twoD::saveOnCard());
+    sc3::buttons::setDetector(padKind);
     {
         uint32_t width = 0, height = 0;
         std::vector<uint32_t> words = loadingWords(width, height);

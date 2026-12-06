@@ -127,6 +127,19 @@ namespace sc3
         void setCurtain(bool on);
         bool curtain();
     }
+    namespace buttons
+    {
+        enum class Kind : uint8_t
+        {
+            PlayStation = 0,
+            Xbox = 1,
+            Switch = 2
+        };
+        // The kind of the first controller plugged in (the window's, SDL's), for SC3_BUTTONS=auto.
+        void setDetector(Kind (*detect)());
+        // The button page to draw instead of the game's (null: the game's own), its kind looked at again every 60 frames.
+        std::shared_ptr<const bozo::render::Texture> page(uint64_t frame);
+    }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
     namespace movies
