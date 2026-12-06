@@ -245,10 +245,18 @@ namespace sc3::loads
                 double port = 0.0;
                 for (double t : g_spent)
                     port += t;
-                std::fprintf(stderr, "[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
-                                     "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
-                                     "code and the port's drawing hooks) %.1f ms\n",
-                             frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
+                // During a fight's trace (SC3_FIGHT_TRACE): noted in memory, written with the fight's (stderr is unbuffered:
+                // a line written each slow frame slowed the game down, more frames came out slow, the sound broke up).
+                // Otherwise the long ones only (25 ms and more), written at once.
+                if (bozo::audio::trace::on())
+                    bozo::audio::trace::note("slow %.1f: disc %.1f(%u) notes %.1f copy %.1f(%u) tex %.1f(%u) end %.1f game+draw %.1f", total,
+                                             g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4],
+                                             total - port);
+                else if (total >= 25.0)
+                    std::fprintf(stderr, "[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
+                                         "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
+                                         "code and the port's drawing hooks) %.1f ms\n",
+                                 frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
             }
         }
         g_frameStart = now;
