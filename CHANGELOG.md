@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 ### Changed
 - The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
   with the Game tab's **PAL50 / PAL60 question** (F2, kept in `sc3.ini`) or `SC3_PAL_DIALOG=1`, to play in PAL50.
+- The THX Certified Game film after the logos at start-up is left out (#79). It comes back with the Game tab's
+  **THX film** (F2, kept in `sc3.ini` as `thx_film`) or `SC3_THX_FILM=1`.
 
 ### Fixed
 - An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare

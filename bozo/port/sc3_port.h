@@ -109,6 +109,8 @@ namespace sc3
         void setMipmaps(bool on);
         bool palDialog();
         void setPalDialog(bool on);
+        bool thxFilm();
+        void setThxFilm(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
