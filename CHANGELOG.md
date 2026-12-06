@@ -19,10 +19,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
 - Any button during the start-up logos (Namco's, the square logos, the screens after them) cuts them short and goes
   on to the intro film, with a "Loading..." line so that the player does not press again (#78).
+- **Modern start-up** in the Game tab (F2, off by default, kept in `sc3.ini`; `SC3_MODERN_START=1` overrides it): with
+  this game's save on the card, the start screens and the memory card's check run hidden and fast under a loading
+  screen (a spinner and "Loading"), the Namco logo shows the spinner while the game loads, and a press once it is done
+  goes straight to the intro film (#83).
+- **Cheats** in a new Cheats tab of the settings window (F2), all off by default and never saved: the computer's
+  fighters do nothing, and by side (1P, 2P) infinite health and one-hit KO. `SC3_NO_AI=1`, `SC3_INFINITE_HEALTH` and
+  `SC3_ONE_HIT_KO` (`1`, `2` or `12`) turn them on at launch, `sc3-headless` included; `reference/cheats/perfect.sh`
+  wins a round by Perfect headless on any disc.
+- The game's own 16:9 setting is played in 16:9: the window stretches the picture to 16:9 while it is on, the start-up
+  screens take the setting last seen with this game's save on the card, and the character select, the versus screen,
+  the Chronicles dialogue and the sun's flare are laid out for the wider screen (#51). The Game tab (F2, kept in `sc3.ini`) has **2D at
+  its own proportions**, the menus, the fight's bars and the help lines drawn at their 4:3 shape instead of stretched,
+  and **Fight zoom**, the fights' 3D framed a little closer (1.1); `SC3_WIDE_2D` and `SC3_WIDE_ZOOM` override them.
+  Nothing changes in 4:3.
 - `SC3_TEXTURE_DUMP=<folder>` writes the game's textures as PNGs named as the `texture_pack` folder wants them, to
   start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
 
 ### Changed
+- The game starts in its own 16:9 setting, as on a console set to 16:9, until a save is loaded, whose setting wins
+  (#80). The Game tab's **Start in 16:9** (F2, kept in `sc3.ini` as `wide_start`) or `SC3_WIDE_START=0` starts it in
+  4:3 again.
 - The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
   with the Game tab's **PAL50 / PAL60 question** (F2, kept in `sc3.ini`) or `SC3_PAL_DIALOG=1`, to play in PAL50.
 - The THX Certified Game film after the logos at start-up is left out (#79). It comes back with the Game tab's

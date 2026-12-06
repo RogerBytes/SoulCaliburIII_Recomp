@@ -180,6 +180,9 @@ moved by varying amounts. The port names the game's addresses, and each disc has
   50 or 60 game frames a second.
 - `SC3_LANGUAGE` (en, fr, de, es, it) sets the OSD language GetOsdConfigParam answers, at `_InitSys`. The launcher's
   settings pass it for the European disc.
+- The screen type GetOsdConfigParam answers (bits 1-2) is 16:9 at `_InitSys` with the Game tab's "Start in 16:9"
+  (`wide_start`, `SC3_WIDE_START`): the game takes its 16:9 setting from it at boot, and a loaded save's setting
+  replaces it.
 - Open: PAL's movie copy (0x217E28 in NTSC terms) does more on its early return (a call to 0x128B38's PAL twin, a
   field +0x4C set); the port's override skips the copy when it shows movie pictures itself, PAL's addition with it.
   Nothing missing was seen on the opening movie.
