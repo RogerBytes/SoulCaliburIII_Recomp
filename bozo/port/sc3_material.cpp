@@ -1559,14 +1559,17 @@ namespace sc3::draw
                 for (const Label &l : labels)
                     if (std::fabs(l.y0 - y0) <= 4.0f)
                     {
-                        constexpr float kCaps = 0.384f, kVisible = 11.0f / 32.0f;
+                        // The label's ink (its outline, its letters' feet included) has its middle 0.42 of its cell
+                        // down; the band's visible part, as drawn, 0.37 of its height (measured, 16:9, 1440 lines). The
+                        // band 30 % taller about that middle: the ink was as tall as its visible part, touching its edges.
+                        constexpr float kInk = 0.42f, kVisible = 0.37f, kTaller = 1.3f;
                         float b0 = vertices[0].x, b1 = b0;
                         for (size_t i = 1; i < count; ++i)
                             b0 = std::min(b0, vertices[i].x), b1 = std::max(b1, vertices[i].x);
-                        const float dy = l.y0 + (l.y1 - l.y0) * kCaps - (y0 + (y1 - y0) * kVisible);
+                        const float middle = l.y0 + (l.y1 - l.y0) * kInk, dy = middle - (y0 + (y1 - y0) * kVisible);
                         const float dx = side == kCentreX ? 0.0f : (l.x0 + l.x1 - b0 - b1) * 0.5f;
                         for (size_t i = 0; i < count; ++i)
-                            vertices[i].x += dx, vertices[i].y += dy;
+                            vertices[i].x += dx, vertices[i].y = middle + (vertices[i].y + dy - middle) * kTaller;
                         break;
                     }
                 return;
