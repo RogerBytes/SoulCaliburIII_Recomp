@@ -649,12 +649,14 @@ namespace sc3::draw
             copy->rgba.resize(static_cast<size_t>(width) * height);
             for (uint32_t y = 0; y < height; ++y)
             {
-                // Where the band is half opaque or more: the highlight, as opaque as the band's darker rows are (its foot's
-                // last row darker: up to half again); none past it.
+                // Wherever the band shows (a twentieth of its dark rows' opacity or more: its dark part and the navy strip
+                // under it, which was left uncovered): the highlight, as opaque as the band's darker rows are (its foot's
+                // last row darker: up to half again); none past it. Under the dark part, the highlight's last full row.
                 const uint32_t darkRow = std::min(darkHeight - 1u, static_cast<uint32_t>((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * static_cast<float>(darkHeight)));
                 const float ratio = rowAlpha[darkRow] / inside;
-                const float cover = ratio >= 0.5f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
-                const float fy = (static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows;
+                const float cover = ratio >= 0.05f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
+                constexpr float kLastFull = 17.0f / 32.0f;
+                const float fy = std::min((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows, kLastFull);
                 for (uint32_t x = 0; x < width; ++x)
                 {
                     const uint32_t c = cover > 0.0f ? texel((static_cast<float>(x) + 0.5f) / static_cast<float>(width), fy) : 0u;
@@ -718,7 +720,23 @@ namespace sc3::draw
             for (size_t i = 1; i < count; ++i)
                 l.x0 = std::min(l.x0, vertices[i].x), l.x1 = std::max(l.x1, vertices[i].x), l.y0 = std::min(l.y0, vertices[i].y), l.y1 = std::max(l.y1, vertices[i].y);
             if (l.y1 - l.y0 <= 30.0f)
+            {
                 g_labelsNow.push_back(l);
+                // Each letter (a sprite: its two corners) a game pixel taller at its top, its texture's rows with it: the
+                // texture pack's outline runs past the top of its cell, it was cut flat (O, t, the i's dot). Recorded
+                // above as the game placed it: its band goes by that.
+                constexpr float kTaller = 1.0f;
+                for (size_t i = 0; i + 1 < count; i += 2)
+                {
+                    GsVertex &a = vertices[i].y <= vertices[i + 1].y ? vertices[i] : vertices[i + 1];
+                    const GsVertex &b = &a == &vertices[i] ? vertices[i + 1] : vertices[i];
+                    if (b.y - a.y < 1.0f)
+                        continue;
+                    const float perUnit = (b.t / b.q - a.t / a.q) / (b.y - a.y);
+                    a.y -= kTaller;
+                    a.t -= perUnit * kTaller * a.q;
+                }
+            }
         }
         // The move list, once placed: its foot (Retour and its buttons, the frame's bottom and its ornaments, the backdrop's
         // and the sides' lower ends: all below its rows' end, y 380) raised by 20, the frame shorter. Retour sat far
