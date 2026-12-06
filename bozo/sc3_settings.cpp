@@ -22,6 +22,8 @@ namespace sc3::settings
             bool deflicker = true;
             bool mipmaps = true;
             bool palDialog = false;
+            float wideZoom = 1.0f;
+            bool wide2d = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -30,6 +32,8 @@ namespace sc3::settings
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
         constexpr const char *kPalDialog = "SC3_PAL_DIALOG";
         constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
+        constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
+        constexpr const char *kWide2d = "SC3_WIDE_2D";
 
         std::filesystem::path configPath()
         {
@@ -82,6 +86,14 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.mipmaps);
                 else if (name == "pal_dialog")
                     parseOnOff(value, g_saved.palDialog);
+                else if (name == "wide_zoom")
+                {
+                    const float zoom = std::strtof(value.c_str(), nullptr);
+                    if (zoom >= 1.0f && zoom <= 4.0f / 3.0f)
+                        g_saved.wideZoom = zoom;
+                }
+                else if (name == "wide_2d")
+                    parseOnOff(value, g_saved.wide2d);
             }
         }
 
@@ -93,36 +105,55 @@ namespace sc3::settings
             std::ofstream file(path, std::ios::trunc);
             if (!file)
                 return false;
-            file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER,\n"
-                    "# SC3_MIPMAPS and SC3_PAL_DIALOG override it). deflicker: on (the PS2's anti-flicker filter, each line blurred\n"
-                    "# over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with the game's own mip\n"
-                    "# levels) or off (level 0 only). pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or\n"
-                    "# off (PAL60 without asking).\n"
+            file << "# Soulcalibur III's own settings: the Game tab of the settings window (F2) writes this file, the environment\n"
+                    "# variables of the same settings override it at launch (README). deflicker: on (the PS2's anti-flicker filter,\n"
+                    "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
+                    "# the game's own mip levels) or off (level 0 only).\n"
+                    "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
+                    "# wide_zoom: the fights' 3D zoomed in 16:9, 1 (none) to 1.33. wide_2d: on (the 2D at its own proportions in\n"
+                    "# 16:9) or off (stretched).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
-                 << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n";
+                 << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n"
+                 << "wide_zoom = " << g_saved.wideZoom << "\n"
+                 << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
-        void option(const char *label, const char *variable, bool (*get)(), void (*set)(bool), bool Saved::*saved, const char *help)
+        void saved()
         {
-            bool on = get();
-            if (ImGui::Checkbox(label, &on))
-            {
-                set(on);
-                g_saved.*saved = on;
-                const std::string path = configPath().string();
-                g_status = save() ? "saved to " + path : "could not write " + path;
-            }
+            const std::string path = configPath().string();
+            g_status = save() ? "saved to " + path : "could not write " + path;
+        }
+
+        void launchValue(const char *variable)
+        {
             if (const char *value = environment(variable))
             {
                 ImGui::SameLine();
                 ImGui::TextDisabled("(%s=%s at launch)", variable, value);
             }
+        }
+
+        void help(const char *text)
+        {
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextDisabled("%s", help);
+            ImGui::TextDisabled("%s", text);
             ImGui::PopTextWrapPos();
+        }
+
+        void option(const char *label, const char *variable, bool (*get)(), void (*set)(bool), bool Saved::*field, const char *text)
+        {
+            bool on = get();
+            if (ImGui::Checkbox(label, &on))
+            {
+                set(on);
+                g_saved.*field = on;
+                saved();
+            }
+            launchValue(variable);
+            help(text);
         }
 
         void draw()
@@ -132,13 +163,34 @@ namespace sc3::settings
                    "The PS2's blur of each line over three, made for a TV (applies at once). Off: a sharper picture.");
             option("Mip levels", kMipmaps, &options::mipmaps, &options::setMipmaps, &Saved::mipmaps,
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
-            if (kEuropeanDisc)
+            ImGui::SeparatorText("16:9");
             {
-                ImGui::SeparatorText("Boot");
+                bool on = twoD::wide2d() > 0.0f;
+                if (ImGui::Checkbox("2D at its own proportions", &on))
+                {
+                    twoD::setWide2d(on ? 1.0f : 0.0f);
+                    g_saved.wide2d = on;
+                    saved();
+                }
+                launchValue(kWide2d);
+                help("With the game's 16:9 setting, the menus, the HUD and the buttons drawn at their own shape instead of stretched "
+                     "(applies at once).");
+                float zoom = twoD::wideZoom();
+                if (ImGui::SliderFloat("Fight zoom", &zoom, 1.0f, 4.0f / 3.0f, "%.2f"))
+                {
+                    twoD::setWideZoom(zoom);
+                    g_saved.wideZoom = twoD::wideZoom();
+                    saved();
+                }
+                launchValue(kWideZoom);
+                help("With the game's 16:9 setting, the fights' 3D zoomed in a little, the fighters brought back towards the "
+                     "sides (applies at once). 1: none; 1.15 at most is advised.");
+            }
+            ImGui::SeparatorText("Boot");
+            if (kEuropeanDisc)
                 option("PAL50 / PAL60 question", kPalDialog, &options::palDialog, &options::setPalDialog, &Saved::palDialog,
                        "The disc's question at boot, 50 or 60 Hz, made for a TV that could not show 60 (applies at the next "
                        "boot). Off: the game starts in PAL60 without asking.");
-            }
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -153,6 +205,10 @@ namespace sc3::settings
             options::setMipmaps(g_saved.mipmaps);
         if (!environment(kPalDialog))
             options::setPalDialog(g_saved.palDialog);
+        if (!environment(kWideZoom))
+            twoD::setWideZoom(g_saved.wideZoom);
+        if (!environment(kWide2d))
+            twoD::setWide2d(g_saved.wide2d ? 1.0f : 0.0f);
         bozo::app::ui::registerTab("Game", &draw);
     }
 }

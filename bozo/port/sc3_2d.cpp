@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -4598,17 +4599,16 @@ namespace sc3
         }
     }
 
-    float twoD::wideZoom()
+    namespace
     {
-        static const float zoom = wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f);
-        return zoom;
+        std::atomic<float> g_wideZoom{wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f)};
+        std::atomic<float> g_wide2d{wideSetting("SC3_WIDE_2D", 0.0f, 0.0f, 1.0f)};
     }
 
-    float twoD::wide2d()
-    {
-        static const float amount = wideSetting("SC3_WIDE_2D", 0.0f, 0.0f, 1.0f);
-        return amount;
-    }
+    float twoD::wideZoom() { return g_wideZoom.load(std::memory_order_relaxed); }
+    float twoD::wide2d() { return g_wide2d.load(std::memory_order_relaxed); }
+    void twoD::setWideZoom(float zoom) { g_wideZoom.store(std::clamp(zoom, 1.0f, 4.0f / 3.0f), std::memory_order_relaxed); }
+    void twoD::setWide2d(float amount) { g_wide2d.store(std::clamp(amount, 0.0f, 1.0f), std::memory_order_relaxed); }
 
     bool twoD::dump2d()
     {
