@@ -704,6 +704,17 @@ namespace sc3::draw
             r0 = std::min(r0, vertices[i].y), r1 = std::max(r1, vertices[i].y), rx = std::min(rx, vertices[i].x);
         g_ruleLine = 0;
         wideRules(vertices, count, textured, texture);
+        // The move list, once placed: its foot (Retour and its buttons, the frame's bottom and its ornaments, the backdrop's
+        // and the sides' lower ends: all below its rows' end, y 380) raised by 20, the frame shorter. Retour sat far
+        // below the rows.
+        if (twoD::screenWide() && twoD::scene() == kFight && count && vertices[0].z >= kListDepth && vertices[0].z < kPauseDepthEnd &&
+            (g_listNow || (g_listLast != 0u && g_frames <= g_listLast + 120u)))
+        {
+            constexpr float kRowsEnd = 380.0f, kRaise = 20.0f;
+            for (size_t i = 0; i < count; ++i)
+                if (vertices[i].y > kTop + kRowsEnd)
+                    vertices[i].y -= kRaise;
+        }
         if (dumping2d() && count)
         {
             float f0 = vertices[0].y, f1 = f0, e0 = vertices[0].x, e1 = e0;
@@ -1857,8 +1868,30 @@ namespace sc3::draw
             }
         }
         // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
-        // corner, unseen. Given the colour of the list's frame lines (a grey blue, opaque as they are).
+        // corner, unseen. Given the colour of the list's frame lines (a grey blue), 70 % opaque. It is drawn after the
+        // rows' grounds (dark, see-through), nearer: it fails the depth test under them. Each row's ground is given
+        // instead what it and the backdrop make together (the backdrop under it), in one draw.
+        constexpr uint32_t kListFrameColour = 0x009f7f7fu, kListGroundAlpha = 0x5Au, kRowAlpha = 0x56u;
         static std::vector<GsVertex> listGround;
+        if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kListDepth &&
+            vertices[0].z < kListDepthEnd && material.alpha == 0x44u)
+        {
+            bool row = true;
+            for (uint32_t i = 0; i < count && row; ++i)
+                row = vertices[i].rgba == (kRowAlpha << 24);
+            if (row)
+            {
+                const float ar = kRowAlpha / 128.0f, ab = kListGroundAlpha / 128.0f, a = 1.0f - (1.0f - ar) * (1.0f - ab);
+                const float k = (1.0f - ar) * ab / a;
+                uint32_t colour = static_cast<uint32_t>(a * 128.0f + 0.5f) << 24;
+                for (int shift = 0; shift < 24; shift += 8)
+                    colour |= static_cast<uint32_t>(((kListFrameColour >> shift) & 0xFFu) * k + 0.5f) << shift;
+                listGround.assign(vertices, vertices + count);
+                for (GsVertex &v : listGround)
+                    v.rgba = colour;
+                vertices = listGround.data();
+            }
+        }
         if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count >= 3u && count <= 6u &&
             vertices[0].z >= kListDepth && vertices[0].z < kListDepthEnd)
         {
@@ -1871,10 +1904,9 @@ namespace sc3::draw
             }
             if (clear && x1 - x0 >= 500.0f && y1 - y0 >= 380.0f)
             {
-                constexpr uint32_t kListFrameColour = 0x809f7f7fu;
                 listGround.assign(vertices, vertices + count);
                 for (GsVertex &v : listGround)
-                    v.rgba = kListFrameColour;
+                    v.rgba = kListFrameColour | (kListGroundAlpha << 24);
                 vertices = listGround.data();
             }
         }
