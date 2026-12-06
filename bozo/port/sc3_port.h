@@ -109,6 +109,8 @@ namespace sc3
         void setMipmaps(bool on);
         bool palDialog();
         void setPalDialog(bool on);
+        bool thxFilm();
+        void setThxFilm(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all

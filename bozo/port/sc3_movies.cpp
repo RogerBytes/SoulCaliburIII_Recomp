@@ -604,11 +604,9 @@ namespace sc3::movies
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
-            // The publisher's logo film at start-up (scene 0x1E, file 4: Atari's on the PAL release, loud and short) is
-            // left out, as SC3_NO_MOVIES leaves a film out: the game goes on to the title. SC3_LOGO_FILM=1 plays it.
-            static const bool logoFilm = [] { const char *v = std::getenv("SC3_LOGO_FILM"); return v != nullptr && *v != '\0' && *v != '0'; }();
-            const bool logo = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
-            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (logoFilm || !logo))
+            // File 4 in scene 0x1E: the THX film at start-up.
+            const bool thx = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
+            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm()))
             {
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
