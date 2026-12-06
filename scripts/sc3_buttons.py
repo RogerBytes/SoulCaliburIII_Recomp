@@ -35,7 +35,7 @@ CELLS = {
 # (Kenney's coloured buttons are a pale disc with the symbol cut out of it). The colours are those of Xelu's controller
 # prompts (CC0, drawn from the controllers: PS3 / PS4, Xbox Series), the reference set game prompts use; Sony and
 # Microsoft publish none for the buttons.
-# Their button as Xelu's: a mid grey top in a near-black rim (15 % of its radius).
+# Their button: a near-black top in a mid grey rim (15 % of its radius), Xelu's two greys.
 FACE = {'playstation': '#565656', 'xbox': '#626262'}
 RIM = '#1B1B1B'
 COLOURS = {
@@ -63,7 +63,7 @@ def recoloured(svg, colour, work, filled=False, face='#565656'):
         f.write('<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">'
                 '<path fill="%s" d="%s"/><circle cx="32" cy="32" r="20.4" fill="%s"/>'
                 '<path fill="%s" fill-rule="evenodd" d="%s"/></svg>'
-                % (RIM, ' '.join(disc), face, colour, ' '.join(symbol)))
+                % (face, ' '.join(disc), RIM, colour, ' '.join(symbol)))
     return out
 
 
