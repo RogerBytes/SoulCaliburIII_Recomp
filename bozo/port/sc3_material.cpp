@@ -507,6 +507,9 @@ namespace sc3::draw
             uint32_t z;
         };
         std::vector<Shadow> g_shadowsNow, g_shadowsBefore;
+        // Flat boxes (a dialogue's ground, 100 by 30 or more) of this frame and the last: a menu's underline behind one
+        // stays behind it.
+        std::vector<Shadow> g_coversNow, g_coversBefore;
         // The character creation's preview (its arch's top piece seen, drawn): this frame's, the last's, and its middle.
         bool g_previewNow = false, g_previewBefore = false;
         float g_previewMid = 0.0f;
@@ -1413,7 +1416,11 @@ namespace sc3::draw
                 {
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
-                    if (!textured && x1 - x0 >= 400.0f && y1 - y0 <= 16.0f && y0 - kTop >= 340.0f && y1 - kTop <= 400.0f)
+                    // Black only: the last row's bottom edge, as wide and as low, stays.
+                    bool black = true;
+                    for (size_t i = 0; i < count && black; ++i)
+                        black = (vertices[i].rgba & 0x00FFFFFFu) == 0u;
+                    if (!textured && black && x1 - x0 >= 400.0f && y1 - y0 <= 16.0f && y0 - kTop >= 340.0f && y1 - kTop <= 400.0f)
                     {
                         for (size_t i = 0; i < count; ++i)
                             vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
@@ -1489,7 +1496,9 @@ namespace sc3::draw
                 // as drawn. Its label stays where it is.
                 return;
             }
-            if (textured && zBack >= kLabelDepth)
+            // A band's label (21 or 22 high): not a mode's book's lines (24 high: Soul Arena, on the book the frame after
+            // the menu, sat on the menu's last band and was made smaller there).
+            if (textured && zBack >= kLabelDepth && y1 - y0 <= 23.0f)
                 for (const std::vector<Band> *list : {&g_bandsNow, g_frames <= g_bandsLastFrame + kHold ? &g_bandsLast : &g_bandsBefore})
                     for (const Band &b : *list)
                         if (y0 >= b.y0 - 2.0f && y1 <= b.y1 + 2.0f && x0 >= b.x0 && x1 <= b.x1)
@@ -1639,6 +1648,8 @@ namespace sc3::draw
         g_galleryWordsNow.clear();
         g_shadowsBefore.swap(g_shadowsNow);
         g_shadowsNow.clear();
+        g_coversBefore.swap(g_coversNow);
+        g_coversNow.clear();
         g_previewBefore = g_previewNow, g_previewNow = false;
         g_panelBefore = g_panelNow, g_panelNow = Box{};
         g_miniBefore = g_miniNow, g_miniNow = Box{};
@@ -1801,13 +1812,23 @@ namespace sc3::draw
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
             if (material.texture && material.texture->key == kShadowFont)
                 g_shadowsNow.push_back({x0, x1, y0, y1, vertices[0].z});
-            else if (!material.texture && y1 - y0 <= 3.0f && x1 - x0 >= 60.0f && x1 - x0 <= 500.0f)
+            else if (!material.texture && x1 - x0 >= 100.0f && y1 - y0 >= 30.0f)
+                g_coversNow.push_back({x0, x1, y0, y1, vertices[0].z});
+            if (!material.texture && y1 - y0 <= 3.0f && x1 - x0 >= 60.0f && x1 - x0 <= 500.0f)
+            {
+                // Not when a box nearer than it covers it (World Competition's message over its menu: drawn last, the
+                // underline crossed the message).
+                bool covered = false;
+                for (const Shadow &c : g_coversBefore)
+                    if (c.z > vertices[0].z && c.x0 < x1 && c.x1 > x0 && c.y0 <= y0 && c.y1 >= y1)
+                        covered = true;
                 for (const Shadow &o : g_shadowsBefore)
-                    if (o.z == vertices[0].z && o.x0 < x1 && o.x1 > x0 && o.y0 < y1 && o.y1 > y0)
+                    if (!covered && o.z == vertices[0].z && o.x0 < x1 && o.x1 > x0 && o.y0 < y1 && o.y1 > y0)
                     {
                         late = true;
                         break;
                     }
+            }
         }
         // While a film plays, the words (its subtitles): drawn after the film's picture (drawLate), which the window puts
         // over the frame (the film shook otherwise): they were under it, unseen.
