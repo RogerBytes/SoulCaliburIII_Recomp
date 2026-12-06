@@ -20,7 +20,7 @@ from PIL import Image
 
 SCALE = 4
 PAGE = (128, 64)
-MARGIN = 0.06  # of the cell, round each button (the 16:9 rules draw the buttons a tenth larger)
+MARGIN = 0.12  # of the cell, round each button: the game samples a texel past its cells (a neighbour's ring showed beside a button)
 
 # The game's cells (left, top, right, bottom, inclusive, in its 128 x 64 page), in the page's order.
 CELLS = {
