@@ -778,7 +778,6 @@ namespace sc3::draw
         if (scene != kChronicleMap && scene != kFight && scene != kCreation)
             return;
         const float across = std::pow(0.75f, amount);
-        const auto brought = [&](float x) { return kCentreX + (x - kCentreX) * across; };
         // A width as high as this many lines, square on the screen (the 4:3 picture's columns brought in, on 16:9).
         const float squareWide = 640.0f / 448.0f * 0.75f * across;
         float ox0 = vertices[0].x, ox1 = ox0;
@@ -788,36 +787,20 @@ namespace sc3::draw
         const uint64_t low = texture & 0xFFFFFFFFull;
         if (scene == kCreation)
         {
-            // The creation's parts panel (x 248 to its right frame's 636 where the game draws it): its arrows and its L1
-            // and R1 (the game put them on its left side and inside its right one) outside its sides, clear of them; L1
-            // and R1 their width back, round (kButtonRound). Its bottom bar (the game draws it out of the screen) from
-            // side to side of the panel.
-            const float panelLeft = brought(kLeft + 248.0f), panelRight = brought(kLeft + 636.0f);
+            // The creation's arrows and its L1 and R1 (the game put them on its parts panel's left side and inside its
+            // right one): inside the panel as the game laid it (x 248 to 636, stretched), clear of its frame; the arrows
+            // brought in, L1 and R1 their width back, round (kButtonRound).
             const bool arrow = textured && texture == kButtonFont && rw <= 24.0f && rh >= 30.0f && rh <= 48.0f;
             const bool shoulder = textured && (texture >> 32) == 0x001341d7ull && rw <= 24.0f && rh <= 28.0f;
             if ((arrow || shoulder) && ry0 - kTop >= 180.0f && ry1 - kTop <= 260.0f &&
                 (std::abs((rx0 + rx1) * 0.5f - (kLeft + 247.0f)) <= 8.0f || std::abs((rx0 + rx1) * 0.5f - (kLeft + 624.0f)) <= 8.0f))
             {
                 const bool left = (rx0 + rx1) * 0.5f < kCentreX;
-                constexpr float kClear = 11.0f; // the arrow's middle this far out of the panel's side
-                const float to = left ? panelLeft - kClear : panelRight + kClear;
-                const float width = shoulder ? rw * kButtonRound : (ox1 - ox0);
+                const float to = left ? kLeft + 263.0f : kLeft + 617.0f;
+                const float width = shoulder ? rw * kButtonRound : rw * across;
                 const float middle = (ox0 + ox1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = to + (vertices[i].x - middle) * width / std::max(ox1 - ox0, 1.0f);
-                return;
-            }
-            if (textured && count == 2u && rw >= 380.0f && rh <= 40.0f && ry0 - kTop >= 420.0f && rx1 > kRight)
-            {
-                // Brought in like the top bar, then cut at the panel's sides (its texture cut with it).
-                const float s0 = vertices[0].s, s1 = vertices[1].s, a0 = brought(vertices[0].x), a1 = brought(vertices[1].x);
-                for (size_t i = 0; i < 2u; ++i)
-                {
-                    const float x = std::clamp(brought(vertices[i].x), panelLeft, panelRight);
-                    vertices[i].s = s0 + (s1 - s0) * (x - a0) / (a1 - a0 != 0.0f ? a1 - a0 : 1.0f);
-                    vertices[i].x = x;
-                }
-                return;
             }
             return;
         }
@@ -1755,6 +1738,31 @@ namespace sc3::draw
         // and only what is drawn as far back as the preview (not a box over it: Terminer, Quitter, the memory card).
         // The colours' page (scene 0x28) has the same preview, its arch 10..266.
         constexpr uint32_t kPreviewDepth = 2850000u;
+        // The character creation as the game lays it for 16:9 (Harry's ask: the preview and the parts panel across the
+        // screen, as the vanilla's), what is drawn at their depth: their words' lines in place, their letters brought in
+        // from the line's start; their small round pictures (the tabs' emblems, the selected tab's glow, the gauge's
+        // markers and its + and - ends) brought in about their own middle. Not the help band, not a box over it.
+        if (scene == kCreation && zFront < kPreviewDepth)
+        {
+            const uint64_t page = texture >> 32;
+            if (textured && (page == 0x001340efull || page == 0x000020dfull))
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = x0 + (vertices[i].x - x0) * across;
+                return;
+            }
+            const bool icon = textured && x1 - x0 <= 60.0f && y1 - y0 <= 70.0f &&
+                              (texture == 0x000070b740001a40ull || texture == 0x000070b760001a80ull || texture == 0x000070b780001ac0ull ||
+                               texture == 0x000070b7a0001b00ull || texture == 0x000070b998001bc0ull || texture == 0x000070c494001e80ull ||
+                               texture == 0x000070c4a0001ec0ull || (texture == 0x000070bad0001c80ull && x1 - x0 <= 20.0f));
+            if (icon)
+            {
+                const float middle = (x0 + x1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) * across;
+            }
+            return;
+        }
         if ((scene == kCreation || scene == kColours) && textured && (vertices[0].rgba >> 24) != 0u && x0 <= kLeft + 12.0f &&
             x1 >= kLeft + 255.0f && x1 <= kLeft + 268.0f && y0 - kTop <= 12.0f && y1 - y0 >= 100.0f)
             g_previewNow = true, g_previewMid = (x0 + x1) * 0.5f;
