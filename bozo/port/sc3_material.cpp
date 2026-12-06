@@ -1386,12 +1386,12 @@ namespace sc3::draw
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = side + (vertices[i].x - side) * across;
-                // The highlight over its band's whole height: its coloured part (rows 0.15 to 17.6 of its 33) stretched over
-                // the band's dark part (rows 1.3 to 22.9 of the band's), so that no thin dark line is left above or below
-                // it (measured at 1440 lines). Its label stays where it is.
+                // The highlight exactly over its band's dark part: its coloured rows (0 to 18.5 of its texture, the last one half
+                // transparent) stretched over the band's (0 to 22), from the band's top whatever the highlight's own offset
+                // (2 or 3 lines lower), so that nothing of it hangs under the band. Its label stays where it is.
                 if (under)
                 {
-                    constexpr float kLitTop = 0.15f, kLitBottom = 17.6f, kDarkTop = 1.3f, kDarkBottom = 22.9f;
+                    constexpr float kLitTop = 0.0f, kLitBottom = 18.5f, kDarkTop = 0.0f, kDarkBottom = 22.0f;
                     constexpr float kStretch = (kDarkBottom - kDarkTop) / (kLitBottom - kLitTop);
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y = bandTop + kDarkTop + (vertices[i].y - y0 - kLitTop) * kStretch;
