@@ -2596,15 +2596,16 @@ namespace sc3::draw
                 // A controller button (its page holds them side by side and in rows): sampled half a texel inside its
                 // cell at its sides and foot, the HD art's neighbours bled in (a line under the triangle, a ring's edge
                 // doubled); its top as it is.
-                // Only with the HD buttons (buttons::page): the game's own fill their cell to its edge, sampled inside it
-                // their ring was cut (the circle flat on a side, the triangle's and square's edges).
-                if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE &&
-                    buttons::page())
+                // Its sides only with the HD buttons (buttons::page): the game's own fill their cell to its edge, sampled
+                // inside it their ring was cut (the circle flat on a side). Its foot with either: the row under the face
+                // buttons' cells is the next row's top (L1, L2...: a line under the triangle and the square).
+                if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE)
                 {
                     const float ds = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                     const float dt = 0.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
                     const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
-                    wide[left].s += ds, wide[1 - left].s -= ds;
+                    if (buttons::page())
+                        wide[left].s += ds, wide[1 - left].s -= ds;
                     wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
                 }
                 // A fight's portraits by the bars (their page holds them side by side): sampled a texel and a half inside
