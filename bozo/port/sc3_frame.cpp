@@ -5,7 +5,6 @@
 
 #include "bozo/app/frame_pacer.h"
 #include "bozo/libs/libraries.h"
-#include "bozo/app/window.h"
 #include "bozo/ee/dispatcher.h"
 
 #include <cmath>
@@ -43,6 +42,8 @@ namespace sc3::frame
         void put(uint8_t *rdram, uint32_t address, T v) { std::memcpy(rdram + address, &v, sizeof(T)); }
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
+
+        void (*g_notice)(const std::string &) = nullptr;
 
         // The start-up logos cut short by any button (PAL and R-AE: SCES-53312's addresses). Namco's logo (scene 0x2, which
         // also loads the game's data) and the square logos after it (0x1D) are scenes whose task counts its frames at
@@ -101,7 +102,8 @@ namespace sc3::frame
                 // A line over the game, so that the player does not press again: in the console's language (its
                 // configuration's bits 16-20: 2 French), else English.
                 const uint32_t language = (bozo::port::dispatcher(runtime).osdConfig >> 16) & 0x1Fu;
-                bozo::app::notify(language == 2u ? "Chargement en cours..." : "Loading...");
+                if (g_notice != nullptr)
+                    g_notice(language == 2u ? "Chargement en cours..." : "Loading...");
             }
             before = down;
             if (!skipping)
@@ -330,4 +332,9 @@ namespace sc3::frame
         runtime.registerFunction(addr::FileUpload, &fileUpload);
         runtime.registerFunction(addr::AdxmVsyncSleep, &adxmVsyncSleep);
     }
+}
+
+namespace sc3
+{
+    void setNotice(void (*notice)(const std::string &text)) { frame::g_notice = notice; }
 }

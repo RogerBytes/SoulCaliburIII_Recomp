@@ -111,6 +111,8 @@ namespace sc3
         void setPalDialog(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
+    // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
+    void setNotice(void (*notice)(const std::string &text));
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
     // five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
