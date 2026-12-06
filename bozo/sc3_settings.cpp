@@ -25,6 +25,7 @@ namespace sc3::settings
             bool mipmaps = true;
             int buttons = 0; // buttons::Choice
             bool wide2d = false;
+            bool wideZoom = false;
             std::string language; // en, fr, de, es, it ("": the console's, English)
             bool modernStart = true;
         };
@@ -37,6 +38,7 @@ namespace sc3::settings
         constexpr const char *kButtons = "SC3_BUTTONS";
         constexpr const char *kButtonNames[] = {"auto", "playstation", "xbox", "switch", "game"};
         constexpr const char *kWide2d = "SC3_WIDE_2D";
+        constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
         constexpr const char *kLanguage = "SC3_LANGUAGE";
         constexpr const char *kLanguageCodes[] = {"en", "fr", "de", "es", "it"};
         constexpr const char *kLanguageNames[] = {"English", "Fran\xc3\xa7" "ais", "Deutsch", "Espa\xc3\xb1" "ol", "Italiano"};
@@ -99,6 +101,8 @@ namespace sc3::settings
                 }
                 else if (name == "wide_2d")
                     parseOnOff(value, g_saved.wide2d);
+                else if (name == "wide_zoom")
+                    parseOnOff(value, g_saved.wideZoom);
                 else if (name == "language")
                 {
                     for (const char *code : kLanguageCodes)
@@ -123,7 +127,8 @@ namespace sc3::settings
                     "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
                     "# the game's own mip levels) or off (level 0 only).\n"
                     "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own).\n"
-                    "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched).\n"
+                    "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched). wide_zoom: on (the fights' 3D zoomed\n"
+                    "# 1.1 in 16:9) or off.\n"
                     "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "\n[sc3]\n"
@@ -131,6 +136,7 @@ namespace sc3::settings
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "buttons = " << kButtonNames[g_saved.buttons] << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
+                 << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
                  << "language = " << g_saved.language << "\n"
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n";
             return static_cast<bool>(file);
@@ -217,6 +223,16 @@ namespace sc3::settings
                 launchValue(kWide2d);
                 help("With the game's 16:9 setting, the menus, the HUD and the buttons drawn at their own shape instead of stretched "
                      "(applies at once).");
+                bool zoom = twoD::wideZoom() > 1.0f;
+                if (ImGui::Checkbox("Fight zoom", &zoom))
+                {
+                    twoD::setWideZoomOn(zoom);
+                    g_saved.wideZoom = zoom;
+                    saved();
+                }
+                launchValue(kWideZoom);
+                help("With the game's 16:9 setting, the fights' 3D zoomed in a little (1.1), the fighters brought back towards "
+                     "the sides (applies at once).");
             }
             ImGui::SeparatorText("Controller");
             {
@@ -267,6 +283,8 @@ namespace sc3::settings
             buttons::setChoice(static_cast<buttons::Choice>(g_saved.buttons));
         if (!environment(kWide2d))
             twoD::setWide2d(g_saved.wide2d ? 1.0f : 0.0f);
+        if (!environment(kWideZoom))
+            twoD::setWideZoomOn(g_saved.wideZoom);
         if (!environment(kLanguage) && !g_saved.language.empty())
             options::setLanguage(g_saved.language);
         if (!environment(kModernStart))
