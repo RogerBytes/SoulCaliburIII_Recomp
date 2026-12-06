@@ -1871,14 +1871,25 @@ namespace sc3::draw
         // corner, unseen here. Given the PS2's look (PCSX2): an opaque near-black, a little blue. It is drawn after the
         // rows' grounds (dark, see-through), nearer: it fails the depth test under them. Each row's ground is given the
         // PS2's look there instead (a dark navy, opaque).
-        constexpr uint32_t kListGround = 0x800d0908u, kRowGround = 0x80140b0au, kRowAlpha = 0x56u;
+        constexpr uint32_t kListGround = 0x800d0908u, kRowGround = 0x80140b0au, kRowAlpha = 0x56u, kListFrameLine = 0x809f7f7fu;
         static std::vector<GsVertex> listGround;
         if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kListDepth &&
-            vertices[0].z < kListDepthEnd && material.alpha == 0x44u)
+            vertices[0].z < kListDepthEnd && (material.alpha == 0x44u || material.alpha == 0x2au))
         {
             bool row = true;
             for (uint32_t i = 0; i < count && row; ++i)
                 row = vertices[i].rgba == (kRowAlpha << 24);
+            // The frame's thin grey-violet lines (2 wide, round the list): in the backdrop's colour, unseen on it.
+            bool frameLine = true;
+            for (uint32_t i = 0; i < count && frameLine; ++i)
+                frameLine = vertices[i].rgba == kListFrameLine;
+            if (frameLine)
+            {
+                listGround.assign(vertices, vertices + count);
+                for (GsVertex &v : listGround)
+                    v.rgba = kListGround;
+                vertices = listGround.data();
+            }
             if (row)
             {
                 const uint32_t colour = kRowGround;
