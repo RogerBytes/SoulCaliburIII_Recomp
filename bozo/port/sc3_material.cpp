@@ -1745,6 +1745,35 @@ namespace sc3::draw
         // screen, as the vanilla's), what is drawn at their depth: their words' lines in place, their letters brought in
         // from the line's start; their small round pictures (the tabs' emblems, the selected tab's glow, the gauge's
         // markers and its + and - ends) brought in about their own middle. Not the help band, not a box over it.
+        // Its parts list (its names, values, lines and the chosen line's bar, x 248 to 620 as the game draws it) brought
+        // in to x 274..606 (between the arrows, which overlapped its first letters and its lines' ends), its letters as
+        // the rest's. Not the sub-list's parchment over it (nearer), not the profile's box.
+        const auto listPlace = [&](float x) { return kLeft + 274.0f + (x - (kLeft + 248.0f)) * (332.0f / 372.0f); };
+        if (scene == kCreation && zFront < kPreviewDepth && x0 - kLeft >= 240.0f && x1 - kLeft <= 624.0f && y0 - kTop >= 30.0f &&
+            y1 - kTop <= 415.0f &&
+            ((textured && (texture >> 32) == 0x001340efull && zFront >= 2500000u && zFront < 2600000u) ||
+             (!textured && zFront >= 2500000u && zFront < 2600000u && y1 - y0 <= 4.0f) ||
+             (textured && texture == 0x000070b930001b40ull && zFront < 2650000u)))
+        {
+            if (textured && (texture >> 32) == 0x001340efull)
+            {
+                const float to = listPlace(x0);
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = to + (vertices[i].x - x0) * across;
+            }
+            else
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = listPlace(vertices[i].x);
+            return;
+        }
+        // The sub-list's scroll bar (drawn nearer, by the parchment's right side): at its place, brought in about its middle.
+        if (scene == kCreation && textured && texture == 0x00001faf30001240ull && x0 - kLeft >= 600.0f && x1 - kLeft <= 640.0f)
+        {
+            const float middle = kLeft + 627.5f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
+            return;
+        }
         if (scene == kCreation && zFront < kPreviewDepth)
         {
             const uint64_t page = texture >> 32;
@@ -1752,6 +1781,21 @@ namespace sc3::draw
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = x0 + (vertices[i].x - x0) * across;
+                return;
+            }
+            // The tabs' emblems and the chosen tab's glow: round, and 25 % larger (brought in, they looked small in their
+            // arches).
+            constexpr float kEmblemLarger = 1.25f;
+            if (textured && y1 - y0 <= 70.0f && y0 - kTop <= 20.0f &&
+                (texture == 0x000070b740001a40ull || texture == 0x000070b760001a80ull || texture == 0x000070b780001ac0ull ||
+                 texture == 0x000070b7a0001b00ull || texture == 0x000070b998001bc0ull))
+            {
+                const float middle = (x0 + x1) * 0.5f, high = (y0 + y1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = middle + (vertices[i].x - middle) * across * kEmblemLarger;
+                    vertices[i].y = high + (vertices[i].y - high) * kEmblemLarger;
+                }
                 return;
             }
             const bool icon = textured && x1 - x0 <= 60.0f && y1 - y0 <= 70.0f &&
