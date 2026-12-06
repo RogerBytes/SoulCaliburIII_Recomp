@@ -559,6 +559,8 @@ namespace sc3::draw
         // An episode's map seen (this frame, the last); the tournament frame's right side; a QTE's bar seen.
         bool g_episodeNow = false, g_episodeBefore = false, g_qteNow = false, g_qteBefore = false;
         float g_bracketsRightNow = 0.0f, g_bracketsRightBefore = 0.0f;
+        Box g_popupNow, g_popupBefore;
+        uint32_t g_popupDepthNow = 0, g_popupDepthBefore = 0;
         Box g_miniNow, g_miniBefore, g_panelNow, g_panelBefore, g_plateNow, g_plateBefore, g_frameNow, g_frameBefore, g_diamondNow, g_diamondBefore;
         // A small box under a story's text (Commencer combat, Suivant, Faites votre choix: its dark ground), with its depth.
         struct SmallBox
@@ -773,9 +775,10 @@ namespace sc3::draw
         if (count == 0u || !twoD::screenWide() || amount <= 0.0f)
             return;
         const uint32_t scene = twoD::scene();
-        if (scene != kChronicleMap && scene != kFight)
+        if (scene != kChronicleMap && scene != kFight && scene != kCreation)
             return;
         const float across = std::pow(0.75f, amount);
+        const auto brought = [&](float x) { return kCentreX + (x - kCentreX) * across; };
         // A width as high as this many lines, square on the screen (the 4:3 picture's columns brought in, on 16:9).
         const float squareWide = 640.0f / 448.0f * 0.75f * across;
         float ox0 = vertices[0].x, ox1 = ox0;
@@ -783,6 +786,41 @@ namespace sc3::draw
             ox0 = std::min(ox0, vertices[i].x), ox1 = std::max(ox1, vertices[i].x);
         const float rw = rx1 - rx0, rh = ry1 - ry0;
         const uint64_t low = texture & 0xFFFFFFFFull;
+        if (scene == kCreation)
+        {
+            // The creation's parts panel (x 248 to its right frame's 636 where the game draws it): its arrows and its L1
+            // and R1 (the game put them on its left side and inside its right one) outside its sides, clear of them; L1
+            // and R1 their width back, round (kButtonRound). Its bottom bar (the game draws it out of the screen) from
+            // side to side of the panel.
+            const float panelLeft = brought(kLeft + 248.0f), panelRight = brought(kLeft + 636.0f);
+            const bool arrow = textured && texture == kButtonFont && rw <= 24.0f && rh >= 30.0f && rh <= 48.0f;
+            const bool shoulder = textured && (texture >> 32) == 0x001341d7ull && rw <= 24.0f && rh <= 28.0f;
+            if ((arrow || shoulder) && ry0 - kTop >= 180.0f && ry1 - kTop <= 260.0f &&
+                (std::abs((rx0 + rx1) * 0.5f - (kLeft + 247.0f)) <= 8.0f || std::abs((rx0 + rx1) * 0.5f - (kLeft + 624.0f)) <= 8.0f))
+            {
+                const bool left = (rx0 + rx1) * 0.5f < kCentreX;
+                constexpr float kClear = 11.0f; // the arrow's middle this far out of the panel's side
+                const float to = left ? panelLeft - kClear : panelRight + kClear;
+                const float width = shoulder ? rw * kButtonRound : (ox1 - ox0);
+                const float middle = (ox0 + ox1) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = to + (vertices[i].x - middle) * width / std::max(ox1 - ox0, 1.0f);
+                return;
+            }
+            if (textured && count == 2u && rw >= 380.0f && rh <= 40.0f && ry0 - kTop >= 420.0f && rx1 > kRight)
+            {
+                // Brought in like the top bar, then cut at the panel's sides (its texture cut with it).
+                const float s0 = vertices[0].s, s1 = vertices[1].s, a0 = brought(vertices[0].x), a1 = brought(vertices[1].x);
+                for (size_t i = 0; i < 2u; ++i)
+                {
+                    const float x = std::clamp(brought(vertices[i].x), panelLeft, panelRight);
+                    vertices[i].s = s0 + (s1 - s0) * (x - a0) / (a1 - a0 != 0.0f ? a1 - a0 : 1.0f);
+                    vertices[i].x = x;
+                }
+                return;
+            }
+            return;
+        }
         const auto fit = [&](MapFit &f, float to0, float to1) {
             f = MapFit{rx0, rx1, ry0, ry1, ox0, ox1, to0, to1};
             for (size_t i = 0; i < count; ++i)
@@ -813,12 +851,23 @@ namespace sc3::draw
                 (rw < f->rx1 - f->rx0 - 4.0f || rh < f->ry1 - f->ry0 - 4.0f))
             {
                 const float middle = (ox0 + ox1) * 0.5f, shift = f->place(middle) - middle;
+                // The loading screen's marks (squares, triangles): the game narrows them for 16:9: their width back.
+                const float widen = scene == kFight && !textured && rw <= 20.0f && rh <= 20.0f ? 1.0f / kGameNarrow : 1.0f;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x += shift;
+                    vertices[i].x = middle + shift + (vertices[i].x - middle) * widen;
                 return;
             }
         // The loading screen's banners (red at the map's left, blue at its right): out by as much as the map grew.
         const MapFit &map = g_mapNow.any() ? g_mapNow : g_mapBefore;
+        // Its two names under the map, at its left and right sides: with them.
+        if (scene == kFight && textured && map.any() && (texture >> 32) == 0x001340efull && ry0 >= map.ry1 && ry0 - map.ry1 <= 30.0f &&
+            (std::abs(rx0 - map.rx0) <= 6.0f || std::abs(rx1 - map.rx1) <= 6.0f))
+        {
+            const float shift = std::abs(rx0 - map.rx0) <= 6.0f ? map.to0 - map.from0 : map.to1 - map.from1;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += shift;
+            return;
+        }
         if (scene == kFight && textured && map.any() && rh >= 240.0f && rh <= 270.0f && rw >= 50.0f && rw <= 80.0f &&
             ry0 - kTop >= 60.0f && ry0 - kTop <= 85.0f)
         {
@@ -1426,7 +1475,16 @@ namespace sc3::draw
                     vertices[i].x = middle + (vertices[i].x - middle) * kFrameRound;
                 return;
             }
-            const bool onPlate = within(g_plateNow, g_plateBefore, 2.0f), inBox = within(g_panelNow, g_panelBefore, 2.0f);
+            // A menu opened over the panel (the unit menu's black window): its words are not the panel's.
+            if (!textured && x1 - x0 >= 100.0f && y1 - y0 >= 80.0f && (vertices[0].rgba & 0x00FFFFFFu) == 0u && (vertices[0].rgba >> 24) >= 0x70u)
+            {
+                g_popupNow.x0 = std::min(g_popupNow.x0, x0), g_popupNow.x1 = std::max(g_popupNow.x1, x1);
+                g_popupNow.y0 = std::min(g_popupNow.y0, y0), g_popupNow.y1 = std::max(g_popupNow.y1, y1);
+                g_popupDepthNow = std::max(g_popupDepthNow, zFront);
+            }
+            const uint32_t popupDepth = g_popupNow.any() ? g_popupDepthNow : g_popupDepthBefore;
+            const bool overPanel = words && within(g_popupNow, g_popupBefore, 2.0f) && zBack >= popupDepth;
+            const bool onPlate = !overPanel && within(g_plateNow, g_plateBefore, 2.0f), inBox = !overPanel && within(g_panelNow, g_panelBefore, 2.0f);
             // The dialogue's box (running out at the screen's left) 60 narrower at its left side (a wide empty space was
             // left of its lines): its lines with it.
             const Box &panel = g_panelNow.any() ? g_panelNow : g_panelBefore;
@@ -2071,6 +2129,7 @@ namespace sc3::draw
         g_panelBefore = g_panelNow, g_panelNow = Box{};
         g_miniBefore = g_miniNow, g_miniNow = Box{};
         g_mapBefore = g_mapNow, g_mapNow = MapFit{};
+        g_popupBefore = g_popupNow, g_popupNow = Box{}, g_popupDepthBefore = g_popupDepthNow, g_popupDepthNow = 0;
         g_miniFitBefore = g_miniFitNow, g_miniFitNow = MapFit{};
         g_selX0Before = g_selX0Now, g_selX1Before = g_selX1Now, g_selX0Now = 1e9f, g_selX1Now = -1e9f;
         g_lineEndsBefore = g_lineEndsNow, g_lineEndsNow = 0.0f;
