@@ -2643,27 +2643,31 @@ namespace sc3::draw
         // A d-pad the game writes with its font (the help lines' icon, a QTE's direction: 8 of its characters, each with
         // its lit directions), drawn from the controller's kind as the button page is (SC3_BUTTONS, sc3_buttons.cpp): the
         // same place on the screen, its picture from the matching d-pad (in a row of 8 cells, as the font has them).
-        if (batch.texture && batch.texture->key == kFontPage && batch.vertices.size() == 6u && batch.texture->width == 512u)
-            if (std::shared_ptr<const bozo::render::Texture> dpads = buttons::dpads())
+        // The game's page size, not the texture's: the texture pack's font page is larger (taken by its width, the d-pads
+        // were drawn from the pack's font with a pack, from the HD d-pads without).
+        const uint32_t pageWidth = 1u << std::min(gs.tex0.tw, 10u), pageHeight = 1u << std::min(gs.tex0.th, 10u);
+        if (batch.texture && batch.texture->key == kFontPage && batch.vertices.size() == 6u && pageWidth == 512u)
+        {
+            float u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f;
+            for (const bozo::render::Vertex &v : batch.vertices)
+                u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
+            const float width = static_cast<float>(pageWidth), height = static_cast<float>(pageHeight);
+            const float cx = (u0 + u1) * 0.5f * width, cy = (v0 + v1) * 0.5f * height;
+            const float w = (u1 - u0) * width, h = (v1 - v0) * height;
+            // The font's d-pads: 20 texels wide, 22 apart from x 68, rows 670 to 693.
+            const int cell = static_cast<int>(std::floor((cx - 67.0f) / 22.0f));
+            if (cell >= 0 && cell < 8 && cy >= 668.0f && cy <= 696.0f && w <= 26.0f && h <= 30.0f && u1 > u0 && v1 > v0)
             {
-                float u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f;
+                // Square on the screen whatever the quad's shape (the font's cell is taller than wide: the d-pad
+                // came out narrow): the quad's shape on the screen (the frame's 640 x 448 shown at 16:9 or 4:3).
+                float x0 = batch.vertices[0].x, x1 = x0, y0 = batch.vertices[0].y, y1 = y0;
                 for (const bozo::render::Vertex &v : batch.vertices)
-                    u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
-                const float width = static_cast<float>(batch.texture->width), height = static_cast<float>(batch.texture->height);
-                const float cx = (u0 + u1) * 0.5f * width, cy = (v0 + v1) * 0.5f * height;
-                const float w = (u1 - u0) * width, h = (v1 - v0) * height;
-                // The font's d-pads: 20 texels wide, 22 apart from x 68, rows 670 to 693.
-                const int cell = static_cast<int>(std::floor((cx - 67.0f) / 22.0f));
-                if (cell >= 0 && cell < 8 && cy >= 668.0f && cy <= 696.0f && w <= 26.0f && h <= 30.0f && u1 > u0 && v1 > v0)
+                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+                const float pixel = (twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f) / (640.0f / 448.0f);
+                const float shape = y1 > y0 ? (x1 - x0) / (y1 - y0) * pixel : 1.0f;
+                if (std::shared_ptr<const bozo::render::Texture> dpads = buttons::dpads())
                 {
-                    // Square on the screen whatever the quad's shape (the font's cell is taller than wide: the d-pad
-                    // came out narrow): the quad's shape on the screen (the frame's 640 x 448 shown at 16:9 or 4:3),
-                    // the picture shown smaller across its longer side (within its cell's margin across).
-                    float x0 = batch.vertices[0].x, x1 = x0, y0 = batch.vertices[0].y, y1 = y0;
-                    for (const bozo::render::Vertex &v : batch.vertices)
-                        x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
-                    const float pixel = (twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f) / (640.0f / 448.0f);
-                    const float shape = y1 > y0 ? (x1 - x0) / (y1 - y0) * pixel : 1.0f;
+                    // Its picture from the HD d-pads, shown smaller across its longer side (within its cell's margin).
                     const float across = std::clamp(shape, 1.0f, 1.12f), down = shape < 1.0f ? 1.0f / std::max(shape, 0.5f) : 1.0f;
                     for (bozo::render::Vertex &v : batch.vertices)
                     {
@@ -2677,7 +2681,18 @@ namespace sc3::draw
                     batch.material.mipmap = {};
                     batch.material.clampU = batch.material.clampV = true;
                 }
+                else
+                {
+                    // The game's own d-pad (Buttons on screen: the game's own): as the HD one, square on the screen and
+                    // within the same margin (an eighth of its cell all round: 0.75): its quad made so about its middle.
+                    constexpr float kAsHd = 0.75f;
+                    const float sx = kAsHd / std::clamp(shape, 1.0f, 1.12f), sy = kAsHd * std::clamp(shape, 0.5f, 1.0f);
+                    const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+                    for (bozo::render::Vertex &v : batch.vertices)
+                        v.x = mx + (v.x - mx) * sx, v.y = my + (v.y - my) * sy;
+                }
             }
+        }
         // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
         // cells four times larger, sampled smoothly (the game's page is sampled texel by texel).
         if (batch.texture && batch.texture->key == kButtonsPage)
