@@ -46,6 +46,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   **THX film** (F2, kept in `sc3.ini` as `thx_film`) or `SC3_THX_FILM=1`.
 
 ### Fixed
+- 16:9 with the 2D at its own proportions, screen by screen: the mode menu's bands and highlight on their labels; the
+  menus' pillars and the selects' walls at their own shape; the help bands by their buttons; the move list's backdrop
+  and rows in the PS2's colours; the move demonstration's box; the fighters' names on their sides' quarters; the World
+  Competition's band; the arena select's map and marks; the Chronicles' dialogue box, unit panel, round portraits,
+  maps (4:3 on the unit panel, the loading screen and the field's mini-map, their marks with them), selector, route
+  dots and unit list; the character creation as the game lays it for 16:9, its letters and emblems in proportion.
 - An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare
   the game** (#47). The zip dates its files at the release's commit, before that build, so the compiler took the
   changed files for older than the game's and skipped them. Preparing now gives the current time to every file of the code,

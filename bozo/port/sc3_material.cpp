@@ -386,6 +386,7 @@ namespace sc3::draw
     void wideFrame();
     void dumpDraw(const GsMaterial &material, const GsVertex *vertices, uint32_t count);
     bool wideDraw(const GsMaterial &material, GsMaterial &gs, const GsVertex *&vertices, uint32_t count);
+    const std::vector<GsVertex> &episodeHoleTop(const GsMaterial &material, const GsVertex *vertices, uint32_t count);
 
     void frameStart()
     {
@@ -437,6 +438,8 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
+        // 16:9 (sc3_wide.cpp): an episode's backdrop's hole top to draw again after it (its copy: the next draw changes it).
+        const std::vector<GsVertex> holeTop = episodeHoleTop(material, vertices, count);
         // 16:9 (sc3_wide.cpp): the 2D's rules, and whether it is drawn after the frame (drawLate).
         const bool late = wideDraw(material, gs, vertices, count);
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
@@ -444,7 +447,18 @@ namespace sc3::draw
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
         if (late)
             batch.secondDepth = false, batch.late = true;
+        const bool batchSecondDepth = batch.secondDepth;
         g_keyed[key].push_back(std::move(batch));
+        if (!holeTop.empty())
+        {
+            KeyedBatch top;
+            GsMaterial opaque = gs;
+            opaque.tex0.tcc = 0u;
+            toRenderer(opaque, holeTop.data(), static_cast<uint32_t>(holeTop.size()), top.material, top.vertices);
+            top.texture = opaque.texture;
+            top.secondDepth = batchSecondDepth;
+            g_keyed[key].push_back(std::move(top));
+        }
     }
 
     void drawLate(bozo::render::Renderer &renderer)
