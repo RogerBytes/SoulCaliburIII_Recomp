@@ -129,6 +129,8 @@ namespace sc3::frame
                     skipping = false;
                 else if (skipping && addr::Scene == 0x004F3808u)
                     fadeAtOnce(rdram);
+                // The screens a skip goes through, under black: from the press to the intro film (no flash of each).
+                loading::setCurtain(skipping);
                 return;
             }
             bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
@@ -144,6 +146,7 @@ namespace sc3::frame
                 // No line over the game: the start-up loading screen's spinner shows the loads still going (sc3_loading.cpp).
             }
             before = down;
+            loading::setCurtain(skipping);
             if (!skipping)
                 return;
             static uint8_t *task = nullptr;

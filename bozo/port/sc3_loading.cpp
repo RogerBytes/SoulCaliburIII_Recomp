@@ -40,7 +40,7 @@ namespace sc3::loading
 
         bool g_enabled = true, g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
         std::atomic<bool> g_hidden{false};
-        bool g_spinner = false;
+        bool g_spinner = false, g_curtain = false;
         uint32_t g_scene = ~0u;
         uint64_t g_sceneFrames = 0, g_frames = 0, g_lastRead = 0;
         const auto g_start = std::chrono::steady_clock::now();
@@ -158,6 +158,8 @@ namespace sc3::loading
 
     void noteDiscRead() { g_lastRead = g_frames; }
 
+    void setCurtain(bool on) { g_curtain = on && g_enabled; }
+
     void frame(uint32_t scene, uint32_t namcoStep)
     {
         ++g_frames;
@@ -204,7 +206,7 @@ namespace sc3::loading
 
     void draw(bozo::render::Renderer &renderer)
     {
-        if (active())
+        if (active() || g_curtain)
         {
             // Black over everything the game drew.
             std::vector<bozo::render::Vertex> v;
@@ -212,7 +214,8 @@ namespace sc3::loading
             black.blend = bozo::render::Material::Blend::Opaque;
             quad(v, kLeft - 64.0f, kTop - 64.0f, kLeft + kWidth + 64.0f, kTop + kHeight + 64.0f, 0x80000000u);
             renderer.draw(black, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
-            drawSpinner(renderer);
+            if (active() || g_spinner)
+                drawSpinner(renderer);
         }
         else if (g_spinner)
             drawSpinner(renderer);
