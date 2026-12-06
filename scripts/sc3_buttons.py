@@ -31,20 +31,19 @@ CELLS = {
     'stick_r': (1, 43, 20, 62), 'stick_l': (22, 43, 41, 62), 'dpad': (43, 43, 62, 62),
 }
 
-# The face buttons as the controllers have them: a grey button, its symbol or letter in the controller's own colour
+# The face buttons: a dark button ringed with its symbol's colour, its symbol or letter in the controller's own colour
 # (Kenney's coloured buttons are a pale disc with the symbol cut out of it). The colours are those of Xelu's controller
 # prompts (CC0, drawn from the controllers: PS3 / PS4, Xbox Series), the reference set game prompts use; Sony and
 # Microsoft publish none for the buttons.
-# Their button: a near-black top in a mid grey rim (15 % of its radius), Xelu's two greys.
-FACE = {'playstation': '#565656', 'xbox': '#626262'}
-RIM = '#1B1B1B'
+# Their button: a dark grey top in a thin ring of the symbol's colour.
+FACE = '#2F2F2F'
 COLOURS = {
     'playstation': {'triangle': '#49DA7C', 'circle': '#E23838', 'cross': '#7EABE2', 'square': '#D08ED2'},
     'xbox': {'triangle': '#EEB135', 'circle': '#E33535', 'cross': '#87D638', 'square': '#4196F3'},
 }
 
 
-def recoloured(svg, colour, work, filled=False, face='#565656'):
+def recoloured(svg, colour, work, filled=False):
     """The button's SVG made again: its disc (the path's round outline) dark, its symbol (the rest, holes kept) in colour;
     filled: the disc in colour, its symbol cut out of it (transparent)."""
     import re
@@ -61,9 +60,9 @@ def recoloured(svg, colour, work, filled=False, face='#565656'):
         return out
     with open(out, 'w', encoding='utf-8') as f:
         f.write('<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">'
-                '<path fill="%s" d="%s"/><circle cx="32" cy="32" r="20.4" fill="%s"/>'
+                '<path fill="%s" d="%s"/><circle cx="32" cy="32" r="22.4" fill="%s"/>'
                 '<path fill="%s" fill-rule="evenodd" d="%s"/></svg>'
-                % (face, ' '.join(disc), RIM, colour, ' '.join(symbol)))
+                % (colour, ' '.join(disc), FACE, colour, ' '.join(symbol)))
     return out
 
 
@@ -115,7 +114,7 @@ def page(kenney, style, work, filled=False):
         margin = round(min(width, height) * MARGIN)
         svg = os.path.join(kenney, folder, 'Vector', name + '.svg')
         if cell in COLOURS.get(style, {}):
-            svg = recoloured(svg, COLOURS[style][cell], work, filled, FACE[style])
+            svg = recoloured(svg, COLOURS[style][cell], work, filled)
         icon = render(svg, 1024, work)
         fit = min((width - 2 * margin) / icon.width, (height - 2 * margin) / icon.height)
         icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
