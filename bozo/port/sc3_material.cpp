@@ -2681,6 +2681,7 @@ namespace sc3::draw
         // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
         // cells four times larger, sampled smoothly (the game's page is sampled texel by texel).
         if (batch.texture && batch.texture->key == kButtonsPage)
+        {
             if (std::shared_ptr<const bozo::render::Texture> hd = buttons::page())
             {
                 batch.texture = std::move(hd);
@@ -2688,6 +2689,20 @@ namespace sc3::draw
                 batch.material.nearest = false;
                 batch.material.mipmap = {};
             }
+            else if (!batch.vertices.empty())
+            {
+                // The game's own buttons (Buttons on screen: the game's own, or a page the port has none for): as large
+                // as the HD ones, which leave a margin of an eighth of their cell all round (scripts/sc3_buttons.py,
+                // MARGIN): the game's fill their cell, they came out a third larger. Drawn at 0.75 about their middle.
+                constexpr float kAsHd = 0.75f;
+                float x0 = batch.vertices[0].x, x1 = x0, y0 = batch.vertices[0].y, y1 = y0;
+                for (const bozo::render::Vertex &v : batch.vertices)
+                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+                const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+                for (bozo::render::Vertex &v : batch.vertices)
+                    v.x = cx + (v.x - cx) * kAsHd, v.y = cy + (v.y - cy) * kAsHd;
+            }
+        }
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,
