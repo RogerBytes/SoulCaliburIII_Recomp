@@ -43,9 +43,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Fixed
 - After an update, the game could still be the previous version's: SC3 Launcher's Play started the game built before the
-  update until you pressed Rebuild now, and RecompLauncher did not build it again at all, so the update's fixes
-  were missing. Play now builds the game again first (only what changed), and RecompLauncher rebuilds it after each
-  update.
+  update until you pressed Rebuild now, so the update's fixes were missing. Play now builds the game again first
+  (only what changed), and the release's `recomplauncher.json` waits for a file named after the version, so
+  RecompLauncher counts an updated game as not built yet.
 - An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare
   the game** (#47). The zip dates its files at the release's commit, before that build, so the compiler took the
   changed files for older than the game's and skipped them. Preparing now gives the current time to every file of the code,
