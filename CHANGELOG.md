@@ -29,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
 
 ### Changed
+- The game starts in its own 16:9 setting, as on a console set to 16:9, until a save is loaded, whose setting wins
+  (#80). The Game tab's **Start in 16:9** (F2, kept in `sc3.ini` as `wide_start`) or `SC3_WIDE_START=0` starts it in
+  4:3 again.
 - The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
   with the Game tab's **PAL50 / PAL60 question** (F2, kept in `sc3.ini`) or `SC3_PAL_DIALOG=1`, to play in PAL50.
 - The THX Certified Game film after the logos at start-up is left out (#79). It comes back with the Game tab's
