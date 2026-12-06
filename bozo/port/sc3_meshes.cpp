@@ -9,6 +9,8 @@
 #include "bozo/render/mesh_pack.h"
 
 #include <algorithm>
+#include <initializer_list>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -2266,13 +2268,54 @@ namespace sc3
             return !g_state.leaves.empty();
         }
 
+        // Costs (SC3_AUDIO_STATS): each hook's time (its calls included, inclusive) and calls, written every 120 frames.
+        using HookFn = void (*)(uint8_t *, R5900Context *, PS2Runtime *);
+        struct HookCost
+        {
+            const char *name = "";
+            double ms = 0.0, worst = 0.0, frame = 0.0;
+            uint64_t calls = 0;
+        };
+        std::map<HookFn, HookCost> g_hookCosts;
+        uint32_t g_costFrames = 0;
+
         template <void (*Hook)(uint8_t *, R5900Context *, PS2Runtime *)>
         void hooked(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             g_state.rdram = rdram;
             g_state.scratchpad = bozo::port::scratchpad(runtime);
             const loads::Timed timed(loads::Work::Meshes);
+            if (!loads::timing())
+            {
+                Hook(rdram, ctx, runtime);
+                return;
+            }
+            const auto from = std::chrono::steady_clock::now();
             Hook(rdram, ctx, runtime);
+            HookCost &c = g_hookCosts[Hook];
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            c.ms += ms, c.frame += ms, ++c.calls;
+        }
+
+        void reportHookCosts()
+        {
+            if (!loads::timing() || g_hookCosts.empty())
+                return;
+            for (auto &[fn, c] : g_hookCosts)
+                c.worst = std::max(c.worst, c.frame), c.frame = 0.0;
+            if (++g_costFrames < 120u)
+                return;
+            std::string line;
+            char part[96];
+            for (auto &[fn, c] : g_hookCosts)
+            {
+                std::snprintf(part, sizeof(part), " %s %.2f (%.0f calls, worst %.2f);", c.name, c.ms / g_costFrames,
+                              static_cast<double>(c.calls) / g_costFrames, c.worst);
+                line += part;
+                c.ms = 0.0, c.worst = 0.0, c.calls = 0;
+            }
+            std::fprintf(stderr, "[sc3:cost3d] per frame, ms:%s\n", line.c_str());
+            g_costFrames = 0;
         }
 
         bool g_ready = false;
@@ -2357,6 +2400,7 @@ namespace sc3
     {
         if (g_ready)
             report();
+        reportHookCosts();
     }
 
     void meshes::noteRequest(R5900Context *ctx)
@@ -2500,6 +2544,12 @@ namespace sc3
             return;
         }
         g_ready = true;
+        for (const auto &[fn, name] : std::initializer_list<std::pair<HookFn, const char *>>{
+                 {&rawPart, "rawPart"}, {&rawPartTail, "rawPartTail"}, {&chainPart, "chainPart"}, {&relocate, "relocate"},
+                 {&clipper, "clipper"}, {&clipEmit, "clipEmit"}, {&packetFlush, "packetFlush"}, {&registerPacket, "registerPacket"},
+                 {&screenOffset, "screenOffset"}, {&otInsertDepth, "otInsertDepth"}, {&otInsertFixed, "otInsertFixed"},
+                 {&strandPart, "strandPart"}, {&strandBones, "strandBones"}})
+            g_hookCosts[fn].name = name;
         runtime.registerFunction(addr::RawPart, &hooked<rawPart>);
         runtime.registerFunction(addr::RawPartTail, &hooked<rawPartTail>);
         runtime.registerFunction(addr::ChainPart, &hooked<chainPart>);
