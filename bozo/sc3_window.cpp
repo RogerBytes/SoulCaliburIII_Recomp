@@ -52,7 +52,7 @@ namespace
         width = height = 0;
         const char *language = std::getenv("SC3_LANGUAGE");
         const std::string code = language ? language : "";
-        const char *words = code == "fr" ? "Chargement" : code == "de" ? "Laden" : code == "es" ? "Cargando" : code == "it" ? "Caricamento" : "Loading";
+        const char *words = code == "fr" ? "Chargement" : code == "de" ? "Wird geladen" : code == "es" ? "Cargando" : code == "it" ? "Caricamento" : "Loading";
         std::vector<std::filesystem::path> fonts;
         if (const char *windir = std::getenv("WINDIR"))
             for (const char *name : {"arial.ttf", "segoeui.ttf", "tahoma.ttf"})
