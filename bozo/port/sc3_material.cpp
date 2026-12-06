@@ -2295,6 +2295,15 @@ namespace sc3::draw
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
                          static_cast<unsigned long long>(material.texture ? bozo::render::textureIdentity(*material.texture) : 0u),
                          material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
+            // A controller button's texture coordinates, in its page's texels (its cell: how much of it is sampled).
+            if (material.texture && material.texture->key == kButtonsPage && count <= 6u)
+            {
+                const float tw = static_cast<float>(1u << std::min(material.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                std::fprintf(stderr, "[sc3:2ddump]   texels");
+                for (uint32_t i = 0; i < count; ++i)
+                    std::fprintf(stderr, " %.2f,%.2f", vertices[i].s / vertices[i].q * tw, vertices[i].t / vertices[i].q * th);
+                std::fprintf(stderr, "\n");
+            }
             // A flat draw's colours, each corner's (a backdrop shaded across).
             if (!material.texture && count <= 6u)
             {
