@@ -10,6 +10,7 @@
 #include "bozo/audio/trace.h"
 
 #include <array>
+#include <utility>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -215,6 +216,8 @@ namespace sc3::loads
     namespace
     {
         double g_spent[static_cast<int>(Work::Count)] = {};
+        uint64_t g_frameCount = 0; // frames ended (frameDone)
+        void reportCallees();
         uint32_t g_calls[static_cast<int>(Work::Count)] = {};
         std::chrono::steady_clock::time_point g_frameStart;
         bool on()
@@ -316,9 +319,103 @@ namespace sc3::loads
                 c = Costs{};
             }
         }
+        if (on())
+            reportCallees();
+        ++g_frameCount;
         g_frameStart = now;
         for (int i = 0; i < static_cast<int>(Work::Count); ++i)
             g_spent[i] = 0.0, g_calls[i] = 0;
+    }
+
+    namespace
+    {
+        // The calls the main loop makes each frame (PAL's addresses, SCES_533.12: 0x12DB00 to 0x12E9F0, game code only),
+        // each one's time per frame: in all, in the port's 3D and 2D hooks within it, in the clock's and the pacer's
+        // waits within it; the rest is the game's own code (its logic, or its building of what is drawn).
+        constexpr uint32_t kCallees[] = {0x13a5c0u, 0x13b328u, 0x144280u, 0x12c698u, 0x12fbd0u, 0x148580u, 0x144f10u, 0x12ad88u,
+                                         0x138770u, 0x128078u, 0x12aa98u, 0x12a408u, 0x12a828u, 0x129cc8u, 0x11fc70u, 0x136a70u,
+                                         0x1316c8u, 0x1316d0u, 0x128488u, 0x11fcf8u, 0x138780u, 0x128088u, 0x128360u, 0x205b60u,
+                                         0x150808u, 0x12a8a8u, 0x12ac80u, 0x141d68u, 0x12ef58u, 0x12ef78u, 0x127780u, 0x163730u,
+                                         0x163688u, 0x153ef0u, 0x12f4d8u};
+        constexpr size_t kCalleeCount = sizeof(kCallees) / sizeof(kCallees[0]);
+        struct Callee
+        {
+            RecompiledFunction inner = nullptr;
+            double ms = 0.0, port = 0.0, wait = 0.0;
+            uint64_t calls = 0;
+        };
+        Callee g_callees[kCalleeCount];
+        uint32_t g_calleeFrames = 0;
+
+        template <size_t I>
+        void timedCallee(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            Callee &c = g_callees[I];
+            if (!on())
+            {
+                c.inner(rdram, ctx, runtime);
+                return;
+            }
+            const auto spent = [](Work w) { return g_spent[static_cast<int>(w)]; };
+            const double port0 = spent(Work::Meshes) + spent(Work::TwoD), wait0 = spent(Work::Wait) + spent(Work::Pace) + spent(Work::Hand);
+            const uint64_t frame0 = g_frameCount;
+            const auto from = std::chrono::steady_clock::now();
+            c.inner(rdram, ctx, runtime);
+            if (g_frameCount != frame0)
+                return; // a frame ended within it: its shares were reset
+            c.ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            c.port += spent(Work::Meshes) + spent(Work::TwoD) - port0;
+            c.wait += spent(Work::Wait) + spent(Work::Pace) + spent(Work::Hand) - wait0;
+            ++c.calls;
+        }
+
+        template <size_t... I>
+        void registerCallees(Registry &runtime, std::index_sequence<I...>)
+        {
+            (
+                [&]
+                {
+                    RecompiledFunction inner = runtime.find(kCallees[I]);
+                    if (!inner)
+                        for (size_t k = 0; k < sc3_function_count; ++k)
+                            if (sc3_function_table[k].address == kCallees[I])
+                                inner = sc3_function_table[k].function;
+                    if (!inner)
+                        return;
+                    g_callees[I].inner = inner;
+                    runtime.registerFunction(kCallees[I], &timedCallee<I>);
+                }(),
+                ...);
+        }
+
+        void reportCallees()
+        {
+            if (++g_calleeFrames < 120u)
+                return;
+            std::string line;
+            char part[128];
+            const double n = g_calleeFrames;
+            for (size_t i = 0; i < kCalleeCount; ++i)
+            {
+                Callee &c = g_callees[i];
+                if (c.calls != 0u && c.ms / n >= 0.05)
+                {
+                    std::snprintf(part, sizeof(part), " %#x %.2f (game %.2f, port %.2f, waits %.2f, %.1f calls);", kCallees[i], c.ms / n,
+                                  (c.ms - c.port - c.wait) / n, c.port / n, c.wait / n, static_cast<double>(c.calls) / n);
+                    line += part;
+                }
+                c.ms = c.port = c.wait = 0.0, c.calls = 0;
+            }
+            std::fprintf(stderr, "[sc3:costloop] per frame, ms:%s\n", line.c_str());
+            g_calleeFrames = 0;
+        }
+    }
+
+    void installCosts(Registry &runtime)
+    {
+        if (!on())
+            return;
+        registerCallees(runtime, std::make_index_sequence<kCalleeCount>{});
     }
 
     void install(Registry &runtime)

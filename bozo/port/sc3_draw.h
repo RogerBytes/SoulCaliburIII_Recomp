@@ -220,6 +220,8 @@ namespace sc3
         enum class Work { DiscRead, ReadNotes, Copy, TextureDecode, FrameEnd, Wait, Pace, Hand, Meshes, TwoD, Count };
         void addTime(Work work, double ms);
         bool timing(); // SC3_AUDIO_STATS on
+        // Costs (SC3_AUDIO_STATS): the main loop's calls timed (registered last: an override there is wrapped).
+        void installCosts(Registry &runtime);
         // A hook's time, added to `work` when it is the outermost timed call (hooks that call the game calling hooks).
         struct Timed
         {
