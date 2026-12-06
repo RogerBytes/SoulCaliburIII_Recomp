@@ -32,12 +32,13 @@ CELLS = {
 }
 
 # The face buttons as the controllers have them: a dark button, its symbol or letter in the controller's own colour
-# (Kenney's coloured buttons are a pale disc with the symbol cut out of it). PlayStation: the DualShock's colours
-# (playstation.com's); Xbox: the Xbox One and Series controllers' letters.
+# (Kenney's coloured buttons are a pale disc with the symbol cut out of it). The colours are those of Xelu's controller
+# prompts (CC0, drawn from the controllers: PS3 / PS4, Xbox Series), the reference set game prompts use; Sony and
+# Microsoft publish none for the buttons.
 DARK = '#262626'
 COLOURS = {
-    'playstation': {'triangle': '#1FAA8C', 'circle': '#E83F4F', 'cross': '#2F8BE0', 'square': '#D372B8'},
-    'xbox': {'triangle': '#FFB900', 'circle': '#E0312B', 'cross': '#3DB54A', 'square': '#2A7FDF'},
+    'playstation': {'triangle': '#49DA7C', 'circle': '#E23838', 'cross': '#7EABE2', 'square': '#D08ED2'},
+    'xbox': {'triangle': '#EEB135', 'circle': '#E33535', 'cross': '#87D638', 'square': '#4196F3'},
 }
 
 
