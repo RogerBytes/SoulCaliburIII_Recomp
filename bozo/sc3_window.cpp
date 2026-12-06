@@ -22,18 +22,18 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
+#include <algorithm>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
-#include <vector>
-#include <fstream>
-#include <cmath>
-#include <algorithm>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #if defined(_WIN32)
 #include <io.h>
