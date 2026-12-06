@@ -679,10 +679,11 @@ namespace sc3::draw
         // The move list, once placed: its foot (Retour and its buttons, the frame's bottom and its ornaments, the backdrop's
         // and the sides' lower ends: all below its rows' end, y 380) raised by 20, the frame shorter. Retour sat far
         // below the rows.
-        // Only while the list is shown (this frame or the last: it is drawn every frame): held 2 s after it closed, the
-        // pause menu's help band (its words at these depths too) was raised with it, then dropped back.
+        // Only while the list is shown (its backdrop seen in the last 6 frames, a tenth of a second: it may skip one): held
+        // 2 s after it closed, the pause menu's help band (its words at these depths too) was raised with it, then dropped
+        // back.
         if (twoD::screenWide() && twoD::scene() == kFight && count && vertices[0].z >= kListDepth && vertices[0].z < kPauseDepthEnd &&
-            (g_listNow || (g_listLast != 0u && g_frames <= g_listLast + 1u)))
+            (g_listNow || (g_listLast != 0u && g_frames <= g_listLast + 6u)))
         {
             constexpr float kRowsEnd = 380.0f, kRaise = 20.0f;
             for (size_t i = 0; i < count; ++i)
