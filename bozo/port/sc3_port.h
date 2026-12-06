@@ -149,6 +149,9 @@ namespace sc3
         void setPalDialog(bool on);
         bool thxFilm();
         void setThxFilm(bool on);
+        // The game's 16:9 setting at boot when no save is loaded (SC3_WIDE_START=0: the console's 4:3).
+        bool wideStart();
+        void setWideStart(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
@@ -156,7 +159,7 @@ namespace sc3
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
     // five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
-    // The console set to 16:9 (SC3_ASPECT=4:3: as it is), before the game reads it.
+    // The console's screen shape, 16:9 with options::wideStart (else 4:3), before the game reads it.
     void applyAspect(PS2Runtime *runtime);
     // After the game's last frame, while the renderer still exists: players stopped, every texture and draw the port keeps released.
     void shutdown();
