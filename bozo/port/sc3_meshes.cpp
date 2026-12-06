@@ -932,7 +932,7 @@ namespace sc3
                     draw = Sc3Draw{};
                     return true;
                 }
-                if (mipmapsOn() && bozo::render::mipmapOf(part.tex1).levels != 0u)
+                if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
                 {
                     TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object & kRamMask);
                     ++(joined ? s.stats.mipOwn : s.stats.mipMade);
@@ -1442,7 +1442,7 @@ namespace sc3
                 std::memcpy(entry, batches->data + 8u * i, 8);
                 const packs::MeshObject *object = image.file->object(entry[0]);
                 const packs::MeshSection *block = object && object->kind == kVuBlockKind ? object->section(packs::fourcc("SC3B")) : nullptr;
-                if (!block || object->attribute<uint32_t>(0) != entry[1] * 16u)
+                if (!block || object->attribute<uint32_t>(0) < entry[1] * 16u)
                 {
                     ++s.stats.chainNotInPack;
                     return dropPart(rdram, ctx, runtime, n);
@@ -1561,6 +1561,8 @@ namespace sc3
         // XYOFFSET_1 where 0x12CB40 links it (mode > 0 with bit 0: the VIF1 list, with bit 0x4000 the GIF list too), as a
         // move of the screen origin's (0x6C00, 0x7200) for the context 1 parts played after it.
         float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        // The origin's move as the game last set it while making its parts (the screen origin's, as above).
+        float g_submitOffset[2] = {0.0f, 0.0f};
 
         void setOffset(float x, float y)
         {
@@ -1576,20 +1578,24 @@ namespace sc3
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
+            g_submitOffset[0] = x, g_submitOffset[1] = y;
             ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
             if ((mode & 0x4000) != 0)
                 ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
         }
 
-        ot::Draw asDraw(Sc3Draw &&part)
+        // sorted: played after the list has put the origin back, so with the origin the part was made with.
+        ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            return [held](bozo::render::Renderer &renderer)
+            const float ox = g_submitOffset[0], oy = g_submitOffset[1];
+            return [held, sorted, ox, oy](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !g_depthMasked;
-                const float *matrix = held->secondContext ? kIdentity : g_offset;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
+                const float *matrix = held->secondContext ? kIdentity : sorted ? own : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
@@ -1613,7 +1619,7 @@ namespace sc3
         {
             State &s = g_state;
             for (size_t i : s.unflushed)
-                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]))))
+                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]), true)))
                     ++s.stats.drawsSubmitted;
             s.unflushed.clear();
             s.pendingDraws.clear();
@@ -1815,6 +1821,45 @@ namespace sc3
     {
         g_depthMasked = false;
         setOffset(0.0f, 0.0f);
+        g_submitOffset[0] = g_submitOffset[1] = 0.0f;
+    }
+
+    // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
+    // (newest first), else a leaf loaded in place. lo/hi: the EE bytes that hold that copy or leaf.
+    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, uint32_t &lo, uint32_t &hi)
+    {
+        if (!g_ready)
+            return false;
+        const State &s = g_state;
+        address &= kRamMask;
+        packs::LoadedImages::Image image;
+        bool found = false;
+        for (size_t i = s.copies.size(); i-- > 0 && !found;)
+            if (address >= s.copies[i].to && address - s.copies[i].to < s.copies[i].size)
+            {
+                image = s.copies[i].image;
+                lo = s.copies[i].to;
+                hi = s.copies[i].to + s.copies[i].size;
+                found = true;
+            }
+        if (!found)
+        {
+            if (!g_state.loaded.find(address, image))
+                return false;
+            lo = image.base;
+            hi = image.base + image.size;
+        }
+        if (!image.file || address < image.base)
+            return false;
+        static std::unordered_map<std::string, uint64_t> offsets;
+        if (offsets.empty())
+            for (const Leaf &leaf : s.leaves)
+                offsets.emplace(leaf.name, leaf.offset);
+        const auto leaf = offsets.find(image.file->name);
+        if (leaf == offsets.end())
+            return false;
+        olk = leaf->second + (address - image.base);
+        return true;
     }
 
     void meshes::frameDone()
