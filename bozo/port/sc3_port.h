@@ -91,6 +91,9 @@ namespace sc3
         // side of the screen held against it (the pillars); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
+        // From the settings window (Game tab, sc3.ini): applied from the next frame. Any thread.
+        void setWideZoom(float zoom);
+        void setWide2d(float amount);
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
         // texture): what the 16:9 rules for a screen are made from.
         bool dump2d();
@@ -116,6 +119,9 @@ namespace sc3
         // The card folder, and whether this game's save is on it (else the game's own screens). SC3_MODERN_START=0: the
         // game's own start-up, no loading screen.
         void setCard(const std::string &folder, bool saveOnCard);
+        // The settings window's choice (Game tab, sc3.ini; SC3_MODERN_START at launch), taken by setCard: at the next launch.
+        bool modernStart();
+        void setModernStart(bool on);
         // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
         void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
         // The screen shown now (the sound is muted while it is).
@@ -135,7 +141,19 @@ namespace sc3
             Xbox = 1,
             Switch = 2
         };
-        // The kind of the first controller plugged in (the window's, SDL's), for SC3_BUTTONS=auto.
+        // The settings window's choice (Game tab, sc3.ini; SC3_BUTTONS at launch): Auto the first controller's kind, Game
+        // the game's own page. Any thread.
+        enum class Choice : uint8_t
+        {
+            Auto = 0,
+            PlayStation = 1,
+            Xbox = 2,
+            Switch = 3,
+            Game = 4
+        };
+        Choice choice();
+        void setChoice(Choice choice);
+        // The kind of the first controller plugged in (the window's, SDL's), for Auto.
         void setDetector(Kind (*detect)());
         // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
         std::shared_ptr<const bozo::render::Texture> page();

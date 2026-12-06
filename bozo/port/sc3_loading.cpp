@@ -138,10 +138,21 @@ namespace sc3::loading
         }
     }
 
+    namespace
+    {
+        std::atomic<bool> g_modern = []
+        {
+            const char *modern = std::getenv("SC3_MODERN_START");
+            return modern == nullptr || *modern == '\0' || *modern != '0';
+        }();
+    }
+
+    bool modernStart() { return g_modern.load(std::memory_order_relaxed); }
+    void setModernStart(bool on) { g_modern.store(on, std::memory_order_relaxed); }
+
     void setCard(const std::string &, bool saveOnCard)
     {
-        const char *modern = std::getenv("SC3_MODERN_START");
-        g_enabled = modern == nullptr || *modern == '\0' || *modern != '0';
+        g_enabled = modernStart();
         g_save = saveOnCard && g_enabled;
     }
 
