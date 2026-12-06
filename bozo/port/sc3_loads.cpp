@@ -329,13 +329,12 @@ namespace sc3::loads
 
     namespace
     {
-        // The calls the main loop makes each frame (PAL's addresses, SCES_533.12: 0x12DB00 to 0x12E9F0, game code only),
+        // The calls the main loop makes each frame (PAL's addresses, SCES_533.12: 0x12DB00 to 0x12E9F0, game code only, none the port already overrides),
         // each one's time per frame: in all, in the port's 3D and 2D hooks within it, in the clock's and the pacer's
         // waits within it; the rest is the game's own code (its logic, or its building of what is drawn).
-        constexpr uint32_t kCallees[] = {0x13a5c0u, 0x13b328u, 0x144280u, 0x12c698u, 0x12fbd0u, 0x148580u, 0x144f10u, 0x12ad88u,
-                                         0x138770u, 0x128078u, 0x12aa98u, 0x12a408u, 0x12a828u, 0x129cc8u, 0x11fc70u, 0x136a70u,
-                                         0x1316c8u, 0x1316d0u, 0x128488u, 0x11fcf8u, 0x138780u, 0x128088u, 0x128360u, 0x205b60u,
-                                         0x150808u, 0x12a8a8u, 0x12ac80u, 0x141d68u, 0x12ef58u, 0x12ef78u, 0x127780u, 0x163730u,
+        constexpr uint32_t kCallees[] = {0x13a5c0u, 0x13b328u, 0x144280u, 0x12fbd0u, 0x148580u, 0x144f10u, 0x12ad88u, 0x138770u, 0x128078u,
+                                         0x12aa98u, 0x12a408u, 0x12a828u, 0x129cc8u, 0x11fc70u, 0x136a70u, 0x1316c8u, 0x1316d0u, 0x128488u,
+                                         0x128360u, 0x205b60u, 0x150808u, 0x12a8a8u, 0x12ac80u, 0x141d68u, 0x12ef58u, 0x12ef78u, 0x163730u,
                                          0x163688u, 0x153ef0u, 0x12f4d8u};
         constexpr size_t kCalleeCount = sizeof(kCallees) / sizeof(kCallees[0]);
         struct Callee
@@ -369,25 +368,6 @@ namespace sc3::loads
             ++c.calls;
         }
 
-        template <size_t... I>
-        void registerCallees(Registry &runtime, std::index_sequence<I...>)
-        {
-            (
-                [&]
-                {
-                    RecompiledFunction inner = runtime.find(kCallees[I]);
-                    if (!inner)
-                        for (size_t k = 0; k < sc3_function_count; ++k)
-                            if (sc3_function_table[k].address == kCallees[I])
-                                inner = sc3_function_table[k].function;
-                    if (!inner)
-                        return;
-                    g_callees[I].inner = inner;
-                    runtime.registerFunction(kCallees[I], &timedCallee<I>);
-                }(),
-                ...);
-        }
-
         void reportCallees()
         {
             if (++g_calleeFrames < 120u)
@@ -411,11 +391,85 @@ namespace sc3::loads
         }
     }
 
+    namespace
+    {
+        // The call's own code, as the runtime had it (another override, or the generated function): what its timing runs.
+        bool timeCallee(Registry &runtime, size_t i)
+        {
+            RecompiledFunction inner = runtime.find(kCallees[i]);
+            if (!inner)
+                for (size_t k = 0; k < sc3_function_count; ++k)
+                    if (sc3_function_table[k].address == kCallees[i])
+                        inner = sc3_function_table[k].function;
+            g_callees[i].inner = inner;
+            return inner != nullptr;
+        }
+    }
+
     void installCosts(Registry &runtime)
     {
         if (!on())
             return;
-        registerCallees(runtime, std::make_index_sequence<kCalleeCount>{});
+        if (timeCallee(runtime, 0))
+            runtime.registerFunction(0x13a5c0u, &timedCallee<0>);
+        if (timeCallee(runtime, 1))
+            runtime.registerFunction(0x13b328u, &timedCallee<1>);
+        if (timeCallee(runtime, 2))
+            runtime.registerFunction(0x144280u, &timedCallee<2>);
+        if (timeCallee(runtime, 3))
+            runtime.registerFunction(0x12fbd0u, &timedCallee<3>);
+        if (timeCallee(runtime, 4))
+            runtime.registerFunction(0x148580u, &timedCallee<4>);
+        if (timeCallee(runtime, 5))
+            runtime.registerFunction(0x144f10u, &timedCallee<5>);
+        if (timeCallee(runtime, 6))
+            runtime.registerFunction(0x12ad88u, &timedCallee<6>);
+        if (timeCallee(runtime, 7))
+            runtime.registerFunction(0x138770u, &timedCallee<7>);
+        if (timeCallee(runtime, 8))
+            runtime.registerFunction(0x128078u, &timedCallee<8>);
+        if (timeCallee(runtime, 9))
+            runtime.registerFunction(0x12aa98u, &timedCallee<9>);
+        if (timeCallee(runtime, 10))
+            runtime.registerFunction(0x12a408u, &timedCallee<10>);
+        if (timeCallee(runtime, 11))
+            runtime.registerFunction(0x12a828u, &timedCallee<11>);
+        if (timeCallee(runtime, 12))
+            runtime.registerFunction(0x129cc8u, &timedCallee<12>);
+        if (timeCallee(runtime, 13))
+            runtime.registerFunction(0x11fc70u, &timedCallee<13>);
+        if (timeCallee(runtime, 14))
+            runtime.registerFunction(0x136a70u, &timedCallee<14>);
+        if (timeCallee(runtime, 15))
+            runtime.registerFunction(0x1316c8u, &timedCallee<15>);
+        if (timeCallee(runtime, 16))
+            runtime.registerFunction(0x1316d0u, &timedCallee<16>);
+        if (timeCallee(runtime, 17))
+            runtime.registerFunction(0x128488u, &timedCallee<17>);
+        if (timeCallee(runtime, 18))
+            runtime.registerFunction(0x128360u, &timedCallee<18>);
+        if (timeCallee(runtime, 19))
+            runtime.registerFunction(0x205b60u, &timedCallee<19>);
+        if (timeCallee(runtime, 20))
+            runtime.registerFunction(0x150808u, &timedCallee<20>);
+        if (timeCallee(runtime, 21))
+            runtime.registerFunction(0x12a8a8u, &timedCallee<21>);
+        if (timeCallee(runtime, 22))
+            runtime.registerFunction(0x12ac80u, &timedCallee<22>);
+        if (timeCallee(runtime, 23))
+            runtime.registerFunction(0x141d68u, &timedCallee<23>);
+        if (timeCallee(runtime, 24))
+            runtime.registerFunction(0x12ef58u, &timedCallee<24>);
+        if (timeCallee(runtime, 25))
+            runtime.registerFunction(0x12ef78u, &timedCallee<25>);
+        if (timeCallee(runtime, 26))
+            runtime.registerFunction(0x163730u, &timedCallee<26>);
+        if (timeCallee(runtime, 27))
+            runtime.registerFunction(0x163688u, &timedCallee<27>);
+        if (timeCallee(runtime, 28))
+            runtime.registerFunction(0x153ef0u, &timedCallee<28>);
+        if (timeCallee(runtime, 29))
+            runtime.registerFunction(0x12f4d8u, &timedCallee<29>);
     }
 
     void install(Registry &runtime)
