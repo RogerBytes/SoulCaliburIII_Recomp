@@ -113,13 +113,15 @@ namespace sc3
     // The start-up loading screen (sc3_loading.cpp): over the memory card's screens and the first loads, with a save on the card.
     namespace loading
     {
-        // The card folder, and whether this game's save is on it (else the game's own screens).
+        // The card folder, and whether this game's save is on it (else the game's own screens). SC3_MODERN_START=0: the
+        // game's own start-up, no loading screen.
         void setCard(const std::string &folder, bool saveOnCard);
         // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
         void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
         // The screen shown now (the sound is muted while it is).
         bool active();
-        void frame(uint32_t scene);
+        // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known.
+        void frame(uint32_t scene, uint32_t namcoStep);
         void noteDiscRead();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }

@@ -85,6 +85,22 @@ namespace sc3::frame
             return nullptr;
         }
 
+        // The Namco logo's loads (scene 0x2, PAL and R-AE: SCES-53312's addresses): its update (0x199078) steps its task's
+        // +0x5C through them, 0 to 8; at 8 they are done and the logo can end (at its count's 0x78, or at a press).
+        // ~0: not in that scene, or another release (the loading screen then goes by the disc's reads).
+        uint32_t namcoStep(uint8_t *rdram, PS2Runtime *runtime)
+        {
+            if (addr::Scene != 0x004F3808u || get<uint32_t>(rdram, addr::Scene) != 0x2u)
+                return ~0u;
+            uint32_t task = 0;
+            std::memcpy(&task, bozo::port::scratchpad(runtime) + 0x24u, 4u);
+            if ((task & 0xF0000000u) == 0x70000000u && (task & 0x3FFFu) + 0x60u <= 0x4000u)
+                return get<uint32_t>(bozo::port::scratchpad(runtime), (task & 0x3FFFu) + 0x5Cu);
+            if (task != 0u && (task & 0x01FFFFFFu) + 0x60u <= 0x2000000u)
+                return get<uint32_t>(rdram, (task & 0x01FFFFFFu) + 0x5Cu);
+            return ~0u;
+        }
+
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
             static bool before = true, skipping = false; // a button already down when the logos come does not count
@@ -378,7 +394,7 @@ namespace sc3::frame
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             skipLogos(rdram, runtime);
-            loading::frame(get<uint32_t>(rdram, addr::Scene));
+            loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime));
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));

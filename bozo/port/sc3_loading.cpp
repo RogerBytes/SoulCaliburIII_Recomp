@@ -2,9 +2,9 @@
 // memory card's check: scenes 0x0, 0x1, 0x22 and 0x23) are hidden under black with a spinner at the bottom right and
 // "Loading" in the game's language, muted, and run as fast as the PC goes (nothing of them is seen or heard: the card's
 // check, about 4 s of messages, takes a moment). Then the Namco logo, as the game draws it (the texture pack's copy
-// with it), with the spinner while the game loads its data under it (scene 0x2's loads); once they are done, the
-// spinner goes and the logos can be skipped at once. With no save on the card, the game's own screens (it asks to make
-// one), and the spinner over the Namco logo all the same. A card's screen still on after 1200 frames of it (one that
+// with it), with the spinner while the game loads its data under it (scene 0x2's steps, 0 to 8); once they are done,
+// the spinner goes and the logos can be skipped at once. With no save on the card, the game's own screens (it asks to make
+// one), and the spinner over the Namco logo all the same. SC3_MODERN_START=0: the game's own start-up, as on the PS2. A card's screen still on after 1200 frames of it (one that
 // waits for the player: a damaged save) is shown.
 //
 // The spinner is Ludis's loading screen's (lib/zgu_screen_draw.py draw_spinner): 8 white spokes with round ends, 2.4
@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -37,7 +38,7 @@ namespace sc3::loading
         constexpr float kPixel = 448.0f / 1080.0f; // a pixel of a 1080-line screen, in the GS's lines
         constexpr float kPi = 3.14159265f;
 
-        bool g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
+        bool g_enabled = true, g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
         std::atomic<bool> g_hidden{false};
         bool g_spinner = false;
         uint32_t g_scene = ~0u;
@@ -137,7 +138,12 @@ namespace sc3::loading
         }
     }
 
-    void setCard(const std::string &, bool saveOnCard) { g_save = saveOnCard; }
+    void setCard(const std::string &, bool saveOnCard)
+    {
+        const char *modern = std::getenv("SC3_MODERN_START");
+        g_enabled = modern == nullptr || *modern == '\0' || *modern != '0';
+        g_save = saveOnCard && g_enabled;
+    }
 
     void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height)
     {
@@ -152,7 +158,7 @@ namespace sc3::loading
 
     void noteDiscRead() { g_lastRead = g_frames; }
 
-    void frame(uint32_t scene)
+    void frame(uint32_t scene, uint32_t namcoStep)
     {
         ++g_frames;
         if (scene != g_scene)
@@ -182,9 +188,11 @@ namespace sc3::loading
         }
         // The spinner over the Namco logo while its loads go on.
         bool spinner = false;
-        if (!g_spinnerOver && scene == kNamcoLogo)
+        if (g_enabled && !g_spinnerOver && scene == kNamcoLogo)
         {
-            spinner = g_frames - g_lastRead < kDiscIdle && g_sceneFrames < kLoadsMax;
+            // Until its loads are done (its step at 8: the logo can be passed), else until the disc rests.
+            const bool loading = namcoStep != ~0u ? namcoStep < 8u : g_frames - g_lastRead < kDiscIdle;
+            spinner = loading && g_sceneFrames < kLoadsMax;
             if (!spinner)
                 g_spinnerOver = true;
         }
