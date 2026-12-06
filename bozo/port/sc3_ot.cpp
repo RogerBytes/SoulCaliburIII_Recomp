@@ -22,6 +22,8 @@ namespace sc3::ot
     namespace
     {
         constexpr uint32_t kBuckets = 0x2000u;
+        constexpr uint32_t kNoMovie = ~0u;
+        constexpr uint32_t kMovieGap = 4u; // frames the film stays drawn after the game last placed it
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
@@ -68,6 +70,7 @@ namespace sc3::ot
         {
             FrameMirror frames[2];
             bool ready = false;
+            bool presentsAlone = true;
             uint64_t kicks = 0, drawsSinceReport = 0, batchesSinceReport = 0, emptyKicks = 0;
         } g_state;
 
@@ -376,43 +379,35 @@ namespace sc3::ot
         walk(frame, renderer);
         // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
         // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
-        // at its sides).
+        // at its sides). Not once the game has stopped placing it (a skip, the film's end): the player may still be on.
         static float lastRect[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
+        static uint32_t sinceMovie = kNoMovie;
         if (frame.movie)
+        {
             std::copy(frame.movieRect, frame.movieRect + 4, lastRect);
-        // While a film plays the window shows the game's frames as they come, not made up between two of them (the
-        // frame-rate setting's smoothing mixed two pictures of the film: the films shook); the setting is back after it.
-        static int smoothing = 0;
-        static bool held = false;
-        std::shared_ptr<const bozo::render::Texture> film;
+            sinceMovie = 0;
+        }
+        else if (sinceMovie < kNoMovie)
+            ++sinceMovie;
+        std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
         // A frame the decoder had no picture for while a film plays: its last picture again, for up to 4 frames (the
         // frame showed its backdrop then, the subtitles over the frame hidden by it: they flickered).
         static std::shared_ptr<const bozo::render::Texture> lastFilm;
         static int missed = 0;
-        std::shared_ptr<const bozo::render::Texture> picture = movies::fullScreenPicture();
-        if (picture)
-            lastFilm = picture, missed = 0;
+        if (film)
+            lastFilm = film, missed = 0;
         else if (lastFilm && ++missed <= 4)
-            picture = lastFilm;
+            film = lastFilm;
         else
             lastFilm.reset();
-        if (picture)
+        // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
+        // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
+        if (sinceMovie > kMovieGap)
+            film.reset();
+        if (s.presentsAlone != !film)
         {
-            if (!held)
-            {
-                smoothing = renderer.frameRate();
-                renderer.setFrameRate(0);
-                held = true;
-            }
-            film = std::move(picture);
-        }
-        else
-        {
-            if (held)
-            {
-                renderer.setFrameRate(smoothing);
-                held = false;
-            }
+            s.presentsAlone = !film;
+            renderer.setPresentsAlone(s.presentsAlone);
         }
         frame.movie = false;
         draw::setFilm(film != nullptr);
@@ -420,22 +415,23 @@ namespace sc3::ot
         if (!film)
             draw::drawLate(renderer);
         galleryFadeIn(rdram);
-        if (frame.displayCopy)
-            offscreen::displayCopy(rdram, renderer);
-        frame.displayCopy = false;
-        // The film over the copy: the copy's colour during a film (rgba 0x06808080) leaves the frame's alpha near 0, and the
-        // window then showed the film's backdrop under it on those frames and the frame's own picture on the others,
-        // the two not quite in the same place (the film shook, at its left edge most).
+        // Under the copy to the display, which fades the screen. The window shows the film's backdrop (movies.cpp) under the
+        // frame and showed one or the other from frame to frame; the frame's picture and the backdrop are now the same, cut
+        // and placed alike, so which one shows no longer matters (the film jumped and its letterbox blinked: issue #45).
+        const bool filmShown = film != nullptr;
         if (film)
         {
             drawPicture(renderer, lastRect, std::move(film));
             draw::drawLate(renderer);
         }
+        if (frame.displayCopy)
+            offscreen::displayCopy(rdram, renderer);
+        frame.displayCopy = false;
         // The start-up loading screen over all of it (sc3_loading.cpp), while it is on.
         loading::draw(renderer);
-        // A skip of the logos going on: its frames dropped, the window keeps the last picture (the Namco logo) until the
-        // intro film's (the screens the skip goes through not seen, no black between).
-        if (!loading::curtain())
+        // A skip of the logos going on: its frames dropped, the window keeps the last picture (the Namco logo) until a
+        // film's (the screens the skip goes through not seen, no black between).
+        if (!loading::curtain() || filmShown)
             renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();
