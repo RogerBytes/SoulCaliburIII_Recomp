@@ -1856,6 +1856,28 @@ namespace sc3::draw
                 late = true;
             }
         }
+        // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
+        // corner, unseen. Given the colour of the list's frame lines (a grey blue, opaque as they are).
+        static std::vector<GsVertex> listGround;
+        if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count >= 3u && count <= 6u &&
+            vertices[0].z >= kListDepth && vertices[0].z < kListDepthEnd)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            bool clear = true;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+                clear = clear && vertices[i].rgba == 0u;
+            }
+            if (clear && x1 - x0 >= 500.0f && y1 - y0 >= 380.0f)
+            {
+                constexpr uint32_t kListFrameColour = 0x809f7f7fu;
+                listGround.assign(vertices, vertices + count);
+                for (GsVertex &v : listGround)
+                    v.rgba = kListFrameColour;
+                vertices = listGround.data();
+            }
+        }
         // A menu's underline and its shadow (flat, two pixels high): drawn after the words' shadows (drawLate). The words'
         // shadows are drawn after it at its depth, a few pixels below the words: over the line (the texture pack's shadows
         // reach further down than the PS2's).
