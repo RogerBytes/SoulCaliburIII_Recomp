@@ -1868,10 +1868,10 @@ namespace sc3::draw
             }
         }
         // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
-        // corner, unseen. Given the colour of the list's frame lines (a grey blue), 70 % opaque. It is drawn after the
-        // rows' grounds (dark, see-through), nearer: it fails the depth test under them. Each row's ground is given
-        // instead what it and the backdrop make together (the backdrop under it), in one draw.
-        constexpr uint32_t kListFrameColour = 0x009f7f7fu, kListGroundAlpha = 0x5Au, kRowAlpha = 0x56u;
+        // corner, unseen here. Given the PS2's look (PCSX2): an opaque near-black, a little blue. It is drawn after the
+        // rows' grounds (dark, see-through), nearer: it fails the depth test under them. Each row's ground is given the
+        // PS2's look there instead (a dark navy, opaque).
+        constexpr uint32_t kListGround = 0x800d0908u, kRowGround = 0x80140b0au, kRowAlpha = 0x56u;
         static std::vector<GsVertex> listGround;
         if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kListDepth &&
             vertices[0].z < kListDepthEnd && material.alpha == 0x44u)
@@ -1881,11 +1881,7 @@ namespace sc3::draw
                 row = vertices[i].rgba == (kRowAlpha << 24);
             if (row)
             {
-                const float ar = kRowAlpha / 128.0f, ab = kListGroundAlpha / 128.0f, a = 1.0f - (1.0f - ar) * (1.0f - ab);
-                const float k = (1.0f - ar) * ab / a;
-                uint32_t colour = static_cast<uint32_t>(a * 128.0f + 0.5f) << 24;
-                for (int shift = 0; shift < 24; shift += 8)
-                    colour |= static_cast<uint32_t>(((kListFrameColour >> shift) & 0xFFu) * k + 0.5f) << shift;
+                const uint32_t colour = kRowGround;
                 listGround.assign(vertices, vertices + count);
                 for (GsVertex &v : listGround)
                     v.rgba = colour;
@@ -1906,7 +1902,7 @@ namespace sc3::draw
             {
                 listGround.assign(vertices, vertices + count);
                 for (GsVertex &v : listGround)
-                    v.rgba = kListFrameColour | (kListGroundAlpha << 24);
+                    v.rgba = kListGround;
                 vertices = listGround.data();
             }
         }
