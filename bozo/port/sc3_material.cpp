@@ -765,7 +765,10 @@ namespace sc3::draw
             return;
         if (scene == kCharacterSelect && textured && texture == kArenaMark && y0 - kTop >= 30.0f && y1 - kTop <= 290.0f && x1 - x0 <= 80.0f)
         {
-            const float middle = (x0 + x1) * 0.5f, across = std::pow(0.75f, amount);
+            // The game maps the dot's cell a little narrower than high (the round dot came out 40 x 45 pixels on a 2560 x
+            // 1440 screen, as measured): widened by that much (1.11), round.
+            constexpr float kMarkRound = 1.11f;
+            const float middle = (x0 + x1) * 0.5f, across = std::pow(0.75f, amount) * kMarkRound;
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = middle + (vertices[i].x - middle) * across;
             return;
