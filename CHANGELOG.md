@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 - RecompLauncher support: releases carry a `recomplauncher.json`. [RecompLauncher](https://recomplauncher.com) checks the
   disc against the USA, European and Korean serials, prepares the game with the release's own build, starts it, shows the
@@ -35,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   Nothing changes in 4:3.
 - `SC3_TEXTURE_DUMP=<folder>` writes the game's textures as PNGs named as the `texture_pack` folder wants them, to
   start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
+- `SC3_TEXTURE_CACHE_GB=<n>` keeps up to n GB of decoded texture replacements in memory instead of 512 MB, so a large HD
+  texture pack is not read and decoded again over and over (#62).
 
 ### Changed
 - The game starts in its own 16:9 setting, as on a console set to 16:9, until a save is loaded, whose setting wins
@@ -46,6 +50,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   **THX film** (F2, kept in `sc3.ini` as `thx_film`) or `SC3_THX_FILM=1`.
 
 ### Fixed
+- Invisible characters: some fighters' bodies were missing from the mesh pack (#58), and some costumes (Talim, Amy,
+  Lizardman, Inferno, Character Creation fighters) were drawn untextured (#59), at the character select, in fights and in
+  Character Creation.
+- The music and the sound effects no longer run too fast, jump or crackle while the game reads the disc: disc reads take
+  no drive time in real time, and the audio queue drops nothing (#60). Moving the cursor in the mode menu no longer
+  makes the sound crackle (#74).
+- Scenes that wait on the frame clock run at their real speed (a Tales of Souls ending ran twice too fast) (#61).
+- The fades between two scenes (the VS screen into the arena, a fighter's intro) show the scene before them whole,
+  instead of a blurred quarter of it smeared over the screen (#63).
+- The gallery is no longer black on entering it (#68), and its pictures show instead of blank pages (#70).
+- The full-screen films (the intro and the logos) show one stable picture: no more jumping or blinking letterbox, and in
+  16:9 the letterbox bands are cut away (#45, #67).
+- Fighters' see-through parts (hair, feathers) stay with the fighter on the colours page instead of floating behind
+  the panels (#71), and the weapon effects' panel at the character select sits top left again (#66).
+- The Egyptian arena's horizon no longer flickers with stripes where the sky meets the sea (#72), and the underground
+  temple at night lights its floor in pools of light as on the PS2 (#81).
+- The Perfect no longer plays a strident beep instead of its announcer's clip (#82).
+- An uncaught C++ exception or an abort writes a crash report to `crashes/` like any other crash (#64).
+- After a BozoEngine version bump, the build no longer keeps objects compiled against the previous engine's headers
+  (#48).
 - After an update, the game could still be the previous version's: SC3 Launcher's Play started the game built before the
   update until you pressed Rebuild now, so the update's fixes were missing. Play now builds the game again first
   (only what changed), and the release's `recomplauncher.json` waits for a file named after the version, so
