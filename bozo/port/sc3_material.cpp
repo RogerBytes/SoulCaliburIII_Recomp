@@ -687,8 +687,7 @@ namespace sc3::draw
                 {
                     const uint32_t c = cover > 0.0f ? texel((static_cast<float>(x) + 0.5f) / static_cast<float>(width), fy) : 0u;
                     const uint32_t alpha = std::min(128u, static_cast<uint32_t>(std::lround(static_cast<float>(c >> 24) * cover)));
-                    // TEST: opaque red wherever it covers (which draw is the highlight seen on the screen).
-                    copy->rgba[static_cast<size_t>(y) * width + x] = alpha ? 0x800000FFu : 0u;
+                    copy->rgba[static_cast<size_t>(y) * width + x] = (c & 0x00FFFFFFu) | (alpha << 24);
                 }
             }
             copy->key = 0x5C3B0A1100000000ull | ++serial;
@@ -2063,20 +2062,29 @@ namespace sc3::draw
                             if (b.frame == g_frames && std::fabs(b.x0 - left) < 1.0f && wide[top].y - b.yTop >= -1.0f &&
                                 wide[top].y - b.yTop <= 5.0f)
                             {
-                                if (std::shared_ptr<const bozo::render::Texture> copy = highlightOnBand(material.texture, b.texture))
+                                // Its own texture (the texture pack's where there is one: a copy made to the band's
+                                // layout was not what showed), on its band's corners: its top on the band's top (as it
+                                // was), its texture's full part (to 0.58 of it: the pack's ends at row 75 of 128, the
+                                // game's at row 18 of 32) stretched down to the foot of the band's dark part (row 22 of
+                                // its 32: 0.6875 of its texture). It stopped short of it, a navy strip of the band under it.
+                                constexpr float kLitEnd = 0.58f, kDarkEnd = 22.0f / 32.0f;
+                                const int bt = b.corners[0].y <= b.corners[1].y ? 0 : 1;
+                                const GsVertex &bandTop = b.corners[bt], &bandFoot = b.corners[1 - bt];
+                                const float yTop = bandTop.y, yFoot = bandFoot.y;
+                                const float tTop = bandTop.t / bandTop.q, tFoot = bandFoot.t / bandFoot.q;
+                                if (yFoot > yTop && tFoot > tTop)
                                 {
-                                    for (int i = 0; i < 2; ++i)
-                                    {
-                                        wide[i].x = b.corners[i].x, wide[i].y = b.corners[i].y;
-                                        wide[i].s = b.corners[i].s, wide[i].t = b.corners[i].t, wide[i].q = b.corners[i].q;
-                                    }
-                                    // Stretched down from its top (its top, its width and its texture coordinates kept): drawn
-                                    // to the band's corners, it stopped at 0.58 of the band's height, the band's dark part
-                                    // at 0.69 (measured on all four, 16:9, 1440 lines): a navy strip of the band under it.
-                                    constexpr float kDown = 1.19f;
-                                    wide[1 - top].y = wide[top].y + (wide[1 - top].y - wide[top].y) * kDown;
-                                    highlightCopy = std::move(copy);
-                                    highlightTex1 = b.tex1;
+                                    const float yDark = yTop + (yFoot - yTop) * (kDarkEnd - tTop) / (tFoot - tTop);
+                                    const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
+                                    const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
+                                    GsVertex &hTop = wide[top], &hFoot = wide[1 - top];
+                                    // Across as its band (its own left and right kept: the side with the smaller s on the left).
+                                    const float bandLeft = std::min(bandTop.x, bandFoot.x), bandRight = std::max(bandTop.x, bandFoot.x);
+                                    const bool topLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q;
+                                    hTop.x = topLeft ? bandLeft : bandRight, hFoot.x = topLeft ? bandRight : bandLeft;
+                                    hTop.y = yTop, hFoot.y = yFoot;
+                                    hTop.t = ownTop * hTop.q;
+                                    hFoot.t = (ownTop + (yFoot - yTop) * perLine) * hFoot.q;
                                 }
                                 break;
                             }
