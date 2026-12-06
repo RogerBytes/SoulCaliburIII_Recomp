@@ -492,9 +492,7 @@ class Build:
         if step == 'compile':
             return fingerprint(prev('recompile'), prev('packs'),
                                tree_stamp(os.path.join(ROOT, 'bozo'), SOURCE_EXTS),
-                               tree_stamp(os.path.join(ROOT, 'bozo', 'buttons'), ('.png',)),
                                file_stamp(os.path.join(ROOT, 'scripts', 'sc3_irx_images.py')),
-                               file_stamp(os.path.join(ROOT, 'scripts', 'sc3_buttons_embed.py')),
                                tree_stamp(os.path.join(ENGINE, 'runtime'), SOURCE_EXTS))
         if step == 'stage':
             return fingerprint(prev('compile'), self.game)

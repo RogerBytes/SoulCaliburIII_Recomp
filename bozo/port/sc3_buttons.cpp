@@ -1,7 +1,7 @@
 // The controller's buttons in HD, as the player's controller has them: the game's button page (128 x 64: Start, Select,
 // square, triangle, cross, circle; R1, R2, L1, L2, R3, L3; the sticks, the d-pad) drawn from a page four times larger
 // with the same cells, made from Kenney's Input Prompts (www.kenney.nl, CC0; scripts/sc3_buttons.py, bozo/buttons/),
-// built into the program (scripts/sc3_buttons_embed.py). Each button at the same place on the controller as the
+// built into the program (sc3_buttons_art.cpp, written by scripts/sc3_buttons_embed.py). Each button at the same place on the controller as the
 // PlayStation's: Xbox's A where the cross is, the Switch's B.
 //
 // Chosen in the settings window's Game tab (F2, kept in sc3.ini) or by SC3_BUTTONS: auto (the default: the first

@@ -209,20 +209,8 @@ target_include_directories(sc3_generated PUBLIC ${gen_dir})
 target_compile_options(sc3_generated PRIVATE ${SC3_GEN_OPT} -w)
 
 # An object library: BOZO_PORT's registration must be linked whatever references it.
-<<<<<<< HEAD
 # BozoEngine's PNG writer for SC3_TEXTURE_DUMP: bozo_app has it, but sc3-headless and SC3_WINDOW=OFF builds have no bozo_app.
 add_library(sc3_port OBJECT ${SC3_PORT_SOURCES} "${BOZO_ENGINE_DIR}/runtime/app/png.cpp" ${region_dir}/sc3_region.h)
-=======
-# The controller button pages (SC3_BUTTONS, bozo/port/sc3_buttons.cpp), built into the program.
-set(sc3_button_pages "${CMAKE_SOURCE_DIR}/bozo/buttons/playstation.png" "${CMAKE_SOURCE_DIR}/bozo/buttons/xbox.png"
-    "${CMAKE_SOURCE_DIR}/bozo/buttons/switch.png")
-add_custom_command(
-    OUTPUT ${gen_dir}/sc3_buttons_art.cpp
-    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/scripts/sc3_buttons_embed.py" ${gen_dir}/sc3_buttons_art.cpp ${sc3_button_pages}
-    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_buttons_embed.py" ${sc3_button_pages}
-    COMMENT "Writing SC3's controller button pages")
-add_library(sc3_port OBJECT ${SC3_PORT_SOURCES} ${gen_dir}/sc3_buttons_art.cpp ${region_dir}/sc3_region.h)
->>>>>>> 3061211 (Controller buttons in HD as the player's controller has them (SC3_BUTTONS=auto|playstation|xbox|switch|game): Kenney's Input Prompts (CC0), built into the program)
 target_include_directories(sc3_port PUBLIC "${port_dir}" ${gen_dir} ${region_dir})
 target_link_libraries(sc3_port PUBLIC bozo_port bozo_render bozo_libs bozo_runtime_core)
 add_dependencies(sc3_port sc3_generated sc3_region)
