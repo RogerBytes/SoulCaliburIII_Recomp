@@ -276,6 +276,7 @@ int main(int argc, char **argv)
     }
     window.videoSettings = true;
     sc3::settings::install();
+    sc3::settings::installCheats();
     std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {

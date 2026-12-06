@@ -5,4 +5,6 @@
 namespace sc3::settings
 {
     void install();
+    // The Cheats tab (sc3_cheats_tab.cpp): sc3::cheats' switches, never saved.
+    void installCheats();
 }
