@@ -411,6 +411,17 @@ namespace sc3::draw
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
+        // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
+        // cells four times larger, sampled smoothly (the game's page is sampled texel by texel).
+        constexpr uint64_t kButtonsPage = 0x001341d718000180ull; // the game's button page (circle, cross, triangle, square, R1...)
+        if (batch.texture && batch.texture->key == kButtonsPage)
+            if (std::shared_ptr<const bozo::render::Texture> hd = buttons::page())
+            {
+                batch.texture = std::move(hd);
+                batch.material.tex0 = batch.texture->key;
+                batch.material.nearest = false;
+                batch.material.mipmap = {};
+            }
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
         g_keyed[key].push_back(std::move(batch));
     }

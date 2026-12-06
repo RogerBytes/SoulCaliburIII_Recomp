@@ -79,6 +79,19 @@ namespace sc3
         void contextOffset(float &dx, float &dy);
     }
     namespace meshes { void install(Registry &runtime); void shutdown(); }
+    namespace buttons
+    {
+        enum class Kind : uint8_t
+        {
+            PlayStation = 0,
+            Xbox = 1,
+            Switch = 2
+        };
+        // The kind of the first controller plugged in (the window's, SDL's), for SC3_BUTTONS=auto.
+        void setDetector(Kind (*detect)());
+        // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
+        std::shared_ptr<const bozo::render::Texture> page();
+    }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
     namespace movies

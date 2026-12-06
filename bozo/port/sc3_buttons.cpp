@@ -1,0 +1,124 @@
+// The controller's buttons in HD, as the player's controller has them: the game's button page (128 x 64: Start, Select,
+// square, triangle, cross, circle; R1, R2, L1, L2, R3, L3; the sticks, the d-pad) drawn from a page four times larger
+// with the same cells, made from Kenney's Input Prompts (www.kenney.nl, CC0; scripts/sc3_buttons.py, bozo/buttons/),
+// built into the program (scripts/sc3_buttons_embed.py). Each button at the same place on the controller as the
+// PlayStation's: Xbox's A where the cross is, the Switch's B.
+//
+// SC3_BUTTONS: auto (the default: the first controller's kind, looked at again every second; PlayStation's when it
+// is none of the three or there is none), playstation, xbox, switch, or game (the game's own page, the texture pack's
+// copy with it).
+#include "sc3_port.h"
+
+#include "bozo/render/png_read.h"
+#include "bozo/render/texture.h"
+
+#include <atomic>
+#include <chrono>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <string>
+
+extern const unsigned char sc3_buttons_playstation[], sc3_buttons_xbox[], sc3_buttons_switch[];
+extern const unsigned long sc3_buttons_playstation_size, sc3_buttons_xbox_size, sc3_buttons_switch_size;
+
+namespace sc3::buttons
+{
+    namespace
+    {
+        using TexturePtr = std::shared_ptr<const bozo::render::Texture>;
+
+        enum class Setting
+        {
+            Auto,
+            Fixed,
+            Game
+        };
+
+        std::atomic<Kind (*)()> g_detect{nullptr};
+        std::mutex g_mutex;
+        TexturePtr g_pages[3];
+        bool g_tried[3] = {};
+
+        Setting setting(Kind &fixed)
+        {
+            static Kind kind = Kind::PlayStation;
+            static const Setting value = []
+            {
+                std::string text;
+                if (const char *env = std::getenv("SC3_BUTTONS"))
+                    for (const char *c = env; *c; ++c)
+                        text += static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+                if (text.empty() || text == "auto")
+                    return Setting::Auto;
+                if (text == "game" || text == "off" || text == "0")
+                    return Setting::Game;
+                if (text == "xbox")
+                    kind = Kind::Xbox;
+                else if (text == "switch" || text == "nintendo")
+                    kind = Kind::Switch;
+                else if (text != "playstation" && text != "ps")
+                    std::fprintf(stderr, "[sc3:buttons] SC3_BUTTONS=%s not known (auto, playstation, xbox, switch, game): PlayStation's\n", text.c_str());
+                return Setting::Fixed;
+            }();
+            fixed = kind;
+            return value;
+        }
+
+        // The page's texels as the port holds them (alpha 0x80 opaque), under a key of its own.
+        TexturePtr decode(Kind kind)
+        {
+            const unsigned char *data = kind == Kind::Xbox ? sc3_buttons_xbox : kind == Kind::Switch ? sc3_buttons_switch : sc3_buttons_playstation;
+            const unsigned long size = kind == Kind::Xbox ? sc3_buttons_xbox_size : kind == Kind::Switch ? sc3_buttons_switch_size : sc3_buttons_playstation_size;
+            auto page = std::make_shared<bozo::render::Texture>();
+            std::string error;
+            if (!bozo::render::decodePng(data, size, page->width, page->height, page->rgba, &error))
+            {
+                std::fprintf(stderr, "[sc3:buttons] a button page could not be read: %s\n", error.c_str());
+                return nullptr;
+            }
+            for (uint32_t &c : page->rgba)
+                c = (c & 0x00FFFFFFu) | ((((c >> 24) * 128u + 127u) / 255u) << 24);
+            page->key = 0x5C3B077000000000ull | static_cast<uint64_t>(kind);
+            page->version = 1;
+            return page;
+        }
+    }
+
+    void setDetector(Kind (*detect)()) { g_detect.store(detect); }
+
+    std::shared_ptr<const bozo::render::Texture> page()
+    {
+        Kind kind = Kind::PlayStation;
+        const Setting how = setting(kind);
+        if (how == Setting::Game)
+            return nullptr;
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (how == Setting::Auto)
+        {
+            using Clock = std::chrono::steady_clock;
+            static Kind seen = Kind::PlayStation;
+            static bool looked = false;
+            static Clock::time_point lastLook;
+            const Clock::time_point now = Clock::now();
+            if (Kind (*detect)() = g_detect.load(); detect && (!looked || now - lastLook >= std::chrono::seconds(1)))
+            {
+                const Kind found = detect();
+                if (found != seen || !looked)
+                    std::fprintf(stderr, "[sc3:buttons] %s buttons\n", found == Kind::Xbox ? "Xbox" : found == Kind::Switch ? "Switch" : "PlayStation");
+                seen = found;
+                looked = true;
+                lastLook = now;
+            }
+            kind = seen;
+        }
+        const size_t at = static_cast<size_t>(kind);
+        if (!g_tried[at])
+        {
+            g_pages[at] = decode(kind);
+            g_tried[at] = true;
+        }
+        return g_pages[at];
+    }
+}
