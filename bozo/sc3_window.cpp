@@ -289,6 +289,7 @@ int main(int argc, char **argv)
         const std::string_view folder = sc3::region::kCardFolder;
         opt.cardDir = (folder.empty() ? bozo::app::userDirectory() : bozo::app::userDirectory() / folder).string();
     }
+    sc3::twoD::setCardFolder(opt.cardDir);
     sc3::loading::setCard(opt.cardDir);
     {
         uint32_t width = 0, height = 0;
@@ -308,6 +309,7 @@ int main(int argc, char **argv)
     bozo::port::Registry registry;
     if (!sc3::installPort("sc3", registry))
         return 2;
+    sc3::setNotice(&bozo::app::notify);
 
     opt.gameTag = sc3::kGameTag;
     bozo::host::FreeHost host(opt);
@@ -366,6 +368,10 @@ int main(int argc, char **argv)
     game.stop = [&] { host.requestStop(); };
     game.saveState = [&](int slot) { host.requestSave(bozo::app::stateSlotPath(slot)); };
     game.loadState = [&](int slot) { host.requestLoad(bozo::app::stateSlotPath(slot)); };
-    game.framesEnded = [&] { return host.framesEnded(); };
+    game.framesEnded = [&] {
+        // The game's 16:9 setting stretches the picture to 16:9 (the window reads its shape at each present).
+        window.aspect = sc3::twoD::shownWide() ? 16.0f / 9.0f : 4.0f / 3.0f;
+        return host.framesEnded();
+    };
     return bozo::app::runWindow(window, game, &pad);
 }

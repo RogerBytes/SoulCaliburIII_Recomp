@@ -2,9 +2,11 @@
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_port.h"
+#include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
 #include "bozo/libs/libraries.h"
+#include "bozo/ee/dispatcher.h"
 
 #include <cmath>
 #include <cstdio>
@@ -20,6 +22,8 @@ namespace sc3::frame
         constexpr uint32_t kFieldWord = 0x000FFFF0u;
         // And the handler's read of the lines.
         constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
+        // And the camera's zoom in 16:9 (recomp/sc3_patches.txt, carried to every release, scales the screen distance by it): 1 none.
+        constexpr uint32_t kCameraZoomWord = 0x000FFFE8u;
         // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
         // on (one load from $zero reaches it): its first page, or its PAL60 choice.
         constexpr uint32_t kPalDialogEventWord = 0x00007FFCu;
@@ -42,31 +46,47 @@ namespace sc3::frame
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
-        // The start-up logos cut short by any button (PAL and R-AE: SCES-53312's addresses). Namco's logo (scene 0x2, which
-        // also loads the game's data) and the square logos after it (0x1D) are scenes whose task counts its frames at
-        // +0x40 and changes scene once the count reaches its end (0x78 for 0x2, once its loads are done; 0xB5 for 0x1D).
-        // A press sets the count to its end, in the scene and in the logos after it: the game fades out as it would, to
-        // the intro film (the publisher's logo film between them is left out, sc3_movies.cpp).
+        void (*g_notice)(const std::string &) = nullptr;
+
+        // The start-up logos cut short by any button. Namco's logo (scene 0x2, which also loads the game's data) and the
+        // square logos after it (0x1D) are scenes whose task counts its frames at +0x40 and changes scene once the count
+        // reaches its end (0x78 for 0x2, once its loads are done; 0xB5 for 0x1D). A press sets the count to its end, in the
+        // scene and in the logos after it: the game fades out as it would, to the intro film (the THX film between them is
+        // left out by default, sc3_movies.cpp).
         struct LogoScene
         {
-            uint32_t scene, init, update, end, last;
+            uint32_t scene, last;
         };
         // And the two screens between them and the intro film: 0x32 (a wait, its end read from the game's settings) and 0x31
         // (a screen of text, 0xF0 frames).
-        constexpr LogoScene kLogoScenes[] = {{0x2u, 0x00198FC8u, 0x00199078u, 0x00199070u, 0x78u},
-                                             {0x1Du, 0x0019A258u, 0x0019A2F0u, 0x0019A3D8u, 0xB5u},
-                                             {0x32u, 0x0019A8F8u, 0x0019A918u, 0x0019A9C0u, 0x10000u},
-                                             {0x31u, 0x00199558u, 0x00199568u, 0x00199560u, 0xF0u}};
+        constexpr LogoScene kLogoScenes[] = {{0x2u, 0x78u}, {0x1Du, 0xB5u}, {0x32u, 0x10000u}, {0x31u, 0xF0u}};
+
+        struct SceneCalls
+        {
+            uint32_t init, update, end;
+        };
+        constexpr uint32_t kSceneTableSize = 42u * 16u;
+
+        bool sceneCalls(const uint8_t *rdram, uint32_t scene, SceneCalls &calls)
+        {
+            for (uint32_t at = addr::SceneTable; at < addr::SceneTable + kSceneTableSize; at += 16u)
+                if (get<uint32_t>(rdram, at) == scene)
+                {
+                    calls = {get<uint32_t>(rdram, at + 4u), get<uint32_t>(rdram, at + 8u), get<uint32_t>(rdram, at + 12u)};
+                    return true;
+                }
+            return false;
+        }
 
         // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
-        // the game's table of scenes (0x4F3FC8: id, init, update, end by 16 bytes), whose entry has the same three in a
-        // row: the count written there instead went into the table.
-        uint8_t *findTask(uint8_t *memory, uint32_t base, uint32_t size, const LogoScene &logo)
+        // the game's table of scenes, whose entry has the same three in a row: the count written there instead went into
+        // the table.
+        uint8_t *findTask(uint8_t *memory, uint32_t base, uint32_t size, const SceneCalls &calls)
         {
-            constexpr uint32_t kSceneTable = 0x004F3FC8u, kSceneTableEnd = kSceneTable + 0x1000u;
             for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
-                if (get<uint32_t>(memory, at + 0x14u) == logo.update && get<uint32_t>(memory, at + 0x10u) == logo.init &&
-                    get<uint32_t>(memory, at + 0x18u) == logo.end && !(base + at + 0x60u > kSceneTable && base + at < kSceneTableEnd))
+                if (get<uint32_t>(memory, at + 0x14u) == calls.update && get<uint32_t>(memory, at + 0x10u) == calls.init &&
+                    get<uint32_t>(memory, at + 0x18u) == calls.end &&
+                    !(base + at + 0x60u > addr::SceneTable && base + at < addr::SceneTable + kSceneTableSize))
                     return memory + at;
             return nullptr;
         }
@@ -108,14 +128,13 @@ namespace sc3::frame
             for (const LogoScene &l : kLogoScenes)
                 if (l.scene == scene)
                     logo = &l;
-            if (addr::Scene != 0x004F3808u || logo == nullptr)
+            if (logo == nullptr)
             {
                 before = true;
-                if (scene != 0x1Eu) // the publisher's film between the logos and the screens after
+                if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
                 else if (skipping && addr::Scene == 0x004F3808u)
                     fadeAtOnce(rdram);
-                // The screens a skip goes through not shown: the last picture held to the intro film (no flash of each).
                 loading::setCurtain(skipping);
                 return;
             }
@@ -129,19 +148,21 @@ namespace sc3::frame
             {
                 skipping = true;
                 std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
-                // No line over the game: the start-up loading screen's spinner shows the loads still going (sc3_loading.cpp).
             }
             before = down;
             loading::setCurtain(skipping);
             if (!skipping)
                 return;
+            SceneCalls calls{};
+            if (!sceneCalls(rdram, scene, calls))
+                return;
             static uint8_t *task = nullptr;
             static uint32_t taskScene = ~0u;
-            if (taskScene != scene || task == nullptr || get<uint32_t>(task, 0x14u) != logo->update)
+            if (taskScene != scene || task == nullptr || get<uint32_t>(task, 0x14u) != calls.update)
             {
-                task = findTask(bozo::port::scratchpad(runtime), 0x70000000u, 0x4000u, *logo);
+                task = findTask(bozo::port::scratchpad(runtime), 0x70000000u, 0x4000u, calls);
                 if (task == nullptr)
-                    task = findTask(rdram, 0u, 0x2000000u, *logo);
+                    task = findTask(rdram, 0u, 0x2000000u, calls);
                 if (task != nullptr)
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
                                  task >= rdram && task < rdram + 0x2000000u ? "ram" : "scratchpad",
@@ -179,6 +200,7 @@ namespace sc3::frame
         {
             noteField(rdram, runtime);
             put<uint32_t>(rdram, kVblankLinesWord, clock::lines(runtime, ctx));
+            put<float>(rdram, kCameraZoomWord, draw::cameraZoom());
             fn::VblankHandler(rdram, ctx, runtime);
         }
 
@@ -366,4 +388,9 @@ namespace sc3::frame
         runtime.registerFunction(addr::FileUpload, &fileUpload);
         runtime.registerFunction(addr::AdxmVsyncSleep, &adxmVsyncSleep);
     }
+}
+
+namespace sc3
+{
+    void setNotice(void (*notice)(const std::string &text)) { frame::g_notice = notice; }
 }

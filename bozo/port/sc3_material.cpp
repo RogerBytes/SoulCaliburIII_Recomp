@@ -365,8 +365,11 @@ namespace sc3::draw
             std::vector<Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondDepth = false;
+            bool late = false; // drawn after the whole frame (drawLate)
         };
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
+        // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
+        std::vector<KeyedBatch> g_late;
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -379,7 +382,16 @@ namespace sc3::draw
 
     void setSecondDepthMasked(bool masked) { g_secondDepthMasked = masked; }
 
-    void frameStart() { g_secondDepthMasked = false; }
+    // sc3_wide.cpp: the 16:9 rules.
+    void wideFrame();
+    void dumpDraw(const GsMaterial &material, const GsVertex *vertices, uint32_t count);
+    bool wideDraw(const GsMaterial &material, GsMaterial &gs, const GsVertex *&vertices, uint32_t count);
+
+    void frameStart()
+    {
+        g_secondDepthMasked = false;
+        wideFrame();
+    }
 
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
     {
@@ -409,15 +421,52 @@ namespace sc3::draw
                 vertices = moved.data();
             }
         }
+        // 16:9, the character select's 2D in context 1 where the game moved the origin (ScreenOffset with 0x4000: the weapon
+        // select, its weapon moved left): moved with it, as the GS would (a weapon's effects, its feathers, sparks and
+        // trails, stayed in the middle, away from their weapon).
+        if (!material.prim.ctxt && !material.sceneSpace && material.frameSource < 0 && twoD::scene() == 0xBu && twoD::screenWide())
+        {
+            float ox = 0.0f, oy = 0.0f;
+            meshes::gifOffset(ox, oy);
+            if (ox != 0.0f || oy != 0.0f)
+            {
+                moved.assign(vertices, vertices + count);
+                for (GsVertex &v : moved)
+                    v.x += ox, v.y += oy;
+                vertices = moved.data();
+            }
+        }
+        dumpDraw(material, vertices, count);
+        // 16:9 (sc3_wide.cpp): the 2D's rules, and whether it is drawn after the frame (drawLate).
+        const bool late = wideDraw(material, gs, vertices, count);
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
+        if (late)
+            batch.secondDepth = false, batch.late = true;
         g_keyed[key].push_back(std::move(batch));
+    }
+
+    void drawLate(bozo::render::Renderer &renderer)
+    {
+        // The band first, then its words and buttons over it; with no depth test.
+        for (const bool textured : {false, true})
+            for (KeyedBatch &b : g_late)
+                if (!b.vertices.empty() && (b.texture != nullptr) == textured)
+                {
+                    b.material.depthTest = false;
+                    b.material.depthWrite = false;
+                    if (b.texture)
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()), b.texture);
+                    else
+                        renderer.draw(b.material, kIdentity, b.vertices.data(), static_cast<uint32_t>(b.vertices.size()));
+                }
+        g_late.clear();
     }
 
     void discard(uint64_t key) { g_keyed.erase(key); }
 
-    void releaseKeyed() { g_keyed.clear(); }
+    void releaseKeyed() { g_keyed.clear(); g_late.clear(); }
 
     ot::Draw takeKeyed(uint64_t key)
     {
@@ -429,7 +478,9 @@ namespace sc3::draw
         return [batches](bozo::render::Renderer &renderer)
         {
             for (KeyedBatch &b : *batches)
-                if (!b.vertices.empty())
+                if (b.late)
+                    g_late.push_back(b);
+                else if (!b.vertices.empty())
                 {
                     if (b.secondDepth)
                         b.material.depthWrite = !g_secondDepthMasked;

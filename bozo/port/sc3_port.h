@@ -74,11 +74,49 @@ namespace sc3
     {
         void install(Registry &runtime);
         void shutdown();
+        // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on. The start-up
+        // screens, before the save is read: the setting last seen, with this game's save on the card (else 4:3).
+        bool screenWide();
+        // screenWide as the game thread last noted it (noteScreenWide, at each frame), for the window's thread.
+        void noteScreenWide();
+        bool shownWide();
+        // The card folder (the one holding mc0 and mc1): the start-up screens' 16:9 from the setting last seen with a save there.
+        void setCardFolder(const std::string &folder);
+        // The scene the game is in (*(Scene)): 0xB the character select, 0x8 a fight; ~0 before the game runs.
+        uint32_t scene();
+        // 16:9 adjustments, read once from the environment. SC3_WIDE_ZOOM: the 3D (meshes and their effects) zoomed about
+        // the centre in a fight, 1 none (the 16:9 view shows more at the sides: a little zoom brings the fighters back
+        // towards them). SC3_WIDE_2D: the 2D the window stretches to 16:9 brought back towards its own proportions, 0 none,
+        // 1 its 4:3 shape (narrower, its height kept), about the screen's centre so that pieces stay together, a draw against a
+        // side of the screen held against it (the pillars); full-width pictures (backgrounds, fades) stay stretched.
+        float wideZoom();
+        float wide2d();
+        // From the settings window (Game tab, sc3.ini): applied from the next frame. Any thread. The fight zoom on (1.1) or off.
+        void setWide2d(float amount);
+        constexpr float kWideZoomOn = 1.1f;
+        void setWideZoomOn(bool on);
+        // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
+        // texture): what the 16:9 rules for a screen are made from.
+        bool dump2d();
         // Context 2's XYOFFSET against the frame's origin (0x6C00, 0x7200), in pixels, as the game last set it (0 when the
         // same): a context 2 draw lands at its coordinates minus this.
         void contextOffset(float &dx, float &dy);
     }
-    namespace meshes { void install(Registry &runtime); void shutdown(); }
+    namespace meshes
+    {
+        void install(Registry &runtime);
+        void shutdown();
+        // The character select's move out to a side (16:9) for something drawn about this x (GS coordinates): a fighter's
+        // models, and the 2D the scene projects with them (the fog a fighter comes out of). 0 elsewhere.
+        // ownSide: by its own middle's side (a fighter's smoke: it lay on the other fighter's sword, and went with it).
+        float selectShift(float centreX, bool ownSide = false);
+        // The arena select's preview drawn lately (scene 0xB, no fighter drawn lately).
+        bool arenaPreview();
+        // The screen origin's move the game gave the GS's 2D (ScreenOffset with 0x4000), as the frame's playback is at.
+        void gifOffset(float &x, float &y);
+        // The weapon select's weapon drawn lately (the screen origin moved to -160 -94 in the last frames).
+        bool weaponShown();
+    }
     // The start-up loading screen (sc3_loading.cpp): over the memory card's screens and the first loads, with a save on the card.
     namespace loading
     {
@@ -130,8 +168,12 @@ namespace sc3
         void setMipmaps(bool on);
         bool palDialog();
         void setPalDialog(bool on);
+        bool thxFilm();
+        void setThxFilm(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
+    // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
+    void setNotice(void (*notice)(const std::string &text));
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
     // five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
