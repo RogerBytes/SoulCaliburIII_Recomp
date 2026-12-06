@@ -2054,7 +2054,9 @@ namespace sc3::draw
                         // itself, its foot came a pixel under the band's on some bands and short of it on others.
                         const float left = std::min(wide[0].x, wide[1].x);
                         for (const MenuBand &b : g_menuBands)
-                            if (b.frame == g_frames && std::fabs(b.x0 - left) < 1.0f && wide[top].y - b.yTop >= 1.0f &&
+                            // At its band's top or up to 5 lower: placed with its band under its label (wideRules), it
+                            // comes at the band's very top; not taken for it, it was drawn by itself, short of the band.
+                            if (b.frame == g_frames && std::fabs(b.x0 - left) < 1.0f && wide[top].y - b.yTop >= -1.0f &&
                                 wide[top].y - b.yTop <= 5.0f)
                             {
                                 if (std::shared_ptr<const bozo::render::Texture> copy = highlightOnBand(material.texture, b.texture))
