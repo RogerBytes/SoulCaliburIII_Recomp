@@ -1746,9 +1746,11 @@ namespace sc3::draw
         // from the line's start; their small round pictures (the tabs' emblems, the selected tab's glow, the gauge's
         // markers and its + and - ends) brought in about their own middle. Not the help band, not a box over it.
         // Its parts list (its names, values, lines and the chosen line's bar, x 248 to 620 as the game draws it) brought
-        // in to x 274..606 (between the arrows, which overlapped its first letters and its lines' ends), its letters as
-        // the rest's. Not the sub-list's parchment over it (nearer), not the profile's box.
-        const auto listPlace = [&](float x) { return kLeft + 274.0f + (x - (kLeft + 248.0f)) * (332.0f / 372.0f); };
+        // in between the arrows (they overlapped its first letters and its lines' ends): its lines (256..620) to 280..600,
+        // centred between L1 and R1 as seen; its letters as the rest's; 3 lower (the tabs' emblems, larger, touched its
+        // first line). Not the sub-list's parchment over it (nearer), not the profile's box.
+        const auto listPlace = [&](float x) { return kLeft + 280.0f + (x - (kLeft + 256.0f)) * (320.0f / 364.0f); };
+        constexpr float kListLower = 3.0f;
         if (scene == kCreation && zFront < kPreviewDepth && x0 - kLeft >= 240.0f && x1 - kLeft <= 624.0f && y0 - kTop >= 30.0f &&
             y1 - kTop <= 415.0f &&
             ((textured && (texture >> 32) == 0x001340efull && zFront >= 2500000u && zFront < 2600000u) ||
@@ -1764,6 +1766,8 @@ namespace sc3::draw
             else
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = listPlace(vertices[i].x);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += kListLower;
             return;
         }
         // The sub-list's scroll bar (drawn nearer, by the parchment's right side): at its place, brought in about its middle.
