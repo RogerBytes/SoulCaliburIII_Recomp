@@ -552,6 +552,12 @@ namespace sc3::draw
             float x0, x1, y0, y1, side;
         };
         std::vector<Band> g_bandsNow, g_bandsBefore, g_bandsLast;
+        // The mode menu's labels (Solo, Combat VS...: in front of everything, 16.7 M) as placed, this frame's and the last.
+        struct Label
+        {
+            float x0, x1, y0, y1;
+        };
+        std::vector<Label> g_labelsNow, g_labelsBefore;
         // The mode menu's bands as drawn this frame (their dark texture, then the chosen one's highlight over one of them):
         // their top and foot and the texture rows there.
         constexpr uint64_t kMenuBand = 0x000022b920000700ull, kMenuHighlight = 0x000022ba30000740ull;
@@ -704,6 +710,16 @@ namespace sc3::draw
             r0 = std::min(r0, vertices[i].y), r1 = std::max(r1, vertices[i].y), rx = std::min(rx, vertices[i].x);
         g_ruleLine = 0;
         wideRules(vertices, count, textured, texture);
+        // The mode menu's labels, as placed (their bands are put under them, see wideRules).
+        if (twoD::screenWide() && twoD::scene() == kModeMenu && textured && (texture >> 32) == 0x001340efull && count &&
+            vertices[0].z >= kLabelDepth)
+        {
+            Label l{vertices[0].x, vertices[0].x, vertices[0].y, vertices[0].y};
+            for (size_t i = 1; i < count; ++i)
+                l.x0 = std::min(l.x0, vertices[i].x), l.x1 = std::max(l.x1, vertices[i].x), l.y0 = std::min(l.y0, vertices[i].y), l.y1 = std::max(l.y1, vertices[i].y);
+            if (l.y1 - l.y0 <= 30.0f)
+                g_labelsNow.push_back(l);
+        }
         // The move list, once placed: its foot (Retour and its buttons, the frame's bottom and its ornaments, the backdrop's
         // and the sides' lower ends: all below its rows' end, y 380) raised by 20, the frame shorter. Retour sat far
         // below the rows.
@@ -1529,45 +1545,32 @@ namespace sc3::draw
                 return;
             }
             constexpr float kOut = 1.0f;
-            // The bands one under the other (30 or 31 apart): Solo's 0, Combat VS's 1, Magasin's 2, Options' 3. Each
-            // band's highlight (the chosen mode's, a band drawn 3 lower) and its label a little higher, as measured
-            // against the band (16:9, 1440 lines: the highlight sat 1, 1.5, 0.5 and 2 pixels low; the label centred on it).
-            constexpr float kRaise[4] = {0.3f, 0.47f, 0.16f, 0.62f};
-            const auto bandRow = [&](float top) {
-                float first = top;
-                for (const std::vector<Band> *all : {&g_bandsNow, &g_bandsBefore, &g_bandsLast})
-                    for (const Band &o : *all)
-                        first = std::min(first, o.y0);
-                return std::clamp(static_cast<int>((top - first) / 30.67f + 0.5f), 0, 3);
-            };
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
             {
                 const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = side + (vertices[i].x - side) * across;
-                // The chosen mode's highlight: put over its band's dark part at the end (kMenuHighlight, below), on the band
-                // as drawn. Its label stays where it is.
+                // Its label (the game's place and size, untouched: any language) on it: the band's visible part (its
+                // picture's upper 22 rows of 32) centred on the label's capitals (their middle 0.384 of its cell down),
+                // the band raised; a band held at a side (Solo's, Options') moved across too, its middle under the
+                // label's. The chosen mode's highlight is put on the band as drawn (kMenuHighlight, below): with it.
+                const std::vector<Label> &labels = g_labelsNow.empty() ? g_labelsBefore : g_labelsNow;
+                for (const Label &l : labels)
+                    if (std::fabs(l.y0 - y0) <= 4.0f)
+                    {
+                        constexpr float kCaps = 0.384f, kVisible = 11.0f / 32.0f;
+                        float b0 = vertices[0].x, b1 = b0;
+                        for (size_t i = 1; i < count; ++i)
+                            b0 = std::min(b0, vertices[i].x), b1 = std::max(b1, vertices[i].x);
+                        const float dy = l.y0 + (l.y1 - l.y0) * kCaps - (y0 + (y1 - y0) * kVisible);
+                        const float dx = side == kCentreX ? 0.0f : (l.x0 + l.x1 - b0 - b1) * 0.5f;
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x += dx, vertices[i].y += dy;
+                        break;
+                    }
                 return;
             }
-            // A band's label (21 or 22 high): not a mode's book's lines (24 high: Soul Arena, on the book the frame after
-            // the menu, sat on the menu's last band and was made smaller there).
-            if (textured && zBack >= kLabelDepth && y1 - y0 <= 23.0f)
-                for (const std::vector<Band> *list : {&g_bandsNow, g_frames <= g_bandsLastFrame + kHold ? &g_bandsLast : &g_bandsBefore})
-                    for (const Band &b : *list)
-                        if (y0 >= b.y0 - 2.0f && y1 <= b.y1 + 2.0f && x0 >= b.x0 && x1 <= b.x1)
-                        {
-                            // Its middle on the band's visible part (its picture's upper two thirds; the labels sat at their
-                            // bands' tops, each a little apart).
-                            // Raised with its band's highlight (above).
-                            const float centre = b.y0 + (b.y1 - b.y0) * 0.41f + 0.5f - kRaise[bandRow(b.y0)], own = (y0 + y1) * 0.5f;
-                            for (size_t i = 0; i < count; ++i)
-                            {
-                                vertices[i].x = b.side + (vertices[i].x - b.side) * across;
-                                vertices[i].y = centre + (vertices[i].y - own) * 0.7f;
-                            }
-                            return;
-                        }
         }
         if (textured && zBack >= 16110000u && zFront < kListDepth && x0 >= kLeft + 176.0f && x0 <= kLeft + 190.0f &&
             x1 - x0 >= 18.0f && x1 - x0 <= 24.0f && y1 - y0 >= 18.0f && y1 - y0 <= 24.0f)
@@ -1693,6 +1696,8 @@ namespace sc3::draw
         g_edgeNow.clear();
         g_bandsBefore.swap(g_bandsNow);
         g_bandsNow.clear();
+        g_labelsBefore.swap(g_labelsNow);
+        g_labelsNow.clear();
         g_lowBefore = g_lowNow;
         g_lowNow = false;
         g_rowBefore[0] = g_rowNow[0], g_rowBefore[1] = g_rowNow[1];
