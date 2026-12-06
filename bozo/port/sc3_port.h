@@ -88,8 +88,10 @@ namespace sc3
         // side of the screen held against it (the pillars); full-width pictures (backgrounds, fades) stay stretched.
         float wideZoom();
         float wide2d();
-        // From the settings window (Game tab, sc3.ini): applied from the next frame. Any thread.
+        // From the settings window (Game tab, sc3.ini): applied from the next frame. Any thread. The fight zoom on (1.1) or off.
         void setWide2d(float amount);
+        constexpr float kWideZoomOn = 1.1f;
+        void setWideZoomOn(bool on);
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
         // texture): what the 16:9 rules for a screen are made from.
         bool dump2d();

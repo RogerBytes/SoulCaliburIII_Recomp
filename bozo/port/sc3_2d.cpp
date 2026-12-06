@@ -4604,12 +4604,14 @@ namespace sc3
         std::atomic<float> g_wide2d{wideSetting("SC3_WIDE_2D", 0.0f, 0.0f, 1.0f)};
     }
 
-    // Read once: not a setting of the settings window (the sun's and the lenses' corrections are measured with it).
-    float twoD::wideZoom()
+    // SC3_WIDE_ZOOM's value, else on or off in the settings window (on: 1.1, the value the sun's and the lenses'
+    // corrections are measured with; off: none).
+    namespace
     {
-        static const float zoom = wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f);
-        return zoom;
+        std::atomic<float> g_wideZoom{wideSetting("SC3_WIDE_ZOOM", 1.0f, 1.0f, 4.0f / 3.0f)};
     }
+    float twoD::wideZoom() { return g_wideZoom.load(std::memory_order_relaxed); }
+    void twoD::setWideZoomOn(bool on) { g_wideZoom.store(on ? kWideZoomOn : 1.0f, std::memory_order_relaxed); }
     float twoD::wide2d() { return g_wide2d.load(std::memory_order_relaxed); }
     void twoD::setWide2d(float amount) { g_wide2d.store(std::clamp(amount, 0.0f, 1.0f), std::memory_order_relaxed); }
 
