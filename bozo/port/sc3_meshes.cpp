@@ -528,6 +528,26 @@ namespace sc3
 
         // ---- the A program's rigid routines in plain C++ (their microcode's arithmetic, IEEE floats)
 
+        // Costs (SC3_AUDIO_STATS): the steps inside the 3D hooks (their time added up over the frames reported).
+        enum class Step { Texture, Shade, Triangles, ToRenderer, Place, Count };
+        double g_steps[static_cast<int>(Step::Count)] = {};
+        struct StepTimer
+        {
+            explicit StepTimer(Step s) : step(s), on(loads::timing())
+            {
+                if (on)
+                    from = std::chrono::steady_clock::now();
+            }
+            ~StepTimer()
+            {
+                if (on)
+                    g_steps[static_cast<int>(step)] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            }
+            Step step;
+            bool on;
+            std::chrono::steady_clock::time_point from;
+        };
+
         struct In
         {
             float st[2], colour[4], position[3], normal[3];
@@ -1239,6 +1259,7 @@ namespace sc3
                 };
                 const uint32_t width = used(static_cast<uint32_t>(part.tagRegs >> 32) & 0xFFFFu, material.tex0.tw);
                 const uint32_t height = used(static_cast<uint32_t>(part.tagRegs >> 48) & 0xFFFFu, material.tex0.th);
+                StepTimer timer(Step::Texture);
                 material.texture = textures::atHook(part.tex0, width, height, source.object & kRamMask);
                 if (!material.texture)
                 {
@@ -1260,6 +1281,7 @@ namespace sc3
             const std::vector<Out> *out = shaded;
             if (!out)
             {
+                StepTimer timer(Step::Shade);
                 shade(s.header, mode, tag, in, own);
                 out = &own;
             }
@@ -1270,6 +1292,7 @@ namespace sc3
             if (!part.setsTest)
                 ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
             static std::vector<GsVertex> triangles;
+            std::optional<StepTimer> trianglesTimer(std::in_place, Step::Triangles);
             toTriangles(prim, *out, triangles);
             // Test (SC3_2D_DUMP, F3): the 3D parts of one routine hidden, routine after routine at each press (a glitch's
             // routine: the one hidden when it goes away, written in erreur.txt).
@@ -1297,7 +1320,11 @@ namespace sc3
             }
             s.stats.triangles += triangles.size() / 3u;
             material.prim.type = GS_PRIM_TRIANGLE;
-            toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
+            trianglesTimer.reset();
+            {
+                StepTimer timer(Step::ToRenderer);
+                toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
+            }
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
             draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
@@ -1626,6 +1653,7 @@ namespace sc3
         // goes. A CNT stands for the part's data so that the game's flush has a packet to move.
         void place(uint8_t *rdram, R5900Context *ctx, Runtime *runtime, std::vector<Sc3Draw> &&draws, bool part)
         {
+            StepTimer timer(Step::Place);
             State &s = g_state;
             if (part)
             {
@@ -2313,6 +2341,14 @@ namespace sc3
                               static_cast<double>(c.calls) / g_costFrames, c.worst);
                 line += part;
                 c.ms = 0.0, c.worst = 0.0, c.calls = 0;
+            }
+            const char *names[] = {"texture lookups", "shading (the VU's work)", "triangles", "to the renderer", "placing"};
+            line += " steps:";
+            for (int i = 0; i < static_cast<int>(Step::Count); ++i)
+            {
+                std::snprintf(part, sizeof(part), " %s %.2f;", names[i], g_steps[i] / g_costFrames);
+                line += part;
+                g_steps[i] = 0.0;
             }
             std::fprintf(stderr, "[sc3:cost3d] per frame, ms:%s\n", line.c_str());
             g_costFrames = 0;
