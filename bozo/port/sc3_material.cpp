@@ -701,6 +701,11 @@ namespace sc3::draw
             g_barsNow = true;
         if (amount <= 0.0f)
             return;
+        // The menus' two pillars (left and right, the screen's height): as the game draws them, at the screen's sides, their
+        // width kept (narrowed as the rest of the 2D, a quarter narrower, the texture pack's art came out thin).
+        constexpr uint64_t kPillarLeft = 0x000022b480000680ull, kPillarRight = 0x000022b8100006c0ull;
+        if (textured && (texture == kPillarLeft || texture == kPillarRight))
+            return;
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
         // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
