@@ -755,14 +755,21 @@ namespace sc3::draw
             g_barsNow = true;
         if (amount <= 0.0f)
             return;
-        // The arena select's map (the world map, 560 x 240 where the game draws it) and its arenas' marks stretched across as
-        // before the 2D was brought back to its own proportions: as the stretched 16:9 screen had them (Harry's choice; the
-        // marks, kept round on the stretched map, came out taller than wide).
+        // The arena select's map (the world map, 560 x 240 where the game draws it) stretched across as before the 2D was
+        // brought back to its own proportions: the map as the stretched 16:9 screen had it. Its arenas' marks (the title
+        // font's big dot) at their places on it, each one narrowed about its own centre only: round (stretched with the map
+        // they came out a third wider than high; the texture pack's dot, upscaled into an uneven octagon, made them look
+        // taller than wide: redrawn round in the pack, see the dictionary of textures).
         constexpr uint64_t kArenaMap = 0x000027c4400877d0ull, kArenaMark = 0x001340efdc000900ull;
         if (scene == kCharacterSelect && textured && texture == kArenaMap)
             return;
         if (scene == kCharacterSelect && textured && texture == kArenaMark && y0 - kTop >= 30.0f && y1 - kTop <= 290.0f && x1 - x0 <= 80.0f)
+        {
+            const float middle = (x0 + x1) * 0.5f, across = std::pow(0.75f, amount);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
             return;
+        }
         // The ornament on the select's wall (its wings and the red gem in the middle, drawn across the whole screen): its
         // own shape back, about the screen's middle (left across the screen, it came out stretched).
         constexpr uint64_t kWallOrnament = 0x000027b790087710ull;
