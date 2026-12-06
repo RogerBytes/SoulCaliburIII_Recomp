@@ -4,7 +4,7 @@
 // check, about 4 s of messages, takes a moment). Then the Namco logo, as the game draws it (the texture pack's copy
 // with it), with the spinner while the game loads its data under it (scene 0x2's steps, 0 to 8); once they are done,
 // the spinner goes and the logos can be skipped at once. With no save on the card, the game's own screens (it asks to make
-// one), and the spinner over the Namco logo all the same. SC3_MODERN_START=0: the game's own start-up, as on the PS2. A card's screen still on after 1200 frames of it (one that
+// one), and the spinner over the Namco logo all the same. SC3_MODERN_START=0: the game's own start-up, as on the PS2. A card's screen still on after 20 s of it (one that
 // waits for the player: a damaged save) is shown.
 //
 // The spinner is Ludis's loading screen's (lib/zgu_screen_draw.py draw_spinner): 8 white spokes with round ends, 2.4
@@ -32,7 +32,7 @@ namespace sc3::loading
     {
         constexpr uint32_t kCardCheck = 0x23u, kPalQuestion = 0x22u, kNamcoLogo = 0x2u;
         constexpr float kLeft = 2048.0f - 320.0f, kTop = 2048.0f - 224.0f, kWidth = 640.0f, kHeight = 448.0f;
-        constexpr uint64_t kGiveUp = 1200u;   // frames of the card's check hidden at most
+        constexpr double kGiveUpSeconds = 20.0; // the card's check hidden at most this long (its frames go fast, hidden)
         constexpr uint64_t kLoadsMax = 900u;  // frames of the Namco logo's loads with the spinner at most
         constexpr uint64_t kDiscIdle = 20u;   // frames with no disc read: the Namco logo's loads are done
         constexpr float kPixel = 448.0f / 1080.0f; // a pixel of a 1080-line screen, in the GS's lines
@@ -43,6 +43,7 @@ namespace sc3::loading
         bool g_spinner = false, g_curtain = false;
         uint32_t g_scene = ~0u;
         uint64_t g_sceneFrames = 0, g_frames = 0, g_lastRead = 0;
+        std::chrono::steady_clock::time_point g_sceneSince = std::chrono::steady_clock::now();
         const auto g_start = std::chrono::steady_clock::now();
 
         // The words: an image the window makes (setText), cut to the letters' ink, white.
@@ -178,7 +179,7 @@ namespace sc3::loading
         ++g_frames;
         if (scene != g_scene)
         {
-            g_scene = scene, g_sceneFrames = 0;
+            g_scene = scene, g_sceneFrames = 0, g_sceneSince = std::chrono::steady_clock::now();
             if (scene == kNamcoLogo)
                 g_lastRead = g_frames; // its loads start with it
         }
@@ -191,11 +192,11 @@ namespace sc3::loading
             if (scene <= 0x1u || scene == kPalQuestion || scene == kCardCheck)
             {
                 hidden = true;
-                if (scene == kCardCheck && g_sceneFrames >= kGiveUp)
+                if (scene == kCardCheck &&
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - g_sceneSince).count() >= kGiveUpSeconds)
                 {
                     g_gaveUp = true, hidden = false;
-                    std::fprintf(stderr, "[sc3:loading] the card's check still on after %llu frames: its own screens shown\n",
-                                 static_cast<unsigned long long>(kGiveUp));
+                    std::fprintf(stderr, "[sc3:loading] the card's check still on after %.0f s: its own screens shown\n", kGiveUpSeconds);
                 }
             }
             else
