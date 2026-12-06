@@ -30,6 +30,32 @@ CELLS = {
     'stick_r': (1, 43, 20, 62), 'stick_l': (22, 43, 41, 62), 'dpad': (43, 43, 62, 62),
 }
 
+# The face buttons as the controllers have them: a dark button, its symbol or letter in the controller's own colour
+# (Kenney's coloured buttons are a pale disc with the symbol cut out of it). PlayStation: the DualShock's colours
+# (playstation.com's); Xbox: the Xbox One and Series controllers' letters.
+DARK = '#262626'
+COLOURS = {
+    'playstation': {'triangle': '#1FAA8C', 'circle': '#E83F4F', 'cross': '#2F8BE0', 'square': '#D372B8'},
+    'xbox': {'triangle': '#FFB900', 'circle': '#E0312B', 'cross': '#3DB54A', 'square': '#2A7FDF'},
+}
+
+
+def recoloured(svg, colour, work):
+    """The button's SVG made again: its disc (the path's round outline) dark, its symbol (the rest, holes kept) in colour."""
+    import re
+    text = open(svg, encoding='utf-8').read()
+    d = re.search(r' d="([^"]+)"', text).group(1)
+    parts = ['M' + p for p in d.split('M') if p.strip()]
+    disc = [p for p in parts if 'Q56 42' in p]
+    symbol = [p for p in parts if 'Q56 42' not in p]
+    out = os.path.join(work, 'recoloured.svg')
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write('<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">'
+                '<path fill="%s" d="%s"/><path fill="%s" fill-rule="evenodd" d="%s"/></svg>'
+                % (DARK, ' '.join(disc), colour, ' '.join(symbol)))
+    return out
+
+
 # Each style's buttons (Kenney's file names), at the same place on the controller as the PlayStation's: Xbox's A where
 # the cross is, the Switch's B there.
 STYLES = {
@@ -76,7 +102,10 @@ def page(kenney, style, work):
         left, top, right, bottom = CELLS[cell]
         width, height = (right - left + 1) * SCALE, (bottom - top + 1) * SCALE
         margin = round(min(width, height) * MARGIN)
-        icon = render(os.path.join(kenney, folder, 'Vector', name + '.svg'), 1024, work)
+        svg = os.path.join(kenney, folder, 'Vector', name + '.svg')
+        if cell in COLOURS.get(style, {}):
+            svg = recoloured(svg, COLOURS[style][cell], work)
+        icon = render(svg, 1024, work)
         fit = min((width - 2 * margin) / icon.width, (height - 2 * margin) / icon.height)
         icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
         out.alpha_composite(icon, (left * SCALE + (width - icon.width) // 2, top * SCALE + (height - icon.height) // 2))
