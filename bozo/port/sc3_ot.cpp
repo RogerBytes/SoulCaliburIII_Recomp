@@ -400,6 +400,9 @@ namespace sc3::ot
             film = lastFilm;
         else
             lastFilm.reset();
+        // A full-screen film playing, placed by the game or not (the Chronicles of the Sword's films are shown without the
+        // game placing them: only the window's backdrop shows them): its subtitles go over it all the same (setFilm, below).
+        const bool filmPlaying = film != nullptr;
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
         // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
         if (sinceMovie > kMovieGap)
@@ -410,7 +413,9 @@ namespace sc3::ot
             renderer.setPresentsAlone(s.presentsAlone);
         }
         frame.movie = false;
-        draw::setFilm(film != nullptr);
+        // The film's words (its subtitles) over everything the window shows while a film plays: with the film unplaced by
+        // the game, they were drawn in the frame, under the backdrop's picture (they no longer showed).
+        draw::setFilm(filmPlaying);
         // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
         if (!film)
             draw::drawLate(renderer);
