@@ -77,6 +77,20 @@ A fight compared with main needs one game state on both builds. `route_frames.tx
 - `ab/gsdump.py x.gs`: a PCSX2 GS dump as text, one line per run of equal state, with the display registers, each run's bounding box and vertex alphas. Reference analysis only (the port reads no packet): this is how the display copy and the two contexts' TEST and ZBUF were found. PCSX2 runs on a private `-datapath` holding `PCSX2/inis`, `PCSX2/bios`.
 - Floors: two reference runs against each other. `SC3_HIDE_EE=0x172e90,0x163650` hides the object glow and the sun flare on both builds (0x1f6c48, the shadows' darkening, on the port).
 
+## A Perfect (`cheats/`)
+
+`cheats/perfect_route.txt` goes from boot (no movies, a new memory card) to Soul Arena's Quick Play as Zasalamel, then
+walks right and slashes every 50 frames. With the computer doing nothing (`SC3_NO_AI=1`) and its health held at 1
+(`SC3_ONE_HIT_KO=2`), the first slash that lands ends round 1 at frame 4994, PERFECT on screen from about 5040; the
+next rounds go the same way. The same frames on the USA and European discs.
+
+- `cheats/perfect.sh BUILD_DIR OUT [frames] [VAR=value ...]` runs it in `sc3-headless`: `OUT/log.txt` with the
+  cheats' `[sc3:cheats]` health lines (the 1P side's stays 240) and a report every 10 frames, `OUT/perfect.wav`, the
+  knockout's frame and time in the wav, and with ffmpeg `OUT/perfect_clip.wav` (one second before it to five after).
+- `cheats/perfect.sh build/bozo-pal OUT 5400 SC3_LANGUAGE=fr`: the European disc in French.
+- In a window: `sc3 --pad-script reference/cheats/perfect_route.txt` with the same variables and `SC3_NO_MOVIES=1`
+  (`--capture-dir d --capture-frames 5040,5100` for the PERFECT stills).
+
 ## Custom Character Creation (`scripts/ccc_check.sh`)
 
 The nine modes only enter Character Creation; `ccc_frames.txt` goes from boot through Custom Character Creation's
