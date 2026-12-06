@@ -433,7 +433,10 @@ namespace sc3::ot
         }
         // The start-up loading screen over all of it (sc3_loading.cpp), while it is on.
         loading::draw(renderer);
-        renderer.endFrame();
+        // A skip of the logos going on: its frames dropped, the window keeps the last picture (the Namco logo) until the
+        // intro film's (the screens the skip goes through not seen, no black between).
+        if (!loading::curtain())
+            renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();
         meshes::frameDone();

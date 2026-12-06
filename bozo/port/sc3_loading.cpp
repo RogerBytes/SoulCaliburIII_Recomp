@@ -160,6 +160,8 @@ namespace sc3::loading
 
     void setCurtain(bool on) { g_curtain = on && g_enabled; }
 
+    bool curtain() { return g_curtain && !g_spinner; } // not while the spinner turns: its picture goes on
+
     void frame(uint32_t scene, uint32_t namcoStep)
     {
         ++g_frames;
@@ -206,7 +208,7 @@ namespace sc3::loading
 
     void draw(bozo::render::Renderer &renderer)
     {
-        if (active() || g_curtain)
+        if (active())
         {
             // Black over everything the game drew.
             std::vector<bozo::render::Vertex> v;
@@ -214,8 +216,7 @@ namespace sc3::loading
             black.blend = bozo::render::Material::Blend::Opaque;
             quad(v, kLeft - 64.0f, kTop - 64.0f, kLeft + kWidth + 64.0f, kTop + kHeight + 64.0f, 0x80000000u);
             renderer.draw(black, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
-            if (active() || g_spinner)
-                drawSpinner(renderer);
+            drawSpinner(renderer);
         }
         else if (g_spinner)
             drawSpinner(renderer);

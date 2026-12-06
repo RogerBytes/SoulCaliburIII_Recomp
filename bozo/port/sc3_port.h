@@ -123,8 +123,9 @@ namespace sc3
         // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known.
         void frame(uint32_t scene, uint32_t namcoStep);
         void noteDiscRead();
-        // Black over the frame (a skip of the logos going on: the screens it goes through not seen).
+        // A skip of the logos going on: its frames not shown (the screens it goes through not seen), the last picture held.
         void setCurtain(bool on);
+        bool curtain();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
