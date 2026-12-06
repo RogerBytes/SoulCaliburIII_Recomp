@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <tuple>
 #include <utility>
 
 namespace sc3::draw
@@ -609,7 +610,46 @@ namespace sc3::draw
         for (size_t i = 1; i < count; ++i)
             r0 = std::min(r0, vertices[i].y), r1 = std::max(r1, vertices[i].y), rx = std::min(rx, vertices[i].x);
         g_ruleLine = 0;
+        float gx0 = count ? vertices[0].x : 0.0f, gx1 = gx0;
+        for (size_t i = 1; i < count; ++i)
+            gx0 = std::min(gx0, vertices[i].x), gx1 = std::max(gx1, vertices[i].x);
         wideRules(vertices, count, textured, texture);
+        // Jumps (SC3_2D_DUMP): in a screen's first 5 s, a draw the game placed as on the frame before (its texture, its
+        // place) that the rules placed 1.5 pixels or more away from where they did then: written, with the rule.
+        if (twoD::dump2d() && count && texture != 0u)
+        {
+            static uint32_t lastScene = ~0u;
+            static uint64_t sceneFrom = 0;
+            if (twoD::scene() != lastScene)
+                lastScene = twoD::scene(), sceneFrom = g_frames;
+            struct Placed
+            {
+                uint64_t frame;
+                float x0, x1, y0, y1;
+                int rule;
+            };
+            static std::map<std::tuple<uint64_t, int, int, int, int>, Placed> placed;
+            if (g_frames <= sceneFrom + 300u)
+            {
+                float f0 = vertices[0].y, f1 = f0, e0 = vertices[0].x, e1 = e0;
+                for (size_t i = 1; i < count; ++i)
+                    f0 = std::min(f0, vertices[i].y), f1 = std::max(f1, vertices[i].y), e0 = std::min(e0, vertices[i].x), e1 = std::max(e1, vertices[i].x);
+                const auto id = std::make_tuple(texture, static_cast<int>(std::lround(gx0)), static_cast<int>(std::lround(gx1)),
+                                                static_cast<int>(std::lround(r0)), static_cast<int>(std::lround(r1)));
+                auto it = placed.find(id);
+                if (it != placed.end() && it->second.frame + 1u == g_frames &&
+                    (std::fabs(it->second.x0 - e0) >= 1.5f || std::fabs(it->second.x1 - e1) >= 1.5f || std::fabs(it->second.y0 - f0) >= 1.5f ||
+                     std::fabs(it->second.y1 - f1) >= 1.5f))
+                    std::fprintf(stderr, "[sc3:jump] frame %llu (scene 0x%x, %llu in) tex %016llx game x %.0f..%.0f y %.0f..%.0f: x %.0f..%.0f y %.0f..%.0f (rule %d) -> x %.0f..%.0f y %.0f..%.0f (rule %d)\n",
+                                 static_cast<unsigned long long>(g_frames), lastScene, static_cast<unsigned long long>(g_frames - sceneFrom),
+                                 static_cast<unsigned long long>(texture), gx0 - kLeft, gx1 - kLeft, r0 - kTop, r1 - kTop, it->second.x0 - kLeft,
+                                 it->second.x1 - kLeft, it->second.y0 - kTop, it->second.y1 - kTop, it->second.rule, e0 - kLeft, e1 - kLeft, f0 - kTop,
+                                 f1 - kTop, g_ruleLine);
+                placed[id] = {g_frames, e0, e1, f0, f1, g_ruleLine};
+                if (placed.size() > 20000u)
+                    placed.clear();
+            }
+        }
         // The mode menu's labels, as placed (their bands are put under them, see wideRules).
         if (twoD::screenWide() && twoD::scene() == kModeMenu && textured && (texture >> 32) == 0x001340efull && count &&
             vertices[0].z >= kLabelDepth)
