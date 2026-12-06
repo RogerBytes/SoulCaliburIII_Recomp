@@ -198,6 +198,10 @@ namespace sc3
         // next movie opened.
         bool moviePack();
         void setMoviePack(bool on);
+        // The publisher's logo film at start-up played (SC3_LOGO_FILM=1, else the Game tab's; off: left out): taken at the
+        // film's start.
+        bool logoFilm();
+        void setLogoFilm(bool on);
         // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
         // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
         std::string language();
@@ -207,7 +211,7 @@ namespace sc3
     // The console language the game reads from the OSD settings: options::language (SC3_LANGUAGE or the Game tab: en, fr,
     // de, es, it; the PAL disc has all five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
-    // The console set to 16:9 (SC3_ASPECT=4:3: as it is), before the game reads it.
+    // The console set to 16:9, before the game reads it.
     void applyAspect(PS2Runtime *runtime);
     // After the game's last frame, while the renderer still exists: players stopped, every texture and draw the port keeps released.
     void shutdown();

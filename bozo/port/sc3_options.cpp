@@ -32,6 +32,17 @@ namespace sc3::options
         }();
     }
 
+    namespace
+    {
+        std::atomic<bool> g_logoFilm = []
+        {
+            const char *setting = std::getenv("SC3_LOGO_FILM");
+            return setting && *setting != '\0' && *setting != '0';
+        }();
+    }
+
+    bool logoFilm() { return g_logoFilm.load(std::memory_order_relaxed); }
+    void setLogoFilm(bool on) { g_logoFilm.store(on, std::memory_order_relaxed); }
     bool moviePack() { return g_moviePack.load(std::memory_order_relaxed); }
     void setMoviePack(bool on) { g_moviePack.store(on, std::memory_order_relaxed); }
     bool deflicker() { return g_deflicker.load(std::memory_order_relaxed); }

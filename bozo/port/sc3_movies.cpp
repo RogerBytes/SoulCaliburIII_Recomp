@@ -838,8 +838,9 @@ namespace sc3::movies
             stopPlayer(handle);
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
             // The publisher's logo film at start-up (scene 0x1E, file 4: Atari's on the PAL release, loud and short) is
-            // left out, as SC3_NO_MOVIES leaves a film out: the game goes on to the title. SC3_LOGO_FILM=1 plays it.
-            static const bool logoFilm = [] { const char *v = std::getenv("SC3_LOGO_FILM"); return v != nullptr && *v != '\0' && *v != '0'; }();
+            // left out, as SC3_NO_MOVIES leaves a film out: the game goes on to the title. The Game tab's option (or
+            // SC3_LOGO_FILM=1) plays it.
+            const bool logoFilm = options::logoFilm();
             const bool logo = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
             if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (logoFilm || !logo))
             {

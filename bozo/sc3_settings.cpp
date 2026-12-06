@@ -28,6 +28,7 @@ namespace sc3::settings
             std::string language; // en, fr, de, es, it ("": the console's, English)
             bool modernStart = true;
             bool moviePack = true;
+            bool logoFilm = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -44,6 +45,7 @@ namespace sc3::settings
         constexpr const char *kLanguageNames[] = {"English", "Fran\xc3\xa7" "ais", "Deutsch", "Espa\xc3\xb1" "ol", "Italiano"};
         constexpr const char *kModernStart = "SC3_MODERN_START";
         constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
+        constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
 
         std::filesystem::path configPath()
         {
@@ -116,6 +118,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.modernStart);
                 else if (name == "movie_pack")
                     parseOnOff(value, g_saved.moviePack);
+                else if (name == "logo_film")
+                    parseOnOff(value, g_saved.logoFilm);
             }
         }
 
@@ -138,6 +142,7 @@ namespace sc3::settings
                     "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "# movie_pack: on (the HD movies of movie_pack/, when there are some) or off (the disc's), the Video tab's.\n"
+                    "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -147,7 +152,8 @@ namespace sc3::settings
                  << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
                  << "language = " << g_saved.language << "\n"
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n"
-                 << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n";
+                 << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n"
+                 << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -258,6 +264,9 @@ namespace sc3::settings
             option("Modern start-up", kModernStart, &loading::modernStart, &loading::setModernStart, &Saved::modernStart,
                    "With a save on the card, its checks hidden under a loading screen, the logos skipped at a press (applies at "
                    "the next launch). Off: the game's own start-up.");
+            option("Publisher's logo", kLogoFilm, &options::logoFilm, &options::setLogoFilm, &Saved::logoFilm,
+                   "The publisher's logo film played at start-up (applies at the next launch). Off: left out, the game goes on to "
+                   "the title.");
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -283,6 +292,8 @@ namespace sc3::settings
             loading::setModernStart(g_saved.modernStart);
         if (!environment(kMoviePack))
             options::setMoviePack(g_saved.moviePack);
+        if (!environment(kLogoFilm))
+            options::setLogoFilm(g_saved.logoFilm);
         bozo::app::ui::registerTab("Game", &draw);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {
