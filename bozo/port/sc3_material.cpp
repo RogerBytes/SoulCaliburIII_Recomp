@@ -2069,6 +2069,11 @@ namespace sc3::draw
                                         wide[i].x = b.corners[i].x, wide[i].y = b.corners[i].y;
                                         wide[i].s = b.corners[i].s, wide[i].t = b.corners[i].t, wide[i].q = b.corners[i].q;
                                     }
+                                    // Stretched down from its top (its top, its width and its texture coordinates kept): drawn
+                                    // to the band's corners, it stopped at 0.58 of the band's height, the band's dark part
+                                    // at 0.69 (measured on all four, 16:9, 1440 lines): a navy strip of the band under it.
+                                    constexpr float kDown = 1.19f;
+                                    wide[1 - top].y = wide[top].y + (wide[1 - top].y - wide[top].y) * kDown;
                                     highlightCopy = std::move(copy);
                                     highlightTex1 = b.tex1;
                                 }
