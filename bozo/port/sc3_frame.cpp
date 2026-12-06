@@ -91,24 +91,32 @@ namespace sc3::frame
             return nullptr;
         }
 
-        // The Namco logo's loads (scene 0x2): its update steps the running task's +0x5C (the task at the scratchpad's +0x24)
-        // through them, 0 to 8; at 8 they are done and the logo can end (at its count's 0x78, or at a press). ~0: not in
-        // that scene, or its task not found (the loading screen then goes by the disc's reads).
+        // The Namco logo's loads (scene 0x2): its update steps its task's +0x5C through them, 0 to 8; at 8 they are done
+        // and the logo can end (at its count's 0x78, or at a press). ~0: not in that scene, or its task not found (the
+        // loading screen then goes by the disc's reads).
         uint32_t namcoStep(uint8_t *rdram, PS2Runtime *runtime)
         {
+            static uint8_t *task = nullptr;
+            static uint32_t lastSearch = 0;
             SceneCalls calls{};
             if (get<uint32_t>(rdram, addr::Scene) != 0x2u || !sceneCalls(rdram, 0x2u, calls))
+            {
+                task = nullptr;
                 return ~0u;
-            uint8_t *const scratchpad = bozo::port::scratchpad(runtime);
-            const uint32_t task = get<uint32_t>(scratchpad, 0x24u);
-            uint8_t *at = nullptr;
-            if ((task & 0xF0000000u) == 0x70000000u && (task & 0x3FFFu) + 0x60u <= 0x4000u)
-                at = scratchpad + (task & 0x3FFFu);
-            else if (task != 0u && (task & 0x01FFFFFFu) + 0x60u <= 0x2000000u)
-                at = rdram + (task & 0x01FFFFFFu);
-            if (at == nullptr || get<uint32_t>(at, 0x14u) != calls.update)
-                return ~0u;
-            return get<uint32_t>(at, 0x5Cu);
+            }
+            if (task == nullptr || get<uint32_t>(task, 0x14u) != calls.update)
+            {
+                const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+                if (task == nullptr && frame - lastSearch < 8u)
+                    return ~0u;
+                lastSearch = frame;
+                task = findTask(bozo::port::scratchpad(runtime), 0x70000000u, 0x4000u, calls);
+                if (task == nullptr)
+                    task = findTask(rdram, 0u, 0x2000000u, calls);
+                if (task == nullptr)
+                    return ~0u;
+            }
+            return get<uint32_t>(task, 0x5Cu);
         }
 
         // A skip's fades: the scene changer's fade (by SceneFadeStep each frame while SceneFade is set, -1 / frames out and
@@ -251,7 +259,7 @@ namespace sc3::frame
         {
             traceScene(rdram);
             skipLogos(rdram, runtime);
-            loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime), twoD::shownWide());
+            loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram, runtime) : ~0u, twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
