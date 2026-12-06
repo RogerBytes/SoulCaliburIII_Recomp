@@ -129,8 +129,8 @@ namespace sc3
         void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
         // The screen shown now (the sound is muted and the game runs as fast as the PC goes while it is).
         bool active();
-        // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known. wide: the game's 16:9
-        // setting (the spinner kept round).
+        // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known. wide: the window's
+        // shape (twoD::shownWide, the spinner kept round).
         void frame(uint32_t scene, uint32_t namcoStep, bool wide);
         void noteDiscRead();
         // A skip of the logos going on: its frames not shown (the screens it goes through not seen), the last picture held.

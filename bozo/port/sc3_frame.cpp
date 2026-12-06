@@ -251,11 +251,7 @@ namespace sc3::frame
         {
             traceScene(rdram);
             skipLogos(rdram, runtime);
-            {
-                const uint32_t mode = get<uint32_t>(rdram, addr::ScreenMode) & 0x01FFFFFFu;
-                const bool wide = mode != 0u && get<uint32_t>(rdram, mode + 0x50u) != 0u;
-                loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime), wide);
-            }
+            loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime), twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
