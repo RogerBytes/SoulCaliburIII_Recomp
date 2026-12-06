@@ -547,6 +547,15 @@ namespace sc3::draw
             float x0, x1, y0, y1, side;
         };
         std::vector<Band> g_bandsNow, g_bandsBefore, g_bandsLast;
+        // The mode menu's bands as drawn this frame (their dark texture, then the chosen one's highlight over one of them):
+        // their top and foot and the texture rows there.
+        constexpr uint64_t kMenuBand = 0x000022b920000700ull, kMenuHighlight = 0x000022ba30000740ull;
+        struct MenuBand
+        {
+            uint64_t frame;
+            float x0, yTop, yFoot, tTop, tFoot, rows; // rows: its texture's height (t is over it)
+        };
+        std::vector<MenuBand> g_menuBands;
         // The depths of the flat frames touching a side: this frame's, the last's.
         std::vector<uint32_t> g_edgeNow, g_edgeBefore;
         // The mode menu's description box (its picture) and the lines of text in it, as the game placed them: this frame's
@@ -1368,36 +1377,11 @@ namespace sc3::draw
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
             {
                 const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
-                const Band *under = nullptr;
-                for (const Band &o : g_bandsNow)
-                    if (std::fabs(o.x0 - x0) < 1.0f && y0 - o.y0 >= 2.0f && y0 - o.y0 <= 4.0f)
-                        under = &o;
-                const float bandTop = under ? under->y0 : 0.0f;
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = side + (vertices[i].x - side) * across;
-                // The highlight exactly over its band's dark part (its 22 lines), from the band's top whatever the highlight's
-                // own offset (2 or 3 lines lower): its full rows only (0 to 17.5 of its texture: the rows under them fade out,
-                // they left the band's foot uncovered or hung under it), stretched over the band's. Its label stays where it is.
-                if (under)
-                {
-                    constexpr float kLitRows = 17.5f, kDarkLines = 22.0f;
-                    float tTop = vertices[0].t, tBottom = vertices[0].t;
-                    for (size_t i = 0; i < count; ++i)
-                    {
-                        if (vertices[i].y <= y0 + 0.5f)
-                            tTop = vertices[i].t;
-                        if (vertices[i].y >= y1 - 0.5f)
-                            tBottom = vertices[i].t;
-                    }
-                    const float tCut = tTop + (tBottom - tTop) * kLitRows / std::max(1.0f, y1 - y0);
-                    for (size_t i = 0; i < count; ++i)
-                    {
-                        const float along = (vertices[i].y - y0) / std::max(1.0f, y1 - y0);
-                        vertices[i].y = bandTop + along * kDarkLines;
-                        vertices[i].t = tTop + (tCut - tTop) * along;
-                    }
-                }
+                // The chosen mode's highlight: put over its band's dark part at the end (kMenuHighlight, below), on the band
+                // as drawn. Its label stays where it is.
                 return;
             }
             if (textured && zBack >= kLabelDepth)
@@ -1770,8 +1754,38 @@ namespace sc3::draw
                     wide[0].z < 10000000u && std::fabs(wide[1].y - wide[0].y) <= 40.0f && std::fabs(wide[1].x - wide[0].x) >= 180.0f)
                 {
                     const int top = wide[0].y < wide[1].y ? 0 : 1;
-                    const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
-                    wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
+                    if (material.texture->key == kMenuHighlight)
+                    {
+                        // The chosen mode's highlight (drawn after its band, 2 or 3 lines lower): exactly over the band's dark
+                        // part (its rows 0 to 22) as the band is drawn, from the band's top to the line where the band's row 22
+                        // ends, its full rows only (to 17.5 of its 32: the rows under them fade out and showed under the band).
+                        // With its own place and height kept, the band's foot showed under it on some bands and it hung under
+                        // others (the bands are not all as high on the screen).
+                        const float left = std::min(wide[0].x, wide[1].x);
+                        const float rows = static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                        for (const MenuBand &b : g_menuBands)
+                            if (b.frame == g_frames && std::fabs(b.x0 - left) < 1.0f && wide[top].y - b.yTop >= 1.0f &&
+                                wide[top].y - b.yTop <= 5.0f && b.tFoot != b.tTop)
+                            {
+                                constexpr float kDarkRows = 22.0f, kLitRows = 17.5f;
+                                const float darkEnd = b.yTop + (kDarkRows / b.rows - b.tTop) / (b.tFoot - b.tTop) * (b.yFoot - b.yTop);
+                                wide[top].y = b.yTop, wide[1 - top].y = darkEnd;
+                                wide[top].t = b.tTop * b.rows / kDarkRows * kLitRows / rows, wide[1 - top].t = kLitRows / rows;
+                                break;
+                            }
+                    }
+                    else
+                    {
+                        const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                        wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
+                        if (material.texture->key == kMenuBand)
+                        {
+                            if (!g_menuBands.empty() && g_menuBands.front().frame != g_frames)
+                                g_menuBands.clear();
+                            g_menuBands.push_back({g_frames, std::min(wide[0].x, wide[1].x), wide[top].y, wide[1 - top].y,
+                                                   wide[top].t, wide[1 - top].t, static_cast<float>(1u << std::min(material.tex0.th, 10u))});
+                        }
+                    }
                 }
                 // A controller button (its page holds them side by side and in rows): sampled half a texel inside its
                 // cell at its sides and foot, the HD art's neighbours bled in (a line under the triangle, a ring's edge
