@@ -11,6 +11,8 @@
 // Game tab, bozo/sc3_settings.h), the memory cards (mc0, mc1) and the logs.
 #include "sc3_main.h"
 #include "sc3_settings.h"
+// Built with the window here (rae-support: cmake/bozo.cmake left as it was, the packs not made again).
+#include "sc3_settings.cpp"
 
 #include "bozo/app/app.h"
 #include "bozo/app/audio_device.h"

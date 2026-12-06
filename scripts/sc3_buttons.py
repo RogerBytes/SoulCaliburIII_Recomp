@@ -5,7 +5,8 @@ four times larger, each button in its cell.
 
   python scripts/sc3_buttons.py <Kenney Input Prompts folder> [--out bozo/buttons]
 
-Needs rsvg-convert (librsvg) and Pillow. The pages are in the repository: run it only to make them again.
+Then writes them into bozo/port/sc3_buttons_art.cpp (scripts/sc3_buttons_embed.py), built into the program. Needs
+rsvg-convert (librsvg) and Pillow. The pages and that source are in the repository: run it only to make them again.
 """
 import argparse
 import os
@@ -81,11 +82,17 @@ def main():
     parser.add_argument('--out', default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bozo', 'buttons'))
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    pages = []
     with tempfile.TemporaryDirectory() as work:
         for style in STYLES:
             path = os.path.join(args.out, style + '.png')
             page(args.kenney, style, work).save(path, optimize=True)
+            pages.append(path)
             print('%s: %s' % (style, path))
+    scripts = os.path.dirname(os.path.abspath(__file__))
+    art = os.path.join(os.path.dirname(scripts), 'bozo', 'port', 'sc3_buttons_art.cpp')
+    subprocess.run([sys.executable, os.path.join(scripts, 'sc3_buttons_embed.py'), art] + pages, check=True)
+    print('built into %s' % art)
     return 0
 
 

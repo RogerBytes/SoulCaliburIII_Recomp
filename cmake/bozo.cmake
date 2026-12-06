@@ -261,15 +261,7 @@ target_include_directories(sc3_generated PUBLIC ${gen_dir})
 target_compile_options(sc3_generated PRIVATE ${SC3_GEN_OPT} -w)
 
 # An object library: BOZO_PORT's registration must be linked whatever references it.
-# The controller button pages (SC3_BUTTONS, bozo/port/sc3_buttons.cpp), built into the program.
-set(sc3_button_pages "${CMAKE_SOURCE_DIR}/bozo/buttons/playstation.png" "${CMAKE_SOURCE_DIR}/bozo/buttons/xbox.png"
-    "${CMAKE_SOURCE_DIR}/bozo/buttons/switch.png")
-add_custom_command(
-    OUTPUT ${gen_dir}/sc3_buttons_art.cpp
-    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/scripts/sc3_buttons_embed.py" ${gen_dir}/sc3_buttons_art.cpp ${sc3_button_pages}
-    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_buttons_embed.py" ${sc3_button_pages}
-    COMMENT "Writing SC3's controller button pages")
-add_library(sc3_port OBJECT ${SC3_PORT_SOURCES} ${gen_dir}/sc3_buttons_art.cpp ${region_dir}/sc3_region.h)
+add_library(sc3_port OBJECT ${SC3_PORT_SOURCES} ${region_dir}/sc3_region.h)
 target_include_directories(sc3_port PUBLIC "${port_dir}" ${gen_dir} ${region_dir})
 target_link_libraries(sc3_port PUBLIC bozo_port bozo_render bozo_libs bozo_runtime_core)
 add_dependencies(sc3_port sc3_generated sc3_region)
@@ -330,7 +322,7 @@ if(TARGET bozo_run)
 endif()
 
 if(SC3_WINDOW)
-    add_executable(sc3 bozo/sc3_window.cpp bozo/sc3_settings.cpp ${region_dir}/sc3_region.h)
+    add_executable(sc3 bozo/sc3_window.cpp ${region_dir}/sc3_region.h)
     target_link_libraries(sc3 PRIVATE sc3_port sc3_generated bozo_host bozo_app)
     target_compile_definitions(sc3 PRIVATE ${sc3_main_defines})
     sc3_static_link(sc3)
