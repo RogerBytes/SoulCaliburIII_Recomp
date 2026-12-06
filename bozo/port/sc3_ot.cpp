@@ -401,11 +401,27 @@ namespace sc3::ot
         else
             lastFilm.reset();
         // A full-screen film playing, placed by the game or not (the Chronicles of the Sword's films are shown without the
-        // game placing them: only the window's backdrop shows them): its subtitles go over it all the same (setFilm, below).
+        // game placing them: only the window's backdrop showed them, the frame over it from frame to frame: they blinked
+        // black, their subtitles under it). One the game never placed is drawn in the frame all the same, over the whole
+        // screen, until it ends; one it placed, until it stops placing it (a skip, its end: the player may still be on).
         const bool filmPlaying = film != nullptr;
+        static bool placed = false, unplacedNoted = false;
+        static const float kWholeScreen[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
+        if (!filmPlaying)
+            placed = false, unplacedNoted = false;
+        else if (sinceMovie == 0)
+            placed = true;
+        const float *filmRect = lastRect;
+        if (filmPlaying && !placed)
+        {
+            filmRect = kWholeScreen;
+            if (!unplacedNoted && twoD::dump2d())
+                std::fprintf(stderr, "[sc3:film] a full-screen film the game does not place: drawn over the whole screen\n");
+            unplacedNoted = true;
+        }
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
         // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
-        if (sinceMovie > kMovieGap)
+        else if (sinceMovie > kMovieGap)
             film.reset();
         if (s.presentsAlone != !film)
         {
@@ -426,7 +442,7 @@ namespace sc3::ot
         const bool filmShown = film != nullptr;
         if (film)
         {
-            drawPicture(renderer, lastRect, std::move(film));
+            drawPicture(renderer, filmRect, std::move(film));
             draw::drawLate(renderer);
         }
         if (frame.displayCopy)
