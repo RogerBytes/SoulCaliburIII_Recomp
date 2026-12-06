@@ -193,16 +193,13 @@ def fingerprint(*items):
 
 def built_stamp_name():
     """game/built_<version>.ini: the file recomplauncher.json's prepare lists as done (see write_built_from). The
-    version is the release's (release.ini, written by tools/make_release.py), else the VERSION file, else dev."""
-    for name, pattern in (('release.ini', r'^version\s*=\s*(\S+)'), ('VERSION', r'^(\S+)')):
-        try:
-            with open(os.path.join(ROOT, name), encoding='utf-8') as f:
-                found = re.search(pattern, f.read(), re.M)
-        except OSError:
-            continue
-        if found:
-            return 'built_%s.ini' % found.group(1)
-    return 'built_dev.ini'
+    version is the release's (release.ini, written by scripts/make_release.py), else dev."""
+    try:
+        with open(os.path.join(ROOT, 'release.ini'), encoding='utf-8') as f:
+            found = re.search(r'^version\s*=\s*(\S+)', f.read(), re.M)
+    except OSError:
+        found = None
+    return 'built_%s.ini' % found.group(1) if found else 'built_dev.ini'
 
 
 def file_stamp(path):

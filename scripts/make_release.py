@@ -70,6 +70,12 @@ LINUX_SUFFIX = '-linux.tar.gz'
 # RecompLauncher's manifest (recomplauncher.com/sdk): at the repo's top, shipped at the archive's top.
 RECOMPLAUNCHER_JSON = 'recomplauncher.json'
 RECOMPLAUNCHER_DONE = b'"{install}/game/built_from.ini"'
+LINUX_LAUNCHER = 'sc3-launcher'
+VERSION_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$')
+MSYS2_SOURCES = 'https://repo.msys2.org/mingw/sources/'
+# The launcher's font (launcher/CMakeLists.txt pins the same commit and hash).
+EXO2_COMMIT = '1796e34455b893092713d206e7f23e3e07699f00'
+EXO2_SHA256 = '205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5'
 
 
 def release_manifest(manifest, version):
@@ -79,12 +85,7 @@ def release_manifest(manifest, version):
     if manifest.count(RECOMPLAUNCHER_DONE) != 1:
         raise ReleaseError('recomplauncher.json: prepare.done must be ["{install}/game/built_from.ini"]')
     return manifest.replace(RECOMPLAUNCHER_DONE, b'"{install}/game/built_%s.ini"' % version.encode())
-LINUX_LAUNCHER = 'sc3-launcher'
-VERSION_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$')
-MSYS2_SOURCES = 'https://repo.msys2.org/mingw/sources/'
-# The launcher's font (launcher/CMakeLists.txt pins the same commit and hash).
-EXO2_COMMIT = '1796e34455b893092713d206e7f23e3e07699f00'
-EXO2_SHA256 = '205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5'
+
 
 # Nothing derived from the game may be in a release: file names and contents that would be.
 GAME_EXTENSIONS = ('.elf', '.irx', '.iso', '.bin', '.cue', '.img', '.mdf', '.nrg', '.chd', '.pack', '.pss', '.vag',
