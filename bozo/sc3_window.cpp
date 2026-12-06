@@ -102,7 +102,11 @@ namespace
             for (const char *name : {"arial.ttf", "segoeui.ttf", "tahoma.ttf"})
                 fonts.push_back(std::filesystem::path(windir) / "Fonts" / name);
         for (const char *path : {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                                 "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"})
+                                 "/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+                                 "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                                 "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+                                 "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+                                 "/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"})
             fonts.emplace_back(path);
         std::vector<unsigned char> data;
         for (const auto &font : fonts)
