@@ -1181,6 +1181,9 @@ namespace sc3::draw
         // towns, the hero) moved with it, their shape kept, hidden off it. Its title and text where the game has them.
         constexpr float kFrameX0 = 128.0f, kFrameX1 = 512.0f, kFrameY0 = 36.0f, kFrameY1 = 236.0f;
         const float frameMiddle = kTop + (kFrameY0 + kFrameY1) * 0.5f;
+        // The map and its marks: lowered so that what the frame's foot showed (the map made a third taller about the
+        // frame's middle, before) stays there, at the game's height.
+        const float episodeShift = (kTop + kFrameY1 - frameMiddle) * (1.0f - across);
         const bool episodeMap = scene == kFight && textured && (texture & 0xFFFF0000FFFFFFFFull) == 0x0002000000000180ull &&
                                 zBack >= 3920000u && zFront <= 3940000u;
         if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot || texture == kMapLeft || texture == kMapRight))
@@ -1188,8 +1191,10 @@ namespace sc3::draw
         if (episodeMap && count >= 3u)
         {
             g_episodeNow = true;
+            // Its height as the game draws it (made a third taller about the frame's middle, its shape was off), its
+            // part at the frame's foot where it was then: the whole of it lowered by that (episodeShift).
             for (size_t i = 0; i < count; ++i)
-                vertices[i].y = frameMiddle + (vertices[i].y - frameMiddle) / across;
+                vertices[i].y += episodeShift;
             // Its texture across and down as the quad maps it (a rectangle, its coordinates along x and y).
             size_t a = 0, b = 0, c = 0, d = 0;
             for (size_t i = 1; i < count; ++i)
@@ -1214,7 +1219,7 @@ namespace sc3::draw
         if (scene == kFight && (g_episodeNow || g_episodeBefore) && textured && zBack >= 3900000u && zFront < 4600000u &&
             y0 >= kTop + kFrameY0 - 40.0f && y1 <= kTop + kFrameY1 + 40.0f)
         {
-            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, ny = frameMiddle + (cy - frameMiddle) / across;
+            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, ny = cy + episodeShift;
             const bool off = cx < kLeft + kFrameX0 || cx > kLeft + kFrameX1 || ny < kTop + kFrameY0 || ny > kTop + kFrameY1;
             for (size_t i = 0; i < count; ++i)
             {
