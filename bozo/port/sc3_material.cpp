@@ -466,6 +466,8 @@ namespace sc3::draw
         uint64_t g_lowLast = 0, g_barsLast = 0, g_bandsLastFrame = 0, g_listLast = 0;
         // A fight's move list (its backdrop, 16.15 M) seen in this frame.
         bool g_listNow = false;
+        // Any of the move list's own flat parts (its rows' grounds, its frame's thin lines) seen in this frame / the last.
+        bool g_listPartNow = false, g_listPartBefore = false;
         constexpr uint32_t kListDepth = 16150000u, kListDepthEnd = 16160000u, kPauseDepth = 16400000u, kPauseDepthEnd = 16500000u;
         constexpr uint64_t kHold = 30u;
         // The help band at a screen's foot, as the game placed it (its strips joined): this frame's and the last's.
@@ -679,11 +681,11 @@ namespace sc3::draw
         // The move list, once placed: its foot (Retour and its buttons, the frame's bottom and its ornaments, the backdrop's
         // and the sides' lower ends: all below its rows' end, y 380) raised by 20, the frame shorter. Retour sat far
         // below the rows.
-        // Only while the list is shown (its backdrop seen in the last 6 frames, a tenth of a second: it may skip one): held
-        // 2 s after it closed, the pause menu's help band (its words at these depths too) was raised with it, then dropped
-        // back.
+        // Only while the list is shown (its backdrop, its rows or its frame's lines seen in this frame or the last): held
+        // after it closed (2 s, then 6 frames), the pause menu's help band (its words at these depths too) was raised with
+        // it, then dropped back.
         if (twoD::screenWide() && twoD::scene() == kFight && count && vertices[0].z >= kListDepth && vertices[0].z < kPauseDepthEnd &&
-            (g_listNow || (g_listLast != 0u && g_frames <= g_listLast + 6u)))
+            (g_listNow || g_listPartNow || g_listPartBefore || (g_listLast != 0u && g_frames <= g_listLast + 1u)))
         {
             constexpr float kRowsEnd = 380.0f, kRaise = 20.0f;
             for (size_t i = 0; i < count; ++i)
@@ -1724,6 +1726,8 @@ namespace sc3::draw
         if (g_listNow)
             g_listLast = g_frames;
         g_listNow = false;
+        g_listPartBefore = g_listPartNow;
+        g_listPartNow = false;
         if (!g_bandsNow.empty())
             g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
         g_descBoxBefore = g_descBoxNow, g_descBoxNow = Help{};
@@ -1967,6 +1971,8 @@ namespace sc3::draw
             bool frameLine = true;
             for (uint32_t i = 0; i < count && frameLine; ++i)
                 frameLine = vertices[i].rgba == kListFrameLine;
+            if (row || frameLine)
+                g_listPartNow = true;
             if (frameLine)
             {
                 listGround.assign(vertices, vertices + count);
