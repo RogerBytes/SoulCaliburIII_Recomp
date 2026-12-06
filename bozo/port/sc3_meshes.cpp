@@ -7,6 +7,7 @@
 #include "sc3_textures.h"
 
 #include "bozo/render/mesh_pack.h"
+#include "bozo/render/texture_replace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -96,6 +97,8 @@ namespace sc3
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondContext = false;
             float offset[2] = {0.0f, 0.0f}; // the screen origin's move when the part was made (see asDraw)
+            bool far = false; // the sky: no depth written
+            bool overlay = false; // a see-through far layer of the Egyptian arena: no depth written
         };
 
         // The origin's move as the game last set it while making its parts (the screen origin's, see screenOffset).
@@ -1225,6 +1228,28 @@ namespace sc3
             draw.texture = material.texture;
             draw.secondContext = material.prim.ctxt;
             draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
+            if (routine == 0xC18u && !triangles.empty())
+            {
+                constexpr float kFarQ = 0.004f;
+                float q1 = 0.0f;
+                for (const GsVertex &v : triangles)
+                    q1 = std::max(q1, v.q);
+                constexpr uint64_t kEgyptSky = 0xa756957417be142dull;
+                static uint64_t skyFrame = ~0ull, skyTexture = 0u;
+                static TexturePtr skyImage;
+                static bool egyptSky = false;
+                if (q1 < kFarQ && skyFrame != s.frames)
+                {
+                    skyFrame = s.frames, skyTexture = part.tex0;
+                    if (material.texture != skyImage)
+                        skyImage = material.texture, egyptSky = skyImage && bozo::render::textureIdentity(*skyImage) == kEgyptSky;
+                }
+                draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
+                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && egyptSky && skyFrame == s.frames;
+                if (draw.overlay)
+                    for (bozo::render::Vertex &v : draw.vertices)
+                        v.z += 32.0f;
+            }
             draw.material.fogColour = fogColour();
             static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
             if (s.frames == dumpFrame && !draw.vertices.empty())
@@ -1866,7 +1891,7 @@ namespace sc3
             {
                 if (held->vertices.empty())
                     return;
-                held->material.depthWrite = !held->secondContext && !g_depthMasked;
+                held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
                 float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
                 const float *matrix = held->secondContext ? kIdentity : own;
                 if (held->texture)

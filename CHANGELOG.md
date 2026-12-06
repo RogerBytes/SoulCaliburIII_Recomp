@@ -17,12 +17,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - The settings window (F2) has a Game tab: the PS2's anti-flicker filter and the stage textures' mip levels, both on
   as before, can be turned off there, at once, without environment variables. They are kept in `sc3.ini` in the user
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
+- Any button during the start-up logos (Namco's, the square logos, the screens after them) cuts them short and goes
+  on to the intro film, with a "Loading..." line so that the player does not press again (#78).
 - `SC3_TEXTURE_DUMP=<folder>` writes the game's textures as PNGs named as the `texture_pack` folder wants them, to
   start a texture pack from your own disc; with `SC3_TEXTURE_EXPORT=1`, every texture of the packs at start (#50).
 
 ### Changed
 - The European disc starts in PAL60 without asking for PAL50 or PAL60 at every boot (#53). The question comes back
   with the Game tab's **PAL50 / PAL60 question** (F2, kept in `sc3.ini`) or `SC3_PAL_DIALOG=1`, to play in PAL50.
+- The THX Certified Game film after the logos at start-up is left out (#79). It comes back with the Game tab's
+  **THX film** (F2, kept in `sc3.ini` as `thx_film`) or `SC3_THX_FILM=1`.
 
 ### Fixed
 - An update unzipped over a game prepared after its release no longer leaves the new code out of the next **Prepare

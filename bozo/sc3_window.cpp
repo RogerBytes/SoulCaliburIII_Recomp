@@ -218,6 +218,7 @@ int main(int argc, char **argv)
     bozo::port::Registry registry;
     if (!sc3::installPort("sc3", registry))
         return 2;
+    sc3::setNotice(&bozo::app::notify);
 
     opt.gameTag = sc3::kGameTag;
     bozo::host::FreeHost host(opt);
