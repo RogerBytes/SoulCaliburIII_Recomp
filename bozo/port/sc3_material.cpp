@@ -1209,7 +1209,8 @@ namespace sc3::draw
         {
             constexpr float kTitleTop = 2.0f, kNumberTop = 4.0f;
             // The title's box (flat, at 5.81 M), its frame and words (5.85 M, 5.90 M): its top 2 lines below the screen's.
-            if ((zBack == 5808609u || zBack == 5854347u || zBack == 5900811u) && x0 - kLeft >= 200.0f && x1 - kLeft <= 440.0f)
+            // Its box as wide as its name (Lakeside Coliseum: from x 190): within 120 to 520 across.
+            if ((zBack == 5808609u || zBack == 5854347u || zBack == 5900811u) && x0 - kLeft >= 120.0f && x1 - kLeft <= 520.0f)
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y -= 6.0f - kTitleTop;
             // The episode's number (ÉPISODE 1, at the top left): its top 4 lines below the screen's.
