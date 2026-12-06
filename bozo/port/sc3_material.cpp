@@ -681,6 +681,7 @@ namespace sc3::draw
     namespace
     {
         void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture);
+        int g_ruleLine = 0; // the line of the 2D rule that placed the last draw (the 2D dump)
     }
 
     // The controller's buttons (their texture page: circle, cross, triangle, square, R1...), wherever drawn: after their
@@ -699,7 +700,15 @@ namespace sc3::draw
         float r0 = count ? vertices[0].y : 0.0f, r1 = r0, rx = count ? vertices[0].x : 0.0f;
         for (size_t i = 1; i < count; ++i)
             r0 = std::min(r0, vertices[i].y), r1 = std::max(r1, vertices[i].y), rx = std::min(rx, vertices[i].x);
+        g_ruleLine = 0;
         wideRules(vertices, count, textured, texture);
+        if (dumping2d() && count)
+        {
+            float f0 = vertices[0].y, f1 = f0, e0 = vertices[0].x, e1 = e0;
+            for (size_t i = 1; i < count; ++i)
+                f0 = std::min(f0, vertices[i].y), f1 = std::max(f1, vertices[i].y), e0 = std::min(e0, vertices[i].x), e1 = std::max(e1, vertices[i].x);
+            std::fprintf(stderr, "[sc3:2ddump]   rule %d -> x %.0f..%.0f y %.0f..%.0f\n", g_ruleLine, e0 - kLeft, e1 - kLeft, f0 - kTop, f1 - kTop);
+        }
         if (g_frames <= g_traceUntil && texture == kButtonsPage && count)
         {
             float f0 = vertices[0].y, f1 = f0;
@@ -731,6 +740,7 @@ namespace sc3::draw
     {
     void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
+#define return for (g_ruleLine = __LINE__;;) return
         const float amount = twoD::wide2d();
         if (count == 0u || !twoD::screenWide())
             return;
@@ -1599,6 +1609,7 @@ namespace sc3::draw
         for (size_t i = 0; i < count; ++i)
             vertices[i].x = about + (vertices[i].x - about) * across;
     }
+#undef return
 
     } // namespace
 
