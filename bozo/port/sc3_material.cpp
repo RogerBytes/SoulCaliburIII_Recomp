@@ -1802,16 +1802,43 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
-        // An episode's backdrop (the open book, the whole screen): its texture's alpha left out (its colours as they are,
-        // opaque). It has a hole where the map's window was (see-through, the book drawn in it): the window made shorter
-        // from its top (wideRules), the hole's top showed black.
-        if (twoD::scene() == kFight && (g_episodeNow || g_episodeBefore) && material.texture && material.frameSource < 0 && count > 0u)
+        // An episode's backdrop (the open book, the whole screen): it has a hole where the map's window was (see-through,
+        // the book drawn in it). The window made shorter from its top (wideRules), the hole's top showed black: that part
+        // of it (the window's old top to its new one, across the window) drawn again, its texture's alpha left out (the
+        // book as drawn there), after it. The rest of the hole stays see-through (the map shows in it).
+        static std::vector<GsVertex> holeTop;
+        holeTop.clear();
+        if (twoD::screenWide() && twoD::wide2d() > 0.0f && twoD::scene() == kFight && (g_episodeNow || g_episodeBefore) && material.texture &&
+            material.frameSource < 0 && count >= 3u)
         {
-            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
-            for (uint32_t i = 1; i < count; ++i)
-                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            size_t a = 0, b = 0, c = 0, d = 0;
+            for (size_t i = 1; i < count; ++i)
+            {
+                if (vertices[i].x < vertices[a].x) a = i;
+                if (vertices[i].x > vertices[b].x) b = i;
+                if (vertices[i].y < vertices[c].y) c = i;
+                if (vertices[i].y > vertices[d].y) d = i;
+            }
+            const float x0 = vertices[a].x, x1 = vertices[b].x, y0 = vertices[c].y, y1 = vertices[d].y;
             if (x0 <= kLeft + 1.0f && x1 >= kRight - 1.0f && y0 <= kTop + 1.0f && y1 >= kTop + 447.0f)
-                gs.tex0.tcc = 0u;
+            {
+                constexpr float kHoleX0 = 128.0f, kHoleX1 = 512.0f, kHoleY0 = 36.0f, kHoleY1 = 236.0f;
+                const float across = std::pow(0.75f, twoD::wide2d());
+                const float windowTop = kTop + kHoleY1 - (kHoleY1 - kHoleY0) * across;
+                const float sx = (vertices[b].s / vertices[b].q - vertices[a].s / vertices[a].q) / (x1 - x0);
+                const float ty = (vertices[d].t / vertices[d].q - vertices[c].t / vertices[c].q) / (y1 - y0);
+                const float s0 = vertices[a].s / vertices[a].q, t0 = vertices[c].t / vertices[c].q;
+                const auto corner = [&](float x, float y) {
+                    GsVertex v = vertices[0];
+                    v.x = x, v.y = y, v.q = 1.0f;
+                    v.s = s0 + (x - x0) * sx;
+                    v.t = t0 + (y - y0) * ty;
+                    return v;
+                };
+                const GsVertex tl = corner(kLeft + kHoleX0, kTop + kHoleY0), tr = corner(kLeft + kHoleX1, kTop + kHoleY0);
+                const GsVertex bl = corner(kLeft + kHoleX0, windowTop), br = corner(kLeft + kHoleX1, windowTop);
+                holeTop = {tl, tr, bl, tr, br, bl};
+            }
         }
         // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
@@ -2121,7 +2148,18 @@ namespace sc3::draw
             late = true;
         if (late)
             batch.secondDepth = false, batch.late = true;
+        const bool batchSecondDepth = batch.secondDepth;
         g_keyed[key].push_back(std::move(batch));
+        if (!holeTop.empty())
+        {
+            KeyedBatch top;
+            GsMaterial opaque = gs;
+            opaque.tex0.tcc = 0u;
+            toRenderer(opaque, holeTop.data(), static_cast<uint32_t>(holeTop.size()), top.material, top.vertices);
+            top.texture = opaque.texture;
+            top.secondDepth = batchSecondDepth;
+            g_keyed[key].push_back(std::move(top));
+        }
     }
 
     void setFilm(bool playing) { g_film = playing; }
