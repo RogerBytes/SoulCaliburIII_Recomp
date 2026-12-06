@@ -604,7 +604,9 @@ namespace sc3::movies
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
-            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots))
+            // File 4 in scene 0x1E: the THX film at start-up.
+            const bool thx = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
+            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm()))
             {
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))

@@ -152,6 +152,9 @@ settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburI
 A controller is used when one is connected, otherwise the keyboard; both are rebound in the settings window and kept
 in `input.ini`.
 
+Any button during the start-up logos cuts them short: the game goes on to the intro film, with a "Loading..." line
+(in French with the console's French) while it finishes loading.
+
 **Texture upscaling** (off by default, so the game looks as on the PS2): the game's textures drawn from copies made
 2x or 4x as large, with an edge-directed filter (sharp outlines and text, smooth diagonals) or a smooth one. Set in
 the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_upscale`, `texture_filter`). It is not the
@@ -171,6 +174,10 @@ choice made for TVs that could not show 60 Hz. The game starts in PAL60 without 
 question on in the Game tab (F2, applies at the next boot, kept in `sc3.ini` as `pal_dialog`) or set
 `SC3_PAL_DIALOG=1`, which wins over `sc3.ini` as the two above do (`SC3_PAL_DIALOG=0` keeps it off). Picking PAL60
 there starts the game without the disc's "can you see this?" check.
+
+**THX film** (off by default): the THX Certified Game film the game plays after the logos at start-up is left out.
+Turn it on in the Game tab (F2, kept in `sc3.ini` as `thx_film`) or set `SC3_THX_FILM=1`, which wins over `sc3.ini`
+(`SC3_THX_FILM=0` keeps it off).
 
 ### Saves, settings and logs
 
@@ -255,6 +262,7 @@ mid-run.
 | `SC3_NO_DEFLICKER=1` | The anti-flicker filter off (overrides `sc3.ini`'s `deflicker`) |
 | `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
 | `SC3_PAL_DIALOG=1` | The European disc asks for PAL50 or PAL60 at boot (overrides `sc3.ini`'s `pal_dialog`; by default it starts in PAL60) |
+| `SC3_THX_FILM=1` | The THX film after the logos at start-up plays (overrides `sc3.ini`'s `thx_film`; by default it is left out) |
 | `SC3_NATIVE_2D=0`, `SC3_NATIVE_MESHES=0` | That layer's hooks not installed: nothing of it is drawn (diagnostic) |
 | `SC3_HOLD_FRAMES=n,...` | The game stands 1 s at the end of those frames, so a capture by frame (`--capture-frames`) has that frame's picture |
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
