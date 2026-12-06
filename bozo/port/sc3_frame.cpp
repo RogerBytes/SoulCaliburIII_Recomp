@@ -5,8 +5,6 @@
 
 #include "bozo/app/frame_pacer.h"
 #include "bozo/libs/libraries.h"
-#include "bozo/app/window.h"
-#include "bozo/ee/dispatcher.h"
 
 #include <cmath>
 #include <cstdio>
@@ -73,6 +71,35 @@ namespace sc3::frame
             return nullptr;
         }
 
+        // The Namco logo's loads (scene 0x2, PAL and R-AE: SCES-53312's addresses): its update (0x199078) steps its task's
+        // +0x5C through them, 0 to 8; at 8 they are done and the logo can end (at its count's 0x78, or at a press).
+        // ~0: not in that scene, or another release (the loading screen then goes by the disc's reads).
+        uint32_t namcoStep(uint8_t *rdram, PS2Runtime *runtime)
+        {
+            if (addr::Scene != 0x004F3808u || get<uint32_t>(rdram, addr::Scene) != 0x2u)
+                return ~0u;
+            uint32_t task = 0;
+            std::memcpy(&task, bozo::port::scratchpad(runtime) + 0x24u, 4u);
+            if ((task & 0xF0000000u) == 0x70000000u && (task & 0x3FFFu) + 0x60u <= 0x4000u)
+                return get<uint32_t>(bozo::port::scratchpad(runtime), (task & 0x3FFFu) + 0x5Cu);
+            if (task != 0u && (task & 0x01FFFFFFu) + 0x60u <= 0x2000000u)
+                return get<uint32_t>(rdram, (task & 0x01FFFFFFu) + 0x5Cu);
+            return ~0u;
+        }
+
+        // A skip's fades: the scene changer's fade (0x4F3808 + 0x54, by its step 0x4F44C4 each frame while 0x4F44C0 is set,
+        // -1 / frames out and 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
+        void fadeAtOnce(uint8_t *rdram)
+        {
+            if (get<uint32_t>(rdram, 0x004F44C0u) == 0u)
+                return;
+            const float step = get<float>(rdram, 0x004F44C4u);
+            if (step < 0.0f && step > -1.0f)
+                put<float>(rdram, 0x004F44C4u, -1.0f);
+            else if (step > 0.0f && step < 1.0f)
+                put<float>(rdram, 0x004F44C4u, 1.0f);
+        }
+
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
             static bool before = true, skipping = false; // a button already down when the logos come does not count
@@ -86,6 +113,10 @@ namespace sc3::frame
                 before = true;
                 if (scene != 0x1Eu) // the publisher's film between the logos and the screens after
                     skipping = false;
+                else if (skipping && addr::Scene == 0x004F3808u)
+                    fadeAtOnce(rdram);
+                // The screens a skip goes through not shown: the last picture held to the intro film (no flash of each).
+                loading::setCurtain(skipping);
                 return;
             }
             bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
@@ -98,12 +129,10 @@ namespace sc3::frame
             {
                 skipping = true;
                 std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
-                // A line over the game, so that the player does not press again: in the console's language (its
-                // configuration's bits 16-20: 2 French), else English.
-                const uint32_t language = (bozo::port::dispatcher(runtime).osdConfig >> 16) & 0x1Fu;
-                bozo::app::notify(language == 2u ? "Chargement en cours..." : "Loading...");
+                // No line over the game: the start-up loading screen's spinner shows the loads still going (sc3_loading.cpp).
             }
             before = down;
+            loading::setCurtain(skipping);
             if (!skipping)
                 return;
             static uint8_t *task = nullptr;
@@ -127,6 +156,7 @@ namespace sc3::frame
             }
             if (get<uint32_t>(task, 0x40u) < logo->last)
                 put<uint32_t>(task, 0x40u, logo->last);
+            fadeAtOnce(rdram);
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
@@ -189,10 +219,16 @@ namespace sc3::frame
         {
             traceScene(rdram);
             skipLogos(rdram, runtime);
+            {
+                const uint32_t mode = get<uint32_t>(rdram, addr::ScreenMode) & 0x01FFFFFFu;
+                const bool wide = mode != 0u && get<uint32_t>(rdram, mode + 0x50u) != 0u;
+                loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime), wide);
+            }
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
-            g_pacer.setPaced(bozo::port::realTime(runtime));
+            // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
+            g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             g_pacer.frameEnd();
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
