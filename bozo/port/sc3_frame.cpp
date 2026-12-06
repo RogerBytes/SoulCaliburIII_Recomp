@@ -101,6 +101,19 @@ namespace sc3::frame
             return ~0u;
         }
 
+        // A skip's fades: the scene changer's fade (0x4F3808 + 0x54, by its step 0x4F44C4 each frame while 0x4F44C0 is set,
+        // -1 / frames out and 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
+        void fadeAtOnce(uint8_t *rdram)
+        {
+            if (get<uint32_t>(rdram, 0x004F44C0u) == 0u)
+                return;
+            const float step = get<float>(rdram, 0x004F44C4u);
+            if (step < 0.0f && step > -1.0f)
+                put<float>(rdram, 0x004F44C4u, -1.0f);
+            else if (step > 0.0f && step < 1.0f)
+                put<float>(rdram, 0x004F44C4u, 1.0f);
+        }
+
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
             static bool before = true, skipping = false; // a button already down when the logos come does not count
@@ -114,6 +127,8 @@ namespace sc3::frame
                 before = true;
                 if (scene != 0x1Eu) // the publisher's film between the logos and the screens after
                     skipping = false;
+                else if (skipping && addr::Scene == 0x004F3808u)
+                    fadeAtOnce(rdram);
                 return;
             }
             bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
@@ -152,6 +167,7 @@ namespace sc3::frame
             }
             if (get<uint32_t>(task, 0x40u) < logo->last)
                 put<uint32_t>(task, 0x40u, logo->last);
+            fadeAtOnce(rdram);
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
