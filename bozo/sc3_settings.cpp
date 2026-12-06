@@ -6,9 +6,7 @@
 #include "bozo/app/settings_tabs.h"
 
 #include <imgui.h>
-#include <SDL3/SDL.h>
 
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -182,35 +180,8 @@ namespace sc3::settings
             help(text);
         }
 
-        // Quit the game from the window (a controller opens it with its Home button): at the top right, asked once more.
-        void quitButton()
-        {
-            const char *label = "Quit game";
-            const float width = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
-            if (ImGui::Button(label))
-                ImGui::OpenPopup("Quit Soulcalibur III?");
-            if (ImGui::BeginPopupModal("Quit Soulcalibur III?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-            {
-                ImGui::TextUnformatted("The game ends now (what is not saved on the memory card is lost).");
-                if (ImGui::Button("Quit"))
-                {
-                    SDL_Event event{};
-                    event.type = SDL_EVENT_QUIT;
-                    SDL_PushEvent(&event);
-                    ImGui::CloseCurrentPopup();
-                }
-                ImGui::SameLine();
-                if (ImGui::Button("Cancel"))
-                    ImGui::CloseCurrentPopup();
-                ImGui::SetItemDefaultFocus();
-                ImGui::EndPopup();
-            }
-        }
-
         void draw()
         {
-            quitButton();
             ImGui::SeparatorText("Picture");
             option("Anti-flicker filter", kNoDeflicker, &options::deflicker, &options::setDeflicker, &Saved::deflicker,
                    "The PS2's blur of each line over three, made for a TV (applies at once). Off: a sharper picture.");
