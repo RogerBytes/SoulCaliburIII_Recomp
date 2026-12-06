@@ -381,6 +381,7 @@ namespace sc3::frame
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             skipLogos(rdram, runtime);
+            loading::frame(get<uint32_t>(rdram, addr::Scene));
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));

@@ -4515,7 +4515,7 @@ namespace sc3
         // (screen_wide.txt), and only while that card holds this game's save (with none, the game starts in its own
         // 4:3, as without the port's note). Once the game is past them, its own setting, noted when it changes.
         std::filesystem::path g_cardFolder;
-        bool g_bootWide = false, g_bootOver = false;
+        bool g_bootWide = false, g_bootOver = false, g_saveOnCard = false;
         int g_noted = -1;
 
         bool cardHoldsSave()
@@ -4546,8 +4546,11 @@ namespace sc3
         if (g_cardFolder.empty())
             return;
         std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
-        g_bootWide = g_noted == 1 && cardHoldsSave();
+        g_saveOnCard = cardHoldsSave();
+        g_bootWide = g_noted == 1 && g_saveOnCard;
     }
+
+    bool twoD::saveOnCard() { return g_saveOnCard; }
 
     bool twoD::screenWide()
     {

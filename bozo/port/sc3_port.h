@@ -77,6 +77,8 @@ namespace sc3
         bool screenWide();
         // The card folder (the one holding mc0 and mc1): the start-up screens' 16:9 from the setting last seen with a save there.
         void setCardFolder(const std::string &folder);
+        // This game's save on the card (setCardFolder's folder).
+        bool saveOnCard();
         // Context 2's XYOFFSET against context 1's (0x6C00, 0x7200), in pixels, as the game last set it (0 when the same): a
         // context 2 draw lands at its coordinates minus this.
         void contextOffset(float &dx, float &dy);
@@ -107,6 +109,18 @@ namespace sc3
         void gifOffset(float &x, float &y);
         // The weapon select's weapon drawn lately (the screen origin moved to -160 -94 in the last frames).
         bool weaponShown();
+    }
+    // The start-up loading screen (sc3_loading.cpp): over the memory card's screens and the first loads, with a save on the card.
+    namespace loading
+    {
+        // The card folder, and whether this game's save is on it (else the game's own screens).
+        void setCard(const std::string &folder, bool saveOnCard);
+        // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
+        void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
+        // The screen shown now (the sound is muted while it is).
+        bool active();
+        void frame(uint32_t scene);
+        void noteDiscRead();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }

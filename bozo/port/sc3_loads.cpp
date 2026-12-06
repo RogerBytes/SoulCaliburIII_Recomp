@@ -144,6 +144,7 @@ namespace sc3::loads
             textures::noteReadBefore(rdram, ctx);
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);
+            loading::noteDiscRead();
             const auto t1 = clock::now();
             // The read made here as BozoEngine's sceCdRead makes it (cd.cpp: the sectors copied,
             // the callback queued), but with no drive time. The library charges each read its drive's time to the game's

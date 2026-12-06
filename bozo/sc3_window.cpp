@@ -21,18 +21,90 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
 #endif
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#define STBTT_STATIC
+#include "imstb_truetype.h"
+
+namespace
+{
+    // The loading screen's words ("Loading" in the game's language, SC3_LANGUAGE) drawn with the system's sans-serif font:
+    // white, alpha 255 opaque, 64 pixels high. Nothing when no font is found (the spinner alone).
+    std::vector<uint32_t> loadingWords(uint32_t &width, uint32_t &height)
+    {
+        width = height = 0;
+        const char *language = std::getenv("SC3_LANGUAGE");
+        const std::string code = language ? language : "";
+        const char *words = code == "fr" ? "Chargement" : code == "de" ? "Laden" : code == "es" ? "Cargando" : code == "it" ? "Caricamento" : "Loading";
+        std::vector<std::filesystem::path> fonts;
+        if (const char *windir = std::getenv("WINDIR"))
+            for (const char *name : {"arialbd.ttf", "arial.ttf", "tahoma.ttf", "segoeui.ttf"})
+                fonts.push_back(std::filesystem::path(windir) / "Fonts" / name);
+        for (const char *path : {"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+                                 "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"})
+            fonts.emplace_back(path);
+        std::vector<unsigned char> data;
+        for (const auto &font : fonts)
+        {
+            std::ifstream in(font, std::ios::binary);
+            if (in)
+            {
+                data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                break;
+            }
+        }
+        stbtt_fontinfo info;
+        if (data.empty() || !stbtt_InitFont(&info, data.data(), stbtt_GetFontOffsetForIndex(data.data(), 0)))
+            return {};
+        constexpr int kPixels = 64;
+        const float scale = stbtt_ScaleForPixelHeight(&info, static_cast<float>(kPixels));
+        int ascent = 0, descent = 0, gap = 0;
+        stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
+        const int base = static_cast<int>(std::lround(ascent * scale)), rows = base - static_cast<int>(std::lround(descent * scale)) + 2;
+        float pen = 2.0f;
+        for (const char *c = words; *c; ++c)
+        {
+            int advance = 0, bearing = 0;
+            stbtt_GetCodepointHMetrics(&info, *c, &advance, &bearing);
+            pen += advance * scale + (c[1] ? stbtt_GetCodepointKernAdvance(&info, *c, c[1]) * scale : 0.0f);
+        }
+        const int columns = static_cast<int>(std::ceil(pen)) + 4;
+        std::vector<unsigned char> coverage(static_cast<size_t>(columns) * rows, 0);
+        pen = 2.0f;
+        for (const char *c = words; *c; ++c)
+        {
+            int advance = 0, bearing = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            stbtt_GetCodepointHMetrics(&info, *c, &advance, &bearing);
+            const float shift = pen - std::floor(pen);
+            stbtt_GetCodepointBitmapBoxSubpixel(&info, *c, scale, scale, shift, 0.0f, &x0, &y0, &x1, &y1);
+            const int x = static_cast<int>(std::floor(pen)) + x0, y = base + y0;
+            if (x >= 0 && y >= 0 && x + (x1 - x0) <= columns && y + (y1 - y0) <= rows)
+                stbtt_MakeCodepointBitmapSubpixel(&info, coverage.data() + static_cast<size_t>(y) * columns + x, x1 - x0, y1 - y0, columns, scale,
+                                                  scale, shift, 0.0f, *c);
+            pen += advance * scale + (c[1] ? stbtt_GetCodepointKernAdvance(&info, *c, c[1]) * scale : 0.0f);
+        }
+        std::vector<uint32_t> rgba(coverage.size());
+        for (size_t i = 0; i < coverage.size(); ++i)
+            rgba[i] = (static_cast<uint32_t>(coverage[i]) << 24) | 0x00FFFFFFu;
+        width = static_cast<uint32_t>(columns), height = static_cast<uint32_t>(rows);
+        return rgba;
+    }
+}
 
 // A crash that skips the crash handler: std::terminate (an uncaught C++ exception) and abort() end the process without
 // the unhandled-exception filter, no report, the log cut mid-line (seen at the end of a Tales of Souls ending). Both
@@ -45,6 +117,8 @@ namespace
 #if defined(_WIN32)
         RaiseException(0xE0530301u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
 #endif
+
+
         std::_Exit(3);
     }
 
@@ -207,6 +281,12 @@ int main(int argc, char **argv)
         opt.cardDir = (folder.empty() ? bozo::app::userDirectory() : bozo::app::userDirectory() / folder).string();
     }
     sc3::twoD::setCardFolder(opt.cardDir);
+    sc3::loading::setCard(opt.cardDir, sc3::twoD::saveOnCard());
+    {
+        uint32_t width = 0, height = 0;
+        std::vector<uint32_t> words = loadingWords(width, height);
+        sc3::loading::setText(std::move(words), width, height);
+    }
     if (opt.iso.empty())
         opt.iso = sc3::findDiscImage(opt.elf);
     if (opt.iso.empty())
@@ -258,6 +338,13 @@ int main(int argc, char **argv)
         device.open();
     if (device.isOpen() || wav.isOpen())
         host.onAudio = [&](uint64_t, const int16_t *samples, size_t count) {
+            // Silence under the start-up loading screen (the memory card's screens' sounds).
+            static std::vector<int16_t> quiet;
+            if (sc3::loading::active())
+            {
+                quiet.assign(count * 2u, 0);
+                samples = quiet.data();
+            }
             device.push(samples, count);
             wav.write(samples, count);
         };

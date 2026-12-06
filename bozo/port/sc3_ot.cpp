@@ -431,6 +431,8 @@ namespace sc3::ot
             drawPicture(renderer, lastRect, std::move(film));
             draw::drawLate(renderer);
         }
+        // The start-up loading screen over all of it (sc3_loading.cpp), while it is on.
+        loading::draw(renderer);
         renderer.endFrame();
         renderer.beginFrame(screen());
         twoD::frameDone();

@@ -235,3 +235,11 @@ namespace sc3
         void displayCopy(uint8_t *rdram, bozo::render::Renderer &renderer);
     }
 }
+
+namespace sc3::loading
+{
+    // A 2D draw as the renderer takes it (the title screen's logo is taken from them), and the screen drawn over the frame.
+    void noteDraw(const bozo::render::Material &material, const std::vector<bozo::render::Vertex> &vertices,
+                  const std::shared_ptr<const bozo::render::Texture> &texture);
+    void draw(bozo::render::Renderer &renderer);
+}
