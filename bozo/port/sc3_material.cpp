@@ -752,6 +752,19 @@ namespace sc3::draw
             g_barsNow = true;
         if (amount <= 0.0f)
             return;
+        // The arena select's map (the world map, 560 x 240 where the game draws it) stretched across as before the 2D was
+        // brought back to its own proportions: the map as the stretched 16:9 screen had it. Its arenas' marks (round) at
+        // their places on it, each one narrowed about its own centre only: round still.
+        constexpr uint64_t kArenaMap = 0x000027c4400877d0ull, kArenaMark = 0x001340efdc000900ull;
+        if (scene == kCharacterSelect && textured && texture == kArenaMap)
+            return;
+        if (scene == kCharacterSelect && textured && texture == kArenaMark && y0 - kTop >= 30.0f && y1 - kTop <= 290.0f && x1 - x0 <= 80.0f)
+        {
+            const float middle = (x0 + x1) * 0.5f, across = std::pow(0.75f, amount);
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * across;
+            return;
+        }
         // The menus' two pillars (left and right, the screen's height): as the game draws them, at the screen's sides, their
         // width kept (narrowed as the rest of the 2D, a quarter narrower, the texture pack's art came out thin).
         constexpr uint64_t kPillarLeft = 0x000022b480000680ull, kPillarRight = 0x000022b8100006c0ull;
