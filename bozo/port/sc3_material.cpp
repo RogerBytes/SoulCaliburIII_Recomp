@@ -1416,11 +1416,8 @@ namespace sc3::draw
                 {
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
-                    // Black only: the last row's bottom edge, as wide and as low, stays.
-                    bool black = true;
-                    for (size_t i = 0; i < count && black; ++i)
-                        black = (vertices[i].rgba & 0x00FFFFFFu) == 0u;
-                    if (!textured && black && x1 - x0 >= 400.0f && y1 - y0 <= 16.0f && y0 - kTop >= 340.0f && y1 - kTop <= 400.0f)
+                    // 10 to 16 high: not the last row's bottom edge (4 high, as wide, as low: it was gone).
+                    if (!textured && x1 - x0 >= 400.0f && y1 - y0 >= 10.0f && y1 - y0 <= 16.0f && y0 - kTop >= 340.0f && y1 - kTop <= 400.0f)
                     {
                         for (size_t i = 0; i < count; ++i)
                             vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
@@ -1732,6 +1729,14 @@ namespace sc3::draw
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
                          static_cast<unsigned long long>(material.texture ? bozo::render::textureIdentity(*material.texture) : 0u),
                          material.sceneSpace ? " scene" : "", material.frameSource >= 0 ? " frame" : "");
+            // A flat draw's colours, each corner's (a backdrop shaded across).
+            if (!material.texture && count <= 6u)
+            {
+                std::fprintf(stderr, "[sc3:2ddump]   corners");
+                for (uint32_t i = 0; i < count; ++i)
+                    std::fprintf(stderr, " %.0f,%.0f %08x", vertices[i].x - kLeft, vertices[i].y - kTop, vertices[i].rgba);
+                std::fprintf(stderr, "\n");
+            }
         }
     }
 
