@@ -175,6 +175,11 @@ question on in the Game tab (F2, applies at the next boot, kept in `sc3.ini` as 
 `SC3_PAL_DIALOG=1`, which wins over `sc3.ini` as the two above do (`SC3_PAL_DIALOG=0` keeps it off). Picking PAL60
 there starts the game without the disc's "can you see this?" check.
 
+**Start in 16:9** (on by default): the game starts in its own 16:9 setting, as on a console set to 16:9, until a save
+is loaded, whose setting wins; the game's options still switch it. Turn it off in the Game tab (F2, applies at the next
+boot, kept in `sc3.ini` as `wide_start`) to start in 4:3, or set `SC3_WIDE_START=0`, which wins over `sc3.ini`
+(`SC3_WIDE_START=1` keeps it on).
+
 **THX film** (off by default): the THX Certified Game film the game plays after the logos at start-up is left out.
 Turn it on in the Game tab (F2, kept in `sc3.ini` as `thx_film`) or set `SC3_THX_FILM=1`, which wins over `sc3.ini`
 (`SC3_THX_FILM=0` keeps it off).
@@ -263,6 +268,7 @@ mid-run.
 | `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
 | `SC3_PAL_DIALOG=1` | The European disc asks for PAL50 or PAL60 at boot (overrides `sc3.ini`'s `pal_dialog`; by default it starts in PAL60) |
 | `SC3_THX_FILM=1` | The THX film after the logos at start-up plays (overrides `sc3.ini`'s `thx_film`; by default it is left out) |
+| `SC3_WIDE_START=0` | The game starts in its 4:3 setting until a save is loaded (overrides `sc3.ini`'s `wide_start`; by default the console is set to 16:9) |
 | `SC3_WIDE_2D=0..1` | (Also the Game tab's "2D at its own proportions", F2, kept in `sc3.ini`.) In the game's 16:9 setting, the 2D (menus, the fight's bars, help lines) brought back towards its own proportions, screen by screen: `0` left stretched (default), `1` its 4:3 shape; full-screen pictures stay stretched. Nothing in 4:3 |
 | `SC3_WIDE_ZOOM=1..1.333` | (Also the Game tab's "Fight zoom", F2, on: 1.1, kept in `sc3.ini`.) In the game's 16:9 setting, the camera framed closer in a fight once the bars are on (eased in over half a second): `1` none (default). Nothing in 4:3 |
 | `SC3_2D_DUMP=1` | Every 2D draw and mesh of one frame, two seconds into each scene, in the log (place, size, depth, texture): what the 16:9 rules for a screen are made from (diagnostic) |

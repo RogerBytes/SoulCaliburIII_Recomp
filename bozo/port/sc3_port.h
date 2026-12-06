@@ -75,7 +75,7 @@ namespace sc3
         void install(Registry &runtime);
         void shutdown();
         // The game's 16:9 setting (*(ScreenMode) +0x50): the window stretches its picture to 16:9 while it is on. The start-up
-        // screens, before the save is read: the setting last seen, with this game's save on the card (else 4:3).
+        // screens, before the save is read: the setting last seen, with this game's save on the card (else options::wideStart).
         bool screenWide();
         // screenWide as the game thread last noted it (noteScreenWide, at each frame), for the window's thread.
         void noteScreenWide();
@@ -149,6 +149,9 @@ namespace sc3
         void setPalDialog(bool on);
         bool thxFilm();
         void setThxFilm(bool on);
+        // The game's 16:9 setting at boot when no save is loaded (SC3_WIDE_START=0: the console's 4:3).
+        bool wideStart();
+        void setWideStart(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
@@ -156,6 +159,8 @@ namespace sc3
     // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
     // five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
+    // The console's screen shape, 16:9 with options::wideStart (else 4:3), before the game reads it.
+    void applyAspect(PS2Runtime *runtime);
     // After the game's last frame, while the renderer still exists: players stopped, every texture and draw the port keeps released.
     void shutdown();
     void state(bozo::state::Archive &a, Runtime *runtime);

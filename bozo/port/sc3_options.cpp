@@ -1,6 +1,6 @@
 // The options the player sets: the PS2's anti-flicker filter on the display copy and the stage materials' mip levels, both
 // on as the console draws them, the European disc's PAL50 / PAL60 question at boot, off (PAL60), and the THX film at
-// start-up, off. Read on the game's thread, set from the settings window's.
+// start-up, off, and the game's 16:9 setting before a save is loaded, on. Read on the game's thread, set from the settings window's.
 #include "sc3_port.h"
 
 #include <atomic>
@@ -30,6 +30,11 @@ namespace sc3::options
             const char *setting = std::getenv("SC3_THX_FILM");
             return setting && *setting != '\0' && *setting != '0';
         }();
+        std::atomic<bool> g_wideStart = []
+        {
+            const char *setting = std::getenv("SC3_WIDE_START");
+            return !(setting && *setting == '0');
+        }();
     }
 
     bool deflicker() { return g_deflicker.load(std::memory_order_relaxed); }
@@ -40,4 +45,6 @@ namespace sc3::options
     void setPalDialog(bool on) { g_palDialog.store(on, std::memory_order_relaxed); }
     bool thxFilm() { return g_thxFilm.load(std::memory_order_relaxed); }
     void setThxFilm(bool on) { g_thxFilm.store(on, std::memory_order_relaxed); }
+    bool wideStart() { return g_wideStart.load(std::memory_order_relaxed); }
+    void setWideStart(bool on) { g_wideStart.store(on, std::memory_order_relaxed); }
 }

@@ -45,6 +45,14 @@ void sc3::applyLanguage(PS2Runtime *runtime)
     std::fprintf(stderr, "[sc3] SC3_LANGUAGE=%s: not en, fr, de, es or it; the console's language stays\n", wanted);
 }
 
+// The console's screen type, bits 1-2 of its configuration (sceScfGetAspect: 0 4:3, 2 16:9). The game takes its 16:9 setting
+// from it at boot, until a save is loaded.
+void sc3::applyAspect(PS2Runtime *runtime)
+{
+    uint32_t &osd = bozo::port::dispatcher(runtime).osdConfig;
+    osd = (osd & ~(3u << 1)) | ((options::wideStart() ? 2u : 0u) << 1);
+}
+
 void sc3::statsLine(const char *format, ...)
 {
     static const bool enabled = [] { const char *v = std::getenv("SC3_STATS"); return v != nullptr && *v != '\0' && *v != '0'; }();
