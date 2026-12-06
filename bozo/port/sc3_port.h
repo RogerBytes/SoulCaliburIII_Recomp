@@ -137,8 +137,8 @@ namespace sc3
         };
         // The kind of the first controller plugged in (the window's, SDL's), for SC3_BUTTONS=auto.
         void setDetector(Kind (*detect)());
-        // The button page to draw instead of the game's (null: the game's own), its kind looked at again every 60 frames.
-        std::shared_ptr<const bozo::render::Texture> page(uint64_t frame);
+        // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
+        std::shared_ptr<const bozo::render::Texture> page();
     }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }

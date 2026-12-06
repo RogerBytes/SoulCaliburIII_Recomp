@@ -13,6 +13,7 @@
 #include "bozo/render/texture.h"
 
 #include <atomic>
+#include <chrono>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -87,7 +88,7 @@ namespace sc3::buttons
 
     void setDetector(Kind (*detect)()) { g_detect.store(detect); }
 
-    std::shared_ptr<const bozo::render::Texture> page(uint64_t frame)
+    std::shared_ptr<const bozo::render::Texture> page()
     {
         Kind kind = Kind::PlayStation;
         const Setting how = setting(kind);
@@ -96,15 +97,19 @@ namespace sc3::buttons
         std::lock_guard<std::mutex> lock(g_mutex);
         if (how == Setting::Auto)
         {
+            using Clock = std::chrono::steady_clock;
             static Kind seen = Kind::PlayStation;
-            static uint64_t lastLook = ~0ull;
-            if (Kind (*detect)() = g_detect.load(); detect && (lastLook == ~0ull || frame >= lastLook + 60u || frame < lastLook))
+            static bool looked = false;
+            static Clock::time_point lastLook;
+            const Clock::time_point now = Clock::now();
+            if (Kind (*detect)() = g_detect.load(); detect && (!looked || now - lastLook >= std::chrono::seconds(1)))
             {
-                const Kind now = detect();
-                if (now != seen || lastLook == ~0ull)
-                    std::fprintf(stderr, "[sc3:buttons] %s buttons\n", now == Kind::Xbox ? "Xbox" : now == Kind::Switch ? "Switch" : "PlayStation");
-                seen = now;
-                lastLook = frame;
+                const Kind found = detect();
+                if (found != seen || !looked)
+                    std::fprintf(stderr, "[sc3:buttons] %s buttons\n", found == Kind::Xbox ? "Xbox" : found == Kind::Switch ? "Switch" : "PlayStation");
+                seen = found;
+                looked = true;
+                lastLook = now;
             }
             kind = seen;
         }

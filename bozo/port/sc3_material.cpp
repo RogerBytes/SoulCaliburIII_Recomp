@@ -1821,7 +1821,7 @@ namespace sc3::draw
         // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
         // cells four times larger, sampled smoothly (the game's page is sampled texel by texel).
         if (batch.texture && batch.texture->key == kButtonsPage)
-            if (std::shared_ptr<const bozo::render::Texture> hd = buttons::page(g_frames))
+            if (std::shared_ptr<const bozo::render::Texture> hd = buttons::page())
             {
                 batch.texture = std::move(hd);
                 batch.material.tex0 = batch.texture->key;
