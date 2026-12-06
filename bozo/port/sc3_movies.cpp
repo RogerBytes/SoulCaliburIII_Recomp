@@ -128,14 +128,22 @@ namespace sc3::movies
             }
 
             // u0 v0 u1 v1; only bands of at most 15 % in all are left out (a title lit in a strip stays whole).
+            // In 16:9, a little more left out on every side, about the centre (kEdge of the height above and below, the
+            // width in proportion): the films' darker first and last rows showed as thin black lines at the top and bottom.
             void view(float out[4], bool wide) const
             {
+                constexpr float kEdge = 0.012f;
                 out[0] = 0.0f, out[1] = 0.0f, out[2] = 1.0f, out[3] = 1.0f;
-                if (!wide || !lit || bottom <= top || height == 0u || static_cast<float>(bottom - top) < static_cast<float>(height) * 0.85f)
+                if (!wide)
                     return;
-                out[1] = static_cast<float>(top) / static_cast<float>(height);
-                out[3] = static_cast<float>(bottom) / static_cast<float>(height);
-                const float half = 0.5f * (out[3] - out[1]);
+                if (lit && bottom > top && height != 0u && static_cast<float>(bottom - top) >= static_cast<float>(height) * 0.85f)
+                {
+                    out[1] = static_cast<float>(top) / static_cast<float>(height);
+                    out[3] = static_cast<float>(bottom) / static_cast<float>(height);
+                }
+                const float middle = 0.5f * (out[1] + out[3]), half = 0.5f * (out[3] - out[1]) * (1.0f - 2.0f * kEdge);
+                out[1] = middle - half;
+                out[3] = middle + half;
                 out[0] = 0.5f - half;
                 out[2] = 0.5f + half;
             }
