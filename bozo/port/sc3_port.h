@@ -107,12 +107,16 @@ namespace sc3
         // Any thread; the next frame draws with it (sc3's settings window, bozo/sc3_settings.h).
         void setDeflicker(bool on);
         void setMipmaps(bool on);
+        // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
+        // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
+        std::string language();
+        void setLanguage(const std::string &code);
         bool palDialog();
         void setPalDialog(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
-    // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
-    // five), English when unset. Set at _InitSys, before the game reads it.
+    // The console language the game reads from the OSD settings: options::language (SC3_LANGUAGE or the Game tab: en, fr,
+    // de, es, it; the PAL disc has all five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
     // After the game's last frame, while the renderer still exists: players stopped, every texture and draw the port keeps released.
     void shutdown();

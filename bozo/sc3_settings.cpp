@@ -22,6 +22,7 @@ namespace sc3::settings
             bool deflicker = true;
             bool mipmaps = true;
             bool palDialog = false;
+            std::string language; // en, fr, de, es, it ("": the console's, English)
         };
         Saved g_saved;
         std::string g_status;
@@ -30,6 +31,9 @@ namespace sc3::settings
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
         constexpr const char *kPalDialog = "SC3_PAL_DIALOG";
         constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
+        constexpr const char *kLanguage = "SC3_LANGUAGE";
+        constexpr const char *kLanguageCodes[] = {"en", "fr", "de", "es", "it"};
+        constexpr const char *kLanguageNames[] = {"English", "Fran\xc3\xa7" "ais", "Deutsch", "Espa\xc3\xb1" "ol", "Italiano"};
 
         std::filesystem::path configPath()
         {
@@ -82,6 +86,12 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.mipmaps);
                 else if (name == "pal_dialog")
                     parseOnOff(value, g_saved.palDialog);
+                else if (name == "language")
+                {
+                    for (const char *code : kLanguageCodes)
+                        if (value == code)
+                            g_saved.language = code;
+                }
             }
         }
 
@@ -93,36 +103,53 @@ namespace sc3::settings
             std::ofstream file(path, std::ios::trunc);
             if (!file)
                 return false;
-            file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER,\n"
-                    "# SC3_MIPMAPS and SC3_PAL_DIALOG override it). deflicker: on (the PS2's anti-flicker filter, each line blurred\n"
-                    "# over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with the game's own mip\n"
-                    "# levels) or off (level 0 only). pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or\n"
-                    "# off (PAL60 without asking).\n"
+            file << "# Soulcalibur III's own settings: the Game tab of the settings window (F2) writes this file, the environment\n"
+                    "# variables of the same settings override it at launch (README). deflicker: on (the PS2's anti-flicker filter,\n"
+                    "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
+                    "# the game's own mip levels) or off (level 0 only).\n"
+                    "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
+                    "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
-                 << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n";
+                 << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n"
+                 << "language = " << g_saved.language << "\n";
             return static_cast<bool>(file);
         }
 
-        void option(const char *label, const char *variable, bool (*get)(), void (*set)(bool), bool Saved::*saved, const char *help)
+        void saved()
         {
-            bool on = get();
-            if (ImGui::Checkbox(label, &on))
-            {
-                set(on);
-                g_saved.*saved = on;
-                const std::string path = configPath().string();
-                g_status = save() ? "saved to " + path : "could not write " + path;
-            }
+            const std::string path = configPath().string();
+            g_status = save() ? "saved to " + path : "could not write " + path;
+        }
+
+        void launchValue(const char *variable)
+        {
             if (const char *value = environment(variable))
             {
                 ImGui::SameLine();
                 ImGui::TextDisabled("(%s=%s at launch)", variable, value);
             }
+        }
+
+        void help(const char *text)
+        {
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextDisabled("%s", help);
+            ImGui::TextDisabled("%s", text);
             ImGui::PopTextWrapPos();
+        }
+
+        void option(const char *label, const char *variable, bool (*get)(), void (*set)(bool), bool Saved::*field, const char *text)
+        {
+            bool on = get();
+            if (ImGui::Checkbox(label, &on))
+            {
+                set(on);
+                g_saved.*field = on;
+                saved();
+            }
+            launchValue(variable);
+            help(text);
         }
 
         void draw()
@@ -132,13 +159,26 @@ namespace sc3::settings
                    "The PS2's blur of each line over three, made for a TV (applies at once). Off: a sharper picture.");
             option("Mip levels", kMipmaps, &options::mipmaps, &options::setMipmaps, &Saved::mipmaps,
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
+            ImGui::SeparatorText("Boot");
             if (kEuropeanDisc)
             {
-                ImGui::SeparatorText("Boot");
+                int current = 0;
+                for (int i = 0; i < 5; ++i)
+                    if (options::language() == kLanguageCodes[i])
+                        current = i;
+                if (ImGui::Combo("Language", &current, kLanguageNames, 5))
+                {
+                    options::setLanguage(kLanguageCodes[current]);
+                    g_saved.language = kLanguageCodes[current];
+                    saved();
+                }
+                launchValue(kLanguage);
+                help("The game's language, the disc's own (applies at the next launch).");
+            }
+            if (kEuropeanDisc)
                 option("PAL50 / PAL60 question", kPalDialog, &options::palDialog, &options::setPalDialog, &Saved::palDialog,
                        "The disc's question at boot, 50 or 60 Hz, made for a TV that could not show 60 (applies at the next "
                        "boot). Off: the game starts in PAL60 without asking.");
-            }
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -153,6 +193,8 @@ namespace sc3::settings
             options::setMipmaps(g_saved.mipmaps);
         if (!environment(kPalDialog))
             options::setPalDialog(g_saved.palDialog);
+        if (!environment(kLanguage) && !g_saved.language.empty())
+            options::setLanguage(g_saved.language);
         bozo::app::ui::registerTab("Game", &draw);
     }
 }
