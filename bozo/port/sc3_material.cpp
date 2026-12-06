@@ -642,7 +642,30 @@ namespace sc3::draw
                 }
                 return out;
             };
-            constexpr float kRows = 17.5f / 22.0f; // the highlight's full rows over the band's dark rows
+            // Stretched in height: its full part (its rows at half its fullest opacity or more, in its own texture) from
+            // the band's top to the foot of the band's dark part (its rows at half its middle's opacity or more). Taken
+            // as the game's numbers (17.5 full rows over 22 dark rows), the highlight's last rows had faded: it stopped
+            // short, a navy strip of the band's left uncovered under it.
+            std::vector<float> litAlpha(litHeight, 0.0f);
+            float litMost = 0.0f;
+            for (uint32_t y = 0; y < litHeight; ++y)
+            {
+                double sum = 0.0;
+                for (uint32_t x = 0; x < litWidth; ++x)
+                    sum += static_cast<double>(lit->rgba[static_cast<size_t>(y) * litWidth + x] >> 24);
+                litAlpha[y] = static_cast<float>(sum / litWidth);
+                litMost = std::max(litMost, litAlpha[y]);
+            }
+            uint32_t litEnd = 0, darkEnd = 0;
+            for (uint32_t y = 0; y < litHeight; ++y)
+                if (litAlpha[y] >= litMost * 0.5f)
+                    litEnd = y + 1u;
+            for (uint32_t y = 0; y < darkHeight; ++y)
+                if (rowAlpha[y] >= inside * 0.5f)
+                    darkEnd = y + 1u;
+            if (litEnd == 0u || darkEnd == 0u)
+                return nullptr;
+            const float kRows = (static_cast<float>(litEnd) / static_cast<float>(litHeight)) / (static_cast<float>(darkEnd) / static_cast<float>(darkHeight));
             auto copy = std::make_shared<bozo::render::Texture>();
             copy->width = width;
             copy->height = height;
@@ -655,7 +678,7 @@ namespace sc3::draw
                 const uint32_t darkRow = std::min(darkHeight - 1u, static_cast<uint32_t>((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * static_cast<float>(darkHeight)));
                 const float ratio = rowAlpha[darkRow] / inside;
                 const float cover = ratio >= 0.05f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
-                constexpr float kLastFull = 17.0f / 32.0f;
+                const float kLastFull = (static_cast<float>(litEnd) - 0.5f) / static_cast<float>(litHeight);
                 const float fy = std::min((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows, kLastFull);
                 for (uint32_t x = 0; x < width; ++x)
                 {
