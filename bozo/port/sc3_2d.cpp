@@ -4372,6 +4372,12 @@ namespace sc3
         g_owner.reset();
     }
 
+    bool twoD::wideSetting()
+    {
+        const uint32_t mode = peek32(addr::ScreenMode);
+        return mode != 0u && peek32(mode + 0x50u) != 0u;
+    }
+
     void twoD::contextOffset(float &dx, float &dy)
     {
         dx = dy = 0.0f;

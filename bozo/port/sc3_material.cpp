@@ -438,9 +438,18 @@ namespace sc3::draw
                 const int cell = static_cast<int>(std::floor((cx - 67.0f) / 22.0f));
                 if (cell >= 0 && cell < 8 && cy >= 668.0f && cy <= 696.0f && w <= 26.0f && h <= 30.0f && u1 > u0 && v1 > v0)
                 {
+                    // Square on the screen whatever the quad's shape (the font's cell is taller than wide: the d-pad
+                    // came out narrow): the quad's shape on the screen (the frame's 640 x 448 shown at 16:9 or 4:3),
+                    // the picture shown smaller across its longer side (within its cell's margin across).
+                    float x0 = batch.vertices[0].x, x1 = x0, y0 = batch.vertices[0].y, y1 = y0;
+                    for (const bozo::render::Vertex &v : batch.vertices)
+                        x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+                    const float pixel = (twoD::wideSetting() ? 16.0f / 9.0f : 4.0f / 3.0f) / (640.0f / 448.0f);
+                    const float shape = y1 > y0 ? (x1 - x0) / (y1 - y0) * pixel : 1.0f;
+                    const float across = std::clamp(shape, 1.0f, 1.12f), down = shape < 1.0f ? 1.0f / std::max(shape, 0.5f) : 1.0f;
                     for (bozo::render::Vertex &v : batch.vertices)
                     {
-                        const float fu = (v.u - u0) / (u1 - u0), fv = (v.v - v0) / (v1 - v0);
+                        const float fu = 0.5f + ((v.u - u0) / (u1 - u0) - 0.5f) * across, fv = 0.5f + ((v.v - v0) / (v1 - v0) - 0.5f) * down;
                         v.u = (static_cast<float>(cell) + fu) / 8.0f;
                         v.v = fv;
                     }
