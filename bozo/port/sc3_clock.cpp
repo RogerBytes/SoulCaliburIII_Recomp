@@ -121,8 +121,21 @@ namespace sc3::clock
 
     void anchor(PS2Runtime *runtime)
     {
-        g_anchorCycle = bozo::port::now(runtime);
-        g_anchorTime = Steady::now();
+        // On the EE clock's schedule: a frame that ended within 2 ms of when its EE time was due (its field's wait, then
+        // the rest of its work) is anchored at that due time, not at now. Anchored at now, the work after each frame's
+        // wait (0.1 to 0.3 ms) was added to every frame: 16.8 to 17 ms a frame in a fight, 59 frames a second where the
+        // field asks 59.94, a picture shown twice one to four times a second. Late by more, or early: from now.
+        const auto now = Steady::now();
+        const uint64_t cycles = bozo::port::now(runtime);
+        Steady::time_point at = now;
+        if (g_anchored && cycles >= g_anchorCycle && cycles - g_anchorCycle < bozo::port::kEeClockHz)
+        {
+            const auto due = g_anchorTime + std::chrono::nanoseconds((cycles - g_anchorCycle) * 1000000000ull / bozo::port::kEeClockHz);
+            if (now >= due && now - due < std::chrono::milliseconds(2))
+                at = due;
+        }
+        g_anchorCycle = cycles;
+        g_anchorTime = at;
         g_anchored = true;
     }
 
