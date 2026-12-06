@@ -1879,21 +1879,23 @@ namespace sc3
                 });
         }
 
-        // A part is played with the screen origin as the game had it when the part was made, kept with it: one whose
-        // packet is sent after the origin was put back would be played unmoved (the weapon select's weapon, moved left:
-        // its glowing pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
-        // sorted: kept for the callers (master's); every part keeps its own origin.
+        // sorted: played after the list has put the origin back, so with the origin the part was made with. In 16:9 every
+        // part is played with the origin as the game had it when the part was made, kept with it: one whose packet is sent
+        // after the origin was put back would be played unmoved (the weapon select's weapon, moved left: its glowing
+        // pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
         ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
         {
-            (void)sorted;
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            return [held](bozo::render::Renderer &renderer)
+            const bool wide = twoD::screenWide();
+            const bool ownOrigin = sorted || wide;
+            const float ox = wide ? held->offset[0] : g_submitOffset[0], oy = wide ? held->offset[1] : g_submitOffset[1];
+            return [held, ownOrigin, ox, oy](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !held->far && !held->overlay && !g_depthMasked;
-                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
-                const float *matrix = held->secondContext ? kIdentity : own;
+                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
+                const float *matrix = held->secondContext ? kIdentity : ownOrigin ? own : g_offset;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else

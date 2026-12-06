@@ -421,10 +421,10 @@ namespace sc3::draw
                 vertices = moved.data();
             }
         }
-        // The character select's 2D in context 1 where the game moved the origin (ScreenOffset with 0x4000: the weapon
+        // 16:9, the character select's 2D in context 1 where the game moved the origin (ScreenOffset with 0x4000: the weapon
         // select, its weapon moved left): moved with it, as the GS would (a weapon's effects, its feathers, sparks and
         // trails, stayed in the middle, away from their weapon).
-        if (!material.prim.ctxt && !material.sceneSpace && material.frameSource < 0 && twoD::scene() == 0xBu)
+        if (!material.prim.ctxt && !material.sceneSpace && material.frameSource < 0 && twoD::scene() == 0xBu && twoD::screenWide())
         {
             float ox = 0.0f, oy = 0.0f;
             meshes::gifOffset(ox, oy);
