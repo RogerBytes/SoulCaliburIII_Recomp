@@ -678,8 +678,11 @@ namespace sc3::draw
                 const uint32_t darkRow = std::min(darkHeight - 1u, static_cast<uint32_t>((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * static_cast<float>(darkHeight)));
                 const float ratio = rowAlpha[darkRow] / inside;
                 const float cover = ratio >= 0.05f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
-                const float kLastFull = (static_cast<float>(litEnd) - 0.5f) / static_cast<float>(litHeight);
-                const float fy = std::min((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows, kLastFull);
+                // Its texels from its full part's middle row, the same on every row (the highlight is one colour, one
+                // opacity, down its full rows): full from the band's top to the foot of its dark part, whatever the two
+                // textures' own rows.
+                (void)kRows;
+                const float fy = (static_cast<float>(litEnd) * 0.5f) / static_cast<float>(litHeight);
                 for (uint32_t x = 0; x < width; ++x)
                 {
                     const uint32_t c = cover > 0.0f ? texel((static_cast<float>(x) + 0.5f) / static_cast<float>(width), fy) : 0u;
@@ -2173,6 +2176,10 @@ namespace sc3::draw
         {
             // Sampled as its band is (the band's texels taken as they are: the highlight's edge, smoothed over half a row,
             // left the band's last line showing under it, or hung a light line under the band).
+            static bool told = false;
+            if (!told)
+                std::fprintf(stderr, "[sc3:2d] mode menu highlight drawn from its copy, %ux%u\n", highlightCopy->width, highlightCopy->height);
+            told = true;
             batch.texture = std::move(highlightCopy);
             batch.material.tex0 = batch.texture->key;
             batch.material.nearest = ((highlightTex1 >> 5) & 1u) == 0u;
