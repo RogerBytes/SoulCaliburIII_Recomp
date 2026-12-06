@@ -945,9 +945,18 @@ namespace sc3::draw
         const Help &help = g_helpBefore.y1 > g_helpBefore.y0 ? g_helpBefore
                            : g_helpNow.y1 > g_helpNow.y0 ? g_helpNow
                            : g_frames <= g_helpLastFrame + 30u ? g_helpLast : g_helpNow;
+        // A screen's first 2 frames: its help band and its words not drawn (placed from what was seen of them so far,
+        // they jumped up 8 lines and back on the character select's opening).
+        const bool helpSettling = g_frames <= g_sceneSince + 2u;
         if (help.y1 > help.y0)
         {
             const float down = kTop + 448.0f - help.y1;
+            if (bandPiece && helpSettling)
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                return;
+            }
             if (bandPiece)
             {
                 for (size_t i = 0; i < count; ++i)
@@ -966,6 +975,12 @@ namespace sc3::draw
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
+                if (helpSettling)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                    return;
+                }
                 // Its side: the screen's side its line reaches (a word or button against it, or joined to one by others
                 // at most 16 pixels apart on the same line: the X and O before Confirmer), else the middle.
                 constexpr float kReach = 64.0f, kGap = 16.0f;
@@ -1735,6 +1750,8 @@ namespace sc3::draw
         {
             g_scene = scene;
             g_sceneSince = g_frames;
+            // The last screen's help band not taken for this one's.
+            g_helpLast = Help{}, g_helpLastFrame = 0;
         }
         // SC3_2D_DUMP: one frame's 2D (and meshes) on demand, when a file named releve.txt appears in the current folder
         // (looked for every 15 frames; its first line names the dump, the file is removed) or when F10 is pressed. No
