@@ -22,7 +22,6 @@ namespace sc3::settings
             bool deflicker = true;
             bool mipmaps = true;
             bool palDialog = false;
-            float wideZoom = 1.0f;
             bool wide2d = false;
         };
         Saved g_saved;
@@ -32,7 +31,6 @@ namespace sc3::settings
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
         constexpr const char *kPalDialog = "SC3_PAL_DIALOG";
         constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
-        constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
         constexpr const char *kWide2d = "SC3_WIDE_2D";
 
         std::filesystem::path configPath()
@@ -86,12 +84,6 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.mipmaps);
                 else if (name == "pal_dialog")
                     parseOnOff(value, g_saved.palDialog);
-                else if (name == "wide_zoom")
-                {
-                    const float zoom = std::strtof(value.c_str(), nullptr);
-                    if (zoom >= 1.0f && zoom <= 4.0f / 3.0f)
-                        g_saved.wideZoom = zoom;
-                }
                 else if (name == "wide_2d")
                     parseOnOff(value, g_saved.wide2d);
             }
@@ -110,13 +102,11 @@ namespace sc3::settings
                     "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
                     "# the game's own mip levels) or off (level 0 only).\n"
                     "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
-                    "# wide_zoom: the fights' 3D zoomed in 16:9, 1 (none) to 1.33. wide_2d: on (the 2D at its own proportions in\n"
-                    "# 16:9) or off (stretched).\n"
+                    "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n"
-                 << "wide_zoom = " << g_saved.wideZoom << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
@@ -175,16 +165,6 @@ namespace sc3::settings
                 launchValue(kWide2d);
                 help("With the game's 16:9 setting, the menus, the HUD and the buttons drawn at their own shape instead of stretched "
                      "(applies at once).");
-                float zoom = twoD::wideZoom();
-                if (ImGui::SliderFloat("Fight zoom", &zoom, 1.0f, 4.0f / 3.0f, "%.2f"))
-                {
-                    twoD::setWideZoom(zoom);
-                    g_saved.wideZoom = twoD::wideZoom();
-                    saved();
-                }
-                launchValue(kWideZoom);
-                help("With the game's 16:9 setting, the fights' 3D zoomed in a little, the fighters brought back towards the "
-                     "sides (applies at once). 1: none; 1.15 at most is advised.");
             }
             ImGui::SeparatorText("Boot");
             if (kEuropeanDisc)
@@ -205,8 +185,6 @@ namespace sc3::settings
             options::setMipmaps(g_saved.mipmaps);
         if (!environment(kPalDialog))
             options::setPalDialog(g_saved.palDialog);
-        if (!environment(kWideZoom))
-            twoD::setWideZoom(g_saved.wideZoom);
         if (!environment(kWide2d))
             twoD::setWide2d(g_saved.wide2d ? 1.0f : 0.0f);
         bozo::app::ui::registerTab("Game", &draw);
