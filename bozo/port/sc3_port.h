@@ -121,11 +121,10 @@ namespace sc3
     namespace loading
     {
         // The card folder (the one holding mc0 and mc1): with this game's save there, the loading screen (else the game's
-        // own screens). SC3_MODERN_START=0: the game's own start-up, no loading screen.
+        // own screens).
         void setCard(const std::string &folder);
-        // The settings window's choice (Game tab, sc3.ini; SC3_MODERN_START at launch), taken by setCard: at the next launch.
-        bool modernStart();
-        void setModernStart(bool on);
+        // options::modernStart as the run's first frame found it: off, nothing of the loading screen at all.
+        bool enabled();
         // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
         void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
         // The screen shown now (the sound is muted and the game runs as fast as the PC goes while it is).
@@ -170,6 +169,9 @@ namespace sc3
         void setPalDialog(bool on);
         bool thxFilm();
         void setThxFilm(bool on);
+        // The start-up loading screen (sc3_loading.cpp), off by default; the game's first frame takes it for the run.
+        bool modernStart();
+        void setModernStart(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.

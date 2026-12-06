@@ -4,8 +4,9 @@
 // check, about 4 s of messages, takes a moment). Then the Namco logo, as the game draws it (the texture pack's copy
 // with it), with the spinner while the game loads its data under it (scene 0x2's steps, 0 to 8); once they are done,
 // the spinner goes and the logos can be skipped at once. With no save on the card, the game's own screens (it asks to make
-// one), and the spinner over the Namco logo all the same. SC3_MODERN_START=0: the game's own start-up, as on the PS2. A card's screen still on after 1200 frames of it (one that
-// waits for the player: a damaged save) is shown.
+// one), and the spinner over the Namco logo all the same. A card's screen still on after 1200 frames of it (one that
+// waits for the player: a damaged save) is shown. Off by default (SC3_MODERN_START=1, or the Game tab): the game's own
+// start-up, as on the PS2.
 //
 // The spinner is Ludis's loading screen's (lib/zgu_screen_draw.py draw_spinner): 8 white spokes with round ends, 2.4
 // pixels wide from radius - 3 to radius (radius = 20 / 2 - 2), spoke i at angle + i * 2 pi / 8 with an opacity of
@@ -22,7 +23,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <memory>
@@ -40,7 +40,7 @@ namespace sc3::loading
         constexpr float kPixel = 448.0f / 1080.0f; // a pixel of a 1080-line screen, in the GS's lines
         constexpr float kPi = 3.14159265f;
 
-        bool g_enabled = true, g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
+        bool g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
         std::atomic<bool> g_hidden{false};
         bool g_spinner = false, g_curtain = false, g_wide = false;
         uint32_t g_scene = ~0u;
@@ -140,25 +140,18 @@ namespace sc3::loading
         }
     }
 
-    namespace
+    bool enabled()
     {
-        std::atomic<bool> g_modern = []
-        {
-            const char *modern = std::getenv("SC3_MODERN_START");
-            return modern == nullptr || *modern == '\0' || *modern != '0';
-        }();
+        static const bool on = options::modernStart();
+        return on;
     }
-
-    bool modernStart() { return g_modern.load(std::memory_order_relaxed); }
-    void setModernStart(bool on) { g_modern.store(on, std::memory_order_relaxed); }
 
     void setCard(const std::string &folder)
     {
-        g_enabled = modernStart();
         // A save's folder carries the disc's serial (BESCES-53312SC3): its first ten characters (SCES-53312; a mod's serial
         // goes on after them, SCES-53312-RAE).
         g_save = false;
-        if (!g_enabled || folder.empty())
+        if (folder.empty())
             return;
         const std::string serial = std::string(region::kSerial).substr(0, 10);
         std::error_code error;
@@ -181,7 +174,7 @@ namespace sc3::loading
 
     void noteDiscRead() { g_lastRead = g_frames; }
 
-    void setCurtain(bool on) { g_curtain = on && g_enabled; }
+    void setCurtain(bool on) { g_curtain = on && enabled(); }
 
     bool curtain() { return g_curtain && !g_spinner; } // not while the spinner turns: its picture goes on
 
@@ -199,7 +192,7 @@ namespace sc3::loading
             ++g_sceneFrames;
         // Hidden: the screens before the Namco logo, with a save on the card.
         bool hidden = false;
-        if (g_save && !g_hiddenOver && !g_gaveUp)
+        if (enabled() && g_save && !g_hiddenOver && !g_gaveUp)
         {
             if (scene <= 0x1u || scene == kPalQuestion || scene == kCardCheck)
             {
@@ -216,7 +209,7 @@ namespace sc3::loading
         }
         // The spinner over the Namco logo while its loads go on.
         bool spinner = false;
-        if (g_enabled && !g_spinnerOver && scene == kNamcoLogo)
+        if (enabled() && !g_spinnerOver && scene == kNamcoLogo)
         {
             // Until its loads are done (its step at 8: the logo can be passed), else until the disc rests.
             const bool loading = namcoStep != ~0u ? namcoStep < 8u : g_frames - g_lastRead < kDiscIdle;

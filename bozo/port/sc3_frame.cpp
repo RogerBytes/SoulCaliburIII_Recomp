@@ -137,7 +137,7 @@ namespace sc3::frame
                 before = true;
                 if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
-                else if (skipping)
+                else if (skipping && loading::enabled())
                     fadeAtOnce(rdram);
                 loading::setCurtain(skipping);
                 return;
@@ -152,6 +152,11 @@ namespace sc3::frame
             {
                 skipping = true;
                 std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
+                // A line over the game, so that the player does not press again: in the console's language (its
+                // configuration's bits 16-20: 2 French), else English. The loading screen's spinner says it instead.
+                const uint32_t language = (bozo::port::dispatcher(runtime).osdConfig >> 16) & 0x1Fu;
+                if (g_notice != nullptr && !loading::enabled())
+                    g_notice(language == 2u ? "Chargement en cours..." : "Loading...");
             }
             before = down;
             loading::setCurtain(skipping);
@@ -181,7 +186,8 @@ namespace sc3::frame
             }
             if (get<uint32_t>(task, 0x40u) < logo->last)
                 put<uint32_t>(task, 0x40u, logo->last);
-            fadeAtOnce(rdram);
+            if (loading::enabled())
+                fadeAtOnce(rdram);
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
