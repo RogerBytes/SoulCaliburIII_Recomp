@@ -73,14 +73,13 @@ namespace
         }
     }
 
-    // The loading screen's words ("Loading" in the game's language, SC3_LANGUAGE) drawn with the system's sans-serif font,
+    // The loading screen's words ("Loading" in the game's language, options::language) drawn with the system's sans-serif font,
     // as Ludis's loading screen has them (sans-serif, regular, 16 pixels: here at 4 times that, 64), cut to their ink:
     // white, alpha 255 opaque. Nothing when no font is found (the spinner alone).
     std::vector<uint32_t> loadingWords(uint32_t &width, uint32_t &height)
     {
         width = height = 0;
-        const char *language = std::getenv("SC3_LANGUAGE");
-        const std::string code = language ? language : "";
+        const std::string code = sc3::options::language();
         const char *words = code == "fr" ? "Chargement" : code == "de" ? "Wird geladen" : code == "es" ? "Cargando" : code == "it" ? "Caricamento" : "Loading";
         std::vector<std::filesystem::path> fonts;
         if (const char *windir = std::getenv("WINDIR"))

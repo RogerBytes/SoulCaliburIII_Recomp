@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 
 namespace sc3::settings
 {
@@ -23,8 +24,8 @@ namespace sc3::settings
             bool deflicker = true;
             bool mipmaps = true;
             int buttons = 0; // buttons::Choice
-            float wideZoom = 1.0f;
             bool wide2d = false;
+            std::string language; // en, fr, de, es, it ("": the console's, English)
             bool modernStart = true;
         };
         Saved g_saved;
@@ -32,10 +33,13 @@ namespace sc3::settings
 
         constexpr const char *kNoDeflicker = "SC3_NO_DEFLICKER";
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
+        constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
         constexpr const char *kButtons = "SC3_BUTTONS";
         constexpr const char *kButtonNames[] = {"auto", "playstation", "xbox", "switch", "game"};
-        constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
         constexpr const char *kWide2d = "SC3_WIDE_2D";
+        constexpr const char *kLanguage = "SC3_LANGUAGE";
+        constexpr const char *kLanguageCodes[] = {"en", "fr", "de", "es", "it"};
+        constexpr const char *kLanguageNames[] = {"English", "Fran\xc3\xa7" "ais", "Deutsch", "Espa\xc3\xb1" "ol", "Italiano"};
         constexpr const char *kModernStart = "SC3_MODERN_START";
 
         std::filesystem::path configPath()
@@ -93,14 +97,14 @@ namespace sc3::settings
                         if (value == kButtonNames[i])
                             g_saved.buttons = i;
                 }
-                else if (name == "wide_zoom")
-                {
-                    const float zoom = std::strtof(value.c_str(), nullptr);
-                    if (zoom >= 1.0f && zoom <= 4.0f / 3.0f)
-                        g_saved.wideZoom = zoom;
-                }
                 else if (name == "wide_2d")
                     parseOnOff(value, g_saved.wide2d);
+                else if (name == "language")
+                {
+                    for (const char *code : kLanguageCodes)
+                        if (value == code)
+                            g_saved.language = code;
+                }
                 else if (name == "modern_start")
                     parseOnOff(value, g_saved.modernStart);
             }
@@ -119,15 +123,15 @@ namespace sc3::settings
                     "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
                     "# the game's own mip levels) or off (level 0 only).\n"
                     "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own).\n"
-                    "# wide_zoom: the fights' 3D zoomed in 16:9, 1 (none) to 1.33. wide_2d: on (the 2D at its own proportions in\n"
-                    "# 16:9) or off (stretched).\n"
+                    "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched).\n"
+                    "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "buttons = " << kButtonNames[g_saved.buttons] << "\n"
-                 << "wide_zoom = " << g_saved.wideZoom << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
+                 << "language = " << g_saved.language << "\n"
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
@@ -213,16 +217,6 @@ namespace sc3::settings
                 launchValue(kWide2d);
                 help("With the game's 16:9 setting, the menus, the HUD and the buttons drawn at their own shape instead of stretched "
                      "(applies at once).");
-                float zoom = twoD::wideZoom();
-                if (ImGui::SliderFloat("Fight zoom", &zoom, 1.0f, 4.0f / 3.0f, "%.2f"))
-                {
-                    twoD::setWideZoom(zoom);
-                    g_saved.wideZoom = twoD::wideZoom();
-                    saved();
-                }
-                launchValue(kWideZoom);
-                help("With the game's 16:9 setting, the fights' 3D zoomed in a little, the fighters brought back towards the "
-                     "sides (applies at once). 1: none; 1.15 at most is advised.");
             }
             ImGui::SeparatorText("Controller");
             {
@@ -239,6 +233,21 @@ namespace sc3::settings
                      "when it is none of the three.");
             }
             ImGui::SeparatorText("Boot");
+            if (kEuropeanDisc)
+            {
+                int current = 0;
+                for (int i = 0; i < 5; ++i)
+                    if (options::language() == kLanguageCodes[i])
+                        current = i;
+                if (ImGui::Combo("Language", &current, kLanguageNames, 5))
+                {
+                    options::setLanguage(kLanguageCodes[current]);
+                    g_saved.language = kLanguageCodes[current];
+                    saved();
+                }
+                launchValue(kLanguage);
+                help("The game's language, the disc's own (applies at the next launch).");
+            }
             option("Modern start-up", kModernStart, &loading::modernStart, &loading::setModernStart, &Saved::modernStart,
                    "With a save on the card, its checks hidden under a loading screen, the logos skipped at a press (applies at "
                    "the next launch). Off: the game's own start-up.");
@@ -256,10 +265,10 @@ namespace sc3::settings
             options::setMipmaps(g_saved.mipmaps);
         if (!environment(kButtons))
             buttons::setChoice(static_cast<buttons::Choice>(g_saved.buttons));
-        if (!environment(kWideZoom))
-            twoD::setWideZoom(g_saved.wideZoom);
         if (!environment(kWide2d))
             twoD::setWide2d(g_saved.wide2d ? 1.0f : 0.0f);
+        if (!environment(kLanguage) && !g_saved.language.empty())
+            options::setLanguage(g_saved.language);
         if (!environment(kModernStart))
             loading::setModernStart(g_saved.modernStart);
         bozo::app::ui::registerTab("Game", &draw);

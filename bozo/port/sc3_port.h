@@ -92,7 +92,6 @@ namespace sc3
         float wideZoom();
         float wide2d();
         // From the settings window (Game tab, sc3.ini): applied from the next frame. Any thread.
-        void setWideZoom(float zoom);
         void setWide2d(float amount);
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
         // texture): what the 16:9 rules for a screen are made from.
@@ -186,10 +185,14 @@ namespace sc3
         // Any thread; the next frame draws with it (sc3's settings window, bozo/sc3_settings.h).
         void setDeflicker(bool on);
         void setMipmaps(bool on);
+        // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
+        // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
+        std::string language();
+        void setLanguage(const std::string &code);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
-    // The console language the game reads from the OSD settings: SC3_LANGUAGE (en, fr, de, es, it; the PAL disc has all
-    // five), English when unset. Set at _InitSys, before the game reads it.
+    // The console language the game reads from the OSD settings: options::language (SC3_LANGUAGE or the Game tab: en, fr,
+    // de, es, it; the PAL disc has all five), English when unset. Set at _InitSys, before the game reads it.
     void applyLanguage(PS2Runtime *runtime);
     // The console set to 16:9 (SC3_ASPECT=4:3: as it is), before the game reads it.
     void applyAspect(PS2Runtime *runtime);
