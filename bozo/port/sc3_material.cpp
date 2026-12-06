@@ -1835,8 +1835,11 @@ namespace sc3::draw
                     v.t = t0 + (y - y0) * ty;
                     return v;
                 };
-                const GsVertex tl = corner(kLeft + kHoleX0, kTop + kHoleY0), tr = corner(kLeft + kHoleX1, kTop + kHoleY0);
-                const GsVertex bl = corner(kLeft + kHoleX0, windowTop), br = corner(kLeft + kHoleX1, windowTop);
+                // 2 lines past the hole's sides and top: its edge, half see-through, showed the black under it as a thin
+                // line (the backdrop's picture there drawn again as it is).
+                constexpr float kPast = 2.0f;
+                const GsVertex tl = corner(kLeft + kHoleX0 - kPast, kTop + kHoleY0 - kPast), tr = corner(kLeft + kHoleX1 + kPast, kTop + kHoleY0 - kPast);
+                const GsVertex bl = corner(kLeft + kHoleX0 - kPast, windowTop), br = corner(kLeft + kHoleX1 + kPast, windowTop);
                 holeTop = {tl, tr, bl, tr, br, bl};
             }
         }
