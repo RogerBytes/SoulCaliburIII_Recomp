@@ -2,6 +2,7 @@
 // the frame budget and the vblank handler read) and the frame clock (a count of 512 cycles the main loop restarts each
 // frame). recomp/sc3_patches.txt turns the main loop's register accesses into calls of these.
 #include "sc3_port.h"
+#include "sc3_draw.h"
 
 #include "bozo/ee/kernel.h"
 
@@ -49,8 +50,13 @@ namespace sc3::clock
             // A wait past a few fields is no poll's (a load charged on the clock): left to the host's own pacing.
             const auto limit = Steady::now() + std::chrono::milliseconds(100);
             const auto until = std::min(due, limit);
+            const auto from = Steady::now();
+            if (from >= until)
+                return;
             while (Steady::now() < until)
                 std::this_thread::yield();
+            if (loads::timing())
+                loads::addTime(loads::Work::Wait, std::chrono::duration<double, std::milli>(Steady::now() - from).count());
         }
 
         uint32_t word(const uint8_t *rdram, uint32_t address)

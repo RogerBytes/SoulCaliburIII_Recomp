@@ -4341,6 +4341,7 @@ namespace sc3
                              ctx->pc, getRegU32(ctx, 31), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6),
                              getRegU32(ctx, 7), ctx->f[12], ctx->f[13], ctx->f[14], ctx->f[15], frames.c_str());
             }
+            const loads::Timed timed(loads::Work::TwoD);
             Hook(rdram, ctx, runtime);
         }
 

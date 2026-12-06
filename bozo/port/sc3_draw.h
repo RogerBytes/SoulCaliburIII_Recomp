@@ -12,6 +12,7 @@
 #include <immintrin.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -214,8 +215,20 @@ namespace sc3
         void install(Registry &runtime);
         // Diagnostic (SC3_AUDIO_STATS): the time a game frame spends in what the port does for the game's loads (disc
         // reads and the notes around them, copies, texture decodes); a frame over 25 ms is logged with its share.
-        enum class Work { DiscRead, ReadNotes, Copy, TextureDecode, FrameEnd, Count };
+        // Wait: the EE clock's real-time waits (a frame's wait for its field, sc3_clock.cpp); Pace: the frame pacer's wait;
+        // Hand: handing the frame to the window; Meshes, TwoD: the port's 3D and 2D hooks (outermost call timed).
+        enum class Work { DiscRead, ReadNotes, Copy, TextureDecode, FrameEnd, Wait, Pace, Hand, Meshes, TwoD, Count };
         void addTime(Work work, double ms);
+        bool timing(); // SC3_AUDIO_STATS on
+        // A hook's time, added to `work` when it is the outermost timed call (hooks that call the game calling hooks).
+        struct Timed
+        {
+            explicit Timed(Work work);
+            ~Timed();
+            Work work;
+            std::chrono::steady_clock::time_point start;
+            bool outer = false;
+        };
         void frameDone(uint32_t frame);
         // Test (SC3_WATCH): a frame's change of the watched bytes.
         void watchFrame(const uint8_t *rdram);

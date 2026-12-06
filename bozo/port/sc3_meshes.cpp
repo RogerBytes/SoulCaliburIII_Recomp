@@ -2271,6 +2271,7 @@ namespace sc3
         {
             g_state.rdram = rdram;
             g_state.scratchpad = bozo::port::scratchpad(runtime);
+            const loads::Timed timed(loads::Work::Meshes);
             Hook(rdram, ctx, runtime);
         }
 

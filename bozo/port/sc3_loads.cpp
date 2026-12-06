@@ -10,6 +10,7 @@
 #include "bozo/audio/trace.h"
 
 #include <array>
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -229,6 +230,38 @@ namespace sc3::loads
         ++g_calls[static_cast<int>(work)];
     }
 
+    bool timing() { return on(); }
+
+    namespace
+    {
+        thread_local int g_timedDepth = 0;
+        // Every 120 frames (SC3_AUDIO_STATS): what a frame's time went to, on average, and its computing (the waits and
+        // the handing over left out) at its 95th percentile and worst.
+        struct Costs
+        {
+            uint32_t frames = 0;
+            double total = 0.0, wait = 0.0, pace = 0.0, hand = 0.0, meshes = 0.0, twoD = 0.0, loads = 0.0;
+            std::vector<float> compute;
+        } g_costs;
+    }
+
+    Timed::Timed(Work w) : work(w)
+    {
+        if (on() && g_timedDepth++ == 0)
+            outer = true, start = std::chrono::steady_clock::now();
+        else if (on())
+            outer = false;
+    }
+
+    Timed::~Timed()
+    {
+        if (!on())
+            return;
+        --g_timedDepth;
+        if (outer)
+            addTime(work, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    }
+
     void frameDone(uint32_t frame)
     {
         const auto now = std::chrono::steady_clock::now();
@@ -249,14 +282,38 @@ namespace sc3::loads
                 // a line written each slow frame slowed the game down, more frames came out slow, the sound broke up).
                 // Otherwise the long ones only (25 ms and more), written at once.
                 if (bozo::audio::trace::on())
-                    bozo::audio::trace::note("slow %.1f: disc %.1f(%u) notes %.1f copy %.1f(%u) tex %.1f(%u) end %.1f game+draw %.1f", total,
-                                             g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4],
-                                             total - port);
+                    bozo::audio::trace::note("slow %.1f: wait %.1f pace %.1f hand %.1f 3D %.1f 2D %.1f loads %.1f end %.1f game %.1f", total,
+                                             g_spent[5], g_spent[6], g_spent[7], g_spent[8], g_spent[9], g_spent[0] + g_spent[1] + g_spent[2] + g_spent[3],
+                                             g_spent[4], total - port);
                 else if (total >= 25.0)
                     std::fprintf(stderr, "[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
                                          "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
                                          "code and the port's drawing hooks) %.1f ms\n",
                                  frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
+            }
+        }
+        if (on() && g_frameStart.time_since_epoch().count() != 0)
+        {
+            const double total = std::chrono::duration<double, std::milli>(now - g_frameStart).count();
+            const auto at = [](Work w) { return g_spent[static_cast<int>(w)]; };
+            Costs &c = g_costs;
+            ++c.frames;
+            c.total += total, c.wait += at(Work::Wait), c.pace += at(Work::Pace), c.hand += at(Work::Hand);
+            c.meshes += at(Work::Meshes), c.twoD += at(Work::TwoD);
+            c.loads += at(Work::DiscRead) + at(Work::ReadNotes) + at(Work::Copy) + at(Work::TextureDecode);
+            c.compute.push_back(static_cast<float>(total - at(Work::Wait) - at(Work::Pace) - at(Work::Hand)));
+            if (c.frames >= 120u)
+            {
+                std::vector<float> sorted = c.compute;
+                std::sort(sorted.begin(), sorted.end());
+                const double n = c.frames;
+                const double computing = c.total - c.wait - c.pace - c.hand;
+                std::fprintf(stderr, "[sc3:cost] %u frames, per frame: %.2f ms = waits %.2f (field %.2f, pacer %.2f) + handing over %.2f + "
+                                     "computing %.2f (3D hooks %.2f, 2D hooks %.2f, loads %.2f, the game and the rest %.2f); computing 95%% %.2f, worst %.2f\n",
+                             c.frames, c.total / n, (c.wait + c.pace) / n, c.wait / n, c.pace / n, c.hand / n, computing / n, c.meshes / n,
+                             c.twoD / n, c.loads / n, (computing - c.meshes - c.twoD - c.loads) / n, sorted[static_cast<size_t>(0.95 * (sorted.size() - 1))],
+                             sorted.back());
+                c = Costs{};
             }
         }
         g_frameStart = now;

@@ -421,6 +421,8 @@ namespace sc3::frame
             g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
+            const double paced = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count();
+            loads::addTime(loads::Work::Pace, paced);
             fightFrame(rdram, workEnd, field);
             g_fight.paceEnd = workEnd; // frame to frame: what a frame took, its waits included (a late one is a frame missed)
             ot::holdStill();
@@ -430,9 +432,13 @@ namespace sc3::frame
             if (fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
+            const auto handStart = std::chrono::steady_clock::now();
             bozo::port::frameEnd(runtime, ctx);
+            const double handed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - handStart).count();
+            loads::addTime(loads::Work::Hand, handed);
             clock::anchor(runtime);
-            loads::addTime(loads::Work::FrameEnd, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count());
+            loads::addTime(loads::Work::FrameEnd,
+                           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count() - paced - handed);
             noteField(rdram, runtime);
         }
 
