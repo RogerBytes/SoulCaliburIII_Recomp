@@ -1378,15 +1378,23 @@ namespace sc3::draw
             if (textured && y1 - y0 <= 40.0f && x1 - x0 >= 240.0f && zFront < 10000000u)
             {
                 const float side = x0 < kLeft - kOut ? kLeft : x1 > kRight + kOut ? kRight : kCentreX;
-                float raise = 0.0f;
+                const Band *under = nullptr;
                 for (const Band &o : g_bandsNow)
                     if (std::fabs(o.x0 - x0) < 1.0f && y0 - o.y0 >= 2.0f && y0 - o.y0 <= 4.0f)
-                        raise = kRaise[bandRow(o.y0)];
+                        under = &o;
+                const float bandTop = under ? under->y0 : 0.0f;
                 g_bandsNow.push_back({x0, x1, y0, y1, side});
                 for (size_t i = 0; i < count; ++i)
-                {
                     vertices[i].x = side + (vertices[i].x - side) * across;
-                    vertices[i].y -= raise;
+                // The highlight over its band's whole height: its coloured part (rows 0.15 to 17.6 of its 33) stretched over
+                // the band's dark part (rows 1.3 to 22.9 of the band's), so that no thin dark line is left above or below
+                // it (measured at 1440 lines). Its label stays where it is.
+                if (under)
+                {
+                    constexpr float kLitTop = 0.15f, kLitBottom = 17.6f, kDarkTop = 1.3f, kDarkBottom = 22.9f;
+                    constexpr float kStretch = (kDarkBottom - kDarkTop) / (kLitBottom - kLitTop);
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].y = bandTop + kDarkTop + (vertices[i].y - y0 - kLitTop) * kStretch;
                 }
                 return;
             }
