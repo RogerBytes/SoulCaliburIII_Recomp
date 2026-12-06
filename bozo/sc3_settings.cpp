@@ -23,6 +23,7 @@ namespace sc3::settings
             bool mipmaps = true;
             bool palDialog = false;
             int buttons = 0; // buttons::Choice
+            bool buttonsFilled = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -85,6 +86,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.mipmaps);
                 else if (name == "pal_dialog")
                     parseOnOff(value, g_saved.palDialog);
+                else if (name == "buttons_filled")
+                    parseOnOff(value, g_saved.buttonsFilled);
                 else if (name == "buttons")
                 {
                     for (int i = 0; i < 5; ++i)
@@ -107,12 +110,14 @@ namespace sc3::settings
                     "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
                     "# the game's own mip levels) or off (level 0 only).\n"
                     "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
-                    "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own).\n"
+                    "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own). buttons_filled:\n"
+                    "# on (PlayStation's and Xbox's face buttons in colour, the symbol cut out) or off (dark, the symbol in colour).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n"
-                 << "buttons = " << kButtonNames[g_saved.buttons] << "\n";
+                 << "buttons = " << kButtonNames[g_saved.buttons] << "\n"
+                 << "buttons_filled = " << (g_saved.buttonsFilled ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -171,6 +176,15 @@ namespace sc3::settings
                 launchValue(kButtons);
                 help("The buttons the game shows, in HD (applies at once). Auto: the first controller's kind, PlayStation's "
                      "when it is none of the three.");
+                bool filledButtons = buttons::filled();
+                if (ImGui::Checkbox("Coloured buttons", &filledButtons))
+                {
+                    buttons::setFilled(filledButtons);
+                    g_saved.buttonsFilled = filledButtons;
+                    saved();
+                }
+                help("PlayStation's and Xbox's face buttons filled with their colour, the symbol cut out of them. Off: dark "
+                     "buttons, the symbol in colour, as on the controllers.");
             }
             ImGui::SeparatorText("Boot");
             if (kEuropeanDisc)
@@ -193,6 +207,7 @@ namespace sc3::settings
             options::setPalDialog(g_saved.palDialog);
         if (!environment(kButtons))
             buttons::setChoice(static_cast<buttons::Choice>(g_saved.buttons));
+        buttons::setFilled(g_saved.buttonsFilled);
         bozo::app::ui::registerTab("Game", &draw);
     }
 }

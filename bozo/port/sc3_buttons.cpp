@@ -22,6 +22,8 @@
 
 extern const unsigned char sc3_buttons_playstation[], sc3_buttons_xbox[], sc3_buttons_switch[];
 extern const unsigned long sc3_buttons_playstation_size, sc3_buttons_xbox_size, sc3_buttons_switch_size;
+extern const unsigned char sc3_buttons_playstation_filled[], sc3_buttons_xbox_filled[];
+extern const unsigned long sc3_buttons_playstation_filled_size, sc3_buttons_xbox_filled_size;
 extern const unsigned char sc3_buttons_playstation_dpad[], sc3_buttons_xbox_dpad[], sc3_buttons_switch_dpad[];
 extern const unsigned long sc3_buttons_playstation_dpad_size, sc3_buttons_xbox_dpad_size, sc3_buttons_switch_dpad_size;
 
@@ -33,8 +35,9 @@ namespace sc3::buttons
 
         std::atomic<Kind (*)()> g_detect{nullptr};
         std::mutex g_mutex;
-        TexturePtr g_pages[3], g_dpads[3];
-        bool g_tried[3] = {}, g_dpadsTried[3] = {};
+        TexturePtr g_pages[3], g_filledPages[2], g_dpads[3];
+        bool g_tried[3] = {}, g_filledTried[2] = {}, g_dpadsTried[3] = {};
+        std::atomic<bool> g_filled{false};
 
         Choice fromEnvironment()
         {
@@ -105,6 +108,8 @@ namespace sc3::buttons
     void setDetector(Kind (*detect)()) { g_detect.store(detect); }
 
     Choice choice() { return g_choice.load(std::memory_order_relaxed); }
+    bool filled() { return g_filled.load(std::memory_order_relaxed); }
+    void setFilled(bool on) { g_filled.store(on, std::memory_order_relaxed); }
     void setChoice(Choice choice) { g_choice.store(choice, std::memory_order_relaxed); }
 
     std::shared_ptr<const bozo::render::Texture> page()
@@ -114,6 +119,17 @@ namespace sc3::buttons
         if (!kindNow(kind))
             return nullptr;
         const size_t at = static_cast<size_t>(kind);
+        // Filled (PlayStation's and Xbox's): their face buttons in colour, the symbol cut out of them.
+        if (g_filled.load(std::memory_order_relaxed) && kind != Kind::Switch)
+        {
+            if (!g_filledTried[at])
+            {
+                g_filledPages[at] = kind == Kind::Xbox ? decode(sc3_buttons_xbox_filled, sc3_buttons_xbox_filled_size, 0x5C3B077000000021ull)
+                                                       : decode(sc3_buttons_playstation_filled, sc3_buttons_playstation_filled_size, 0x5C3B077000000020ull);
+                g_filledTried[at] = true;
+            }
+            return g_filledPages[at];
+        }
         if (!g_tried[at])
         {
             g_pages[at] = kind == Kind::Xbox     ? decode(sc3_buttons_xbox, sc3_buttons_xbox_size, 0x5C3B077000000001ull)
