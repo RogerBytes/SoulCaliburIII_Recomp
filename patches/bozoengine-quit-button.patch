@@ -1,13 +1,18 @@
 diff -ru a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
 --- a/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:48:46.869891373 +0000
-+++ b/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:48:46.912867063 +0000
-@@ -481,6 +481,26 @@
-                         tab.draw();
-                     ImGui::EndTabItem();
-                 }
-+            // Quit the game, at the right end of the tabs, whatever the tab (a controller opens this window with its Home
-+            // button and had no way to quit): asked once more.
-+            if (ImGui::TabItemButton("Quit", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoTooltip))
++++ b/BozoEngine/runtime/app/panel.cpp	2026-12-06 03:54:18.273032632 +0000
+@@ -451,6 +451,33 @@
+         }
+         if (!settings)
+             bindingAction = -1;
++        // Quit the game: a button of its own at the window's right edge, on the tabs' row, whatever the tab (a controller
++        // opens this window with its Home button and had no way to quit); asked once more. The tabs run from the left.
++        {
++            const ImVec2 row = ImGui::GetCursorPos();
++            const char *label = "Quit";
++            const float width = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
++            ImGui::SetCursorPos(ImVec2(ImGui::GetWindowContentRegionMax().x - width, row.y));
++            if (ImGui::Button(label))
 +                ImGui::OpenPopup("Quit the game?");
 +            if (ImGui::BeginPopupModal("Quit the game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 +            {
@@ -25,6 +30,8 @@ diff -ru a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
 +                ImGui::SetItemDefaultFocus();
 +                ImGui::EndPopup();
 +            }
-             ImGui::EndTabBar();
-         }
-         ImGui::End();
++            ImGui::SetCursorPos(row);
++        }
+         if (ImGui::BeginTabBar("settings-tabs"))
+         {
+             // PS2X_SETTINGS_OPEN's tab, selected once.
