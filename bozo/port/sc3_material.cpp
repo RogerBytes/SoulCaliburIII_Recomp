@@ -963,7 +963,11 @@ namespace sc3::draw
             // bars: taken for its words, they moved the line about).
             // Outside a fight, a word or button drawn behind its band is still the band's (the character creation draws its
             // band in front of them: left where they were, they sat high on it once it was put at the screen's foot).
-            if (!fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
+            // Not the move list's frame (its foot's ornaments, y 426, on the band's line: taken for its words, some frames
+            // they left the frame, shrunk and raised).
+            constexpr uint64_t kListFrame = 0x00001faf20001200ull;
+            const bool listFrame = scene == kFight && textured && texture == kListFrame && zBack >= kListDepth && zFront < kPauseDepthEnd;
+            if (!listFrame && !fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count});
