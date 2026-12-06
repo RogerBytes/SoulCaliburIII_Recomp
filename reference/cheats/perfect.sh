@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A round won by Perfect, headless (reference/README.md, "A Perfect"): Soul Arena's Quick Play as Zasalamel, the computer
 # doing nothing (SC3_NO_AI=1) with its health held at 1 (SC3_ONE_HIT_KO=2), the 1P side walking in and slashing. The
-# first round ends at the first hit, about frame 4995, PERFECT on screen from about 5040.
+# first round ends at the first hit, about frame 4994, PERFECT on screen from about 5040.
 #   reference/cheats/perfect.sh BUILD_DIR OUT [frames] [VAR=value ...]
 #   reference/cheats/perfect.sh build/bozo /tmp/perfect-ntsc
 #   reference/cheats/perfect.sh build/bozo-pal /tmp/perfect-pal-fr 5400 SC3_LANGUAGE=fr

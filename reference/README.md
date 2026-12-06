@@ -81,8 +81,8 @@ A fight compared with main needs one game state on both builds. `route_frames.tx
 
 `cheats/perfect_route.txt` goes from boot (no movies, a new memory card) to Soul Arena's Quick Play as Zasalamel, then
 walks right and slashes every 50 frames. With the computer doing nothing (`SC3_NO_AI=1`) and its health held at 1
-(`SC3_ONE_HIT_KO=2`), the first slash that lands ends round 1 at frame 4994, PERFECT on screen from about 5040; the
-next rounds go the same way. The same frames on the USA and European discs.
+(`SC3_ONE_HIT_KO=2`), the first slash that lands ends round 1 at frame 4993 (USA) or 4994 (European), PERFECT on screen from about
+5040; the next rounds go the same way.
 
 - `cheats/perfect.sh BUILD_DIR OUT [frames] [VAR=value ...]` runs it in `sc3-headless`: `OUT/log.txt` with the
   cheats' `[sc3:cheats]` health lines (the 1P side's stays 240) and a report every 10 frames, `OUT/perfect.wav`, the

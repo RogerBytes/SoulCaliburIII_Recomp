@@ -45,7 +45,7 @@ namespace sc3::settings
         void draw()
         {
             const bool fight = cheats::health(0) >= 0.0f;
-            ImGui::TextDisabled(fight ? "In a fight: changes apply at once." : "They act in a fight. Not saved: off at each launch "
+            ImGui::TextDisabled(fight ? "In a fight scene (the attract mode's too): changes apply at once." : "They act in a fight scene. Not saved: off at each launch "
                                                                                "unless an SC3_ variable turns one on.");
             bool noAi = cheats::noAi();
             if (ImGui::Checkbox("The computer's fighters do nothing", &noAi))
