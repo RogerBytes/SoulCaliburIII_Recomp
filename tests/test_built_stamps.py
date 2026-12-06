@@ -32,6 +32,24 @@ class BuiltStampTests(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(game)), sorted(['built_from.ini', sc3_build.built_stamp_name()]))
             self.assertRegex(sc3_build.built_stamp_name(), r'^built_[\w.\-]+\.ini$')
 
+    def test_release_stamp_replaces_older_version(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as game:
+            Path(root, 'release.ini').write_text('version = 1.2.3\ncommit = abc\n', encoding='utf-8')
+            for name in ('built_1.2.2.ini', 'built_dev.ini', 'built_notes.ini'):
+                Path(game, name).write_text('x\n', encoding='utf-8')
+            old_root = sc3_build.ROOT
+            sc3_build.ROOT = root
+            try:
+                self.assertEqual(sc3_build.built_stamp_name(), 'built_1.2.3.ini')
+                sc3_build.Build.write_built_from(SimpleNamespace(game=game))
+            finally:
+                sc3_build.ROOT = old_root
+            self.assertEqual(sorted(os.listdir(game)),
+                             ['built_1.2.3.ini', 'built_dev.ini', 'built_from.ini', 'built_notes.ini'])
+            def body(name):
+                return [line for line in Path(game, name).read_text(encoding='utf-8').splitlines() if not line.startswith('#')]
+            self.assertEqual(body('built_1.2.3.ini'), body('built_from.ini'))
+
 
 if __name__ == '__main__':
     unittest.main()
