@@ -1524,8 +1524,11 @@ namespace sc3::draw
             // The selector on the map (its four corners): the game puts it narrowed towards the screen's middle for 16:9
             // (its units' labels it does not): each corner's place back, its size as it was (it sat off its fortress, by as
             // much as it was from the screen's middle).
-            if (textured && ((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
-                x1 - x0 <= 40.0f && y1 - y0 <= 40.0f)
+            // The route being drawn (its dots, from the selector along the paths): placed by the game as the selector, the
+            // same way back (they came out nearer the screen's middle than the paths they follow).
+            if (textured && (((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
+                                 x1 - x0 <= 40.0f && y1 - y0 <= 40.0f ||
+                             (texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull && x1 - x0 <= 16.0f && y1 - y0 <= 16.0f))
             {
                 const float middle = (x0 + x1) * 0.5f, dx = (middle - kCentreX) / kGameNarrow - (middle - kCentreX);
                 for (size_t i = 0; i < count; ++i)
