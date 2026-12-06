@@ -22,6 +22,10 @@ namespace sc3::frame
         constexpr uint32_t kFieldWord = 0x000FFFF0u;
         // And the handler's read of the lines.
         constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
+        // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
+        // on (one load from $zero reaches it): its first page, or its PAL60 choice.
+        constexpr uint32_t kPalDialogEventWord = 0x00007FFCu;
+        constexpr uint32_t kPalDialogAsk = 0u, kPalDialogPal60 = 5u;
 
         bool g_frameOpen = false;
         bozo::app::FramePacer g_pacer;
@@ -198,6 +202,7 @@ namespace sc3::frame
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
+            clock::anchor(runtime);
             noteField(rdram, runtime);
         }
 
@@ -207,6 +212,7 @@ namespace sc3::frame
         {
             const uint32_t returnTo = getRegU32(ctx, 31);
             applyLanguage(runtime);
+            put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
             fn::InitSysRest(rdram, ctx, runtime);
             setReturnS32(ctx, 0);
             ctx->pc = returnTo;

@@ -28,6 +28,7 @@ namespace sc3
         a.end();
         if (!a.loading())
             return;
+        clock::stateLoaded();
         ot::stateLoaded();
         movies::stateLoaded();
         draw::releaseKeyed();

@@ -4,7 +4,7 @@ SCKA_200.59).
     python scripts/sc3_region_map.py build <SLUS_212.16> <SCES_533.12 or SCKA_200.59> <out.map>
     python scripts/sc3_region_map.py translate <map> <address>...
     python scripts/sc3_region_map.py symbols <map> <ntsc "name 0xADDR" list> <out>
-    python scripts/sc3_region_map.py patches <map> <ntsc patches> <SLUS_212.16> <its other ELF> <reviewed> <out>
+    python scripts/sc3_region_map.py patches <map> <ntsc patches> <SLUS_212.16> <its other ELF> <reviewed> <out> [<extra>]
     python scripts/sc3_region_map.py addresses <bozo/port/sc3_addresses.txt> <map> [--column pal|kor] [--write]
     python scripts/sc3_region_map.py header <sc3_region.h> --title <title> --elf <boot ELF> --table <sc3_addresses.txt>
                                      [--column ntsc|pal|kor] [--symbols <symbol map>] [--sources <folder>...]
@@ -22,7 +22,8 @@ build lines the two executables up and writes the ranges that moved as a block:
 
 A map line is `<kind> <ntsc begin> <ntsc end> <offset>`, the end excluded. An address in no range has no translation.
 symbols and patches carry SC3's recomp inputs over with the map; patches takes the reviewed lines (`<ntsc address>
-<address> <expected> <replacement>`) in place of what it cannot carry itself. addresses fills or checks a release's column
+<address> <expected> <replacement>`) in place of what it cannot carry itself, then appends the extra lines, the release's
+own patches with no NTSC counterpart (`<address> <expected> <replacement>`, its comments kept). addresses fills or checks a release's column
 of the port's address table from its map; a row inside a function that changed is read by hand and marked
 reviewed=<column>.
 header writes the build's sc3_region.h from that table's column.
@@ -582,11 +583,12 @@ def symbols(path, ntsc_list, out):
     return 1 if missing else 0
 
 
-def patches(path, ntsc_patches, ntsc_path, pal_path, reviewed, out):
+def patches(path, ntsc_patches, ntsc_path, pal_path, reviewed, out, extra=None):
     """An NTSC patch list (address, expected word, replacement) for the other release: each address translated, the
     expected word read from that release (it may name another data address), a replacement jump's target translated.
     Inside a function that changed, the translated place is a guess: when its word is not the patched instruction, the
-    same instruction is searched for in the 32 words around it, and a line with no single answer is left for review."""
+    same instruction is searched for in the 32 words around it, and a line with no single answer is left for review.
+    The extra list's lines, the release's own, follow as they are, each checked against that release's word."""
     m, a, b = Map(path), Elf(ntsc_path), Elf(pal_path)
     by_hand = defaultdict(list)
     for line in Path(reviewed).read_text().splitlines():
@@ -596,8 +598,9 @@ def patches(path, ntsc_patches, ntsc_path, pal_path, reviewed, out):
             if word_at(b, y) != expected:
                 raise SystemExit('%s: %#x holds %08x, not %08x' % (reviewed, y, word_at(b, y), expected))
             by_hand[int(parts[0], 16)].append('%#x %#010x %#010x' % (y, expected, int(parts[3], 16)))
+    inputs = Path(reviewed).name + (' and %s' % Path(extra).name if extra else '')
     lines = ['# %s carried to %s by sc3_region_map.py patches, with %s: change those and run it again.'
-             % (Path(ntsc_patches).name, Path(pal_path).name, Path(reviewed).name)]
+             % (Path(ntsc_patches).name, Path(pal_path).name, inputs)]
     review = 0
     for line in Path(ntsc_patches).read_text().splitlines():
         parts = line.split('#')[0].split()
@@ -630,6 +633,19 @@ def patches(path, ntsc_patches, ntsc_path, pal_path, reviewed, out):
     for x in by_hand:
         print('%s: %#x is no patch of %s' % (reviewed, x, ntsc_patches))
         review += 1
+    if extra:
+        patched = {int(l.split()[0], 16) for l in lines if l.split() and not l.startswith('#')}
+        for line in Path(extra).read_text().splitlines():
+            parts = line.split('#')[0].split()
+            if len(parts) >= 3:
+                y, expected = int(parts[0], 16), int(parts[1], 16)
+                if word_at(b, y) != expected:
+                    raise SystemExit('%s: %#x holds %s, not %08x' % (extra, y, 'nothing' if word_at(b, y) is None
+                                                                       else '%08x' % word_at(b, y), expected))
+                if y in patched:
+                    raise SystemExit('%s: %#x is patched already' % (extra, y))
+                patched.add(y)
+            lines.append(line)
     Path(out).write_text('\n'.join(lines) + '\n')
     print('%s: %d lines to review' % (out, review))
     return 1 if review else 0
@@ -647,7 +663,7 @@ def main(argv):
     elif len(argv) >= 4 and argv[0] == 'symbols':
         return symbols(*argv[1:4])
     elif len(argv) >= 7 and argv[0] == 'patches':
-        return patches(*argv[1:7])
+        return patches(*argv[1:8])
     else:
         print(__doc__)
         return 2

@@ -1,6 +1,8 @@
 // A rewritten builder's GS draw in the Renderer's terms: the registers it computed become a Material, its sprites and lines
 // triangles.
 #include "sc3_draw.h"
+#include "sc3_port.h"
+#include "sc3_texture_dump.h"
 
 #include <cstdlib>
 
@@ -201,6 +203,7 @@ namespace sc3::draw
                     out->rgba[static_cast<size_t>(y) * u.size + x] = image->rgba[static_cast<size_t>(v.first + y) * image->width + u.first + x];
             out->key = (image->key * 0x9E3779B97F4A7C15ull) ^ clamp;
             out->asset = image->asset;
+            texture_dump::write(*out);
             windows.emplace(key, out);
             return out;
         }
@@ -232,16 +235,6 @@ namespace sc3::draw
 
     // TEST_2 as the game's builders leave it: those that change it put this back.
     constexpr uint64_t kTest2 = 0x5002Du;
-
-    bool mipmapsOn()
-    {
-        static const bool on = []
-        {
-            const char *setting = std::getenv("SC3_MIPMAPS");
-            return !(setting && *setting == '0');
-        }();
-        return on;
-    }
 
     void toRenderer(GsMaterial &gs, const GsVertex *in, uint32_t count, Material &m, std::vector<Vertex> &out)
     {
@@ -309,7 +302,7 @@ namespace sc3::draw
                 map.offsetV = static_cast<float>(v.first) / static_cast<float>(v.size);
             }
             m.nearest = ((gs.tex1 >> 5) & 1u) == 0u;
-            if (mipmapsOn())
+            if (options::mipmaps())
                 m.mipmap = bozo::render::mipmapOf(gs.tex1);
             m.clampU = u.clamp;
             m.clampV = v.clamp;
@@ -397,6 +390,25 @@ namespace sc3::draw
         }
         KeyedBatch batch;
         GsMaterial gs = material;
+        // A context 2 draw where the game moved context 2's XYOFFSET (the weapon effects' panel at the character select,
+        // laid out about its own origin): moved as the GS would, its coordinates minus that offset against the frame's
+        // origin (the renderer draws all in context 1's frame: the panel came out 160 pixels right and 94 down, centred on
+        // the screen, and the effect icons under the weapon's name sank behind the wall). The context is the game's: the 2D
+        // builders' GIF tags set PRIM's CTXT (0x256 the labels and icons, 0x246 the quads, 0x24C the triangles, the strips'
+        // and objects' their own), and the GS moves such a draw whatever its Q.
+        static std::vector<GsVertex> moved;
+        if (material.prim.ctxt && material.frameSource < 0)
+        {
+            float dx = 0.0f, dy = 0.0f;
+            twoD::contextOffset(dx, dy);
+            if (dx != 0.0f || dy != 0.0f)
+            {
+                moved.assign(vertices, vertices + count);
+                for (GsVertex &v : moved)
+                    v.x -= dx, v.y -= dy;
+                vertices = moved.data();
+            }
+        }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);

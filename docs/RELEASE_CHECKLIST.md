@@ -46,6 +46,8 @@ The draft assets were checked locally:
 ## Timing and rendering
 
 - [x] PAL50 and PAL60 run at 50 and 60 frames a second; NTSC at 60.
+- [ ] The European disc boots straight to the logos in PAL60 by default. With the PAL50 / PAL60 question on (F2 Game
+  tab, or `SC3_PAL_DIALOG=1`), it asks at boot, and PAL50 and PAL60 picked there run at 50 and 60 frames a second.
 - [x] Movies on both discs: 640x448 at 29.97 pictures a second, with their soundtracks.
 - [x] #15: hair strands drawn; a Tales of Souls fight costs the game thread about 5.2 ms a frame instead of 10.4
   (Ryzen 7 7800X3D); the Windows pacer sleeps on a waitable timer.

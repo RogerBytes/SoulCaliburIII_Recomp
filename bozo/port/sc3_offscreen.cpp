@@ -8,6 +8,7 @@
 #include "sc3_draw.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <map>
@@ -514,6 +515,8 @@ namespace sc3::offscreen
             v[i].fog = static_cast<float>(load32(rdram, display + 0x68u) & 0xFFu) / 255.0f;
         }
         renderer.draw(copy, draw::kIdentity, v, 6u);
+        if (!options::deflicker())
+            return;
         // 1, 2, 1 over three lines: the copy samples half a line up (v 0 on bilinear), PMODE 0x8063 averages DISPFB1 (DBY 1) and DISPFB2.
         bozo::render::Material line = targetCopy(0u, 0u);
         line.nearest = true;
