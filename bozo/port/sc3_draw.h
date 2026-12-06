@@ -238,8 +238,6 @@ namespace sc3
 
 namespace sc3::loading
 {
-    // A 2D draw as the renderer takes it (the title screen's logo is taken from them), and the screen drawn over the frame.
-    void noteDraw(const bozo::render::Material &material, const std::vector<bozo::render::Vertex> &vertices,
-                  const std::shared_ptr<const bozo::render::Texture> &texture);
+    // The screen drawn over the frame (black and the spinner, or the spinner alone over the Namco logo).
     void draw(bozo::render::Renderer &renderer);
 }

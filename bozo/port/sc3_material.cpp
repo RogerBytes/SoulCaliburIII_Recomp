@@ -1810,8 +1810,6 @@ namespace sc3::draw
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
-        if (material.frameSource < 0 && !material.sceneSpace)
-            loading::noteDraw(batch.material, batch.vertices, batch.texture);
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,

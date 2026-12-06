@@ -385,7 +385,8 @@ namespace sc3::frame
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
-            g_pacer.setPaced(bozo::port::realTime(runtime));
+            // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
+            g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
             fightFrame(rdram, workEnd, field);
