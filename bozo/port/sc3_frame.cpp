@@ -48,8 +48,8 @@ namespace sc3::frame
         // The start-up logos cut short by any button. Namco's logo (scene 0x2, which also loads the game's data) and the
         // square logos after it (0x1D) are scenes whose task counts its frames at +0x40 and changes scene once the count
         // reaches its end (0x78 for 0x2, once its loads are done; 0xB5 for 0x1D). A press sets the count to its end, in the
-        // scene and in the logos after it: the game fades out as it would, to the intro film (the publisher's logo film
-        // between them is left out, sc3_movies.cpp).
+        // scene and in the logos after it: the game fades out as it would, to the intro film (the THX film between them is
+        // left out by default, sc3_movies.cpp).
         struct LogoScene
         {
             uint32_t scene, last;
@@ -99,7 +99,7 @@ namespace sc3::frame
             if (logo == nullptr)
             {
                 before = true;
-                if (scene != 0x1Eu) // the publisher's film between the logos and the screens after
+                if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
                 return;
             }
