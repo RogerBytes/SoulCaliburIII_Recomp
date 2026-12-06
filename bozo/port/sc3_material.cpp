@@ -1186,8 +1186,32 @@ namespace sc3::draw
         const float episodeShift = (kTop + kFrameY1 - frameMiddle) * (1.0f - across);
         const bool episodeMap = scene == kFight && textured && (texture & 0xFFFF0000FFFFFFFFull) == 0x0002000000000180ull &&
                                 zBack >= 3920000u && zFront <= 3940000u;
+        // The map's window made shorter from its top, its foot where it is: the map (at the game's height, lowered:
+        // episodeShift) cut at the window's new top, its frame's top bar lowered to it, its sides shortened to it, its marks
+        // hidden above it. Its title (its box, words and frame) and the episode's number raised towards the screen's top.
+        const float windowTop = kTop + kFrameY1 - (kFrameY1 - kFrameY0) * across;
         if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot || texture == kMapLeft || texture == kMapRight))
+        {
+            if (texture == kMapTop)
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y += windowTop - (kTop + kFrameY0);
+            else if (texture == kMapLeft || texture == kMapRight)
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y = kTop + kFrameY1 + (vertices[i].y - kTop - kFrameY1) * across;
             return;
+        }
+        if (scene == kFight && (g_episodeNow || g_episodeBefore) && y1 - kTop <= 70.0f)
+        {
+            constexpr float kTitleTop = 2.0f, kNumberTop = 4.0f;
+            // The title's box (flat, at 5.81 M), its frame and words (5.85 M, 5.90 M): its top 2 lines below the screen's.
+            if ((zBack == 5808609u || zBack == 5854347u || zBack == 5900811u) && x0 - kLeft >= 200.0f && x1 - kLeft <= 440.0f)
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y -= 6.0f - kTitleTop;
+            // The episode's number (ÉPISODE 1, at the top left): its top 4 lines below the screen's.
+            else if (textured && zBack == 15516832u && x1 - kLeft <= 200.0f && y0 - kTop >= 10.0f)
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y -= y0 - kTop - kNumberTop;
+        }
         if (episodeMap && count >= 3u)
         {
             g_episodeNow = true;
@@ -1209,7 +1233,7 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
             {
                 const float nx = std::clamp(vertices[i].x, kLeft + kFrameX0, kLeft + kFrameX1);
-                const float ny = std::clamp(vertices[i].y, kTop + kFrameY0, kTop + kFrameY1);
+                const float ny = std::clamp(vertices[i].y, windowTop, kTop + kFrameY1);
                 vertices[i].s += (nx - vertices[i].x) * dsdx;
                 vertices[i].t += (ny - vertices[i].y) * dtdy;
                 vertices[i].x = nx, vertices[i].y = ny;
@@ -1220,7 +1244,7 @@ namespace sc3::draw
             y0 >= kTop + kFrameY0 - 40.0f && y1 <= kTop + kFrameY1 + 40.0f)
         {
             const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, ny = cy + episodeShift;
-            const bool off = cx < kLeft + kFrameX0 || cx > kLeft + kFrameX1 || ny < kTop + kFrameY0 || ny > kTop + kFrameY1;
+            const bool off = cx < kLeft + kFrameX0 || cx > kLeft + kFrameX1 || ny < windowTop || ny > kTop + kFrameY1;
             for (size_t i = 0; i < count; ++i)
             {
                 vertices[i].x = off ? cx : cx + (vertices[i].x - cx) * across;
