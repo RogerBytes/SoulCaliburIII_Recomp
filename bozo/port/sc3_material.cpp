@@ -493,6 +493,13 @@ namespace sc3::draw
             bool button = false; // a button (kButtonsPage): 22 high, its top on its line's
         };
         std::vector<HelpItem> g_helpItemsNow, g_helpItemsBefore;
+        // The buttons' font page (circled letters H, A, M, B..., the long ones AP, SP..., the buttons' squares): on the 4:3
+        // screen's pixels (a little taller than wide) its round ones came out a little oval: in the move list's cards and the
+        // move demonstration's box, each one widened about its middle (60 x 64 pixels measured: 1.07).
+        constexpr uint64_t kButtonFont = 0x001340efc0000900ull;
+        constexpr float kButtonRound = 1.07f;
+        // The move list's cards: the y of each card's letter icon (at its right, on its name's line) this frame and the last.
+        std::vector<float> g_cardIconsNow, g_cardIconsBefore;
         // The character select's weapon row backdrop (against a side, above the wall), per side: this frame's, the last's.
         // Only with it are the row's words held at that side (the Random, memory card and bonus panels sit there too).
         bool g_rowNow[2] = {}, g_rowBefore[2] = {};
@@ -529,11 +536,10 @@ namespace sc3::draw
         // The Chronicles' panels (the dialogue's or the unit's box, its name plate, its portrait's round frame), laid out
         // by the game for 16:9.
         // The dialogue's box narrower at its left (its lines used little more than half of it), its name plate shorter.
-        // The dialogue's box narrower at its left (120: 30 wider than at first, Harry's ask), its lines 30 further left with
-        // its left side (kDialogueLinesLeft).
-        constexpr float kDialogueNarrower = 120.0f, kPlateShorter = 100.0f, kDialogueLinesLeft = 30.0f;
+        // 90 narrower (150 at first: made wider twice, Harry's ask); its lines from its left side, kDialogueIndent in.
+        constexpr float kDialogueNarrower = 90.0f, kPlateShorter = 100.0f, kDialogueIndent = 28.0f;
         // Its lines and name against its right side, this far from it (the portrait's frame overlaps the box's end).
-        constexpr float kLineMargin = 40.0f, kPlateMargin = 36.0f;
+        constexpr float kPlateMargin = 36.0f;
         // The right ends of the dialogue's lines and of its name, this frame's and the last's (0: none).
         float g_lineEndsNow = 0.0f, g_lineEndsBefore = 0.0f, g_plateWordsNow = 0.0f, g_plateWordsBefore = 0.0f;
         constexpr uint64_t kPanelBox = 0x001315b8a0008990ull, kPanelPlate = 0x001315b390008950ull, kPanelFrame = 0x001315b200008910ull;
@@ -901,10 +907,22 @@ namespace sc3::draw
         // screen's top, 16.15 M, in a box drawn at 15.70 M): as the 2D, in its box (taken for the move list, it was made
         // smaller about the list's foot: below its box). Not while the list itself is shown (its rows or its frame).
         constexpr uint32_t kDemoInfo = 16153014u, kDemoHelp = 15990420u;
-        if (scene == kFight && zBack == kDemoInfo && zFront == kDemoInfo && y1 - kTop <= 150.0f && !g_listPartNow && !g_listPartBefore &&
+        // By its top: the move's name carries unseen letters far below (y 26 to 208), the box's other words do not.
+        // Its top line (the name, the letter icons H H B) 2 lower and its inputs (A A B, at y 70) 2 higher, the inputs from
+        // where the name starts (12 further right): they sat against the box's top, its foot and its left side.
+        if (scene == kFight && zBack == kDemoInfo && zFront == kDemoInfo && y0 - kTop <= 120.0f && !g_listPartNow && !g_listPartBefore &&
             !g_barsNow && !g_barsBefore)
         {
+            const bool inputs = y0 - kTop >= 60.0f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += inputs ? -2.0f : 2.0f, vertices[i].x += inputs ? 12.0f : 0.0f;
             aboutCentre();
+            if (textured && texture == kButtonFont && count == 2u)
+            {
+                const float middle = (vertices[0].x + vertices[1].x) * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = middle + (vertices[i].x - middle) * kButtonRound;
+            }
             return;
         }
         // Its help line (Activer les infos, Retour: a line at y 380, no band under it): down at the help band's height.
@@ -1137,7 +1155,15 @@ namespace sc3::draw
                             }
                     return false;
                 };
-                const float end = x0 <= kLeft + kReach && x1 >= kRight - kReach ? kCentreX // a line across (Appuyez sur START)
+                // A long line (near both sides) starting where a line above or below starts, one that does not reach the right
+                // side: on the left with it (an option's description under the menu's line), not taken for a line across.
+                bool underLeft = false;
+                for (const std::vector<HelpItem> *list : {&g_helpItemsBefore, &g_helpItemsNow})
+                    for (const HelpItem &h : *list)
+                        if (h.textured && std::min(h.y1, y1) - std::max(h.y0, y0) < 6.0f && std::fabs(h.x0 - x0) < 3.0f && h.x1 < kRight - kReach)
+                            underLeft = true;
+                const float end = underLeft && x0 <= kLeft + kReach ? kLeft + 8.0f
+                                  : x0 <= kLeft + kReach && x1 >= kRight - kReach ? kCentreX // a line across (Appuyez sur START)
                                   : x1 >= kRight - kReach ? kRight - 8.0f
                                   : x0 <= kLeft + kReach ? kLeft + 8.0f
                                   : reaches(true)        ? kRight - 8.0f
@@ -1159,12 +1185,14 @@ namespace sc3::draw
                 bool buttons = false;
                 for (const HelpItem &h : items)
                     buttons = buttons || h.button;
+                // The last line by all of them (its words, buttons or not: an option's second line under one with Retour).
                 bool first = true;
                 for (const HelpItem &h : items)
-                    if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u) && (!buttons || h.button))
+                    if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u))
                     {
-                        top = first ? h.y0 : std::min(top, h.y0), last = first ? h.y0 : std::max(last, h.y0);
-                        first = false;
+                        if (!buttons || h.button)
+                            top = first ? h.y0 : std::min(top, h.y0), first = false;
+                        last = std::max(last, h.y0);
                     }
                 const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
@@ -1284,8 +1312,10 @@ namespace sc3::draw
                         // Each letter by its own place, not by the line typed so far: the end of the widest line the game
                         // lays out (x 480) against the right side, the letters brought in from there (by the ends of the
                         // lines typed so far, the block slid left letter by letter as the message was written).
-                        constexpr float kLinesEnd = 480.0f;
-                        const float anchor = kLeft + kLinesEnd, to = std::min(panel.x1, kRight) - kLineMargin - kDialogueLinesLeft;
+                        // From the box's left side (kDialogueIndent in, as the game's lines start 32 into its box): by the right
+                        // side, a line longer than the game's usual ones ran out of the box at its right.
+                        constexpr float kLinesStart = 24.0f;
+                        const float anchor = kLeft + kLinesStart, to = kLeft - 1.0f + kDialogueNarrower + kDialogueIndent;
                         for (size_t i = 0; i < count; ++i)
                             vertices[i].x = to + (vertices[i].x - anchor) * across;
                         return;
@@ -1615,6 +1645,29 @@ namespace sc3::draw
                 const bool practiceBox = !listShown && zBack == kPracticeBox && zFront == kPracticeBox && y1 - kTop <= 120.0f;
                 if (!result && !practiceBox && zBack >= kListDepth + 1000u && zFront < kPauseDepthEnd && !(zBack >= kPauseWords && y1 - kTop <= 30.0f))
                 {
+                    // A card's lines (its name and letter icon at its top, its inputs at its foot, the letter icon at the
+                    // card's right, x 480, drawn first): the top line 3 lower, the inputs 3 higher and from where the name
+                    // starts (14 further right): they sat against the card's top, its foot and its left side. Its buttons
+                    // round (kButtonRound). Not the tabs above the cards (A B K..., no icon on their line).
+                    bool cardButton = false;
+                    if (textured && zBack == kDemoInfo && zFront == kDemoInfo)
+                    {
+                        if (texture == kButtonFont && count == 2u && x0 - kLeft >= 460.0f && x1 - x0 >= 30.0f && x1 - x0 <= 50.0f)
+                            g_cardIconsNow.push_back(y0);
+                        int line = 0; // 1: the top line, 2: the inputs
+                        for (const std::vector<float> *list : {&g_cardIconsNow, &g_cardIconsBefore})
+                            for (const float icon : *list)
+                                if (line == 0 && std::fabs(y0 - icon) <= 4.0f)
+                                    line = 1;
+                                else if (line == 0 && y0 - icon >= 30.0f && y0 - icon <= 60.0f)
+                                    line = 2;
+                        if (line != 0)
+                        {
+                            for (size_t i = 0; i < count; ++i)
+                                vertices[i].y += line == 1 ? 3.0f : -3.0f, vertices[i].x += line == 2 ? 14.0f : 0.0f;
+                            cardButton = texture == kButtonFont && count == 2u;
+                        }
+                    }
                     // The black strip under the rows (a flat bar the list's width, 14 high: it hides what scrolls past
                     // the last row, on a backdrop that is not black): not drawn.
                     // 10 to 16 high: not the last row's bottom edge (4 high, as wide, as low: it was gone).
@@ -1631,6 +1684,12 @@ namespace sc3::draw
                         const float x = kCentreX + (vertices[i].x - kCentreX) * across;
                         vertices[i].x = kCentreX + (x - kCentreX) * smaller;
                         vertices[i].y = foot + (vertices[i].y - foot) * smaller;
+                    }
+                    if (cardButton)
+                    {
+                        const float middle = (vertices[0].x + vertices[1].x) * 0.5f;
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x = middle + (vertices[i].x - middle) * kButtonRound;
                     }
                     return;
                 }
@@ -1835,6 +1894,8 @@ namespace sc3::draw
         g_listNow = false;
         g_listPartBefore = g_listPartNow;
         g_listPartNow = false;
+        g_cardIconsBefore.swap(g_cardIconsNow);
+        g_cardIconsNow.clear();
         if (!g_bandsNow.empty())
             g_bandsLast = g_bandsNow, g_bandsLastFrame = g_frames;
         g_descBoxBefore = g_descBoxNow, g_descBoxNow = Help{};
