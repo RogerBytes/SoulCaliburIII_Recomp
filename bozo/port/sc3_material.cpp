@@ -2596,7 +2596,10 @@ namespace sc3::draw
                 // A controller button (its page holds them side by side and in rows): sampled half a texel inside its
                 // cell at its sides and foot, the HD art's neighbours bled in (a line under the triangle, a ring's edge
                 // doubled); its top as it is.
-                if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE)
+                // Only with the HD buttons (buttons::page): the game's own fill their cell to its edge, sampled inside it
+                // their ring was cut (the circle flat on a side, the triangle's and square's edges).
+                if (count == 2u && material.texture && material.texture->key == kButtonsPage && material.prim.type == GS_PRIM_SPRITE &&
+                    buttons::page())
                 {
                     const float ds = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                     const float dt = 0.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
