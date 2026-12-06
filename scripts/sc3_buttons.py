@@ -1,7 +1,8 @@
 """sc3_buttons: the controller button pages the port can draw instead of the game's (SC3_BUTTONS, bozo/port/sc3_buttons.cpp),
 made from Kenney's Input Prompts (www.kenney.nl, CC0: public domain): bozo/buttons/<style>.png, the game's button page
 (128 x 64: Start, Select, square, triangle, cross, circle; R1, R2, L1, L2, R3, L3; the right and left sticks, the d-pad)
-four times larger, each button in its cell.
+four times larger, each button in its cell; and bozo/buttons/<style>_dpad.png, the d-pads the game's font holds (8 in a
+row, 96 x 96 each: all its directions lit, up and down, left and right, up, down, left, right, none).
 
   python scripts/sc3_buttons.py <Kenney Input Prompts folder> [--out bozo/buttons]
 
@@ -54,6 +55,12 @@ STYLES = {
 }
 
 
+# The font's d-pads, in its order (a cell each).
+DPADS = ('all', 'vertical', 'horizontal', 'up', 'down', 'left', 'right', 'none')
+DPAD_CELL = 96
+DPAD_PREFIX = {'playstation': 'playstation_dpad', 'xbox': 'xbox_dpad', 'switch': 'switch_dpad'}
+
+
 def render(svg, size, work):
     out = os.path.join(work, 'icon.png')
     subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size), '--keep-aspect-ratio', '-o', out, svg], check=True)
@@ -76,6 +83,20 @@ def page(kenney, style, work):
     return out
 
 
+def dpads(kenney, style, work):
+    folder = STYLES[style][0]
+    out = Image.new('RGBA', (DPAD_CELL * len(DPADS), DPAD_CELL), (0, 0, 0, 0))
+    margin = round(DPAD_CELL * MARGIN)
+    for i, variant in enumerate(DPADS):
+        # All lit: the plain d-pad (the help lines' icon), not Kenney's all-pressed one.
+        name = DPAD_PREFIX[style] if variant == 'all' else '%s_%s' % (DPAD_PREFIX[style], variant)
+        icon = render(os.path.join(kenney, folder, 'Vector', name + '.svg'), 1024, work)
+        fit = min((DPAD_CELL - 2 * margin) / icon.width, (DPAD_CELL - 2 * margin) / icon.height)
+        icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
+        out.alpha_composite(icon, (i * DPAD_CELL + (DPAD_CELL - icon.width) // 2, (DPAD_CELL - icon.height) // 2))
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('kenney', help="Kenney's Input Prompts folder (its 'PlayStation Series', 'Xbox Series', 'Nintendo Switch')")
@@ -89,6 +110,10 @@ def main():
             page(args.kenney, style, work).save(path, optimize=True)
             pages.append(path)
             print('%s: %s' % (style, path))
+            path = os.path.join(args.out, style + '_dpad.png')
+            dpads(args.kenney, style, work).save(path, optimize=True)
+            pages.append(path)
+            print('%s d-pads: %s' % (style, path))
     scripts = os.path.dirname(os.path.abspath(__file__))
     art = os.path.join(os.path.dirname(scripts), 'bozo', 'port', 'sc3_buttons_art.cpp')
     subprocess.run([sys.executable, os.path.join(scripts, 'sc3_buttons_embed.py'), art] + pages, check=True)

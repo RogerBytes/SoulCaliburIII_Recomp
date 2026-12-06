@@ -550,6 +550,7 @@ namespace sc3::draw
         // The mode menu's bands as drawn this frame (their dark texture, then the chosen one's highlight over one of them):
         // their top and foot and the texture rows there.
         constexpr uint64_t kMenuBand = 0x000022b920000700ull, kMenuHighlight = 0x000022ba30000740ull;
+        constexpr uint64_t kFontPage = 0x001340efc0000900ull; // the menus' font (its letters, its d-pads)
         struct MenuBand
         {
             uint64_t frame;
@@ -1943,6 +1944,35 @@ namespace sc3::draw
         }
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         batch.texture = gs.texture;
+        // A d-pad the game writes with its font (the help lines' icon, a QTE's direction: 8 of its characters, each with
+        // its lit directions), drawn from the controller's kind as the button page is (SC3_BUTTONS, sc3_buttons.cpp): the
+        // same place on the screen, its picture from the matching d-pad (in a row of 8 cells, as the font has them).
+        if (batch.texture && batch.texture->key == kFontPage && batch.vertices.size() == 6u && batch.texture->width == 512u)
+            if (std::shared_ptr<const bozo::render::Texture> dpads = buttons::dpads())
+            {
+                float u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f;
+                for (const bozo::render::Vertex &v : batch.vertices)
+                    u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
+                const float width = static_cast<float>(batch.texture->width), height = static_cast<float>(batch.texture->height);
+                const float cx = (u0 + u1) * 0.5f * width, cy = (v0 + v1) * 0.5f * height;
+                const float w = (u1 - u0) * width, h = (v1 - v0) * height;
+                // The font's d-pads: 20 texels wide, 22 apart from x 68, rows 670 to 693.
+                const int cell = static_cast<int>(std::floor((cx - 67.0f) / 22.0f));
+                if (cell >= 0 && cell < 8 && cy >= 668.0f && cy <= 696.0f && w <= 26.0f && h <= 30.0f && u1 > u0 && v1 > v0)
+                {
+                    for (bozo::render::Vertex &v : batch.vertices)
+                    {
+                        const float fu = (v.u - u0) / (u1 - u0), fv = (v.v - v0) / (v1 - v0);
+                        v.u = (static_cast<float>(cell) + fu) / 8.0f;
+                        v.v = fv;
+                    }
+                    batch.texture = std::move(dpads);
+                    batch.material.tex0 = batch.texture->key;
+                    batch.material.nearest = false;
+                    batch.material.mipmap = {};
+                    batch.material.clampU = batch.material.clampV = true;
+                }
+            }
         if (highlightCopy)
         {
             // Sampled as its band is (the band's texels taken as they are: the highlight's edge, smoothed over half a row,
