@@ -258,6 +258,7 @@ namespace sc3::frame
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             traceScene(rdram);
+            cheats::frame(rdram);
             skipLogos(rdram, runtime);
             loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram, runtime) : ~0u, twoD::shownWide());
             movies::tick(runtime);

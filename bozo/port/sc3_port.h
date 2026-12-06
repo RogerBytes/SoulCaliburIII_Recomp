@@ -156,6 +156,26 @@ namespace sc3
         void stateLoaded();
     }
     namespace audio { void install(Registry &runtime); }
+    // Cheats (sc3_cheats.cpp), by side of the fight (bit 0 the 1P side, bit 1 the 2P side): read on the game's thread at each
+    // frame end, set from any thread (the settings window's Cheats tab).
+    namespace cheats
+    {
+        constexpr uint32_t kSides = 2u, kAllSides = 3u;
+        void install(Registry &runtime);
+        void frame(uint8_t *rdram);
+        // The computer's fighters do nothing (SC3_NO_AI=1).
+        bool noAi();
+        void setNoAi(bool on);
+        // Those sides' health held full (SC3_INFINITE_HEALTH=1, 2 or 12).
+        uint32_t infiniteHealth();
+        void setInfiniteHealth(uint32_t sides);
+        // Those sides' health held at 1 of 240, the first hit ends the round (SC3_ONE_HIT_KO=1, 2 or 12).
+        uint32_t oneHitKo();
+        void setOneHitKo(uint32_t sides);
+        // As the last frame end found them: a side's health (< 0 outside a fight), whether the computer plays it.
+        float health(uint32_t side);
+        bool computerSide(uint32_t side);
+    }
     namespace options
     {
         // The display copy's 1, 2, 1 blur over three lines, the TV's anti-flicker filter (SC3_NO_DEFLICKER=1: off).

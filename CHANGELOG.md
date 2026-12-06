@@ -23,6 +23,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   this game's save on the card, the start screens and the memory card's check run hidden and fast under a loading
   screen (a spinner and "Loading"), the Namco logo shows the spinner while the game loads, and a press once it is done
   goes straight to the intro film (#83).
+- **Cheats** in a new Cheats tab of the settings window (F2), all off by default and never saved: the computer's
+  fighters do nothing, and by side (1P, 2P) infinite health and one-hit KO. `SC3_NO_AI=1`, `SC3_INFINITE_HEALTH` and
+  `SC3_ONE_HIT_KO` (`1`, `2` or `12`) turn them on at launch, `sc3-headless` included; `reference/cheats/perfect.sh`
+  wins a round by Perfect headless on any disc.
 - The game's own 16:9 setting is played in 16:9: the window stretches the picture to 16:9 while it is on, the start-up
   screens take the setting last seen with this game's save on the card, and the character select, the versus screen,
   the Chronicles dialogue and the sun's flare are laid out for the wider screen (#51). The Game tab (F2, kept in `sc3.ini`) has **2D at

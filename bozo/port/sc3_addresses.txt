@@ -130,6 +130,7 @@ SunFlare               0x00163650 0x00163730 0x001638D0  # reads an 8 x 8 block 
 GlowBufferBuild        0x001705B0 0x00170658 0x001707F8
 GlowLayerEnd           0x001725C0 0x00172678 0x00172818
 GlowBufferDraw         0x00172E90 0x00172F58 0x001730F8
+FighterInput           0x001D6470 0x001D6BB0 0x001D6A48  # a fighter's input words for the frame: a pad's copied in (+ 0x2118 below 2), a computer's left as its AI wrote them
 ShadowDarken           0x001F6C48 0x001F73E0 0x001F7500
 ShadowSetup            0x001F70E0 0x001F7878 0x001F7998
 ShadowResolve          0x001F7530 0x001F7CC8 0x001F7DE8
@@ -235,6 +236,7 @@ ElfTextures[]          0x004763B0 0x0047BBB0 0x0047BF70
 FontFile               0x004763B0 0x0047BBB0 0x0047BF70
 ElfTextures[]          0x004AF170 0x004B4970 0x004B4D30
 IconFile               0x004AF170 0x004B4970 0x004B4D30
+Fighters               0x004B2740 0x004B7F40 0x004B8300  # the two fighters, 0x1D780 bytes each (the fight's frame 0x1A3F20 updates both)
 ShadowFighter1         0x004B487C 0x004BA07C 0x004BA43C
 Fighter1Light          0x004B6954 0x004BC154 0x004BC514  # a float the shadow pass compares with -1 to pick the light slot: ShadowFighter1 + 0x20D8
 ShadowFighter2         0x004D1FFC 0x004D77FC 0x004D7BBC
