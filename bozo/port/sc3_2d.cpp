@@ -4527,8 +4527,8 @@ namespace sc3
     {
         // The start-up screens (scenes 0x0, 0x1, the memory card's 0x22 and 0x23) come before the save, and the game's
         // 16:9 setting in it, is read: they take the setting the port last saw, kept in the card folder
-        // (screen_wide.txt), and only while that card holds this game's save (with none, the game starts in its own
-        // 4:3, as without the port's note). Once the game is past them, its own setting, noted when it changes.
+        // (screen_wide.txt), while that card holds this game's save; with none, the console's shape the game starts in
+        // (options::wideStart). Once the game is past them, its own setting, noted when it changes.
         std::filesystem::path g_cardFolder;
         bool g_bootWide = false, g_bootOver = false;
         int g_noted = -1;
@@ -4559,10 +4559,9 @@ namespace sc3
     void twoD::setCardFolder(const std::string &folder)
     {
         g_cardFolder = folder;
-        if (g_cardFolder.empty())
-            return;
-        std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
-        g_bootWide = g_noted == 1 && cardHoldsSave();
+        if (!g_cardFolder.empty())
+            std::ifstream(g_cardFolder / "screen_wide.txt") >> g_noted;
+        g_bootWide = !g_cardFolder.empty() && cardHoldsSave() ? g_noted == 1 : options::wideStart();
         g_shownWide = g_bootWide;
     }
 

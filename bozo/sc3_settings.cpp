@@ -25,6 +25,7 @@ namespace sc3::settings
             bool wide2d = false;
             bool wideZoom = false;
             bool thxFilm = false;
+            bool wideStart = true;
             bool modernStart = false;
         };
         Saved g_saved;
@@ -37,6 +38,7 @@ namespace sc3::settings
         constexpr bool kEuropeanDisc = std::string_view(region::kBootElf) == "SCES_533.12";
         constexpr const char *kWide2d = "SC3_WIDE_2D";
         constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
+        constexpr const char *kWideStart = "SC3_WIDE_START";
         constexpr const char *kModernStart = "SC3_MODERN_START";
 
         std::filesystem::path configPath()
@@ -96,6 +98,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.wideZoom);
                 else if (name == "thx_film")
                     parseOnOff(value, g_saved.thxFilm);
+                else if (name == "wide_start")
+                    parseOnOff(value, g_saved.wideStart);
                 else if (name == "modern_start")
                     parseOnOff(value, g_saved.modernStart);
             }
@@ -110,18 +114,20 @@ namespace sc3::settings
             if (!file)
                 return false;
             file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER,\n"
-                    "# SC3_MIPMAPS, SC3_PAL_DIALOG, SC3_THX_FILM, SC3_WIDE_2D, SC3_WIDE_ZOOM and SC3_MODERN_START override it).\n"
-                    "# deflicker: on (the PS2's anti-flicker filter, each line blurred over three as for a TV) or off (a sharper\n"
-                    "# picture). mipmaps: on (stage textures sampled with the game's own mip levels) or off (level 0 only).\n"
+                    "# SC3_MIPMAPS, SC3_PAL_DIALOG, SC3_THX_FILM, SC3_WIDE_START, SC3_WIDE_2D, SC3_WIDE_ZOOM and SC3_MODERN_START\n"
+                    "# override it). deflicker: on (the PS2's anti-flicker filter, each line blurred over three as for a TV) or off (a\n"
+                    "# sharper picture). mipmaps: on (stage textures sampled with the game's own mip levels) or off (level 0 only).\n"
                     "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
-                    "# thx_film: on (the THX film after the logos at start-up) or off (left out). wide_2d: on (the 2D at its own\n"
-                    "# proportions in 16:9) or off (stretched). wide_zoom: on (the fights' 3D zoomed 1.1 in 16:9) or off.\n"
+                    "# thx_film: on (the THX film after the logos at start-up) or off (left out). wide_start: on (the game's 16:9\n"
+                    "# setting until a save is loaded) or off (its 4:3). wide_2d: on (the 2D at its own proportions in 16:9) or off\n"
+                    "# (stretched). wide_zoom: on (the fights' 3D zoomed 1.1 in 16:9) or off.\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "pal_dialog = " << (g_saved.palDialog ? "on" : "off") << "\n"
                  << "thx_film = " << (g_saved.thxFilm ? "on" : "off") << "\n"
+                 << "wide_start = " << (g_saved.wideStart ? "on" : "off") << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
                  << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n";
@@ -171,6 +177,9 @@ namespace sc3::settings
             option("Mip levels", kMipmaps, &options::mipmaps, &options::setMipmaps, &Saved::mipmaps,
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
             ImGui::SeparatorText("16:9");
+            option("Start in 16:9", kWideStart, &options::wideStart, &options::setWideStart, &Saved::wideStart,
+                   "The game's 16:9 setting from boot until a save is loaded, a save's own setting winning (applies at the next "
+                   "boot). Off: the game starts in 4:3, as on a 4:3 console.");
             {
                 bool on = twoD::wide2d() > 0.0f;
                 if (ImGui::Checkbox("2D at its own proportions", &on))
@@ -224,6 +233,8 @@ namespace sc3::settings
             twoD::setWideZoomOn(g_saved.wideZoom);
         if (!environment(kThxFilm))
             options::setThxFilm(g_saved.thxFilm);
+        if (!environment(kWideStart))
+            options::setWideStart(g_saved.wideStart);
         if (!environment(kModernStart))
             options::setModernStart(g_saved.modernStart);
         bozo::app::ui::registerTab("Game", &draw);

@@ -276,6 +276,7 @@ namespace sc3::frame
         {
             const uint32_t returnTo = getRegU32(ctx, 31);
             applyLanguage(runtime);
+            applyAspect(runtime);
             put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
             fn::InitSysRest(rdram, ctx, runtime);
             setReturnS32(ctx, 0);
