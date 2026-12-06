@@ -206,9 +206,15 @@ namespace sc3
         constexpr uint64_t kMovieKey = 1ull << 63;
         constexpr uint32_t kMovieScaleShift = 56u;
         // A texture's size over what the game's texture coordinates count in: a movie pack's picture's scale, else 1.
+        // Only a key made as a movie picture's (its top bit, a scale of 1 to 8, nothing between it and the handle): other
+        // keys are hashes (a texture's window, the texture pack's), half of them with the top bit set; read as a scale,
+        // their bits made the created fighters' textures repeat many times over.
         inline uint32_t movieScale(uint64_t key)
         {
-            return (key & kMovieKey) != 0u ? std::max(1u, static_cast<uint32_t>((key >> kMovieScaleShift) & 0x7Fu)) : 1u;
+            if ((key & kMovieKey) == 0u || ((key >> 32) & 0x00FFFFFFu) != 0u)
+                return 1u;
+            const uint32_t scale = static_cast<uint32_t>((key >> kMovieScaleShift) & 0x7Fu);
+            return scale >= 1u && scale <= 8u ? scale : 1u;
         }
         // The 2D draws this player's pictures from the decoder: they need not be written into the game's memory.
         bool drawsMovie(uint32_t handle);
