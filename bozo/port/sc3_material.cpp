@@ -706,6 +706,15 @@ namespace sc3::draw
         constexpr uint64_t kPillarLeft = 0x000022b480000680ull, kPillarRight = 0x000022b8100006c0ull;
         if (textured && (texture == kPillarLeft || texture == kPillarRight))
             return;
+        // The mission select's backdrop (the whole screen, laid a 16:9 width wide by the game: 797, past the screen's sides):
+        // its own proportions back, across the screen exactly, its height as the game draws it (as the walls, below).
+        constexpr uint64_t kMissionBackdrop = 0x0000f3d980000180ull;
+        if (twoD::scene() == 0x2Fu && textured && texture == kMissionBackdrop)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * kGameNarrow;
+            return;
+        }
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
         // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
