@@ -1868,10 +1868,10 @@ namespace sc3::draw
             }
         }
         // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
-        // corner, unseen here. Given the PS2's look (PCSX2): an opaque near-black, a little blue. It is drawn after the
+        // corner, unseen here. Given the PS2's colour (PCSX2: a near-black, a little blue), 70 % opaque. It is drawn after the
         // rows' grounds (dark, see-through), nearer: it fails the depth test under them. Each row's ground is given the
         // PS2's look there instead (a dark navy, opaque).
-        constexpr uint32_t kListGround = 0x800d0908u, kRowGround = 0x80140b0au, kRowAlpha = 0x56u, kListFrameLine = 0x809f7f7fu;
+        constexpr uint32_t kListGround = 0x5A0d0908u, kRowGround = 0x80140b0au, kRowAlpha = 0x56u, kListFrameLine = 0x809f7f7fu;
         static std::vector<GsVertex> listGround;
         if (twoD::scene() == kFight && !material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kListDepth &&
             vertices[0].z < kListDepthEnd && (material.alpha == 0x44u || material.alpha == 0x2au))
