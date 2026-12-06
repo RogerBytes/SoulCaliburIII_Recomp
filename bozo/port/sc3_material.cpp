@@ -724,18 +724,13 @@ namespace sc3::draw
         if (scene == kGallery)
         {
             // Its backdrop (the wall and its two pillars, a picture the game lays 798 pixels wide for 16:9, narrowed by
-            // its factor): across the whole screen, its proportions kept (as on a square pixel screen: the PS2's pixels
-            // are 14/15 as wide as tall), about the screen's middle, its top and foot cut by what it is taller.
+            // its factor): its own proportions back, as on the PS2's 4:3 screen: across the whole screen (the game's
+            // narrowing taken back about the centre), its height as the game draws it (zoomed to keep a square pixel's
+            // shape, its top and foot were cut).
             if (textured && texture == kGalleryBackdrop && x1 - x0 >= 400.0f && y1 - y0 >= 400.0f)
             {
-                const float art = 640.0f * 1.24437f * (448.0f * 4.0f / 3.0f / 640.0f) / 448.0f; // its width over its height
-                const float tall = 448.0f * (16.0f / 9.0f) / art;                               // its height, in lines
-                const float midY = (y0 + y1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
-                {
-                    vertices[i].x = kLeft + (vertices[i].x - x0) / (x1 - x0) * 640.0f;
-                    vertices[i].y = kCentreY + (vertices[i].y - midY) / (y1 - y0) * tall;
-                }
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) / kGameNarrow;
                 return;
             }
             if (textured && texture == kGalleryFont)
@@ -1511,25 +1506,19 @@ namespace sc3::draw
             aboutCentre();
             return;
         }
-        if (scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
-            x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
+        // The character (and arena) select's wall (two halves, each against a side), its frieze at the top (two halves, its
+        // own texture), and the mission select's wall: the game lays them a 16:9 width wide (797, past the screen's sides):
+        // their own proportions back, as on the PS2's 4:3 screen: across the screen exactly (the game's widening taken back
+        // about the centre), their height as the game draws it (made taller to keep their shape, they were zoomed in).
+        constexpr uint64_t kSelectFrieze = 0x000027ba30087790ull;
+        const bool selectWall = scene == kCharacterSelect && y1 - kTop >= 270.0f && y0 - kTop < 420.0f && y1 - y0 <= 200.0f &&
+                                x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f);
+        const bool selectFrieze = scene == kCharacterSelect && textured && texture == kSelectFrieze;
+        const bool missionWall = scene == kMissionSelect && y0 - kTop >= 200.0f && x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f);
+        if (selectWall || selectFrieze || missionWall)
         {
-            // The character (and arena) select's wall (two halves, each against a side): kept across the whole width and
-            // made as much taller, its top where the game had it (y 274), its foot below the screen; the portraits, the
-            // cursor and the names on it take the 2D's rule below (their shape back, smaller), the panels above it show.
-            constexpr float kWallTop = kTop + 274.0f;
-            const float taller = 1.0f / across;
             for (size_t i = 0; i < count; ++i)
-                vertices[i].y = kWallTop + (vertices[i].y - kWallTop) * taller;
-            return;
-        }
-        if (scene == kMissionSelect && y0 - kTop >= 200.0f && x1 - x0 >= 300.0f && (x0 <= kLeft + 4.0f || x1 >= kRight - 4.0f))
-        {
-            // The mission select's wall (two halves, each against a side), as the character select's: across the whole
-            // width, as much taller, its top where the game had it, its foot below the screen.
-            const float taller = 1.0f / across;
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].y = y0 + (vertices[i].y - y0) * taller;
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * kGameNarrow;
             return;
         }
         if (scene == kCharacterSelect && textured && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 >= 250.0f &&
