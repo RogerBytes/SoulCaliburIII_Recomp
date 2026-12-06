@@ -69,12 +69,23 @@ TOP = NAME
 LINUX_SUFFIX = '-linux.tar.gz'
 # RecompLauncher's manifest (recomplauncher.com/sdk): at the repo's top, shipped at the archive's top.
 RECOMPLAUNCHER_JSON = 'recomplauncher.json'
+RECOMPLAUNCHER_DONE = b'"{install}/game/built_from.ini"'
 LINUX_LAUNCHER = 'sc3-launcher'
 VERSION_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$')
 MSYS2_SOURCES = 'https://repo.msys2.org/mingw/sources/'
 # The launcher's font (launcher/CMakeLists.txt pins the same commit and hash).
 EXO2_COMMIT = '1796e34455b893092713d206e7f23e3e07699f00'
 EXO2_SHA256 = '205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5'
+
+
+def release_manifest(manifest, version):
+    """The shipped recomplauncher.json: prepare's done names game/built_<version>.ini (the build writes it beside
+    built_from.ini), so after an update RecompLauncher finds it missing and builds the game again. The repository's
+    manifest keeps built_from.ini (a checkout's builds are not versioned)."""
+    if manifest.count(RECOMPLAUNCHER_DONE) != 1:
+        raise ReleaseError('recomplauncher.json: prepare.done must be ["{install}/game/built_from.ini"]')
+    return manifest.replace(RECOMPLAUNCHER_DONE, b'"{install}/game/built_%s.ini"' % version.encode())
+
 
 # Nothing derived from the game may be in a release: file names and contents that would be.
 GAME_EXTENSIONS = ('.elf', '.irx', '.iso', '.bin', '.cue', '.img', '.mdf', '.nrg', '.chd', '.pack', '.pss', '.vag',
@@ -770,6 +781,7 @@ class Release:
             write_text(os.path.join(self.stage, 'CHANGELOG.md'), text, crlf=True)
         # RecompLauncher's manifest at the top, next to the launcher, where RecompLauncher reads it: the commit's.
         manifest = git('show', '%s:%s' % (self.commit, RECOMPLAUNCHER_JSON), binary=True)
+        manifest = release_manifest(manifest, self.version)
         with open(os.path.join(self.stage, RECOMPLAUNCHER_JSON), 'wb') as f:
             f.write(manifest)
 
@@ -1070,6 +1082,7 @@ class LinuxRelease(Release):
                 text = text[:at] + '## [%s] - test build\n\n%s\n\n' % (self.version, self.changelog_section) + text[at:]
             write_text(os.path.join(self.stage, 'CHANGELOG.md'), text)
         manifest = git('show', '%s:%s' % (self.commit, RECOMPLAUNCHER_JSON), binary=True)
+        manifest = release_manifest(manifest, self.version)
         with open(os.path.join(self.stage, RECOMPLAUNCHER_JSON), 'wb') as f:
             f.write(manifest)
 
