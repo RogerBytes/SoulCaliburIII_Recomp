@@ -241,6 +241,8 @@ ShadowFighter2         0x004D1FFC 0x004D77FC 0x004D7BBC
 Fighter2Light          0x004D40D4 0x004D98D4 0x004D9C94  # the same field: ShadowFighter2 + 0x20D8
 Scene                  0x004EE008 0x004F3808 0x004F3BC8  # the scene the game changes to, written by 0x1975E8
 SceneTable             0x004EE7C8 0x004F3FC8 0x004F4388  # the scenes, 42 by 16 bytes: id, init, update, end
+SceneFade              0x004EECC0 0x004F44C0 0x004F4880  # non-zero while the scene changer fades, written by 0x1A2918
+SceneFadeStep          0x004EECC4 0x004F44C4 0x004F4884  # a float added to the fade each frame: -1 / frames out, 1 / frames in
 ShadowWanted           0x004F8402 0x004FDC02 0x004FDFC2
 ShadowFlags            0x004F8403 0x004FDC03 0x004FDFC3
 MwPlySlots             0x0054D6C4 0x0054E714 0x0054E9D4

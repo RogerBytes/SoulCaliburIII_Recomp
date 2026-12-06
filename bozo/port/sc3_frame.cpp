@@ -91,33 +91,37 @@ namespace sc3::frame
             return nullptr;
         }
 
-        // The Namco logo's loads (scene 0x2, PAL and R-AE: SCES-53312's addresses): its update (0x199078) steps its task's
-        // +0x5C through them, 0 to 8; at 8 they are done and the logo can end (at its count's 0x78, or at a press).
-        // ~0: not in that scene, or another release (the loading screen then goes by the disc's reads).
+        // The Namco logo's loads (scene 0x2): its update steps the running task's +0x5C (the task at the scratchpad's +0x24)
+        // through them, 0 to 8; at 8 they are done and the logo can end (at its count's 0x78, or at a press). ~0: not in
+        // that scene, or its task not found (the loading screen then goes by the disc's reads).
         uint32_t namcoStep(uint8_t *rdram, PS2Runtime *runtime)
         {
-            if (addr::Scene != 0x004F3808u || get<uint32_t>(rdram, addr::Scene) != 0x2u)
+            SceneCalls calls{};
+            if (get<uint32_t>(rdram, addr::Scene) != 0x2u || !sceneCalls(rdram, 0x2u, calls))
                 return ~0u;
-            uint32_t task = 0;
-            std::memcpy(&task, bozo::port::scratchpad(runtime) + 0x24u, 4u);
+            uint8_t *const scratchpad = bozo::port::scratchpad(runtime);
+            const uint32_t task = get<uint32_t>(scratchpad, 0x24u);
+            uint8_t *at = nullptr;
             if ((task & 0xF0000000u) == 0x70000000u && (task & 0x3FFFu) + 0x60u <= 0x4000u)
-                return get<uint32_t>(bozo::port::scratchpad(runtime), (task & 0x3FFFu) + 0x5Cu);
-            if (task != 0u && (task & 0x01FFFFFFu) + 0x60u <= 0x2000000u)
-                return get<uint32_t>(rdram, (task & 0x01FFFFFFu) + 0x5Cu);
-            return ~0u;
+                at = scratchpad + (task & 0x3FFFu);
+            else if (task != 0u && (task & 0x01FFFFFFu) + 0x60u <= 0x2000000u)
+                at = rdram + (task & 0x01FFFFFFu);
+            if (at == nullptr || get<uint32_t>(at, 0x14u) != calls.update)
+                return ~0u;
+            return get<uint32_t>(at, 0x5Cu);
         }
 
-        // A skip's fades: the scene changer's fade (0x4F3808 + 0x54, by its step 0x4F44C4 each frame while 0x4F44C0 is set,
-        // -1 / frames out and 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
+        // A skip's fades: the scene changer's fade (by SceneFadeStep each frame while SceneFade is set, -1 / frames out and
+        // 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
         void fadeAtOnce(uint8_t *rdram)
         {
-            if (get<uint32_t>(rdram, 0x004F44C0u) == 0u)
+            if (get<uint32_t>(rdram, addr::SceneFade) == 0u)
                 return;
-            const float step = get<float>(rdram, 0x004F44C4u);
+            const float step = get<float>(rdram, addr::SceneFadeStep);
             if (step < 0.0f && step > -1.0f)
-                put<float>(rdram, 0x004F44C4u, -1.0f);
+                put<float>(rdram, addr::SceneFadeStep, -1.0f);
             else if (step > 0.0f && step < 1.0f)
-                put<float>(rdram, 0x004F44C4u, 1.0f);
+                put<float>(rdram, addr::SceneFadeStep, 1.0f);
         }
 
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
@@ -133,7 +137,7 @@ namespace sc3::frame
                 before = true;
                 if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
-                else if (skipping && addr::Scene == 0x004F3808u)
+                else if (skipping)
                     fadeAtOnce(rdram);
                 loading::setCurtain(skipping);
                 return;
