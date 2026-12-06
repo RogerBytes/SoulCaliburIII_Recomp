@@ -173,6 +173,19 @@ namespace sc3::ot
         }
     }
 
+    namespace
+    {
+        // A frame put aside unseen (under the start-up loading screen): its draws dropped, none made.
+        void discard(FrameMirror &frame)
+        {
+            for (std::vector<Draw> &bucket : frame.buckets)
+                bucket.clear();
+            frame.gif.reset();
+            frame.vif[0].reset();
+            frame.vif[1].reset();
+        }
+    }
+
     uint32_t selectedVif(const uint8_t *rdram) { return word(rdram, addr::Renderer + 0x8Cu) & 1u; }
 
     bool linkBucket(uint8_t *rdram, int bucket, Draw draw)
@@ -376,7 +389,12 @@ namespace sc3::ot
         frame.draws = 0;
         meshes::frameStart();
         draw::frameStart();
-        walk(frame, renderer);
+        // Under the start-up loading screen (black over it all) the game's frames are not drawn: the screens it hides go
+        // faster still.
+        if (loading::active())
+            discard(frame);
+        else
+            walk(frame, renderer);
         // The film's picture on every frame it plays, at the last place the game gave: the game places it only on some frames
         // (the film's 30 pictures a second), and a frame without it showed the backdrop behind, sized otherwise (the film shook
         // at its sides). Not once the game has stopped placing it (a skip, the film's end): the player may still be on.
