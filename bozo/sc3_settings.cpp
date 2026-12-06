@@ -26,6 +26,7 @@ namespace sc3::settings
             bool wideZoom = false;
             bool thxFilm = false;
             bool wideStart = true;
+            bool modernStart = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -38,6 +39,7 @@ namespace sc3::settings
         constexpr const char *kWide2d = "SC3_WIDE_2D";
         constexpr const char *kWideZoom = "SC3_WIDE_ZOOM";
         constexpr const char *kWideStart = "SC3_WIDE_START";
+        constexpr const char *kModernStart = "SC3_MODERN_START";
 
         std::filesystem::path configPath()
         {
@@ -98,6 +100,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.thxFilm);
                 else if (name == "wide_start")
                     parseOnOff(value, g_saved.wideStart);
+                else if (name == "modern_start")
+                    parseOnOff(value, g_saved.modernStart);
             }
         }
 
@@ -110,13 +114,14 @@ namespace sc3::settings
             if (!file)
                 return false;
             file << "# Soulcalibur III's own settings (the Game tab of the settings window, F2, writes this file; SC3_NO_DEFLICKER,\n"
-                    "# SC3_MIPMAPS, SC3_PAL_DIALOG, SC3_THX_FILM, SC3_WIDE_START, SC3_WIDE_2D and SC3_WIDE_ZOOM override it).\n"
-                    "# deflicker: on (the PS2's anti-flicker filter, each line blurred over three as for a TV) or off (a sharper\n"
-                    "# picture). mipmaps: on (stage textures sampled with the game's own mip levels) or off (level 0 only).\n"
+                    "# SC3_MIPMAPS, SC3_PAL_DIALOG, SC3_THX_FILM, SC3_WIDE_START, SC3_WIDE_2D, SC3_WIDE_ZOOM and SC3_MODERN_START\n"
+                    "# override it). deflicker: on (the PS2's anti-flicker filter, each line blurred over three as for a TV) or off (a\n"
+                    "# sharper picture). mipmaps: on (stage textures sampled with the game's own mip levels) or off (level 0 only).\n"
                     "# pal_dialog, the European disc only: on (its PAL50 / PAL60 question at boot) or off (PAL60 without asking).\n"
                     "# thx_film: on (the THX film after the logos at start-up) or off (left out). wide_start: on (the game's 16:9\n"
                     "# setting until a save is loaded) or off (its 4:3). wide_2d: on (the 2D at its own proportions in 16:9) or off\n"
                     "# (stretched). wide_zoom: on (the fights' 3D zoomed 1.1 in 16:9) or off.\n"
+                    "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -124,7 +129,8 @@ namespace sc3::settings
                  << "thx_film = " << (g_saved.thxFilm ? "on" : "off") << "\n"
                  << "wide_start = " << (g_saved.wideStart ? "on" : "off") << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
-                 << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n";
+                 << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
+                 << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -204,6 +210,9 @@ namespace sc3::settings
             option("THX film", kThxFilm, &options::thxFilm, &options::setThxFilm, &Saved::thxFilm,
                    "The THX Certified Game film after the logos at start-up (applies the next time it would play). Off: "
                    "the game goes on without it.");
+            option("Modern start-up", kModernStart, &options::modernStart, &options::setModernStart, &Saved::modernStart,
+                   "With a save on the card, its checks hidden under a loading screen, the logos skipped at a press (applies at "
+                   "the next launch). Off: the game's own start-up.");
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -226,6 +235,8 @@ namespace sc3::settings
             options::setThxFilm(g_saved.thxFilm);
         if (!environment(kWideStart))
             options::setWideStart(g_saved.wideStart);
+        if (!environment(kModernStart))
+            options::setModernStart(g_saved.modernStart);
         bozo::app::ui::registerTab("Game", &draw);
     }
 }

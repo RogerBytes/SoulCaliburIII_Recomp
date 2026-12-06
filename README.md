@@ -184,6 +184,14 @@ boot, kept in `sc3.ini` as `wide_start`) to start in 4:3, or set `SC3_WIDE_START
 Turn it on in the Game tab (F2, kept in `sc3.ini` as `thx_film`) or set `SC3_THX_FILM=1`, which wins over `sc3.ini`
 (`SC3_THX_FILM=0` keeps it off).
 
+**Modern start-up** (off by default): with this game's save on the card, the start screens and the memory card's check
+run hidden and as fast as the PC goes, under a black screen with a spinner and "Loading" (in the game's language on the
+European disc), muted. The Namco logo then shows with the spinner while the game loads its data under it, and a press
+once the loads are done goes straight to the intro film. With no save on the card, the game's own screens (it asks to
+make one); a card screen still up after 1200 frames (a damaged save waiting for the player) is shown. Turn it on in the
+Game tab (F2, applies at the next launch, kept in `sc3.ini` as `modern_start`) or set `SC3_MODERN_START=1`, which wins
+over `sc3.ini` (`SC3_MODERN_START=0` keeps it off).
+
 ### Saves, settings and logs
 
 | | Linux | Windows |
@@ -267,6 +275,7 @@ mid-run.
 | `SC3_NO_DEFLICKER=1` | The anti-flicker filter off (overrides `sc3.ini`'s `deflicker`) |
 | `SC3_MIPMAPS=0` | Textures at level 0 only (overrides `sc3.ini`'s `mipmaps`; by default stage materials use the game's own mip levels) |
 | `SC3_PAL_DIALOG=1` | The European disc asks for PAL50 or PAL60 at boot (overrides `sc3.ini`'s `pal_dialog`; by default it starts in PAL60) |
+| `SC3_MODERN_START=1` | The start-up loading screen: with this game's save on the card, its memory card screens hidden under a spinner, the logos passed at a press once the game has loaded (overrides `sc3.ini`'s `modern_start`; by default the game's own start-up) |
 | `SC3_THX_FILM=1` | The THX film after the logos at start-up plays (overrides `sc3.ini`'s `thx_film`; by default it is left out) |
 | `SC3_WIDE_START=0` | The game starts in its 4:3 setting until a save is loaded (overrides `sc3.ini`'s `wide_start`; by default the console is set to 16:9) |
 | `SC3_WIDE_2D=0..1` | (Also the Game tab's "2D at its own proportions", F2, kept in `sc3.ini`.) In the game's 16:9 setting, the 2D (menus, the fight's bars, help lines) brought back towards its own proportions, screen by screen: `0` left stretched (default), `1` its 4:3 shape; full-screen pictures stay stretched. Nothing in 4:3 |

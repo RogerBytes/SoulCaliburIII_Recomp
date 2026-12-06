@@ -117,6 +117,26 @@ namespace sc3
         // The weapon select's weapon drawn lately (the screen origin moved to -160 -94 in the last frames).
         bool weaponShown();
     }
+    // The start-up loading screen (sc3_loading.cpp): over the memory card's screens and the first loads, with a save on the card.
+    namespace loading
+    {
+        // The card folder (the one holding mc0 and mc1): with this game's save there, the loading screen (else the game's
+        // own screens).
+        void setCard(const std::string &folder);
+        // options::modernStart as the run's first frame found it: off, nothing of the loading screen at all.
+        bool enabled();
+        // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
+        void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
+        // The screen shown now (the sound is muted and the game runs as fast as the PC goes while it is).
+        bool active();
+        // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known. wide: the window's
+        // shape (twoD::shownWide, the spinner kept round).
+        void frame(uint32_t scene, uint32_t namcoStep, bool wide);
+        void noteDiscRead();
+        // A skip of the logos going on: its frames not shown (the screens it goes through not seen), the last picture held.
+        void setCurtain(bool on);
+        bool curtain();
+    }
     namespace textures { void install(Registry &runtime); void shutdown(); }
     namespace vu0 { void install(Registry &runtime); }
     namespace movies
@@ -152,6 +172,9 @@ namespace sc3
         // The game's 16:9 setting at boot when no save is loaded (SC3_WIDE_START=0: the console's 4:3).
         bool wideStart();
         void setWideStart(bool on);
+        // The start-up loading screen (sc3_loading.cpp), off by default; the game's first frame takes it for the run.
+        bool modernStart();
+        void setModernStart(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.

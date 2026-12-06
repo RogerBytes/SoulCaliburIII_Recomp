@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   folder; `SC3_NO_DEFLICKER=1` and `SC3_MIPMAPS=0` still override it (#54).
 - Any button during the start-up logos (Namco's, the square logos, the screens after them) cuts them short and goes
   on to the intro film, with a "Loading..." line so that the player does not press again (#78).
+- **Modern start-up** in the Game tab (F2, off by default, kept in `sc3.ini`; `SC3_MODERN_START=1` overrides it): with
+  this game's save on the card, the start screens and the memory card's check run hidden and fast under a loading
+  screen (a spinner and "Loading"), the Namco logo shows the spinner while the game loads, and a press once it is done
+  goes straight to the intro film (#83).
 - The game's own 16:9 setting is played in 16:9: the window stretches the picture to 16:9 while it is on, the start-up
   screens take the setting last seen with this game's save on the card, and the character select, the versus screen,
   the Chronicles dialogue and the sun's flare are laid out for the wider screen (#51). The Game tab (F2, kept in `sc3.ini`) has **2D at

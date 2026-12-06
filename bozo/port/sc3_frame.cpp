@@ -91,6 +91,47 @@ namespace sc3::frame
             return nullptr;
         }
 
+        // The Namco logo's loads (scene 0x2): its update steps its task's +0x5C through them, 0 to 8; at 8 they are done
+        // and the logo can end (at its count's 0x78, or at a press). ~0: not in that scene, or its task not found (the
+        // loading screen then goes by the disc's reads).
+        uint32_t namcoStep(uint8_t *rdram, PS2Runtime *runtime)
+        {
+            static uint8_t *task = nullptr;
+            static uint32_t lastSearch = 0;
+            SceneCalls calls{};
+            if (get<uint32_t>(rdram, addr::Scene) != 0x2u || !sceneCalls(rdram, 0x2u, calls))
+            {
+                task = nullptr;
+                return ~0u;
+            }
+            if (task == nullptr || get<uint32_t>(task, 0x14u) != calls.update)
+            {
+                const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+                if (task == nullptr && frame - lastSearch < 8u)
+                    return ~0u;
+                lastSearch = frame;
+                task = findTask(bozo::port::scratchpad(runtime), 0x70000000u, 0x4000u, calls);
+                if (task == nullptr)
+                    task = findTask(rdram, 0u, 0x2000000u, calls);
+                if (task == nullptr)
+                    return ~0u;
+            }
+            return get<uint32_t>(task, 0x5Cu);
+        }
+
+        // A skip's fades: the scene changer's fade (by SceneFadeStep each frame while SceneFade is set, -1 / frames out and
+        // 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
+        void fadeAtOnce(uint8_t *rdram)
+        {
+            if (get<uint32_t>(rdram, addr::SceneFade) == 0u)
+                return;
+            const float step = get<float>(rdram, addr::SceneFadeStep);
+            if (step < 0.0f && step > -1.0f)
+                put<float>(rdram, addr::SceneFadeStep, -1.0f);
+            else if (step > 0.0f && step < 1.0f)
+                put<float>(rdram, addr::SceneFadeStep, 1.0f);
+        }
+
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
             static bool before = true, skipping = false; // a button already down when the logos come does not count
@@ -104,6 +145,9 @@ namespace sc3::frame
                 before = true;
                 if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
+                else if (skipping && loading::enabled())
+                    fadeAtOnce(rdram);
+                loading::setCurtain(skipping);
                 return;
             }
             bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
@@ -117,12 +161,13 @@ namespace sc3::frame
                 skipping = true;
                 std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
                 // A line over the game, so that the player does not press again: in the console's language (its
-                // configuration's bits 16-20: 2 French), else English.
+                // configuration's bits 16-20: 2 French), else English. The loading screen's spinner says it instead.
                 const uint32_t language = (bozo::port::dispatcher(runtime).osdConfig >> 16) & 0x1Fu;
-                if (g_notice != nullptr)
+                if (g_notice != nullptr && !loading::enabled())
                     g_notice(language == 2u ? "Chargement en cours..." : "Loading...");
             }
             before = down;
+            loading::setCurtain(skipping);
             if (!skipping)
                 return;
             SceneCalls calls{};
@@ -149,6 +194,8 @@ namespace sc3::frame
             }
             if (get<uint32_t>(task, 0x40u) < logo->last)
                 put<uint32_t>(task, 0x40u, logo->last);
+            if (loading::enabled())
+                fadeAtOnce(rdram);
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
@@ -212,10 +259,12 @@ namespace sc3::frame
         {
             traceScene(rdram);
             skipLogos(rdram, runtime);
+            loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram, runtime) : ~0u, twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
-            g_pacer.setPaced(bozo::port::realTime(runtime));
+            // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
+            g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             g_pacer.frameEnd();
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
