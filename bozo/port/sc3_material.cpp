@@ -687,7 +687,8 @@ namespace sc3::draw
                 {
                     const uint32_t c = cover > 0.0f ? texel((static_cast<float>(x) + 0.5f) / static_cast<float>(width), fy) : 0u;
                     const uint32_t alpha = std::min(128u, static_cast<uint32_t>(std::lround(static_cast<float>(c >> 24) * cover)));
-                    copy->rgba[static_cast<size_t>(y) * width + x] = (c & 0x00FFFFFFu) | (alpha << 24);
+                    // TEST: opaque red wherever it covers (which draw is the highlight seen on the screen).
+                    copy->rgba[static_cast<size_t>(y) * width + x] = alpha ? 0x800000FFu : 0u;
                 }
             }
             copy->key = 0x5C3B0A1100000000ull | ++serial;
