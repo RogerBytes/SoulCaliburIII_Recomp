@@ -1192,9 +1192,14 @@ namespace sc3::draw
         const float windowTop = kTop + kFrameY1 - (kFrameY1 - kFrameY0) * across;
         if (scene == kFight && textured && (texture == kMapTop || texture == kMapFoot || texture == kMapLeft || texture == kMapRight))
         {
+            // The top and foot bars a quarter thinner, as the sides' corners are (they stood out of them): the top one
+            // from the window's new top, the foot one from the foot.
             if (texture == kMapTop)
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].y += windowTop - (kTop + kFrameY0);
+                    vertices[i].y = windowTop + (vertices[i].y - kTop - kFrameY0) * across;
+            else if (texture == kMapFoot)
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y = kTop + kFrameY1 + (vertices[i].y - kTop - kFrameY1) * across;
             else if (texture == kMapLeft || texture == kMapRight)
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y = kTop + kFrameY1 + (vertices[i].y - kTop - kFrameY1) * across;
@@ -1797,6 +1802,17 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
+        // An episode's backdrop (the open book, the whole screen): its texture's alpha left out (its colours as they are,
+        // opaque). It has a hole where the map's window was (see-through, the book drawn in it): the window made shorter
+        // from its top (wideRules), the hole's top showed black.
+        if (twoD::scene() == kFight && (g_episodeNow || g_episodeBefore) && material.texture && material.frameSource < 0 && count > 0u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (x0 <= kLeft + 1.0f && x1 >= kRight - 1.0f && y0 <= kTop + 1.0f && y1 >= kTop + 447.0f)
+                gs.tex0.tcc = 0u;
+        }
         // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
         bool late = false;
