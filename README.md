@@ -152,6 +152,9 @@ settings and logs in its own `recompdata` folder, not in `%APPDATA%\SoulCaliburI
 A controller is used when one is connected, otherwise the keyboard; both are rebound in the settings window and kept
 in `input.ini`.
 
+Any button during the start-up logos cuts them short: the game goes on to the intro film, with a "Loading..." line
+(in French with the console's French) while it finishes loading.
+
 **Texture upscaling** (off by default, so the game looks as on the PS2): the game's textures drawn from copies made
 2x or 4x as large, with an edge-directed filter (sharp outlines and text, smooth diagonals) or a smooth one. Set in
 the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_upscale`, `texture_filter`). It is not the
