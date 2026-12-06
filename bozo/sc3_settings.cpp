@@ -24,6 +24,7 @@ namespace sc3::settings
             bool deflicker = true;
             bool mipmaps = true;
             int buttons = 0; // buttons::Choice
+            bool buttonsFilled = false;
             bool wide2d = false;
             bool wideZoom = false;
             std::string language; // en, fr, de, es, it ("": the console's, English)
@@ -93,6 +94,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.deflicker);
                 else if (name == "mipmaps")
                     parseOnOff(value, g_saved.mipmaps);
+                else if (name == "buttons_filled")
+                    parseOnOff(value, g_saved.buttonsFilled);
                 else if (name == "buttons")
                 {
                     for (int i = 0; i < 5; ++i)
@@ -126,7 +129,8 @@ namespace sc3::settings
                     "# variables of the same settings override it at launch (README). deflicker: on (the PS2's anti-flicker filter,\n"
                     "# each line blurred over three as for a TV) or off (a sharper picture). mipmaps: on (stage textures sampled with\n"
                     "# the game's own mip levels) or off (level 0 only).\n"
-                    "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own).\n"
+                    "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own). buttons_filled:\n"
+                    "# on (PlayStation's and Xbox's face buttons in colour, the symbol cut out) or off (dark, the symbol in colour).\n"
                     "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched). wide_zoom: on (the fights' 3D zoomed\n"
                     "# 1.1 in 16:9) or off.\n"
                     "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
@@ -135,6 +139,7 @@ namespace sc3::settings
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
                  << "buttons = " << kButtonNames[g_saved.buttons] << "\n"
+                 << "buttons_filled = " << (g_saved.buttonsFilled ? "on" : "off") << "\n"
                  << "wide_2d = " << (g_saved.wide2d ? "on" : "off") << "\n"
                  << "wide_zoom = " << (g_saved.wideZoom ? "on" : "off") << "\n"
                  << "language = " << g_saved.language << "\n"
@@ -247,6 +252,15 @@ namespace sc3::settings
                 launchValue(kButtons);
                 help("The buttons the game shows, in HD (applies at once). Auto: the first controller's kind, PlayStation's "
                      "when it is none of the three.");
+                bool filledButtons = buttons::filled();
+                if (ImGui::Checkbox("Coloured buttons", &filledButtons))
+                {
+                    buttons::setFilled(filledButtons);
+                    g_saved.buttonsFilled = filledButtons;
+                    saved();
+                }
+                help("PlayStation's and Xbox's face buttons filled with their colour, the symbol cut out of them. Off: dark "
+                     "buttons, the symbol in colour, as on the controllers.");
             }
             ImGui::SeparatorText("Boot");
             if (kEuropeanDisc)
@@ -281,6 +295,7 @@ namespace sc3::settings
             options::setMipmaps(g_saved.mipmaps);
         if (!environment(kButtons))
             buttons::setChoice(static_cast<buttons::Choice>(g_saved.buttons));
+        buttons::setFilled(g_saved.buttonsFilled);
         if (!environment(kWide2d))
             twoD::setWide2d(g_saved.wide2d ? 1.0f : 0.0f);
         if (!environment(kWideZoom))

@@ -1,7 +1,8 @@
 """sc3_buttons: the controller button pages the port can draw instead of the game's (SC3_BUTTONS, bozo/port/sc3_buttons.cpp),
 made from Kenney's Input Prompts (www.kenney.nl, CC0: public domain): bozo/buttons/<style>.png, the game's button page
 (128 x 64: Start, Select, square, triangle, cross, circle; R1, R2, L1, L2, R3, L3; the right and left sticks, the d-pad)
-four times larger, each button in its cell; and bozo/buttons/<style>_dpad.png, the d-pads the game's font holds (8 in a
+four times larger, each button in its cell (PlayStation's and Xbox's also as bozo/buttons/<style>_filled.png: their face
+buttons in colour, the symbol cut out of them, rather than dark with the symbol in colour); and bozo/buttons/<style>_dpad.png, the d-pads the game's font holds (8 in a
 row, 96 x 96 each: all its directions lit, up and down, left and right, up, down, left, right, none).
 
   python scripts/sc3_buttons.py <Kenney Input Prompts folder> [--out bozo/buttons]
@@ -40,8 +41,9 @@ COLOURS = {
 }
 
 
-def recoloured(svg, colour, work):
-    """The button's SVG made again: its disc (the path's round outline) dark, its symbol (the rest, holes kept) in colour."""
+def recoloured(svg, colour, work, filled=False):
+    """The button's SVG made again: its disc (the path's round outline) dark, its symbol (the rest, holes kept) in colour;
+    filled: the disc in colour, its symbol cut out of it (transparent)."""
     import re
     text = open(svg, encoding='utf-8').read()
     d = re.search(r' d="([^"]+)"', text).group(1)
@@ -49,6 +51,11 @@ def recoloured(svg, colour, work):
     disc = [p for p in parts if 'Q56 42' in p]
     symbol = [p for p in parts if 'Q56 42' not in p]
     out = os.path.join(work, 'recoloured.svg')
+    if filled:
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write('<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">'
+                    '<path fill="%s" fill-rule="evenodd" d="%s"/></svg>' % (colour, ' '.join(disc + symbol)))
+        return out
     with open(out, 'w', encoding='utf-8') as f:
         f.write('<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">'
                 '<path fill="%s" d="%s"/><path fill="%s" fill-rule="evenodd" d="%s"/></svg>'
@@ -95,7 +102,7 @@ def render(svg, size, work):
     return image.crop(box) if box else image
 
 
-def page(kenney, style, work):
+def page(kenney, style, work, filled=False):
     folder, names = STYLES[style]
     out = Image.new('RGBA', (PAGE[0] * SCALE, PAGE[1] * SCALE), (0, 0, 0, 0))
     for cell, name in names.items():
@@ -104,7 +111,7 @@ def page(kenney, style, work):
         margin = round(min(width, height) * MARGIN)
         svg = os.path.join(kenney, folder, 'Vector', name + '.svg')
         if cell in COLOURS.get(style, {}):
-            svg = recoloured(svg, COLOURS[style][cell], work)
+            svg = recoloured(svg, COLOURS[style][cell], work, filled)
         icon = render(svg, 1024, work)
         fit = min((width - 2 * margin) / icon.width, (height - 2 * margin) / icon.height)
         icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
@@ -139,6 +146,11 @@ def main():
             page(args.kenney, style, work).save(path, optimize=True)
             pages.append(path)
             print('%s: %s' % (style, path))
+            if style in COLOURS:
+                path = os.path.join(args.out, style + '_filled.png')
+                page(args.kenney, style, work, True).save(path, optimize=True)
+                pages.append(path)
+                print('%s, filled buttons: %s' % (style, path))
             path = os.path.join(args.out, style + '_dpad.png')
             dpads(args.kenney, style, work).save(path, optimize=True)
             pages.append(path)

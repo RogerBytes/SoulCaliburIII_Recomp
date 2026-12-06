@@ -154,6 +154,9 @@ namespace sc3
         };
         Choice choice();
         void setChoice(Choice choice);
+        // PlayStation's and Xbox's face buttons filled with their colour, the symbol cut out (else dark, the symbol in colour).
+        bool filled();
+        void setFilled(bool on);
         // The kind of the first controller plugged in (the window's, SDL's), for Auto.
         void setDetector(Kind (*detect)());
         // The button page to draw instead of the game's (null: the game's own), the controller's kind looked at again every second.
