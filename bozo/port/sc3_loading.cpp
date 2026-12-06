@@ -140,10 +140,21 @@ namespace sc3::loading
         }
     }
 
+    namespace
+    {
+        std::atomic<bool> g_modern = []
+        {
+            const char *modern = std::getenv("SC3_MODERN_START");
+            return modern == nullptr || *modern == '\0' || *modern != '0';
+        }();
+    }
+
+    bool modernStart() { return g_modern.load(std::memory_order_relaxed); }
+    void setModernStart(bool on) { g_modern.store(on, std::memory_order_relaxed); }
+
     void setCard(const std::string &folder)
     {
-        const char *modern = std::getenv("SC3_MODERN_START");
-        g_enabled = modern == nullptr || *modern == '\0' || *modern != '0';
+        g_enabled = modernStart();
         // A save's folder carries the disc's serial (BESCES-53312SC3): its first ten characters (SCES-53312; a mod's serial
         // goes on after them, SCES-53312-RAE).
         g_save = false;
