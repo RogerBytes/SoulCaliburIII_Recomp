@@ -121,17 +121,21 @@ namespace sc3::clock
 
     void anchor(PS2Runtime *runtime)
     {
-        // On the EE clock's schedule: a frame that ended within 2 ms of when its EE time was due (its field's wait, then
+        // On the EE clock's schedule: a frame that ended within a field of when its EE time was due (its field's wait, then
         // the rest of its work) is anchored at that due time, not at now. Anchored at now, the work after each frame's
         // wait (0.1 to 0.3 ms) was added to every frame: 16.8 to 17 ms a frame in a fight, 59 frames a second where the
-        // field asks 59.94, a picture shown twice one to four times a second. Late by more, or early: from now.
+        // field asks 59.94, a picture shown twice one to four times a second. Late by more (a load), or early: from now.
         const auto now = Steady::now();
         const uint64_t cycles = bozo::port::now(runtime);
         Steady::time_point at = now;
         if (g_anchored && cycles >= g_anchorCycle && cycles - g_anchorCycle < bozo::port::kEeClockHz)
         {
             const auto due = g_anchorTime + std::chrono::nanoseconds((cycles - g_anchorCycle) * 1000000000ull / bozo::port::kEeClockHz);
-            if (now >= due && now - due < std::chrono::milliseconds(2))
+            // Late by up to a field: still on the schedule (the next frames' waits shorter, the time made up). Reset
+            // at 2 ms, the frames a little late (1 in 100 at 19 to 20 ms) each lost what they were late by: 59.45 frames
+            // a second in a fight, the sound's queue drained (underruns).
+            const auto field = std::chrono::nanoseconds(static_cast<int64_t>(fieldSeconds(runtime) * 1e9));
+            if (now >= due && now - due < field)
                 at = due;
         }
         g_anchorCycle = cycles;
