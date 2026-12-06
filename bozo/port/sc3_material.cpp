@@ -510,6 +510,8 @@ namespace sc3::draw
         // Flat boxes (a dialogue's ground, 100 by 30 or more) of this frame and the last: a menu's underline behind one
         // stays behind it.
         std::vector<Shadow> g_coversNow, g_coversBefore;
+        // A slider's line (the Overdrive setting's: flat, 2 high, 200 to 300 long), this frame's and the last's.
+        Shadow g_sliderNow{}, g_sliderBefore{};
         // The character creation's preview (its arch's top piece seen, drawn): this frame's, the last's, and its middle.
         bool g_previewNow = false, g_previewBefore = false;
         float g_previewMid = 0.0f;
@@ -832,6 +834,36 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // A slider (the Overdrive setting): its line, its ends' words (OFF, MAX: the game centres them above its ends)
+        // and its cursor. The words level with the line, OFF before its left end and MAX after its right end, by their
+        // own width (any language); the cursor on the line. All then brought in about the centre, as the rest (the help
+        // band's rule took the words and the cursor some frames, they jumped down and back).
+        if (!textured && y1 - y0 <= 2.5f && x1 - x0 >= 200.0f && x1 - x0 <= 300.0f && (vertices[0].rgba >> 24) == 0x80u)
+            g_sliderNow = {x0, x1, y0, y1, zBack};
+        {
+            const Shadow &slider = g_sliderNow.x1 > g_sliderNow.x0 ? g_sliderNow : g_sliderBefore;
+            if (slider.x1 > slider.x0)
+            {
+                const float line = (slider.y0 + slider.y1) * 0.5f, cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+                constexpr float kGap = 8.0f;
+                const bool atLeft = std::fabs(cx - slider.x0) <= 4.0f, atRight = std::fabs(cx - slider.x1) <= 4.0f;
+                if (textured && (atLeft || atRight) && y1 - y0 >= 16.0f && y1 - y0 <= 24.0f && x1 - x0 <= 160.0f &&
+                    y1 <= slider.y0 + 1.0f && y1 >= slider.y0 - 20.0f)
+                {
+                    const float dx = atLeft ? slider.x0 - kGap - x1 : slider.x1 + kGap - x0, dy = line - cy;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += dx, vertices[i].y += dy;
+                    aboutCentre();
+                    return;
+                }
+                if (!textured && x1 - x0 <= 20.0f && y1 - y0 <= 20.0f && std::fabs(cy - line) <= 3.0f && cx >= slider.x0 - 12.0f &&
+                    cx <= slider.x1 + 12.0f)
+                {
+                    aboutCentre();
+                    return;
+                }
+            }
+        }
         // The start-up logos' picture (Sofdec and ADX, scene 0x1D): brought in about the centre as the rest of the 2D, and
         // 2% more (so brought in, the ADX box came out 498 by 487 at 2560 by 1440: wider than tall).
         constexpr uint64_t kLogosPicture = 0x00002ec280000150ull;
@@ -1658,6 +1690,8 @@ namespace sc3::draw
         g_shadowsNow.clear();
         g_coversBefore.swap(g_coversNow);
         g_coversNow.clear();
+        g_sliderBefore = g_sliderNow;
+        g_sliderNow = {};
         g_previewBefore = g_previewNow, g_previewNow = false;
         g_panelBefore = g_panelNow, g_panelNow = Box{};
         g_miniBefore = g_miniNow, g_miniNow = Box{};
