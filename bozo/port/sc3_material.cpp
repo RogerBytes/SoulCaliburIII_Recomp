@@ -556,51 +556,60 @@ namespace sc3::draw
             float x0, yTop;
             GsVertex corners[2]; // as drawn
             std::shared_ptr<const bozo::render::Texture> texture;
+            uint64_t tex1; // its sampling (nearest or bilinear), the highlight's then
         };
         std::vector<MenuBand> g_menuBands;
 
-        // A texture's texels to read: the texture pack's copy once loaded (and not compressed), else the game's.
+        // A texture's copy in the texture pack once loaded (any format: its size), else null.
+        std::shared_ptr<const bozo::render::Texture> packCopy(const std::shared_ptr<const bozo::render::Texture> &texture)
+        {
+            if (!texture->asset)
+                return nullptr;
+            bool loading = false;
+            std::shared_ptr<const bozo::render::Texture> pack = bozo::render::TextureReplacements::instance().find(texture, loading);
+            return pack && pack->width != 0u && pack->height != 0u ? pack : nullptr;
+        }
+
+        // A texture's texels to read: the texture pack's copy once loaded and not compressed, else the game's.
         std::shared_ptr<const bozo::render::Texture> texelsOf(const std::shared_ptr<const bozo::render::Texture> &texture)
         {
-            if (texture->asset)
-            {
-                bool loading = false;
-                std::shared_ptr<const bozo::render::Texture> pack = bozo::render::TextureReplacements::instance().find(texture, loading);
-                if (pack && pack->compressedFormat == 0u && !pack->rgba.empty() && pack->width != 0u && pack->height != 0u)
-                    return pack;
-            }
-            return texture;
+            std::shared_ptr<const bozo::render::Texture> pack = packCopy(texture);
+            return pack && pack->compressedFormat == 0u && pack->rgba.size() >= static_cast<size_t>(pack->width) * pack->height ? pack : texture;
         }
 
         // The chosen mode's highlight made to the band's layout (made here, from the textures the player has: the pack's
         // or the game's), to be drawn exactly as the band is (its place and texture coordinates): its rows where the band's
         // are, the highlight's full rows (0 to 17.5 of 32) over the band's dark rows (0 to 22), and as opaque as the band is
-        // row by row (none where the band is transparent). Both then end on the same pixel whatever the band's place.
+        // row by row (none where the band is transparent). Made at the size the band is drawn at (its pack copy's, else
+        // its own), so that both are sampled alike: they then end on the same pixel whatever the band's place.
         std::shared_ptr<const bozo::render::Texture> highlightOnBand(const std::shared_ptr<const bozo::render::Texture> &highlight,
                                                                      const std::shared_ptr<const bozo::render::Texture> &band)
         {
             static const bozo::render::Texture *madeFromLit = nullptr, *madeFromBand = nullptr;
+            static uint32_t madeWidth = 0, madeHeight = 0;
             static std::shared_ptr<const bozo::render::Texture> made;
             static uint64_t serial = 0;
-            const std::shared_ptr<const bozo::render::Texture> lit = texelsOf(highlight), dark = texelsOf(band);
-            if (made && madeFromLit == lit.get() && madeFromBand == dark.get())
+            const std::shared_ptr<const bozo::render::Texture> lit = texelsOf(highlight), dark = band, drawn = packCopy(band);
+            const uint32_t width = drawn ? drawn->width : dark->width, height = drawn ? drawn->height : dark->height;
+            if (made && madeFromLit == lit.get() && madeFromBand == dark.get() && madeWidth == width && madeHeight == height)
                 return made;
-            const uint32_t width = dark->width, height = dark->height, litWidth = lit->width, litHeight = lit->height;
-            if (width == 0u || height == 0u || litWidth == 0u || litHeight == 0u || dark->rgba.size() < static_cast<size_t>(width) * height ||
-                lit->rgba.size() < static_cast<size_t>(litWidth) * litHeight)
+            const uint32_t darkWidth = dark->width, darkHeight = dark->height, litWidth = lit->width, litHeight = lit->height;
+            if (width == 0u || height == 0u || darkWidth == 0u || darkHeight == 0u || litWidth == 0u || litHeight == 0u ||
+                dark->rgba.size() < static_cast<size_t>(darkWidth) * darkHeight || lit->rgba.size() < static_cast<size_t>(litWidth) * litHeight)
                 return nullptr;
-            // The band's opacity row by row, against its middle rows' (8 to 16 of 32: inside its dark part).
-            std::vector<float> rowAlpha(height, 0.0f);
-            for (uint32_t y = 0; y < height; ++y)
+            // The band's opacity row by row (the game's texture: the pack's has its rows at the same places, a size larger),
+            // against its middle rows' (a quarter to a half down: inside its dark part).
+            std::vector<float> rowAlpha(darkHeight, 0.0f);
+            for (uint32_t y = 0; y < darkHeight; ++y)
             {
                 double sum = 0.0;
-                for (uint32_t x = 0; x < width; ++x)
-                    sum += static_cast<double>(dark->rgba[static_cast<size_t>(y) * width + x] >> 24);
-                rowAlpha[y] = static_cast<float>(sum / width);
+                for (uint32_t x = 0; x < darkWidth; ++x)
+                    sum += static_cast<double>(dark->rgba[static_cast<size_t>(y) * darkWidth + x] >> 24);
+                rowAlpha[y] = static_cast<float>(sum / darkWidth);
             }
             double middle = 0.0;
             uint32_t middleRows = 0;
-            for (uint32_t y = height / 4u; y < height / 2u; ++y)
+            for (uint32_t y = darkHeight / 4u; y < darkHeight / 2u; ++y)
                 middle += rowAlpha[y], ++middleRows;
             const float inside = middleRows ? static_cast<float>(middle / middleRows) : 0.0f;
             if (inside <= 0.0f)
@@ -629,12 +638,10 @@ namespace sc3::draw
             for (uint32_t y = 0; y < height; ++y)
             {
                 // Where the band is half opaque or more: the highlight, as opaque as the band's darker rows are (its foot's
-                // last row darker: up to half again). Past it, the band's first fading row too while the band still shows
-                // there (a tenth or more: the pack's art soft at its foot; its last dark line showed under the highlight's
-                // edge), and nothing further (its fading rows showed as a light line under the band).
-                const float ratio = rowAlpha[y] / inside;
-                const bool afterFoot = y > 0u && rowAlpha[y - 1u] / inside >= 0.5f && ratio >= 0.1f;
-                const float cover = ratio >= 0.5f ? std::clamp(ratio, 1.0f, 1.5f) : afterFoot ? 1.0f : 0.0f;
+                // last row darker: up to half again); none past it.
+                const uint32_t darkRow = std::min(darkHeight - 1u, static_cast<uint32_t>((static_cast<float>(y) + 0.5f) / static_cast<float>(height) * static_cast<float>(darkHeight)));
+                const float ratio = rowAlpha[darkRow] / inside;
+                const float cover = ratio >= 0.5f ? std::clamp(ratio, 1.0f, 1.5f) : 0.0f;
                 const float fy = (static_cast<float>(y) + 0.5f) / static_cast<float>(height) * kRows;
                 for (uint32_t x = 0; x < width; ++x)
                 {
@@ -648,6 +655,8 @@ namespace sc3::draw
             made = copy;
             madeFromLit = lit.get();
             madeFromBand = dark.get();
+            madeWidth = width;
+            madeHeight = height;
             std::fprintf(stderr, "[sc3:2d] mode menu highlight made to its band's layout, %ux%u\n", width, height);
             return made;
         }
@@ -1809,6 +1818,7 @@ namespace sc3::draw
         if (wideScreen && twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
             late = true;
         std::shared_ptr<const bozo::render::Texture> highlightCopy; // the mode menu's highlight, made to its band's layout
+        uint64_t highlightTex1 = 0;                                 // its band's sampling
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
@@ -1869,6 +1879,7 @@ namespace sc3::draw
                                         wide[i].s = b.corners[i].s, wide[i].t = b.corners[i].t, wide[i].q = b.corners[i].q;
                                     }
                                     highlightCopy = std::move(copy);
+                                    highlightTex1 = b.tex1;
                                 }
                                 break;
                             }
@@ -1881,7 +1892,7 @@ namespace sc3::draw
                         {
                             if (!g_menuBands.empty() && g_menuBands.front().frame != g_frames)
                                 g_menuBands.clear();
-                            g_menuBands.push_back({g_frames, std::min(wide[0].x, wide[1].x), wide[top].y, {wide[0], wide[1]}, material.texture});
+                            g_menuBands.push_back({g_frames, std::min(wide[0].x, wide[1].x), wide[top].y, {wide[0], wide[1]}, material.texture, material.tex1});
                         }
                     }
                 }
@@ -1934,8 +1945,11 @@ namespace sc3::draw
         batch.texture = gs.texture;
         if (highlightCopy)
         {
+            // Sampled as its band is (the band's texels taken as they are: the highlight's edge, smoothed over half a row,
+            // left the band's last line showing under it, or hung a light line under the band).
             batch.texture = std::move(highlightCopy);
             batch.material.tex0 = batch.texture->key;
+            batch.material.nearest = ((highlightTex1 >> 5) & 1u) == 0u;
             batch.material.mipmap = {};
         }
         // The controller's buttons as the player's controller has them, in HD (SC3_BUTTONS, sc3_buttons.cpp): the same
