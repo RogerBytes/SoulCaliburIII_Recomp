@@ -13,11 +13,6 @@
 #include <cstring>
 #include <vector>
 
-namespace sc3::audio
-{
-    void noteFrame(const uint8_t *rdram, uint32_t scene); // bozo/sound/sc3_audio_modules.cpp
-}
-
 namespace sc3::frame
 {
     namespace
@@ -209,9 +204,12 @@ namespace sc3::frame
             }
         }
 
+        void (*g_frameSound)(const uint8_t *rdram, uint32_t scene) = nullptr;
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
+            if (g_frameSound != nullptr)
+                g_frameSound(rdram, get<uint32_t>(rdram, addr::Scene));
             traceScene(rdram);
             skipLogos(rdram, runtime);
             movies::tick(runtime);
@@ -360,4 +358,5 @@ namespace sc3::frame
 namespace sc3
 {
     void setNotice(void (*notice)(const std::string &text)) { frame::g_notice = notice; }
+    void setFrameSound(void (*sound)(const uint8_t *rdram, uint32_t scene)) { frame::g_frameSound = sound; }
 }
