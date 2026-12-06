@@ -3,8 +3,8 @@
 //
 // What the game keeps, from its own code:
 // - The two fighters at Fighters and Fighters + 0x1D780 (the fight's frame, 0x1A3F20, runs both while Scene is 8).
-// - A fighter's side at + 0x20C0 (byte, 0 or 1: the pad table Game + 0xD0 * side it reads), who plays it at + 0x2118
-//   (FighterInput: below 2 a pad, 0x40 a branch of its own, the rest the computer).
+// - A fighter's side at + 0x20C0 (byte, 0 or 1: the per-side table at 0x4F6BF4; its pad is + 0x20C2), who plays it at
+//   + 0x2118 (FighterInput: below 2 a pad, 0x40 a branch of its own, the rest the computer).
 // - Its input words for the frame at + 0x20D8 to + 0x20E7: FighterInput copies a pad's in, leaves the AI's for the
 //   computer, then turns them into the moves' (+ 0x20E8 on).
 // - Its health, a float at + 0x37E4 of a full bar at + 0x37E0 (the HUD's bar is health / 240, 0x1A44A8): the life block at
@@ -24,7 +24,7 @@ namespace sc3::cheats
         constexpr uint32_t kFighterSize = 0x1D780u;
         constexpr uint32_t kSide = 0x20C0u, kPlayedBy = 0x2118u, kInput = 0x20D8u, kInputBytes = 0x10u;
         constexpr uint32_t kHealthFull = 0x37E0u, kHealth = 0x37E4u;
-        constexpr uint32_t kFightScene = 8u, kPlayedByReplay = 0x40u;
+        constexpr uint32_t kFightScene = 8u, kPlayedByOwnBranch = 0x40u;
         constexpr float kOneHit = 1.0f;
 
         std::atomic<bool> g_noAi{false};
@@ -49,14 +49,14 @@ namespace sc3::cheats
         bool computer(const uint8_t *rdram, uint32_t fighter)
         {
             const uint32_t by = get<uint32_t>(rdram, fighter + kPlayedBy);
-            return by >= 2u && by != kPlayedByReplay;
+            return by >= 2u && by != kPlayedByOwnBranch;
         }
 
         // Digits 1 and 2 name the sides (SC3_INFINITE_HEALTH=12: both), any other value but 0 both.
         uint32_t envSides(const char *name)
         {
             const char *value = std::getenv(name);
-            if (!value || !*value || std::string(value) == "0")
+            if (!value || !*value || std::string(value).find_first_not_of('0') == std::string::npos)
                 return 0u;
             uint32_t mask = 0u;
             for (const char *c = value; *c; ++c)
