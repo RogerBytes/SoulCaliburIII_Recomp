@@ -45,6 +45,18 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 - [x] Choix du mode : le O de Options tranché à gauche : il l'est dans la police du jeu elle-même (texture d'origine et pack HD) ; natif, pas touché (aucune retouche de texture).
 
+## Relevés du 08/12 (à rappeler sur demande)
+
+Bugs :
+- [ ] Une arène qui ne charge pas, souvent après en avoir chargé plusieurs d'affilée (mode Entraînement par exemple).
+- [ ] La musique de la sélection des personnages s'arrête au bout d'un moment.
+
+Améliorations possibles :
+- [ ] Un effet de lumière passe à travers certains murs : l'arène d'Égypte et l'arène sur le radeau qui flotte.
+
+Idée :
+- [ ] Finir la Chronique de l'épée débloquerait le cheat « sauvegarde complète » (tout déverrouiller).
+
 ## Multijoueur (pour plus tard)
 
 - [ ] Proposer aussi le jeu en LAN (réseau local), en plus du netplay par Internet.
