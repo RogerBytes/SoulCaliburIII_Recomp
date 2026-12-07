@@ -520,6 +520,23 @@ namespace sc3::frame
             }
         }
 
+        // Modern: the memory card's access sound (the menus' sound 0xE: 0x2AF128, its id in a0), played by the card's state
+        // machine (0x209C20 to 0x20AD00) as it starts checking, loading, saving or formatting: not played (the message
+        // hidden, a click over nothing).
+        constexpr uint32_t kMenuSound = 0x002AF128u;
+        void menuSound(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t returnTo = getRegU32(ctx, 31);
+            if (twoD::wide2d() > 0.0f && getRegU32(ctx, 4) == 0xEu && returnTo >= 0x00209C20u && returnTo < 0x0020AD00u)
+            {
+                setReturnS32(ctx, -1);
+                ctx->pc = returnTo;
+                return;
+            }
+            if (const RecompiledFunction original = runtime->functions.generated(kMenuSound))
+                original(rdram, ctx, runtime);
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
@@ -685,6 +702,7 @@ namespace sc3::frame
 #ifdef SC3_RAE
         // A plain address (the override list takes it in R-AE's builds only: scripts/sc3_overrides_list.py --literals).
         runtime.registerFunction(0x0018CD48u, &textById);
+        runtime.registerFunction(0x002AF128u, &menuSound);
 #endif
     }
 }
