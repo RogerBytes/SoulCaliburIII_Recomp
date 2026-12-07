@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Films : un film que le jeu ne place pas (ouverture, Chronique de l'épée) reste plein écran jusqu'à sa fin (vers 8 s, le jeu le plaçait un instant : zoom puis dézoom) |
+| 07/12 | (ce commit) | Films : bandes noires prises une fois les lignes éclairées stables 3 s, la vue y va en une seconde (vers 8 s, un film qui s'éclaire depuis le noir était recadré sur sa partie éclairée puis montré entier : zoom puis dézoom) |
+| 07/12 | `b16dc31` | Films : essai (mauvaise piste, retiré au commit suivant) : film non placé gardé plein écran |
 | 07/12 | `f9fe03d` | Moderne : menu des modes, bandes et surbrillance 1,9 ligne plus bas (textes centrés sur le bleu ; textes non touchés) |
 | 07/12 | `5d12bd3` | Moderne : menu des modes, bandes coupées avant leur dernière ligne (plus opaque : trait foncé sous la surbrillance), surbrillance coupée sur la même ligne, sa lumière pleine jusqu'au bord ; sans retouche d'image (pack ou non) |
 | 07/12 | `bdc7c86` | Moderne : surbrillance, son bord 0,25 rang au-dessus de celui de la bande (0,4 : un rien trop haut) |

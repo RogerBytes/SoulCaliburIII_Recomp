@@ -407,18 +407,10 @@ namespace sc3::ot
         const bool filmPlaying = film != nullptr;
         static bool placed = false, unplacedNoted = false;
         static const float kWholeScreen[4] = {1728.0f, 1824.0f, 2368.0f, 2272.0f};
-        // A film that started unplaced stays so to its end: the game placing it for a moment (8 seconds into the opening
-        // film and the Chronicles of the Sword's, as a character came on) drew it at the game's place for those frames,
-        // a zoom in and out.
-        // Unplaced: its first second without the game placing it (a film the game places does so every frame or two).
-        static bool startedUnplaced = false;
-        static uint32_t unplacedFrames = 0;
         if (!filmPlaying)
-            placed = false, unplacedNoted = false, startedUnplaced = false, unplacedFrames = 0;
-        else if (sinceMovie == 0 && !startedUnplaced)
+            placed = false, unplacedNoted = false;
+        else if (sinceMovie == 0)
             placed = true;
-        else if (!placed && ++unplacedFrames >= 60u)
-            startedUnplaced = true;
         const float *filmRect = lastRect;
         if (filmPlaying && !placed)
         {

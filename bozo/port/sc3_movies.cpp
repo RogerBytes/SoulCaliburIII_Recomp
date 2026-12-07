@@ -266,10 +266,16 @@ namespace sc3::movies
         // picture, a fade, tells nothing). With the game's 16:9 setting on, the film is shown without them, enlarged in
         // proportion about its centre, its sides cut (which also hides the shaking columns at the left edge of the films'
         // pictures); in 4:3 it keeps them.
+        // Its bands are taken once the lit rows have held for 3 seconds (90 pictures), and the view goes to them over a
+        // second: taken as they came, a film lighting up from black (the opening film, the Chronicles of the Sword's, 8
+        // seconds in) was cut to its lit part as it reached 85 % of the height, then shown whole as it lit up the rest: a
+        // zoom in and out.
         struct FilmBands
         {
             uint32_t width = 0, height = 0, top = 0, bottom = 0; // bottom: past the last lit row
             bool lit = false;
+            uint32_t still = 0; // pictures since top / bottom last changed
+            float shownTop = 0.0f, shownBottom = 1.0f, wantedTop = 0.0f, wantedBottom = 1.0f; // parts of the height
 
             void see(const std::vector<uint32_t> &rgba, uint32_t w, uint32_t h)
             {
@@ -293,10 +299,16 @@ namespace sc3::movies
                 uint32_t end = h;
                 while (end > first && !rowLit(end - 1u))
                     --end;
+                const uint32_t wasTop = top, wasBottom = bottom;
                 if (!lit)
                     top = first, bottom = end, lit = true;
                 else
                     top = std::min(top, first), bottom = std::max(bottom, end);
+                still = top == wasTop && bottom == wasBottom ? still + 1u : 0u;
+                if (still >= 90u && bottom > top && static_cast<float>(bottom - top) >= static_cast<float>(h) * 0.85f)
+                    wantedTop = static_cast<float>(top) / static_cast<float>(h), wantedBottom = static_cast<float>(bottom) / static_cast<float>(h);
+                constexpr float kEase = 1.0f / 30.0f; // about a second to get there
+                shownTop += (wantedTop - shownTop) * kEase, shownBottom += (wantedBottom - shownBottom) * kEase;
             }
 
             // u0 v0 u1 v1; only bands of at most 15 % in all are left out (a title lit in a strip stays whole).
@@ -308,11 +320,8 @@ namespace sc3::movies
                 out[0] = 0.0f, out[1] = 0.0f, out[2] = 1.0f, out[3] = 1.0f;
                 if (!wide)
                     return;
-                if (lit && bottom > top && height != 0u && static_cast<float>(bottom - top) >= static_cast<float>(height) * 0.85f)
-                {
-                    out[1] = static_cast<float>(top) / static_cast<float>(height);
-                    out[3] = static_cast<float>(bottom) / static_cast<float>(height);
-                }
+                if (lit && shownBottom > shownTop)
+                    out[1] = shownTop, out[3] = shownBottom;
                 const float middle = 0.5f * (out[1] + out[3]), half = 0.5f * (out[3] - out[1]) * (1.0f - 2.0f * kEdge);
                 out[1] = middle - half;
                 out[3] = middle + half;
