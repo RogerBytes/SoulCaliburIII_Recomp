@@ -159,3 +159,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright (™&©1995…) et le logo namco rouge ne sont plus affichés |
 | 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ SUR LA TOUCHE START et sa barre font partie du fondu d'ouverture (plus cachés pendant, puis affichés d'un coup) ; toujours retenus 1,25 s après la vidéo d'intro |
 | 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ et sa barre, dessinés après tout, échappaient au fondu de l'écran : leur couleur et l'opacité de la barre suivent maintenant ce fondu (révélés avec l'image) |
+| 07/12 | (ce commit) | Écran titre (Moderne) : sa barre fait partie de l'écran dès son début (sous son fondu), plus seulement quand APPUYEZ s'affiche ; APPUYEZ retenu seulement tant qu'une vidéo est encore à l'écran (plus 1,25 s : il surgissait) |
