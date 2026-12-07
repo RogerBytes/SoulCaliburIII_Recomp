@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Moderne : menu des modes, bandes et surbrillance 1,9 ligne plus bas (textes centrés sur le bleu ; textes non touchés) |
+| 07/12 | (ce commit) | Films : un film que le jeu ne place pas (ouverture, Chronique de l'épée) reste plein écran jusqu'à sa fin (vers 8 s, le jeu le plaçait un instant : zoom puis dézoom) |
+| 07/12 | `f9fe03d` | Moderne : menu des modes, bandes et surbrillance 1,9 ligne plus bas (textes centrés sur le bleu ; textes non touchés) |
 | 07/12 | `5d12bd3` | Moderne : menu des modes, bandes coupées avant leur dernière ligne (plus opaque : trait foncé sous la surbrillance), surbrillance coupée sur la même ligne, sa lumière pleine jusqu'au bord ; sans retouche d'image (pack ou non) |
 | 07/12 | `bdc7c86` | Moderne : surbrillance, son bord 0,25 rang au-dessus de celui de la bande (0,4 : un rien trop haut) |
 | 07/12 | `7b5cfd0` | Moderne : surbrillance, son bord 0,4 rang au-dessus de celui de la bande (trait clair sous le bleu) ; boîte de description à 0,22 M (plus de marge sous les livres) |
