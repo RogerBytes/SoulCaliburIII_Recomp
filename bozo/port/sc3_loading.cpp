@@ -3,7 +3,8 @@
 // "Loading" in the game's language, muted, and run as fast as the PC goes (nothing of them is seen or heard: the card's
 // check, about 4 s of messages, takes a moment). Then the Namco logo, as the game draws it (the texture pack's copy
 // with it), with the spinner while the game loads its data under it (scene 0x2's steps, 0 to 8); once they are done,
-// the spinner goes and the logos can be skipped at once. With no save on the card, the game's own screens (it asks to make
+// the spinner goes and the logos can be skipped at once. Since Dec. 2026 the logo itself is hidden too, and the logos and
+// screens after it are passed by themselves: the intro film comes once the loads are done (sc3_frame.cpp). With no save on the card, the game's own screens (it asks to make
 // one), and the spinner over the Namco logo all the same. SC3_MODERN_START=0: the game's own start-up, as on the PS2. A card's screen still on after 20 s of it (one that
 // waits for the player: a damaged save) is shown.
 //
@@ -202,6 +203,10 @@ namespace sc3::loading
             else
                 g_hiddenOver = true; // past them: never again this run
         }
+        // The Namco logo itself hidden too (the intro film opens with it), black with the spinner while its loads go on,
+        // then black until the film (sc3_frame.cpp passes the logos).
+        if (g_enabled && scene == kNamcoLogo)
+            hidden = true;
         // The spinner over the Namco logo while its loads go on.
         bool spinner = false;
         if (g_enabled && !g_spinnerOver && scene == kNamcoLogo)
@@ -228,7 +233,9 @@ namespace sc3::loading
             black.blend = bozo::render::Material::Blend::Opaque;
             quad(v, kLeft - 64.0f, kTop - 64.0f, kLeft + kWidth + 64.0f, kTop + kHeight + 64.0f, 0x80000000u);
             renderer.draw(black, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
-            drawSpinner(renderer);
+            // The spinner: over the screens before the logo; over the logo while its loads go on.
+            if (g_scene != kNamcoLogo || g_spinner)
+                drawSpinner(renderer);
         }
         else if (g_spinner)
             drawSpinner(renderer);
