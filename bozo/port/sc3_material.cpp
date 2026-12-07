@@ -1441,6 +1441,17 @@ namespace sc3::draw
                 return;
             }
         }
+        // Modern: the title's copyright line (™&©1995..., the font, y 359 to 377, 15.70 M): down above the help band (its top
+        // at 424), 4 lines over it; brought in as the 2D.
+        if (modernUi() && scene == kTitleScreen && textured && texture == 0x001340efc0000900ull && zBack == 15699171u &&
+            zFront == 15699171u && y0 - kTop >= 350.0f && y1 - kTop <= 385.0f)
+        {
+            const float down = kTop + 424.0f - 4.0f - y1;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += down;
+            aboutCentre();
+            return;
+        }
         // Modern: the title's red namco logo (y 384, its own palette of the font's page, 15.70 M) under PRESS START: not
         // shown (drawn as a point). Its copyright line (y 359) shown.
         if (modernUi() && scene == kTitleScreen && textured && texture == 0x001340efe4000900ull && zBack == 15699171u &&
