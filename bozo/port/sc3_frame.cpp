@@ -554,6 +554,19 @@ namespace sc3::frame
             const uint32_t fighter = getRegU32(ctx, 4), motion = getRegU32(ctx, 6);
             const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
             const uint32_t at = fighter + static_cast<uint32_t>(slot) * 0xB0u + 0x1740u;
+            // What the calls from 0x1DD3C8 (the one that breaks) ask, each (fighter, slot, motion) once, the first 120: with a
+            // costume that works, the slot its mouth's motion goes to (for the 8th costume's, to put it there).
+            if (getRegU32(ctx, 31) == 0x001DD3C8u)
+            {
+                static std::vector<uint64_t> seen;
+                const uint64_t key = (static_cast<uint64_t>(fighter) << 32) ^ (static_cast<uint64_t>(static_cast<uint16_t>(slot)) << 16) ^ (motion & 0xFFFFu);
+                if (seen.size() < 120u && std::find(seen.begin(), seen.end(), key) == seen.end())
+                {
+                    seen.push_back(key);
+                    std::fprintf(stderr, "[sc3:rae] motion asked from 0x1DD3C8: fighter %#x slot %d motion %#x (frame %u)\n", fighter, slot,
+                                 motion, get<uint32_t>(rdram, addr::FrameNumber));
+                }
+            }
             const uint32_t table = fighter + ((motion & 0xF000u) >> 10) + 0x403Cu;
             constexpr uint32_t kRam = 0x02000000u;
             if ((at & 0x1FFFFFFFu) >= kRam || (table & 0x1FFFFFFFu) >= kRam || slot < 0)
