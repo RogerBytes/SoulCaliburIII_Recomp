@@ -1275,8 +1275,7 @@ namespace sc3::draw
             // Modern, outside a fight: a word or button just above the band (its new line, drawn a frame before the band
             // grows to two lines) not drawn that frame (placed as the rest of the 2D, it jumped up).
             if (modernUi() && scene != kFight && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
-                y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f &&
-                zBack >= help.z && zBack <= help.z + 4000u)
+                y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
