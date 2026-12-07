@@ -1908,9 +1908,32 @@ namespace sc3::draw
             if (modernUi() && helpTexture && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
                 y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
-                for (size_t i = 0; i < count; ++i)
-                    vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
-                return;
+                // Only for a few frames (the band's new line, until the band grows): words that stay there (Solo's
+                // description, its last line at y 376 in the book, just above a one-line band) are the screen's own: drawn
+                // (hidden for good, only their black shadow showed, detached).
+                struct Above
+                {
+                    float x0, y0;
+                    uint64_t first, last;
+                };
+                static std::vector<Above> above;
+                above.erase(std::remove_if(above.begin(), above.end(), [&](const Above &a) { return g_frames > a.last + 2u; }), above.end());
+                Above *seen = nullptr;
+                for (Above &a : above)
+                    if (std::fabs(a.x0 - x0) < 4.0f && std::fabs(a.y0 - y0) < 4.0f)
+                        seen = &a;
+                if (!seen)
+                {
+                    above.push_back({x0, y0, g_frames, g_frames});
+                    seen = &above.back();
+                }
+                seen->last = g_frames;
+                if (g_frames <= seen->first + 3u)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                    return;
+                }
             }
             if (!listFrame && !fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
