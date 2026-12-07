@@ -1785,6 +1785,17 @@ namespace sc3::draw
         constexpr uint32_t kAdvancedVersus = 0x15u;
         const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f &&
                                (zFront >= 2000000u || (scene == kAdvancedVersus && (vertices[0].rgba & 0x00FFFFFFu) == 0u));
+        // Modern: a help band coming up from under the screen's foot (the game slides it in, a few frames, between two pages:
+        // its pieces and what is on it past the foot): not drawn (taken for no band, they rose from the bottom), the band
+        // shown once in its place. Flat across the screen, or the help's words and buttons, crossing the foot.
+        if (modernUi() && y0 - kTop >= 360.0f && y0 - kTop < 448.0f && y1 - kTop > 449.0f && y1 - y0 <= 80.0f &&
+            ((!textured && fullWidth && zFront >= 2000000u) ||
+             (textured && y1 - y0 <= 26.0f && ((texture >> 32) == 0x000020dfull || texture == kButtonsPage || texture == 0x001341d718000180ull))))
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+            return;
+        }
         if (bandPiece)
         {
             g_helpNow.y0 = std::min(g_helpNow.y0, y0);
