@@ -1624,6 +1624,11 @@ namespace sc3::draw
                 }
                 if (title && !held)
                     g_pressThis = true;
+                // START pressed (startPressed): the title's words go with their band at once (the game blinks them on a
+                // while, the band already gone): drawn as a point while they still come.
+                if (title && g_pressWait)
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
                 return;
             }
         }
