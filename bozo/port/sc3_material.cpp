@@ -3390,6 +3390,35 @@ namespace sc3::draw
                 vertices = descBox.data();
             }
         }
+        // A screen wipe's ragged edge (black lines, one every other line: a field's, each its own length): with each line,
+        // the same one of the frame before a line lower. On the PS2's interlaced picture a field's lines fall between the
+        // other's, both seen together (a close mesh of threads); one field alone left the lines between empty (the
+        // screen under them showed through), thickened lines made square steps.
+        static std::vector<GsVertex> wipeBefore, wipeNow, wipeBoth;
+        static uint64_t wipeFrame = 0;
+        static size_t wipeIndex = 0;
+        if (!material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count == 2u &&
+            (vertices[0].rgba & 0x00FFFFFFu) == 0u && (vertices[1].rgba & 0x00FFFFFFu) == 0u && std::fabs(vertices[0].y - vertices[1].y) < 0.01f)
+        {
+            if (wipeFrame != g_frames)
+            {
+                if (wipeFrame + 1u == g_frames)
+                    wipeBefore.swap(wipeNow);
+                else
+                    wipeBefore.clear();
+                wipeNow.clear(), wipeFrame = g_frames, wipeIndex = 0;
+            }
+            wipeNow.push_back(vertices[0]), wipeNow.push_back(vertices[1]);
+            if (2u * wipeIndex + 1u < wipeBefore.size())
+            {
+                wipeBoth.assign(vertices, vertices + 2);
+                GsVertex a = wipeBefore[2u * wipeIndex], b = wipeBefore[2u * wipeIndex + 1u];
+                a.y += 1.0f, b.y += 1.0f;
+                wipeBoth.push_back(a), wipeBoth.push_back(b);
+                vertices = wipeBoth.data(), count = 4u;
+            }
+            ++wipeIndex;
+        }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
