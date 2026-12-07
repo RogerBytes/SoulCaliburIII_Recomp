@@ -1232,8 +1232,12 @@ namespace sc3::draw
                     low = std::min(low, h.y0), high = std::max(high, h.y0);
             return high < low ? 0 : std::clamp(1 + static_cast<int>(std::lround((high - low) / 22.0f)), 1, 3);
         };
+        // Its height from the game's (24 for a line, 52 for two: 40 wanted), along the way as the game grows or shrinks
+        // it (counted by lines, the band and its words jumped for a few frames going from one line to two).
         const int lines = modernUi() ? helpLines() : 0;
-        const float bandHigh = help.y1 - help.y0, bandWanted = 24.0f + 16.0f * static_cast<float>(std::max(lines - 1, 0));
+        const float bandHigh = help.y1 - help.y0;
+        const float grown = std::clamp((bandHigh - 24.0f) / 28.0f, 0.0f, 1.0f);
+        const float bandWanted = bandHigh <= 24.0f ? bandHigh : 24.0f + (bandHigh - 24.0f) * (16.0f / 28.0f);
         if (help.y1 > help.y0)
         {
             const float down = kTop + 448.0f - help.y1;
@@ -1397,7 +1401,8 @@ namespace sc3::draw
                     if (lines > 0 && bandHigh > 0.0f)
                         lower += (bandHigh - bandWanted) * 0.5f;
                     // Two lines: the block came 1.3 lines higher than the reference's line on its band (measured).
-                    lower += 1.3f * static_cast<float>(std::max(lines - 1, 0));
+                    if (lines > 0)
+                        lower += 1.3f * grown;
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += lower;
                 }
