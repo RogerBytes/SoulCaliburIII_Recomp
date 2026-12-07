@@ -415,8 +415,23 @@ namespace sc3::texture_dump
                     return;
                 folder = env;
                 std::error_code error;
+                // The textures earlier sessions found (their images already in the folder): not written again, so each
+                // journal lists only what its session found new.
+                size_t earlier = 0u;
                 for (const char *sub : {"2d", "3d", "autres"})
+                {
                     std::filesystem::create_directories(std::filesystem::path(folder) / sub, error);
+                    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                    {
+                        const std::string name = entry.path().filename().string();
+                        if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
+                        {
+                            seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                            ++earlier;
+                        }
+                    }
+                }
+                std::fprintf(stderr, "[sc3:detect] %zu textures found by earlier sessions (in %s): only new ones written\n", earlier, folder.c_str());
                 std::fprintf(stderr, "[sc3:detect] on: pages not found ([sc3:missing]), 2D and 3D textures with no HD replacement ([sc3:nohd], in %s)\n",
                              folder.c_str());
                 std::thread([this] { run(); }).detach();
