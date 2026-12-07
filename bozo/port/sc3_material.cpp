@@ -1123,13 +1123,14 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
-        // Modern, the Chronicle's instructions: the class tiles at the left of the unit names (a number, 25 by 30): taller
+        // Modern, the Chronicle's instructions: the class tiles at the left of the unit names (a number or a class's sign, its
+        // texture one per class, 25 by 30): taller
         // than the name's frame (its gold lines 27 high), they stood out of it. Made as tall, their shape kept, centred on
         // it, against it at their right; then placed as before.
-        if (modernUi() && scene == kChronicleMap && textured && (texture >> 32) == 0x001315bdull && x1 - x0 >= 20.0f &&
+        if (modernUi() && scene == kChronicleMap && textured && (texture >> 32) >= 0x001315b8ull && (texture >> 32) <= 0x001315beull && x1 - x0 >= 20.0f &&
             x1 - x0 <= 30.0f && y1 - y0 >= 28.0f && y1 - y0 <= 32.0f)
         {
-            const float scale = 27.0f / 30.0f, middle = y0 + 15.5f;
+            const float scale = 27.0f / 30.0f, middle = y0 + 15.0f;
             for (size_t i = 0; i < count; ++i)
             {
                 vertices[i].x = x1 - (x1 - vertices[i].x) * scale;
