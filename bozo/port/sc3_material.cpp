@@ -527,6 +527,25 @@ namespace sc3::draw
         bool g_rowNow[2] = {}, g_rowBefore[2] = {};
         // The last band seen, kept half a second: a screen's first frame draws its words before its band, they jumped.
         Help g_helpLast;
+        // Modern: a help band's quick fade in (kBandFadeFrames) when it comes or changes height (one line to two): the frame
+        // it started (bandSince), its height then and the last frame it was drawn.
+        constexpr float kBandFadeFrames = 6.0f;
+        uint64_t g_bandSince = 0, g_bandSeen = 0;
+        float g_bandHighLast = 0.0f;
+        float bandWantedOf(float high) { return high <= 24.0f ? high : high <= 32.0f ? 24.0f : 40.0f; }
+        float bandShown()
+        {
+            if (!(twoD::wide2d() > 0.0f) || g_bandSince == 0u)
+                return 1.0f;
+            return std::clamp(static_cast<float>(g_frames - g_bandSince) / kBandFadeFrames, 0.0f, 1.0f);
+        }
+        // A colour brought down to `k` of itself (0xAABBGGRR, its alpha kept): words over a band fading in.
+        uint32_t dimmed(uint32_t c, float k)
+        {
+            const uint32_t r = static_cast<uint32_t>((c & 0xFFu) * k), g = static_cast<uint32_t>(((c >> 8) & 0xFFu) * k),
+                           b = static_cast<uint32_t>(((c >> 16) & 0xFFu) * k);
+            return (c & 0xFF000000u) | (b << 16) | (g << 8) | r;
+        }
         // The gallery's menu: its selection's glow (flat pieces at one depth) and the menu's words (the gallery font's page),
         // this frame's and the last; the glow is centred on the words it lights.
         struct Box
@@ -1866,7 +1885,7 @@ namespace sc3::draw
                     {
                         vertices[i].y = foot - (foot - vertices[i].y) * scale;
                         // Black (the shop's band is navy: the reference's is black).
-                        vertices[i].rgba = 0x55000000u;
+                        vertices[i].rgba = static_cast<uint32_t>(0x55 * bandShown()) << 24;
                     }
                 }
                 return;
@@ -2092,6 +2111,10 @@ namespace sc3::draw
                 const float bandAcross = std::pow(0.75f, amount);
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * (scene == kGallery ? bandAcross : across);
+                // Modern: with its band's quick fade in.
+                if (const float shown = bandShown(); shown < 1.0f && textured)
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].rgba = dimmed(vertices[i].rgba, shown);
                 return;
             }
         }
@@ -3108,7 +3131,14 @@ namespace sc3::draw
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
+        {
+            // A band come back after a pause (more than the 2D's every other frame) or at another height: its fade from now.
+            const float high = bandWantedOf(g_helpNow.y1 - g_helpNow.y0);
+            if (g_frames > g_bandSeen + 2u || std::fabs(high - g_bandHighLast) > 1.0f)
+                g_bandSince = g_frames;
+            g_bandHighLast = high, g_bandSeen = g_frames;
             g_helpLast = g_helpNow, g_helpLastFrame = g_frames;
+        }
         g_helpNow = Help{};
         const uint32_t scene = twoD::scene();
         if (scene != g_scene)
