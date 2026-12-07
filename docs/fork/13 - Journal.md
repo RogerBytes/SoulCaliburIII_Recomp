@@ -161,3 +161,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ et sa barre, dessinés après tout, échappaient au fondu de l'écran : leur couleur et l'opacité de la barre suivent maintenant ce fondu (révélés avec l'image) |
 | 07/12 | (ce commit) | Écran titre (Moderne) : sa barre fait partie de l'écran dès son début (sous son fondu), plus seulement quand APPUYEZ s'affiche ; APPUYEZ retenu seulement tant qu'une vidéo est encore à l'écran (plus 1,25 s : il surgissait) |
 | 07/12 | (ce commit) | Écran titre (Moderne) : la barre et APPUYEZ suivent tout ce qui assombrit l'écran (luminosité de l'affichage, fondu du changement de scène et fondu de l'affichage), plus seulement ce dernier : ils ne s'affichent plus sur le noir du début de l'écran |
+| 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright (™&©1995…) de nouveau affichée ; seul le logo namco rouge reste caché |

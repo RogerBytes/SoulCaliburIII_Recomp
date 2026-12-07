@@ -1441,9 +1441,9 @@ namespace sc3::draw
                 return;
             }
         }
-        // Modern: the title's copyright line (y 359) and red namco logo (y 384) under PRESS START (the font's page, 15.70 M):
-        // not shown (drawn as a point).
-        if (modernUi() && scene == kTitleScreen && textured && (texture >> 32) == 0x001340efull && zBack == 15699171u &&
+        // Modern: the title's red namco logo (y 384, its own palette of the font's page, 15.70 M) under PRESS START: not
+        // shown (drawn as a point). Its copyright line (y 359) shown.
+        if (modernUi() && scene == kTitleScreen && textured && texture == 0x001340efe4000900ull && zBack == 15699171u &&
             zFront == 15699171u && y0 - kTop >= 350.0f && y1 - kTop <= 420.0f)
         {
             for (size_t i = 0; i < count; ++i)
