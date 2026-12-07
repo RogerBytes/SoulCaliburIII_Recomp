@@ -1625,8 +1625,12 @@ namespace sc3::draw
                 if (title && !held)
                     g_pressThis = true;
                 // START pressed (startPressed): the title's words go with their band at once (the game blinks them on a
-                // while, the band already gone): drawn as a point while they still come.
+                // while, the band already gone): drawn as a point for the rest of this title screen (their blink's off
+                // frames end g_pressWait: kept by the screen's start).
+                static uint64_t pressedOn = ~0ull;
                 if (title && g_pressWait)
+                    pressedOn = g_sceneSince;
+                if (title && pressedOn == g_sceneSince)
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
                 return;
