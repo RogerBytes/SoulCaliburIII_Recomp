@@ -579,44 +579,49 @@ namespace sc3::frame
 
             static uint32_t right = 0u;
             // Every float near the left's (from 0x1000 before it to 0x20000 after), last frame: the one that goes down by a
-            // blow's worth (1 to 150) from 50 or more while its red bar (0xC after it) still shows the old value: the right's.
-            // Until found, the first 200 floats going down so beside a float still at the old value written ([sc3:cheat] down), to see where it is if not found.
+            // blow's worth (1 to 150) from 50 or more, after staying the same a second at least (a health waits between
+            // blows; positions and the like move all the time), to a broken value: the right's. The first 200 such written
+            // ([sc3:cheat] down), to see where it is if the wrong one was taken.
             constexpr uint32_t kFrom = kLeft - 0x1000u, kTo = kLeft + 0x20000u;
             static std::vector<float> last;
+            static std::vector<uint8_t> still; // frames the float has stayed the same (up to 255)
             static int downs = 0;
-            if (right == 0u)
+            if (right == 0u || downs < 200)
             {
                 const bool had = !last.empty();
                 last.resize((kTo - kFrom) / 4u);
+                still.resize((kTo - kFrom) / 4u);
                 for (uint32_t a = kFrom; a < kTo; a += 4u)
                 {
                     float &was = last[(a - kFrom) / 4u];
+                    uint8_t &same = still[(a - kFrom) / 4u];
                     const float v = get<float>(rdram, a);
-                    if (had && a != kLeft && a != kLeft + kPairGap && was >= 50.0f && was <= 10000.0f && v < was && was - v >= 1.0f &&
+                    if (had && same >= 60u && a != kLeft && a != kLeft + kPairGap && was >= 50.0f && was <= 10000.0f && v < was && was - v >= 1.0f &&
                         was - v <= 150.0f)
                     {
-                        const float bar = get<float>(rdram, a + kPairGap), before = get<float>(rdram, a - kPairGap);
-                        if (downs < 200 && (bar == was || before == was))
+                        // A blow leaves a broken value (240 to 193.03, seen); counts go down to round ones (62 to 1, seen):
+                        // those are no health. (The float 0xC after is no red bar waiting: it goes down with it, the left's.)
+                        if (v != std::floor(v))
                         {
-                            ++downs;
-                            std::fprintf(stderr, "[sc3:cheat] down %#x %.2f to %.2f (0xC after: %.2f, 0xC before: %.2f)\n", a, was, v, bar,
-                                         before);
-                        }
-                        // A blow leaves a broken value (240 to 193.03, seen): a count going down (62 to 1, seen) is no health.
-                        if (right == 0u && bar == was && v != std::floor(v))
-                        {
-                            right = a;
-                            std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.1f to %.1f)\n", a, was, v);
+                            if (downs < 200)
+                            {
+                                ++downs;
+                                std::fprintf(stderr, "[sc3:cheat] down %#x %.2f to %.2f (0xC after: %.2f, 0xC before: %.2f)\n", a, was, v,
+                                             get<float>(rdram, a + kPairGap), get<float>(rdram, a - kPairGap));
+                            }
+                            if (right == 0u)
+                            {
+                                right = a;
+                                std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.2f to %.2f)\n", a, was, v);
+                            }
                         }
                     }
+                    same = v == was ? static_cast<uint8_t>(std::min(same + 1, 255)) : 0u;
                     was = v;
                 }
             }
             if (right != 0u && get<float>(rdram, right) > kOneBlow)
-            {
                 put<float>(rdram, right, kOneBlow);
-                put<float>(rdram, right + kPairGap, kOneBlow);
-            }
         }
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
