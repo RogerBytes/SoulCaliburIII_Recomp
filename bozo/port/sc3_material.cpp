@@ -1204,6 +1204,14 @@ namespace sc3::draw
             return;
         }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
+        // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
+        // its band at the foot (its words) left.
+        if (modernUi() && scene == kFight && !textured && fullWidth && y0 - kTop <= 0.5f && y1 - y0 >= 20.0f && y1 - y0 <= 40.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+            return;
+        }
 
         // The help band at the foot of a screen (a flat band across the screen, near its bottom: its strips joined), and
         // everything on it (the description on one or two lines, the buttons, Confirmer, Retour): the band put on the
