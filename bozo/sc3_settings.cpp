@@ -30,6 +30,7 @@ namespace sc3::settings
             bool moviePack = true;
             bool logoFilm = false;
             bool quickSaves = true;
+            bool cheatsUsed = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -48,6 +49,7 @@ namespace sc3::settings
         constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
         constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
         constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
+        constexpr const char *kCheat = "SC3_CHEAT";
 
         std::filesystem::path configPath()
         {
@@ -124,6 +126,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.logoFilm);
                 else if (name == "quick_saves")
                     parseOnOff(value, g_saved.quickSaves);
+                else if (name == "cheats_used")
+                    g_saved.cheatsUsed = value == "yes";
             }
         }
 
@@ -148,6 +152,7 @@ namespace sc3::settings
                     "# movie_pack: on (the HD movies of movie_pack/, when there are some) or off (the disc's), the Video tab's.\n"
                     "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
                     "# quick_saves: on (the memory card's messages that only tell not shown, not waited on, silent) or off.\n"
+                    "# cheats_used: yes once cheats have acted in a fight (kept for good: the netplay to come refuses such a game).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -159,7 +164,8 @@ namespace sc3::settings
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n"
                  << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n"
                  << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
-                 << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n";
+                 << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n"
+                 << "cheats_used = " << (g_saved.cheatsUsed || options::cheatsUsed() ? "yes" : "no") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -279,6 +285,18 @@ namespace sc3::settings
             option("Quick saves", kQuickSaves, &options::quickSaves, &options::setQuickSaves, &Saved::quickSaves,
                    "The memory card's messages that only tell (checking, loading, saving) not shown, their waits and sounds "
                    "left out (applies at once). Its questions and errors shown as ever. Off: the game's own.");
+            ImGui::SeparatorText("Cheats");
+            {
+                bool on = options::cheats();
+                if (ImGui::Checkbox("Cheats", &on))
+                    options::setCheats(on);
+                launchValue(kCheat);
+                help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow (applies at "
+                     "once, off again at each launch). Nothing in versus (player 2's controller playing). Once they have acted, "
+                     "this game is marked as played with cheats, for good: the netplay will refuse it.");
+                if (options::cheatsUsed())
+                    ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Cheats have been used with this game.");
+            }
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -308,6 +326,11 @@ namespace sc3::settings
             options::setLogoFilm(g_saved.logoFilm);
         if (!environment(kQuickSaves))
             options::setQuickSaves(g_saved.quickSaves);
+        options::setCheatsUsed(g_saved.cheatsUsed);
+        options::onCheatsUsed([] {
+            g_saved.cheatsUsed = true;
+            save();
+        });
         bozo::app::ui::registerTab("Game", &draw);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {

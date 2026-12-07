@@ -547,13 +547,25 @@ namespace sc3::frame
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
         // at its most (it can't lose), the right's at 1.0 (one blow fells him).
-        void cheats(uint8_t *rdram)
+        void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
-            static const bool on = [] {
-                const char *env = std::getenv("SC3_CHEAT");
-                return env != nullptr && *env != '\0' && *env != '0';
-            }();
-            if (!on)
+            if (!options::cheats())
+                return;
+            // Versus (player 2's controller pressed on this screen): no cheats till the screen changes.
+            static uint32_t versusScene = ~0u;
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
+            if (libraries.pad.input != nullptr)
+            {
+                bozo::libs::PadInputState state;
+                libraries.pad.input->read(libraries.framesEnded, 1, state);
+                if (state.buttons != 0u && versusScene != scene)
+                {
+                    versusScene = scene;
+                    std::fprintf(stderr, "[sc3:cheat] player 2's controller plays: no cheats on this screen (scene %#x)\n", scene);
+                }
+            }
+            if (versusScene == scene)
                 return;
             constexpr uint32_t kLeft = 0x004BB724u, kRight = 0x004D8EA4u;
             constexpr uint32_t kCopies[3] = {0x0u, 0x4u, 0xCu};
@@ -572,13 +584,19 @@ namespace sc3::frame
                 std::fprintf(stderr, "[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
             }
             if (now > 0.0f && now < most)
+            {
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kLeft + copy, most);
+                options::noteCheatUsed();
+            }
             // Only when it looks like a health (its first two floats the same, as at a fight's start): not over something else.
             const float right = get<float>(rdram, kRight);
             if (right > kOneBlow && right <= 10000.0f && right == get<float>(rdram, kRight + 0x4u))
+            {
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kRight + copy, kOneBlow);
+                options::noteCheatUsed();
+            }
         }
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -587,7 +605,7 @@ namespace sc3::frame
             loads::watchFrame(rdram);
             screenPosition(rdram);
             startPresses(runtime);
-            cheats(rdram);
+            cheats(rdram, runtime);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);

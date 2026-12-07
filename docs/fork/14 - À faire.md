@@ -13,8 +13,9 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Triche (pour plus tard)
 
-- [ ] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : réglable dans l'onglet Game du menu F2, désactivée par défaut.
-- [ ] La rendre détectable : un drapeau « triche utilisée » que le netplay (et tout mode à deux joueurs) lira pour refuser la partie ; triche sans effet en versus à deux joueurs humains.
+- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : case « Cheats » de l'onglet Game du menu F2, éteinte à chaque lancement (07/12).
+- [x] La rendre détectable : `cheats_used = yes` dans sc3.ini dès qu'elle a agi (pour de bon), affiché dans F2 ; sans effet quand la manette du joueur 2 joue (versus) (07/12).
+- [ ] Le netplay, quand il existera, devra lire `options::cheatsUsed()` et refuser la partie.
 
 ## En attente
 
