@@ -3389,9 +3389,10 @@ namespace sc3::draw
                 vertices = descBox.data();
             }
         }
-        // A screen wipe's ragged edge (black lines, one every other line: a field's): each line 1.5 lines high (a line
-        // high, the lines between showed wide stripes of the screen under it; 2 high, its threads were gone: thin ones kept).
-        constexpr float kWipeHigh = 1.5f;
+        // A screen wipe's ragged edge (black lines, one every other line: a field's): each line 1.2 lines high (a line
+        // high, the lines between showed wide stripes of the screen under it; 1.5 and 2 high, its threads were all gone,
+        // square steps: thin ones kept).
+        constexpr float kWipeHigh = 1.2f;
         static std::vector<GsVertex> wipeRows;
         if (!material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count >= 2u)
         {
