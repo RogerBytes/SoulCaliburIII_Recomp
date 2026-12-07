@@ -1213,8 +1213,11 @@ namespace sc3::draw
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
         // Modern: the slow motion's RALENTI (the font's words at the top right, x 460 to 600, y 80): narrowed as the rest,
         // held at the screen's right side (its margin the game's, 40, narrowed) instead of brought in towards the middle.
-        if (modernUi() && scene == kFight && textured && texture == 0x001340efc0000900ull && x0 - kLeft >= 400.0f &&
-            y0 - kTop >= 60.0f && y0 - kTop <= 110.0f && y1 - y0 <= 32.0f && x1 - x0 <= 200.0f)
+        // Only it: its right end at the game's margin (600), not the pause's move list (its rows' badges, at 16.15 M and
+        // nearer) nor the result screen's PV (x 444 to 473, y 108).
+        if (modernUi() && scene == kFight && textured && texture == 0x001340efc0000900ull && zBack < kListDepth &&
+            x1 - kLeft >= 590.0f && x1 - kLeft <= 610.0f && x1 - x0 >= 60.0f && x1 - x0 <= 200.0f &&
+            y0 - kTop >= 70.0f && y0 - kTop <= 90.0f && y1 - y0 <= 32.0f)
         {
             const float right = kRight - 40.0f * across;
             for (size_t i = 0; i < count; ++i)
@@ -1293,6 +1296,25 @@ namespace sc3::draw
                 vertices[i].y += top - y0;
             return;
         }
+        // Modern: the font's words at a fight screen's foot with no help band (APPUYEZ SUR LA TOUCHE START POUR PASSER
+        // under the victory pose and on the Chronicles' fight result, x 46 to 594, y 410 to 420): as on the slow motion's
+        // band, the reference's line (the font's 20 lines shown 17 high, 0.6 across about the middle as the band's words),
+        // on the reference's band at the screen's foot (drawn behind them, drawLate). Not the pause's move list (its
+        // foot's words, 16.15 M).
+        if (modernUi() && scene == kFight && textured && texture == 0x001340efc0000900ull && zBack < kListDepth &&
+            g_helpNow.y1 <= g_helpNow.y0 && g_helpBefore.y1 <= g_helpBefore.y0 && x1 - x0 >= 300.0f &&
+            y0 - kTop >= 400.0f && y0 - kTop <= 425.0f && y1 - y0 <= 26.0f)
+        {
+            constexpr float kAcross = 0.6f * 17.0f / 16.0f, kDown = 17.0f / 20.0f, kMiddle = 436.75f;
+            const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = kCentreX + (vertices[i].x - mx) * kAcross;
+                vertices[i].y = kTop + kMiddle + (vertices[i].y - my) * kDown;
+            }
+            g_pressThis = true;
+            return;
+        }
         // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
         // its band at the foot (its words) left.
         if (modernUi() && scene == kFight && !textured && fullWidth && y0 - kTop <= 0.5f && y1 - y0 >= 20.0f && y1 - y0 <= 40.0f)
@@ -1319,23 +1341,6 @@ namespace sc3::draw
         // A screen's first 2 frames: its help band and its words not drawn (placed from what was seen of them so far,
         // they jumped up 8 lines and back on the character select's opening).
         const bool helpSettling = g_frames <= g_sceneSince + 2u;
-        // Modern: the font's words at a fight screen's foot with no help band (APPUYEZ SUR LA TOUCHE START POUR PASSER
-        // under the victory pose, x 46 to 594, y 410): as on the slow motion's band, the reference's line (the font's
-        // 20 lines shown 17 high, 0.6 across about the middle as the band's words), on the reference's band at the
-        // screen's foot (drawn behind them, drawLate).
-        if (modernUi() && scene == kFight && help.y1 <= help.y0 && textured && texture == 0x001340efc0000900ull &&
-            x1 - x0 >= 300.0f && y0 - kTop >= 400.0f && y0 - kTop <= 420.0f && y1 - y0 <= 26.0f)
-        {
-            constexpr float kAcross = 0.6f * 17.0f / 16.0f, kDown = 17.0f / 20.0f, kMiddle = 436.75f;
-            const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
-            for (size_t i = 0; i < count; ++i)
-            {
-                vertices[i].x = kCentreX + (vertices[i].x - mx) * kAcross;
-                vertices[i].y = kTop + kMiddle + (vertices[i].y - my) * kDown;
-            }
-            g_pressThis = true;
-            return;
-        }
         // Modern, every help band as the reference (the mode select's, on one line): its lines counted (the tops of its
         // words and buttons, 22 apart), the band 24 high for one line and 16 more for each other (the words' spacing,
         // shrunk), its foot on the screen's; what is on it moved with its middle.
@@ -1399,7 +1404,8 @@ namespace sc3::draw
             // Modern: a word or button just above the band (its new line, drawn a frame before the band grows to two
             // lines) not drawn that frame (placed as the rest of the 2D, it jumped up). In a fight, only the pause menus'
             // (the options' words at 16.15 to 16.5 M, not the fight's own 2D).
-            if (modernUi() && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
+            const bool helpTexture = (texture >> 32) == 0x000020dfull || texture == kButtonsPage || (texture >> 32) == 0x001340efull;
+            if (modernUi() && helpTexture && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
                 y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
                 for (size_t i = 0; i < count; ++i)
@@ -1519,6 +1525,13 @@ namespace sc3::draw
                             top = first ? h.y0 : std::min(top, h.y0), first = false;
                         last = std::max(last, h.y0);
                     }
+                // Modern: a line of words with no buttons above the buttons' line (the gallery: its description, then
+                // Confirmer and Retour under it): the block from that line (by the buttons alone, the two lines sat 8
+                // lines high on their band).
+                if (modernUi() && buttons)
+                    for (const HelpItem &h : items)
+                        if (h.textured && !h.button && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u) && h.y0 < top - 11.0f)
+                            top = h.y0;
                 const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
                 for (size_t i = 0; i < count; ++i)

@@ -27,7 +27,7 @@ jeu (640 × 448) :
 | Textes | Taille du jeu (17 lignes de haut), centrés en hauteur sur la barre |
 | Boutons A/B/Y/X | 12,6 × 15,7 (carrés à l'écran), chacun centré sur la ligne de texte qui le suit |
 | Croix | Carrée à l'écran, centrée sur sa ligne |
-| Barre double | Bloc de deux lignes centré ; les mots de la colonne des boutons (Confirmer, Retour) suivent leurs boutons |
+| Barre double | Bloc de deux lignes centré (même quand seule la 2e ligne a des boutons, comme dans la galerie) ; les mots de la colonne des boutons (Confirmer, Retour) suivent leurs boutons |
 | Transitions | En passant d'une à deux lignes (ou retour), le texte n'est pas dessiné pendant les 2 ou 3 images où le jeu change sa barre ; la barre prend sa hauteur sur ses propres points (pas de débordement) |
 
 Ça vaut pour toutes les barres d'aide du jeu, menus pause en combat compris (seulement les textes à la profondeur de
@@ -39,7 +39,7 @@ ces menus : le HUD n'est jamais touché).
 - La bande du **bas** suit la règle des barres (24 lignes avec ou sans texte, transparence `0x55`).
 - « APPUYEZ SUR LA TOUCHE START POUR PASSER » : même hauteur de ligne que la référence (17 lignes), centré ; pas dessiné
   sur la première image de chaque réapparition (le jeu le fait clignoter, il sautait).
-- Écran de victoire : « APPUYEZ… » suit la même règle (taille, position au bas de l'écran) et reçoit la bande de la
+- Écran de victoire et résultat d'un combat de la Chronique : « APPUYEZ… » suit la même règle (taille, position au bas de l'écran) et reçoit la bande de la
   référence derrière lui (le jeu n'en dessine pas), gardée 1,5 s après sa dernière apparition (il clignote).
 - « RALENTI » : en haut à droite, même marge en haut qu'à droite ; lettres espacées selon leur encre dans la police
   (le « I », fin, était décollé), espaces entre mots gardés, toutes langues.
