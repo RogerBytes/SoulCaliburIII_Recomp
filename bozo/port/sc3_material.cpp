@@ -610,7 +610,7 @@ namespace sc3::draw
         // Modern: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what is
         // in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
         bool g_cardTelling = false;
-        uint64_t g_cardBoxSeen = 0;
+        uint64_t g_cardBoxSeen = 0, g_cardSince = 0;
         Box g_cardBoxNow, g_cardBoxBefore;
         float g_medalScale = 1.0f; // the medals' shrinking (to 18 lines high), their counts' with them
         Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
@@ -2681,7 +2681,11 @@ namespace sc3::draw
             g_handicapBefore[side] = g_handicapNow[side], g_handicapNow[side] = Box{};
         g_cardBoxBefore = g_cardBoxNow, g_cardBoxNow = Box{};
         if (g_cardTelling && g_frames > g_cardBoxSeen + 2u)
+        {
             g_cardTelling = false;
+            std::fprintf(stderr, "[sc3:card] frame %llu: box gone, hidden %llu frames\n", static_cast<unsigned long long>(g_frames),
+                         static_cast<unsigned long long>(g_frames - g_cardSince));
+        }
         if (g_versusNow)
             g_versusLast = g_frames;
         g_versusBefore = g_versusNow;
@@ -3472,7 +3476,7 @@ namespace sc3::draw
     }
 
     void setFilm(bool playing) { g_film = playing; }
-    void cardMessage(uint32_t id)
+    void cardMessage(uint32_t id, uint32_t from)
     {
         // The messages that only tell (checking, loading, saving, formatting, creating, and their ends), the line
         // under them (do not remove the card) and the slot's title: the message box hidden. Any other (a question, an
@@ -3483,9 +3487,14 @@ namespace sc3::draw
         if (id == 0x34u || id == 0x35u || id == 0x02u || id == 0x27u || id == 0x28u)
             return;
         const bool telling = std::find(std::begin(kTelling), std::end(kTelling), id) != std::end(kTelling);
-        if (telling != g_cardTelling)
-            std::fprintf(stderr, "[sc3:card] frame %llu: message 0x%x, %s\n", static_cast<unsigned long long>(g_frames), id,
-                         telling ? "hidden" : "shown");
+        // Each message once (its id, where it was asked from), and how long the last hidden one stayed (wideFrame).
+        static uint32_t last = ~0u;
+        if (id != last || !g_cardTelling)
+            std::fprintf(stderr, "[sc3:card] frame %llu: message 0x%x from 0x%x, %s\n", static_cast<unsigned long long>(g_frames), id,
+                         from, telling ? "hidden" : "shown");
+        last = id;
+        if (telling && !g_cardTelling)
+            g_cardSince = g_frames;
         g_cardTelling = telling;
         if (telling)
             g_cardBoxSeen = g_frames;
