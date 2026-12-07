@@ -74,3 +74,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Panneau de handicap : les deux moitiés du ∞ rapprochées (0,45 chacune) : plus de trait noir entre elles |
 | 07/12 | (ce commit) | ∞ du handicap : au lieu de rapprocher les moitiés, leur bord intérieur coupé de son contour (7 %, texels compris) : un trait restait |
 | 07/12 | (ce commit) | ∞ du handicap : à sa place et sa taille d'origine, seuls ses texels pris après le contour du côté intérieur (9 %) |
+| 07/12 | (ce commit) | ∞ du handicap : seule la moitié dessinée en second a ses texels pris après son contour intérieur ; la première telle quelle |

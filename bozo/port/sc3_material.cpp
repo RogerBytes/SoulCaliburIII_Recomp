@@ -1328,20 +1328,18 @@ namespace sc3::draw
                                               : kRight - (kCentreX + (f.x1 - kCentreX) * across);
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across + shift;
-                // Its ∞ (no handicap: the font's two halves, one sprite each, 40 wide): at its place and size, each half's
-                // texels taken from past its outline on its inner side (9 % of its width): the strokes meet, no black line
-                // between them.
+                // Its ∞ (no handicap: the font's two halves, one sprite each, 40 wide): at its place and size, the half drawn
+                // second (over the first) its texels taken from past its outline on its inner side (9 % of its width): its
+                // stroke, opaque, comes over the first half's outline there; no black line between them. The first half
+                // as the game has it (both cut, the ∞ looked squeezed).
                 if (textured && (texture >> 32) == 0x001340efull && count == 4u && x1 - x0 >= 34.0f && x1 - x0 <= 46.0f &&
                     y1 - y0 >= 18.0f && y1 - y0 <= 30.0f)
                 {
                     constexpr float kInfinityOutline = 0.09f;
                     const float middle = (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x) * 0.25f;
-                    for (size_t k = 0; k < 4u; k += 2u)
-                    {
-                        const bool firstInner = std::fabs(vertices[k].x - middle) < std::fabs(vertices[k + 1].x - middle);
-                        GsVertex &inner = vertices[firstInner ? k : k + 1], &outer = vertices[firstInner ? k + 1 : k];
-                        inner.s += (outer.s - inner.s) * kInfinityOutline;
-                    }
+                    const bool firstInner = std::fabs(vertices[2].x - middle) < std::fabs(vertices[3].x - middle);
+                    GsVertex &inner = vertices[firstInner ? 2 : 3], &outer = vertices[firstInner ? 3 : 2];
+                    inner.s += (outer.s - inner.s) * kInfinityOutline;
                 }
                 return;
             }
