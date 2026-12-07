@@ -1328,21 +1328,19 @@ namespace sc3::draw
                                               : kRight - (kCentreX + (f.x1 - kCentreX) * across);
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across + shift;
-                // Its ∞ (no handicap: the font's two halves, one sprite each, 40 wide): each half's inner edge cut by its
-                // outline (7 % of its width, its texels with it) and its outer edge brought in as much: the strokes meet,
-                // no black line between them (closer, the second half's outline still showed over the first's stroke).
+                // Its ∞ (no handicap: the font's two halves, one sprite each, 40 wide): at its place and size, each half's
+                // texels taken from past its outline on its inner side (9 % of its width): the strokes meet, no black line
+                // between them.
                 if (textured && (texture >> 32) == 0x001340efull && count == 4u && x1 - x0 >= 34.0f && x1 - x0 <= 46.0f &&
                     y1 - y0 >= 18.0f && y1 - y0 <= 30.0f)
                 {
-                    constexpr float kInfinityOutline = 0.07f;
+                    constexpr float kInfinityOutline = 0.09f;
                     const float middle = (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x) * 0.25f;
                     for (size_t k = 0; k < 4u; k += 2u)
                     {
                         const bool firstInner = std::fabs(vertices[k].x - middle) < std::fabs(vertices[k + 1].x - middle);
                         GsVertex &inner = vertices[firstInner ? k : k + 1], &outer = vertices[firstInner ? k + 1 : k];
-                        const float width = outer.x - inner.x;
                         inner.s += (outer.s - inner.s) * kInfinityOutline;
-                        outer.x -= width * kInfinityOutline;
                     }
                 }
                 return;
