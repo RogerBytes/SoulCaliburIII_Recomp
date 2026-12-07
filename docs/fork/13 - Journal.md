@@ -121,3 +121,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | R-AE seulement : Astaroth costume 8 faisait planter (0x1B4460 écrivait hors mémoire, à 0xFFFD3EC4) ; cet appel sauté et noté `[sc3:rae]`, le code PAL intact |
 | 07/12 | (ce commit) | Astaroth costume 8 : la mémoire montre son modèle qui déborde sur les données du combattant (cases de mouvement écrasées) ; signalé à Zephix, photos de la mémoire retirées |
 | 07/12 | (ce commit) | Triche : son propre onglet « Cheats » dans F2 (plus dans Game) |
+| 07/12 | (ce commit) | Chronique, fin d'un combat contre plusieurs : le cadre du résultat (dessiné en dernier) passait par-dessus le volet noir ; les bandes du volet (toute la largeur, 22 de haut, plus près) comptent comme couvertures |

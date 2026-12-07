@@ -3173,7 +3173,9 @@ namespace sc3::draw
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
             if (material.texture && material.texture->key == kShadowFont)
                 g_shadowsNow.push_back({x0, x1, y0, y1, vertices[0].z});
-            else if (!material.texture && x1 - x0 >= 100.0f && y1 - y0 >= 30.0f)
+            // Also the black wipe's strips (flat, the screen's width, 22 high, at 16.7 M: after a Chronicle's fight against
+            // several, the result's frame, drawn last, came over the black).
+            else if (!material.texture && ((x1 - x0 >= 100.0f && y1 - y0 >= 30.0f) || (x1 - x0 >= 500.0f && y1 - y0 >= 10.0f)))
                 g_coversNow.push_back({x0, x1, y0, y1, vertices[0].z});
             if (!material.texture && y1 - y0 <= 3.0f && x1 - x0 >= 60.0f && x1 - x0 <= 500.0f)
             {
