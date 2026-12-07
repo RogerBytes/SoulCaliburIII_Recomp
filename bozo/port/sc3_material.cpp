@@ -3390,34 +3390,39 @@ namespace sc3::draw
                 vertices = descBox.data();
             }
         }
-        // A screen wipe's ragged edge (black lines, one every other line: a field's, each its own length): with each line,
-        // the same one of the frame before a line lower. On the PS2's interlaced picture a field's lines fall between the
-        // other's, both seen together (a close mesh of threads); one field alone left the lines between empty (the
-        // screen under them showed through), thickened lines made square steps.
-        static std::vector<GsVertex> wipeBefore, wipeNow, wipeBoth;
-        static uint64_t wipeFrame = 0;
-        static size_t wipeIndex = 0;
+        // A screen wipe (black lines in bands of 22 lines, each band from its own place): within a band its lines come two
+        // by two, one under the other, touching; its last one alone, its band's foot a line short of the next band's top
+        // (the screen under it showed through as a thin line across the black). That line's pair made: with the next band's
+        // first line, the last band's lone one again a line lower.
+        static GsVertex wipeLast[2];
+        static float wipeLastY = 0.0f;
+        static int wipeAtY = 0;
+        static uint64_t wipeFrame = ~0ull;
+        static std::vector<GsVertex> wipeBoth;
         if (!material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count == 2u &&
             (vertices[0].rgba & 0x00FFFFFFu) == 0u && (vertices[1].rgba & 0x00FFFFFFu) == 0u && std::fabs(vertices[0].y - vertices[1].y) < 0.01f)
         {
+            const float y = vertices[0].y;
+            wipeBoth.clear();
             if (wipeFrame != g_frames)
+                wipeFrame = g_frames, wipeAtY = 0;
+            if (wipeAtY > 0 && std::fabs(y - wipeLastY) < 1.0f)
+                ++wipeAtY;
+            else
             {
-                if (wipeFrame + 1u == g_frames)
-                    wipeBefore.swap(wipeNow);
-                else
-                    wipeBefore.clear();
-                wipeNow.clear(), wipeFrame = g_frames, wipeIndex = 0;
+                if (wipeAtY == 1 && y - wipeLastY >= 1.5f && y - wipeLastY <= 3.0f)
+                {
+                    wipeBoth.assign(vertices, vertices + 2);
+                    GsVertex a = wipeLast[0], b = wipeLast[1];
+                    a.y += 1.0f, b.y += 1.0f;
+                    wipeBoth.push_back(a), wipeBoth.push_back(b);
+                }
+                wipeAtY = 1;
             }
-            wipeNow.push_back(vertices[0]), wipeNow.push_back(vertices[1]);
-            if (2u * wipeIndex + 1u < wipeBefore.size())
-            {
-                wipeBoth.assign(vertices, vertices + 2);
-                GsVertex a = wipeBefore[2u * wipeIndex], b = wipeBefore[2u * wipeIndex + 1u];
-                a.y += 1.0f, b.y += 1.0f;
-                wipeBoth.push_back(a), wipeBoth.push_back(b);
+            wipeLastY = y;
+            wipeLast[0] = vertices[0], wipeLast[1] = vertices[1];
+            if (!wipeBoth.empty())
                 vertices = wipeBoth.data(), count = 4u;
-            }
-            ++wipeIndex;
         }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
