@@ -2735,7 +2735,12 @@ namespace sc3::draw
                 // picture's upper 22 rows of 32) centred on the label's capitals (their middle 0.384 of its cell down),
                 // the band raised; a band held at a side (Solo's, Options') moved across too, its middle under the
                 // label's. The chosen mode's highlight is put on the band as drawn (kMenuHighlight, below): with it.
-                const std::vector<Label> &labels = g_labelsNow.empty() ? g_labelsBefore : g_labelsNow;
+                // This frame's labels and the last's: going back from a mode's menu, its own lines (at that depth too,
+                // unseen) are drawn before the bands, the mode menu's labels after them: this frame's held only those,
+                // the bands found none of theirs (Solo's and Options' left against the screen's sides, none raised nor
+                // made taller).
+                std::vector<Label> labels = g_labelsNow;
+                labels.insert(labels.end(), g_labelsBefore.begin(), g_labelsBefore.end());
                 for (const Label &l : labels)
                     if (std::fabs(l.y0 - y0) <= 4.0f)
                     {
