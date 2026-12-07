@@ -161,6 +161,9 @@ Résultats du 6 déc. 2026 : les 22 vidéos identiques au premier passage, puis 
 - **Pas de 4K** : la copie de FFmpeg du kit est compilée sans assembleur, le décodage serait trop lent. 1080p suffit
   largement pour des vidéos de 640 × 448.
 - **Ne pas recadrer** : les vidéos sont en 4:3 plein cadre ; le portage gère lui-même l'affichage en 16:9.
+- **Cadrage fixe** (déc. 2026) : le portage coupe les bordures noires de chaque grande vidéo d'après une table mesurée une fois
+  (`FilmBands` dans `bozo/port/sc3_movies.cpp`, lignes sur 270 : 00 bas 263, 01 et 04 de 3 à 267, 02 de 15 à 254), en
+  16:9 comme en 4:3. Une vidéo refaite avec d'autres bordures : remesurer et mettre la table à jour.
 - **Carrés aux bords droits** : l'outil découpe l'image en blocs (200 pixels par défaut) et les jointures se voient
   dans les zones sombres et floues. Blocs plus grands : 640 et 512 plantent avec `realesrgan-x4plus` sur 11 Go, 400
   passe ; 512 passe avec `realesr-animevideov3`.
