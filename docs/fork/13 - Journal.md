@@ -62,3 +62,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Position de l'écran : la page est aussi écrite à son ouverture (0x36E6EC, ligne START demandée de 0x36E754) : message d'aide là aussi |
 | 07/12 | (ce commit) | Position de l'écran : l'override de 0x18CD48 enregistré par son adresse en clair (R-AE seulement) : sous un nom de constante, la liste des overrides refusait la build (`1222afd`, `53edec9` ne compilaient pas) |
 | 07/12 | (ce commit) | Position de l'écran : seule sa paire de flottants (0x50D730) est bloquée ; les deux suivantes sont celles des interfaces (haut, bas), bloquées par erreur depuis `f54de89` |
+| 07/12 | `18b5bca`, (ce commit) | Écran titre : PRESS START caché tant que l'écran s'éclaircit (le fondu du display, +0xE0) et une demi-seconde après ; la version liée au film (`bd44efc`) retirée (elle cassait le retour à l'écran titre) |

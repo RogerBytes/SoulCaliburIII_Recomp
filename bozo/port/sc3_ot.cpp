@@ -432,6 +432,13 @@ namespace sc3::ot
         // The film's words (its subtitles) over everything the window shows while a film plays: with the film unplaced by
         // the game, they were drawn in the frame, under the backdrop's picture (they no longer showed).
         draw::setFilm(filmPlaying);
+        if (const uint32_t display = word(rdram, addr::Display); display != 0u)
+        {
+            float fade = 0.0f;
+            const uint32_t bits = word(rdram, display + 0xE0u);
+            std::memcpy(&fade, &bits, 4u);
+            draw::setScreenFade(fade);
+        }
         // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
         if (!film)
             draw::drawLate(renderer);
