@@ -544,9 +544,9 @@ namespace sc3::frame
         }
 
         // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
-        // The fighter on the left can't lose: his health (0x4BB724 in R-AE, the PAL code's 0x4BB6A4 moved; with the red bar
-        // 0xC after it) kept full. The one on the right falls at one blow: his health found at his first blow (a pair of equal
-        // floats, a and a+0xC, the first going down while the second, the red bar, waits), then kept at 1.0.
+        // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
+        // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
+        // at its most (it can't lose), the right's at 1.0 (one blow fells him).
         void cheats(uint8_t *rdram)
         {
             static const bool on = [] {
@@ -555,7 +555,8 @@ namespace sc3::frame
             }();
             if (!on)
                 return;
-            constexpr uint32_t kLeft = 0x004BB724u, kPairGap = 0xCu, kSearched = 0x8000u;
+            constexpr uint32_t kLeft = 0x004BB724u, kRight = 0x004D8EA4u;
+            constexpr uint32_t kCopies[3] = {0x0u, 0x4u, 0xCu};
             constexpr float kOneBlow = 1.0f;
             static bool told = false;
             if (!told)
@@ -563,7 +564,6 @@ namespace sc3::frame
                 told = true;
                 std::fprintf(stderr, "[sc3:cheat] on: the fighter on the left can't lose, the one on the right falls at one blow\n");
             }
-            // The left's: back to the most it had (its full health, whatever the mode gives) as soon as it goes down.
             static float most = 0.0f;
             const float now = get<float>(rdram, kLeft);
             if (now > most && now <= 10000.0f)
@@ -572,56 +572,13 @@ namespace sc3::frame
                 std::fprintf(stderr, "[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
             }
             if (now > 0.0f && now < most)
-            {
-                put<float>(rdram, kLeft, most);
-                put<float>(rdram, kLeft + kPairGap, most);
-            }
-
-            static uint32_t right = 0u;
-            // Every float near the left's (from 0x1000 before it to 0x20000 after), last frame: the one that goes down by a
-            // blow's worth (1 to 150) from 50 or more, after staying the same a second at least (a health waits between
-            // blows; positions and the like move all the time), to a broken value: the right's. The first 200 such written
-            // ([sc3:cheat] down), to see where it is if the wrong one was taken.
-            constexpr uint32_t kFrom = kLeft - 0x1000u, kTo = kLeft + 0x20000u;
-            static std::vector<float> last;
-            static std::vector<uint8_t> still; // frames the float has stayed the same (up to 255)
-            static int downs = 0;
-            if (right == 0u || downs < 200)
-            {
-                const bool had = !last.empty();
-                last.resize((kTo - kFrom) / 4u);
-                still.resize((kTo - kFrom) / 4u);
-                for (uint32_t a = kFrom; a < kTo; a += 4u)
-                {
-                    float &was = last[(a - kFrom) / 4u];
-                    uint8_t &same = still[(a - kFrom) / 4u];
-                    const float v = get<float>(rdram, a);
-                    if (had && same >= 60u && a != kLeft && a != kLeft + kPairGap && was >= 50.0f && was <= 10000.0f && v < was && was - v >= 1.0f &&
-                        was - v <= 150.0f)
-                    {
-                        // A blow leaves a broken value (240 to 193.03, seen); counts go down to round ones (62 to 1, seen):
-                        // those are no health. (The float 0xC after is no red bar waiting: it goes down with it, the left's.)
-                        if (v != std::floor(v))
-                        {
-                            if (downs < 200)
-                            {
-                                ++downs;
-                                std::fprintf(stderr, "[sc3:cheat] down %#x %.2f to %.2f (0xC after: %.2f, 0xC before: %.2f)\n", a, was, v,
-                                             get<float>(rdram, a + kPairGap), get<float>(rdram, a - kPairGap));
-                            }
-                            if (right == 0u)
-                            {
-                                right = a;
-                                std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.2f to %.2f)\n", a, was, v);
-                            }
-                        }
-                    }
-                    same = v == was ? static_cast<uint8_t>(std::min(same + 1, 255)) : 0u;
-                    was = v;
-                }
-            }
-            if (right != 0u && get<float>(rdram, right) > kOneBlow)
-                put<float>(rdram, right, kOneBlow);
+                for (const uint32_t copy : kCopies)
+                    put<float>(rdram, kLeft + copy, most);
+            // Only when it looks like a health (its first two floats the same, as at a fight's start): not over something else.
+            const float right = get<float>(rdram, kRight);
+            if (right > kOneBlow && right <= 10000.0f && right == get<float>(rdram, kRight + 0x4u))
+                for (const uint32_t copy : kCopies)
+                    put<float>(rdram, kRight + copy, kOneBlow);
         }
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)

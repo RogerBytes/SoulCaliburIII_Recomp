@@ -11,7 +11,7 @@ Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout j
 | Fichier | À quoi il sert |
 |---|---|
 | `Launch.bat` | Jouer normalement. |
-| `Triche.bat` | Comme `Detection.bat` (détecteurs, journaux rangés), plus la triche (`SC3_CHEAT`) : le combattant de gauche invincible (sa vie à 0x4BB724 dans R-AE, le 0x4BB6A4 du code PAL déplacé, remise à son maximum), celui de droite trouvé à son premier coup reçu (une paire a et a+0xC qui baisse pendant que la barre rouge attend) puis gardé à 1.0. Journal `[sc3:cheat]`. Pour parcourir le jeu vite (Chroniques). |
+| `Triche.bat` | Comme `Detection.bat` (détecteurs, journaux rangés), plus la triche (`SC3_CHEAT`) : le combattant de gauche invincible (sa vie : 0x4BB724, +4 et +0xC dans R-AE, le 0x4BB6A4 du code PAL déplacé ; remise à son maximum), celui de droite à 1.0, tombe en un coup (sa vie : 0x4D8EA4, +4 et +0xC, trouvée dans un combat des Chroniques). Journal `[sc3:cheat]`. Pour parcourir le jeu vite (Chroniques). |
 | `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`, rangé à chaque lancement suivant dans `journaux\journal_N.txt` (rien de perdu). Rien de tout ça dans `Launch.bat`. |
 | `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
 | `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |
