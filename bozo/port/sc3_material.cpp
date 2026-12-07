@@ -590,6 +590,11 @@ namespace sc3::draw
         // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
         bool g_demoThis = false;
         uint64_t g_demoSeen = 0;
+        // The bars' block as the game placed it: its timer's background (the left half of its two pieces, 46 x 64, at
+        // 274, 2 in a fight with the interface (top) at 0) seen this frame, and the move it gave the block, kept from the
+        // last frame it was seen (the interface (top) setting: the whole block moved by it).
+        float g_timerX0Now = 1e9f, g_timerY0Now = 0.0f;
+        float g_hudMoveX = 0.0f, g_hudMoveY = 0.0f;
         struct KeyedBatch;
         const KeyedBatch *g_pressBand = nullptr;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
@@ -928,7 +933,12 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
-        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f)
+        // The timer's background (the bars' block's left half of it): where the game put the block (see g_hudMoveX).
+        if (zBack >= kBarsDepth && zFront < kBarsDepthEnd && texture == 0x00001eb32c001350ull && x1 - x0 >= 44.0f && x1 - x0 <= 48.0f &&
+            y1 - y0 >= 60.0f && y1 - y0 <= 68.0f && x0 < g_timerX0Now)
+            g_timerX0Now = x0, g_timerY0Now = y0;
+        if (scene == kFight && zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - g_hudMoveY - kTop <= 90.0f && x0 - g_hudMoveX >= kLeft - 1.0f &&
+            x1 - g_hudMoveX <= kRight + 1.0f)
             g_barsNow = true;
         if (amount <= 0.0f)
             return;
@@ -2177,17 +2187,23 @@ namespace sc3::draw
             // The options' copy (the screen position page, outside a fight): the game draws it 2 pixels left and 6 lower
             // than in a fight (measured: frame, timer, horns, bars): put where the fight has it first, then as the fight's
             // bars. Not the page's own panel behind it (far behind, 1.3 M: caught in part, it came out in pieces).
+            // The block where the game put it (its interface (top) setting, the options' copy's own offset): tested and
+            // placed from where a fight has it with the setting at 0, the setting's move given back after (the setting
+            // moved the block out of these rules' reach: half of it was left as the game drew it). The copy's own offset
+            // (2 left, 6 lower) taken off, not given back.
             const bool copy = scene != kFight;
-            const float copyX = copy ? 2.0f : 0.0f, copyY = copy ? -6.0f : 0.0f;
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 + copyY - kTop <= 90.0f && x0 + copyX >= kLeft - 1.0f &&
-                               x1 + copyX <= kRight + 1.0f;
+            const float moveX = g_hudMoveX, moveY = g_hudMoveY;
+            // The setting's own part of the move (the copy is drawn 2 left and 6 lower with the setting at 0).
+            const float userX = moveX - (copy ? -2.0f : 0.0f), userY = moveY - (copy ? 6.0f : 0.0f);
+            const float bx0 = x0 - moveX, bx1 = x1 - moveX, by0 = y0 - moveY, by1 = y1 - moveY;
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && by1 - kTop <= 90.0f && bx0 >= kLeft - 1.0f && bx1 <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
-            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 + copyY - kTop <= 72.0f && zFront < kBarsDepthEnd &&
+            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && by1 - kTop <= 72.0f && by0 - kTop >= -40.0f && zFront < kBarsDepthEnd &&
                           (!copy || zBack >= 15000000u)))
             {
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x += copyX, vertices[i].y += copyY;
+                    vertices[i].x -= moveX, vertices[i].y -= moveY;
                 // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
                 // ornaments at the top of the timer's background cut by the screen's edge. Its height as on a square
@@ -2201,8 +2217,8 @@ namespace sc3::draw
                 }
                 // The timer's digits (words, in front of the bars, within the timer's background): smaller about their
                 // middle, they filled their ring and ran out of it at the top.
-                if (textured && zFront < kBarsDepth && x0 >= kLeft + 280.0f && x1 <= kLeft + 360.0f && y0 >= kTop + 5.0f &&
-                    y1 <= kTop + 55.0f)
+                if (textured && zFront < kBarsDepth && bx0 >= kLeft + 280.0f && bx1 <= kLeft + 360.0f && by0 >= kTop + 5.0f &&
+                    by1 <= kTop + 55.0f)
                 {
                     // And higher: half the gap above them (15 pixels of 1440) taken off, clear of the ring's inner horns.
                     constexpr float kTimerDigits = 0.65f, kTimerRaise = 3.1f;
@@ -2216,6 +2232,10 @@ namespace sc3::draw
                         vertices[i].y = cy + (vertices[i].y - cy) * kTimerDigits - kTimerRaise;
                     }
                 }
+                // The setting's move given back, at the block's size.
+                if (userX != 0.0f || userY != 0.0f)
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += userX * wider, vertices[i].y += userY * taller;
                 return;
             }
             // Before the bars (the VS screen and its wipe to black, the arena's opening): flat colour stays stretched, the
@@ -2547,6 +2567,9 @@ namespace sc3::draw
         g_plateBefore = g_plateNow, g_plateNow = Box{};
         g_frameBefore = g_frameNow, g_frameNow = Box{};
         g_diamondBefore = g_diamondNow, g_diamondNow = Box{};
+        if (g_timerX0Now < 1e8f)
+            g_hudMoveX = g_timerX0Now - (kLeft + 274.0f), g_hudMoveY = g_timerY0Now - (kTop + 2.0f);
+        g_timerX0Now = 1e9f;
         g_smallBefore = g_smallNow, g_smallNow = SmallBox{};
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
@@ -2956,9 +2979,9 @@ namespace sc3::draw
                                 const float tTop = bandTop.t / bandTop.q, tFoot = bandFoot.t / bandFoot.q;
                                 if (yFoot > yTop && tFoot > tTop)
                                 {
-                                    // Modern: half a row short of the dark part's end (at its end, a line of the highlight
-                                    // showed under the band's navy).
-                                    const float darkEnd = modernUi() ? kDarkEnd - 0.5f / 32.0f : kDarkEnd;
+                                    // Modern: a quarter of a row short of the dark part's end (at its end, a line of the
+                                    // highlight showed under the band's navy; half a row short, a strip of navy under it).
+                                    const float darkEnd = modernUi() ? kDarkEnd - 0.25f / 32.0f : kDarkEnd;
                                     const float yDark = yTop + (yFoot - yTop) * (darkEnd - tTop) / (tFoot - tTop);
                                     const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
                                     const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
@@ -3064,6 +3087,17 @@ namespace sc3::draw
                 x += vertices[i].x, y += vertices[i].y;
             noteSun(1, x / static_cast<float>(count) - kLeft, y / static_cast<float>(count) - kTop);
         }
+        // Modern, the mode menu: the description box's picture put at a depth behind the books (theirs 0.29 to 0.34 M,
+        // the sky's far less), tested against them (below): a book zoomed out towards it (Options) in front of it.
+        static std::vector<GsVertex> descBox;
+        if (wideScreen && modernUi() && twoD::scene() == kModeMenu && material.texture && material.texture->key == 0x000022be40000780ull &&
+            material.frameSource < 0 && count > 0u)
+        {
+            descBox.assign(vertices, vertices + count);
+            for (GsVertex &v : descBox)
+                v.z = 150000u;
+            vertices = descBox.data();
+        }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
@@ -3137,7 +3171,7 @@ namespace sc3::draw
             }
         }
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
-        // Modern, the mode menu: the description box (its picture, far behind, 5.1 M) tested against the depth the books
+        // Modern, the mode menu: the description box (its picture, put at 0.15 M above) tested against the depth the books
         // left: a book zoomed out towards it (Options) passes in front of it instead of under it.
         if (wideScreen && modernUi() && twoD::scene() == kModeMenu && material.texture && material.texture->key == 0x000022be40000780ull &&
             material.frameSource < 0)
