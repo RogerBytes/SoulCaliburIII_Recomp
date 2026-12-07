@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Position de l'écran : valeurs tenues à 0 (0x46E8C8/CC, 0x46E9D8/DC, en demi-lignes) ; sa ligne d'aide remplacée dans la langue du jeu (« Désactivé sur PC (TV à tube). », bloc 3 de la table 0x4B7DC0, ligne 62) ; relevé mémoire F12 retiré |
+| 07/12 | (ce commit) | Médaillons de manches gagnées et leurs compteurs en paire symétrique sur une ligne : joueur 1 médaillon au bord gauche puis compteur, joueur 2 compteur puis médaillon au bord droit ; dans la barre du bas sur la page « interface (bas) », 40 lignes plus haut en combat ; le réglage interface (bas) déplace les quatre |
+| 07/12 | `6b73847` | Position de l'écran : valeurs tenues à 0 (0x46E8C8/CC, 0x46E9D8/DC, en demi-lignes) ; sa ligne d'aide remplacée dans la langue du jeu (« Désactivé sur PC (TV à tube). », bloc 3 de la table 0x4B7DC0, ligne 62) ; relevé mémoire F12 retiré |
 | 07/12 | `bce5af8` | Page « interface (bas) » : son panneau (1,3 M) plus pris pour une bande d'aide quand le réglage le remonte (X 2 / Y -2 : panneau et compteurs déformés) ; relevé de la mémoire (F12 sur les pages d'options : ram_<n>.bin) pour trouver la position de l'écran |
 | 07/12 | `d8fff9b`, `7e0a10b` | Réglage « interface (bas) » : le compte du médaillon trouvé contre le médaillon, où que le réglage les mette (déplacé, il restait derrière) |
 | 07/12 | `a6ea0fd` | Démarrage moderne : roue de chargement gardée jusqu'à la première image de la vidéo d'intro ; la vidéo d'intro lue à partir de 1,5 s la première fois (son noir du début), image et son, fichier non modifié |

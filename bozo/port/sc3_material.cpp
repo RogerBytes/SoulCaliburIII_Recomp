@@ -597,8 +597,8 @@ namespace sc3::draw
         float g_hudMoveX = 0.0f, g_hudMoveY = 0.0f;
         // The won-rounds medal (the first player's) as the game placed it, its right side and top, kept from the last frame
         // it was seen (its count beside it: the interface (bottom) setting moves both).
-        bool g_medalSeen = false;
-        float g_medalX1 = 0.0f, g_medalY0 = 0.0f;
+        Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
+        uint64_t g_medalFrame[2] = {}; // the frame each was last seen in (a count goes by one seen in the last half second)
         struct KeyedBatch;
         const KeyedBatch *g_pressBand = nullptr;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
@@ -1285,6 +1285,62 @@ namespace sc3::draw
             return;
         }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
+        // A fight's won-rounds medals (by the bars, and on the result screen; the interface (bottom) page's copy) and their
+        // counts, as a pair, one line: the first player's medal held at the screen's left side (8 pixels in), its count
+        // just right of it; the second player's the same way round at the right side (its count just left of it). The
+        // game narrows the medal for 16:9 (26 wide where it is 32): its width back, round on the screen like the bars'
+        // markers. In a fight 40 lines higher (Appuyez sur START ran over them, the help band under the menu after a
+        // fight hid them); on the page, in its bottom bar. The interface (bottom) setting's move (the first player's medal
+        // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
+        // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
+        const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
+        if (medal)
+        {
+            const int side = x0 - kLeft < 320.0f ? 0 : 1;
+            g_medalRaw[side] = {x0, x1, y0, y1};
+            g_medalFrame[side] = g_frames;
+        }
+        const auto recent = [&](int side) { return g_medalRaw[side].any() && g_frames <= g_medalFrame[side] + 30u; };
+        int countSide = -1;
+        if (!medal && textured && (texture >> 32) == 0x001340efull && x1 - x0 <= 50.0f && y1 - y0 <= 30.0f)
+        {
+            if (recent(0) && std::fabs(x0 - g_medalRaw[0].x1) <= 4.0f && y0 - g_medalRaw[0].y0 >= 0.0f && y0 - g_medalRaw[0].y0 <= 16.0f)
+                countSide = 0;
+            else if (recent(1) && std::fabs(x1 + 1.0f - g_medalRaw[1].x0) <= 4.0f && y0 - g_medalRaw[1].y0 >= 0.0f &&
+                     y0 - g_medalRaw[1].y0 <= 16.0f)
+                countSide = 1;
+        }
+        if (medal || countSide >= 0)
+        {
+            constexpr float kIn = 8.0f, kGap = 2.0f;
+            const float raise = scene == kFight ? 40.0f : 0.0f;
+            const float moveX = recent(0) ? (g_medalRaw[0].x0 - (kLeft + 27.0f)) * across : 0.0f;
+            const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            if (medal)
+            {
+                const int side = x0 - kLeft < 320.0f ? 0 : 1;
+                const float w = (x1 - x0) / kGameNarrow * across, h = (y1 - y0) * square;
+                const float left = side == 0 ? kLeft + kIn + moveX : kRight - kIn + moveX - w, top = cy - raise - h * 0.5f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = left + (vertices[i].x - x0) / (x1 - x0) * w;
+                    vertices[i].y = top + (vertices[i].y - y0) / (y1 - y0) * h;
+                }
+                g_medalShown[side] = {left, left + w, top, top + h};
+                return;
+            }
+            // Its count: narrowed about its middle as the 2D's words, then against its medal (as last drawn), on its middle.
+            const Box &m = g_medalShown[countSide];
+            const float w = (x1 - x0) * across;
+            const float left = !m.any() ? cx - w * 0.5f : countSide == 0 ? m.x1 + kGap : m.x0 - kGap - w;
+            const float down = m.any() ? (m.y0 + m.y1) * 0.5f - cy : -raise;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = left + (vertices[i].x - x0) * across;
+                vertices[i].y += down;
+            }
+            return;
+        }
         // Modern: the slow motion's RALENTI (the font's words at the top right, x 460 to 600, y 80): narrowed as the rest,
         // held at the screen's right side (its margin the game's, 40, narrowed) instead of brought in towards the middle.
         // Only it: its right end at the game's margin (600), not the pause's move list (its rows' badges, at 16.15 M and
@@ -1697,35 +1753,6 @@ namespace sc3::draw
         if (scene == kLogos && textured)
         {
             aboutCentre();
-            return;
-        }
-        // A fight's won-rounds medal (by the bars, and on the result screen) and its count: the game narrows the medal for
-        // 16:9 (26 wide where it is 32): its width back (its right side, by its count, kept), round on the screen like the
-        // bars' markers; both then held at the screen's left side and 40 lines higher (Appuyez sur START ran over it, the
-        // help band under the menu after a fight hid it).
-        // The interface (bottom) setting moves both: its count also found against the medal's right side, a little below
-        // its top (the first player's medal as last drawn), wherever the setting put them (moved, it was left behind).
-        const bool medal = textured && texture == kMedal;
-        if (medal && x0 - kLeft < 320.0f && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f)
-            g_medalX1 = x1, g_medalY0 = y0, g_medalSeen = true;
-        const bool byMedal = g_medalSeen && std::fabs(x0 - g_medalX1) <= 4.0f && y0 - g_medalY0 >= 0.0f && y0 - g_medalY0 <= 16.0f;
-        const bool medalCount = scene == kFight && textured && (texture >> 32) == 0x001340efull && x1 - x0 <= 30.0f &&
-                                (byMedal || (x0 - kLeft >= 50.0f && x0 - kLeft <= 70.0f && y0 - kTop >= 400.0f && y0 - kTop <= 415.0f));
-        if (medal || medalCount)
-        {
-            const float middle = (y0 + y1) * 0.5f;
-            if (medal)
-                for (size_t i = 0; i < count; ++i)
-                {
-                    vertices[i].x = x1 + (vertices[i].x - x1) / kGameNarrow;
-                    vertices[i].y = middle + (vertices[i].y - middle) * square;
-                }
-            aboutCentre();
-            // The medal's left side (x 27 less its width back) at the screen's side, 8 pixels in.
-            const float medalLeft = kCentreX + (kLeft + 53.0f - 26.0f / kGameNarrow - kCentreX) * across;
-            const float shift = kLeft + 8.0f - medalLeft;
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].x += shift, vertices[i].y -= 40.0f;
             return;
         }
         // The Chronicles' panels (the dialogue's box, a unit's box, their name plate, the round frame and its portrait or
