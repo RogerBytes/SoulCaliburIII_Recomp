@@ -1260,7 +1260,8 @@ namespace sc3::draw
                 // Modern: the reference's height and its black (alpha 0x55: the two-line bands were nearly opaque).
                 // By the band drawn this frame (its pieces so far: the top half comes first; the foot, the last frame's),
                 // whatever the last frame's height (the frame it grew to two lines, it reached 45 lines high).
-                if (lines > 0 && bandHigh > 0.0f)
+                // With words or not (the fight's slow-motion band: 30 high bare, 24 under its words, it jumped).
+                if (modernUi() && bandHigh > 0.0f)
                 {
                     const float foot = kTop + 448.0f, gameFoot = std::max(g_helpNow.y1, help.y1);
                     const float high = gameFoot - std::min(g_helpNow.y0, y0);
@@ -2510,6 +2511,19 @@ namespace sc3::draw
                 }
                 vertices = seeThrough.data();
                 late = true;
+            }
+        }
+        // Modern: a band at the screen's foot the game draws opaque (the fight's slow-motion band, ALPHA 0x2A) see-through
+        // as the reference's (its alpha 0x55, set afterwards by the band's rule; opaque still where that rule leaves it).
+        if (wideScreen && modernUi() && !material.texture && material.frameSource < 0 && count > 0u && (!gs.prim.abe || gs.alpha == 0x2au))
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 400.0f && y1 - kTop >= 446.0f && y1 - kTop <= 448.5f)
+            {
+                gs.prim.abe = true;
+                gs.alpha = 0x44u; // (source - frame) x source alpha + frame
             }
         }
         // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
