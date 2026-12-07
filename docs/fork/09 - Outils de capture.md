@@ -11,7 +11,7 @@ Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout j
 | Fichier | À quoi il sert |
 |---|---|
 | `Launch.bat` | Jouer normalement. |
-| `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`. Rien de tout ça dans `Launch.bat`. |
+| `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`, rangé à chaque lancement suivant dans `journaux\journal_N.txt` (rien de perdu). Rien de tout ça dans `Launch.bat`. |
 | `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
 | `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |
 | `TestVideo.bat` | Comme `Test2D.bat`, sans interpolation d'images (`PS2X_FRAME_RATE=game`) : pour regarder les vidéos. |
