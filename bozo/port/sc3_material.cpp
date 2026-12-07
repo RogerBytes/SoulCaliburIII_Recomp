@@ -1241,7 +1241,7 @@ namespace sc3::draw
                     // The sprite's texture coordinates (Q left 0 by a sprite: taken as 1, as the renderer does).
                     const float pq = p.q != 0.0f ? p.q : 1.0f, qq = q.q != 0.0f ? q.q : 1.0f;
                     const float u0 = std::min(p.s / pq, q.s / qq) * 512.0f, u1 = std::max(p.s / pq, q.s / qq) * 512.0f;
-                    const float row = (p.t / pq + q.t / qq) * 0.5f * 896.0f;
+                    const float row = (p.t / pq + q.t / qq) * 0.5f * 1024.0f; // the font's rows in its 1024-line page
                     float a = u1, b = u0;
                     for (const InkRow &r : kInk)
                         if (row >= static_cast<float>(r.top) && row < static_cast<float>(r.top + 20))

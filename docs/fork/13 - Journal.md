@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | RALENTI : écarts entre lettres ramenés à l'écart habituel (le I restait décollé) ; détail des lettres dans le relevé F12 |
+| 07/12 | (ce commit) | RALENTI : l'encre des lettres enfin trouvée (lignes de la police comptées sur 1024) |
+| 07/12 | `6a6af26` | RALENTI : écarts entre lettres ramenés à l'écart habituel (le I restait décollé) ; détail des lettres dans le relevé F12 |
 | 07/12 | `7fbe983` | Victoire (Moderne) : APPUYEZ avec la bande et la taille de la référence ; RALENTI : espacement selon l'encre enfin actif (Q des sprites) |
 | 07/12 | `387c20e` | Documentation du fork créée (`docs/fork/`), à partir des notes de `SC3 RAE 03/outils` |
 | 07/12 | `bccd467` | Ralenti (Moderne) : APPUYEZ à la hauteur de ligne de la référence ; RALENTI espacé selon l'encre, remonté dans le coin |
