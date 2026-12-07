@@ -1296,14 +1296,28 @@ namespace sc3::draw
         // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
         const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
-        // The interface (bottom) page's bar (far behind, 1.3 M, at its foot): raised with its medals and counts (below),
-        // where a fight shows them.
-        if (scene != kFight && zBack == kMedalPageBar && zFront == kMedalPageBar && y0 - kTop >= 390.0f &&
-            ((g_medalRaw[0].any() && g_frames <= g_medalFrame[0] + 30u) || (g_medalRaw[1].any() && g_frames <= g_medalFrame[1] + 30u)))
+        // The interface (bottom) page's bar (far behind, 1.3 M, around its medals): raised with its medals and counts
+        // (below), where a fight shows them. Across, as at offset 0 whatever the interface (bottom) setting: its corners
+        // at the screen's sides kept there, the rest brought in; then moved as its medals (the game's move, narrowed).
+        // Left to the rules below, moved it lost a side's corners and its half was narrowed apart.
         {
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].y -= 40.0f + kMedalPageLower;
-            y0 -= 40.0f + kMedalPageLower, y1 -= 40.0f + kMedalPageLower;
+            const bool p1 = g_medalRaw[0].any() && g_frames <= g_medalFrame[0] + 30u;
+            const bool p2 = g_medalRaw[1].any() && g_frames <= g_medalFrame[1] + 30u;
+            const Box &m = p1 ? g_medalRaw[0] : g_medalRaw[1];
+            if (scene != kFight && !textured && zBack == kMedalPageBar && zFront == kMedalPageBar && (p1 || p2) &&
+                y0 >= m.y0 - 16.0f && y0 <= m.y1 + 4.0f)
+            {
+                const float move = p1 ? m.x0 - (kLeft + 27.0f) : m.x0 - (kLeft + 587.0f);
+                for (size_t i = 0; i < count; ++i)
+                {
+                    float x = vertices[i].x - move;
+                    if (x > kLeft + 8.0f && x < kRight - 8.0f)
+                        x = kCentreX + (x - kCentreX) * across;
+                    vertices[i].x = x + move * across;
+                    vertices[i].y -= 40.0f + kMedalPageLower;
+                }
+                return;
+            }
         }
         if (medal)
         {
