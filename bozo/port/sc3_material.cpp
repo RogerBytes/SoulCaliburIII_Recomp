@@ -1311,7 +1311,8 @@ namespace sc3::draw
                 for (size_t i = 0; i < count; ++i)
                 {
                     float x = vertices[i].x - move;
-                    if (x > kLeft + 8.0f && x < kRight - 8.0f)
+                    // Its ends' inner corners 8 in (some a hair more: 12, nothing else of it closer than 300).
+                    if (x > kLeft + 12.0f && x < kRight - 12.0f)
                         x = kCentreX + (x - kCentreX) * across;
                     vertices[i].x = x + move * across;
                     vertices[i].y -= 40.0f + kMedalPageLower;
