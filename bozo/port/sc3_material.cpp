@@ -1328,6 +1328,19 @@ namespace sc3::draw
                                               : kRight - (kCentreX + (f.x1 - kCentreX) * across);
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across + shift;
+                // Its ∞ (no handicap: the font's two halves, one sprite each, 40 wide): the halves 0.45 closer each, their
+                // outlines over each other (a black line showed between them).
+                if (textured && (texture >> 32) == 0x001340efull && count == 4u && x1 - x0 >= 34.0f && x1 - x0 <= 46.0f &&
+                    y1 - y0 >= 18.0f && y1 - y0 <= 30.0f)
+                {
+                    constexpr float kInfinityCloser = 0.45f;
+                    const float middle = (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x) * 0.25f;
+                    for (size_t k = 0; k < 4u; k += 2u)
+                    {
+                        const float d = (vertices[k].x + vertices[k + 1].x) * 0.5f < middle ? kInfinityCloser : -kInfinityCloser;
+                        vertices[k].x += d, vertices[k + 1].x += d;
+                    }
+                }
                 return;
             }
         }
