@@ -123,3 +123,9 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Triche : son propre onglet « Cheats » dans F2 (plus dans Game) |
 | 07/12 | (ce commit) | Chronique, fin d'un combat contre plusieurs : le cadre du résultat (dessiné en dernier) passait par-dessus le volet noir ; les bandes du volet (toute la largeur, 22 de haut, plus près) comptent comme couvertures |
 | 07/12 | (ce commit) | Chroniques (Moderne) : le sélecteur et les points du chemin laissés où le jeu les met (comme en Standard, où le sélecteur tombe pile sur sa tour) ; la règle qui les « dé-resserrait » les rapprochait du milieu de l'écran (sélecteur à côté de sa cible, points à côté des chemins) |
+| 07/12 | (ce commit) | Chargement d'une chronique (écran de la carte et des bannières) : le mot CHARGEMENT (qui clignote) en bas à droite, à 8 lignes du bord et du pied (par sa place, toutes langues) |
+| 07/12 | (ce commit) | Barre d'aide : celle du menu Combat VS avancé (scène 0x15, dessinée loin derrière, à 0,15 M) reconnue comme les autres ; celle du Glossaire (scène 0x30, noire opaque) traitée comme celle de la galerie (transparente, ses mots devant) |
+| 07/12 | (ce commit) | Pause en combat (Moderne) : PAUSE J1 collé à gauche sur le bord du nom de gauche (x 78), J2 à droite sur celui de droite (x 563) |
+| 07/12 | (ce commit) | Écran VS (Moderne) : SOULCALIBUR III au pied, la lueur (2 pixels à gauche du mot) recentrée sur le mot |
+| 07/12 | (ce commit) | Barre d'aide : ses mots plus cachés une image quand l'image d'avant n'en avait pas (sélection des personnages qui charge un combattant : ils sautaient) |
+| 07/12 | (ce commit) | F12 : le relevé des dessins couvre deux images de suite (la liste de la création et le cadre des persos bonus n'étaient dans aucune) |

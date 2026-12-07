@@ -28,6 +28,16 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [ ] Bras d'un personnage en partie vide en combat : sans doute les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 introuvables, modèle 0x1818800, routine 0x2b0).
 - [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
 
+## Relevés du 07/12 au soir (F12 à refaire avec le relevé sur deux images)
+
+- [ ] Création : le dernier slot de la liste des équipements vide (sous Chaussettes, sans nom ni objet).
+- [ ] Création : liste ouverte, ses textes sautent de gauche à droite.
+- [ ] Entrer votre nom : lettres collées à gauche (touches et aperçu du nom), à centrer.
+- [ ] Sélection : cadre des persos bonus, flèche du haut aussi loin du haut que celle du bas l'est du bas.
+- [ ] Sélection : les nuages du fond sautent par moments.
+- [ ] Sélection : l'épée de Raphael tremble (le journal montre son modèle bien rattaché, du même côté à chaque image : sans doute le jeu ; à comparer en Standard).
+- [ ] Écran d'attente des sauvegardes rapides : à refaire avec un cadre et la police du jeu, spinner plus gros dessous, sans son ; il faut un F12 d'un cadre de message du jeu (Quick saves décoché).
+
 ## Multijoueur (pour plus tard)
 
 - [ ] Proposer aussi le jeu en LAN (réseau local), en plus du netplay par Internet.

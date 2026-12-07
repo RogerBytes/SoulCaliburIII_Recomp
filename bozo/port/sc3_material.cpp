@@ -441,7 +441,7 @@ namespace sc3::draw
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar).
         constexpr uint32_t kWeaponFrontFrom = 8900000u, kWeaponFrontTo = 9600000u;
         constexpr uint32_t kTitleScreen = 0x6u;
-        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
+        constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu, kGlossary = 0x30u;
         constexpr uint32_t kCreation = 0x27u; // the character creation (and the Chronicles' choice of sex)
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
     }
@@ -571,6 +571,8 @@ namespace sc3::draw
         constexpr uint64_t kMapTop = 0x000242b280000780ull, kMapFoot = 0x000242b4040007c0ull, kMapLeft = 0x000242b608000800ull,
                            kMapRight = 0x000242b818000840ull;
         // An episode's map seen (this frame, the last); the tournament frame's right side; a QTE's bar seen.
+        // The VS screen's SOULCALIBUR III word's middle (its main layer), this frame's and the last's (0: none).
+        float g_logoWordNow = 0.0f, g_logoWordBefore = 0.0f;
         bool g_episodeNow = false, g_episodeBefore = false, g_qteNow = false, g_qteBefore = false;
         float g_bracketsRightNow = 0.0f, g_bracketsRightBefore = 0.0f;
         Box g_popupNow, g_popupBefore;
@@ -587,6 +589,9 @@ namespace sc3::draw
         std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
         uint64_t g_helpLastFrame = 0;
         uint64_t g_helpChanged = 0; // the frame the help band last changed height (one line to two)
+        // The last frame the help band's words were seen: a frame or two without them (the character select loading a
+        // fighter: no 2D drawn that frame) is no change of band (its words were hidden a frame: they jumped).
+        uint64_t g_helpItemsSeen = 0;
         // Modern: the font's words at the foot of a fight's screen with no help band (APPUYEZ SUR LA TOUCHE START POUR
         // PASSER, under the victory pose): given the reference's band (drawLate), held a second and a half after they
         // were last seen (they blink).
@@ -913,6 +918,20 @@ namespace sc3::draw
             const float shift = std::abs(rx0 - map.rx0) <= 6.0f ? map.to0 - map.from0 : map.to1 - map.from1;
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x += shift;
+            return;
+        }
+        // Its LOADING word (blinking, the game's font, at its lower right, under the right banner): against the screen's
+        // lower right corner, as far from its right side as from its foot (8 lines). By its place (any language).
+        if (scene == kFight && textured && map.any() && (texture >> 32) == 0x001340efull && ry0 - kTop >= 385.0f && ry1 - kTop <= 430.0f &&
+            rx0 - kLeft >= 400.0f && rh <= 36.0f)
+        {
+            const float right = kLeft + 640.0f - 8.0f * squareWide, foot = kTop + 448.0f - 8.0f;
+            float oy1 = vertices[0].y;
+            for (size_t i = 1; i < count; ++i)
+                oy1 = std::max(oy1, vertices[i].y);
+            const float dx = right - ox1, dy = foot - oy1;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x += dx, vertices[i].y += dy;
             return;
         }
         if (scene == kFight && textured && map.any() && rh >= 240.0f && rh <= 270.0f && rw >= 50.0f && rw <= 80.0f &&
@@ -1616,7 +1635,11 @@ namespace sc3::draw
         // of the line (a line across the middle at the middle), then brought in like the rest of the 2D.
         // Not the interface (bottom) page's panel (the copy of a fight's bottom bar, far behind at 1.3 M): moved up a line or
         // two by the setting, it came within the band's reach, taken for a help band with its counts and medals.
-        const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f && zFront >= 2000000u;
+        // Also the Advanced VS menu's (scene 0x15: drawn far behind, at 0.15 M, black see-through, 26 high a line: it was
+        // left as the game drew it, its words with it).
+        constexpr uint32_t kAdvancedVersus = 0x15u;
+        const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f &&
+                               (zFront >= 2000000u || (scene == kAdvancedVersus && (vertices[0].rgba & 0x00FFFFFFu) == 0u));
         if (bandPiece)
         {
             g_helpNow.y0 = std::min(g_helpNow.y0, y0);
@@ -1710,7 +1733,7 @@ namespace sc3::draw
                 // before it grows its band, then the lines were placed from the last frame's: they jumped up for 2 or 3
                 // frames). A word above the band (its new line), the band now not the last frame's, or just changed.
                 const bool bandChanging =
-                    modernUi() && (g_frames <= g_helpChanged + 1u || g_helpItemsBefore.empty() ||
+                    modernUi() && (g_frames <= g_helpChanged + 1u || (g_helpItemsBefore.empty() && g_frames > g_helpItemsSeen + 3u) ||
                                    (g_helpNow.y1 > g_helpNow.y0 && g_helpBefore.y1 > g_helpBefore.y0 &&
                                     (std::fabs(g_helpNow.y0 - g_helpBefore.y0) > 0.5f || std::fabs(g_helpNow.y1 - g_helpBefore.y1) > 0.5f)));
                 if (helpSettling || bandChanging)
@@ -2530,10 +2553,21 @@ namespace sc3::draw
                     return;
                 }
                 // Pause J1 / J2 (at the screen's top, 16.4 M): it sat behind the bars, put under the fighter's name.
+                // Modern: against its side, on the fighter's name's edge (J1: its left side on the left name's, x 78; J2: its
+                // right side on the right name's, x 563), as the names are, symmetric.
                 if (!result && textured && zBack >= kPauseWords && zFront < kPauseDepthEnd && y1 - kTop <= 30.0f)
                 {
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += 54.0f;
+                    if (modernUi())
+                    {
+                        constexpr float kNameLeft = 78.0f, kNameRight = 563.0f;
+                        const bool left = (x0 + x1) * 0.5f < kCentreX;
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x = left ? kLeft + kNameLeft + (vertices[i].x - x0) * across
+                                                 : kLeft + kNameRight - (x1 - vertices[i].x) * across;
+                        return;
+                    }
                     aboutCentre();
                     return;
                 }
@@ -2676,6 +2710,25 @@ namespace sc3::draw
             }
             return;
         }
+        // Modern, the VS screen's SOULCALIBUR III at its foot (the font, four layers: a faint glow, the word, two shadows):
+        // the glow drawn 2 pixels left of the word: its middle put on the word's (the shadows, one each side, kept).
+        if (modernUi() && scene == kFight && textured && (texture >> 32) == 0x001340efull && y0 - kTop >= 415.0f && x1 - x0 >= 100.0f &&
+            std::fabs((x0 + x1) * 0.5f - kCentreX) <= 40.0f)
+        {
+            const uint32_t alpha = vertices[0].rgba >> 24, colour = vertices[0].rgba & 0x00FFFFFFu;
+            const float middle = (x0 + x1) * 0.5f;
+            if (alpha >= 0x30u && colour != 0u)
+                g_logoWordNow = middle;
+            else if (alpha < 0x20u && colour != 0u)
+            {
+                const float word = g_logoWordNow != 0.0f ? g_logoWordNow : g_logoWordBefore;
+                if (word != 0.0f)
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += word - middle;
+            }
+            aboutCentre();
+            return;
+        }
         // Modern, the shop (scene 0x25): its list's arrows and its LB and RB. The up arrow (the font's, over the list) at the
         // same height, in the middle of the list's frame (the game put it left of it); the left and right arrows and LB and
         // RB (the game put their middles on the frame's sides: narrowed, they sat on it) outside the frame, as far from
@@ -2811,6 +2864,7 @@ namespace sc3::draw
         g_lineEndsBefore = g_lineEndsNow, g_lineEndsNow = 0.0f;
         g_plateWordsBefore = g_plateWordsNow, g_plateWordsNow = 0.0f;
         g_episodeBefore = g_episodeNow, g_episodeNow = false;
+        g_logoWordBefore = g_logoWordNow, g_logoWordNow = 0.0f;
         g_qteBefore = g_qteNow, g_qteNow = false;
         g_bracketsRightBefore = g_bracketsRightNow, g_bracketsRightNow = 0.0f;
         g_plateBefore = g_plateNow, g_plateNow = Box{};
@@ -2820,6 +2874,8 @@ namespace sc3::draw
             g_hudMoveX = g_timerX0Now - (kLeft + 274.0f), g_hudMoveY = g_timerY0Now - (kTop + 2.0f);
         g_timerX0Now = 1e9f;
         g_smallBefore = g_smallNow, g_smallNow = SmallBox{};
+        if (!g_helpItemsNow.empty())
+            g_helpItemsSeen = g_frames;
         g_helpItemsBefore.swap(g_helpItemsNow);
         g_helpItemsNow.clear();
         if (g_helpNow.y1 > g_helpNow.y0)
@@ -2839,12 +2895,22 @@ namespace sc3::draw
         g_dumping = false;
         std::string tag;
         static bool keyBefore = false;
+        // F10 / F12: this frame and the next (screens that draw their 2D every other frame: the character creation's list
+        // was in neither one frame's dump).
+        static int dumpMore = 0;
         const bool key = twoD::dump2d() && dumpKeyDown();
         if (key && !keyBefore)
         {
             tag = "F10";
             g_dumping = true;
+            dumpMore = 1;
             g_traceUntil = g_frames + 240u;
+        }
+        else if (dumpMore > 0)
+        {
+            --dumpMore;
+            tag = "F10+1";
+            g_dumping = true;
         }
         if (g_frames <= g_traceUntil)
             std::fprintf(stderr, "[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",
@@ -3057,11 +3123,12 @@ namespace sc3::draw
                 holeTop = {tl, tr, bl, tr, br, bl};
             }
         }
-        // The gallery's help band: drawn opaque there, see-through on every other screen (the screen under it shows dimmed).
+        // The gallery's help band (and the Glossary's, scene 0x30, alike: an opaque black band): drawn opaque there, see-through on every
+        // other screen (the screen under it shows dimmed).
         static std::vector<GsVertex> seeThrough;
         bool late = false;
         const bool wideScreen = twoD::screenWide();
-        if (wideScreen && twoD::scene() == kGallery && !material.texture && material.frameSource < 0 && count > 0u)
+        if (wideScreen && (twoD::scene() == kGallery || twoD::scene() == kGlossary) && !material.texture && material.frameSource < 0 && count > 0u)
         {
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
             for (uint32_t i = 1; i < count; ++i)
@@ -3200,7 +3267,8 @@ namespace sc3::draw
             late = true;
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
         // its depth did not keep them in front (they came out dimmed under it).
-        if (wideScreen && twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
+        if (wideScreen && (twoD::scene() == kGallery || twoD::scene() == kGlossary) && material.texture && material.frameSource < 0 && count > 0u &&
+            vertices[0].z >= kGalleryHelpDepth)
             late = true;
         // Modern, the Chronicle's map screens: the band's words and buttons (at its depth and nearer, on it) after it (by
         // their place as the game drew them: at 420 and below, none were).
