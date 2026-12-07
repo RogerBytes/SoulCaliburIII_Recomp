@@ -590,6 +590,7 @@ namespace sc3::draw
         bool g_pressThis = false;
         bool g_medalThis = false; // a won-rounds medal or its count placed (wideRules): drawn late, over the help band
         uint64_t g_pressSeen = 0;
+        uint64_t g_pressCut = ~0ull >> 1; // START last pressed (startPressed): its words, if still drawn going, give no band for 2 s
         // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
         bool g_demoThis = false;
         uint64_t g_demoSeen = 0;
@@ -3329,7 +3330,8 @@ namespace sc3::draw
         static KeyedBatch pressBand;
         if (g_pressThis || g_demoThis)
         {
-            (g_pressThis ? g_pressSeen : g_demoSeen) = g_frames;
+            if (!g_pressThis || g_frames >= g_pressCut + 120u || g_frames < g_pressCut)
+                (g_pressThis ? g_pressSeen : g_demoSeen) = g_frames;
             g_pressThis = false, g_demoThis = false;
             late = true;
             if (pressBand.vertices.empty() && count > 0u)
@@ -3396,6 +3398,7 @@ namespace sc3::draw
     }
 
     void setFilm(bool playing) { g_film = playing; }
+    void startPressed() { g_pressSeen = 0, g_pressCut = g_frames; }
     void setScreenFade(float fade)
     {
         if (fade > 0.001f)
@@ -3417,11 +3420,10 @@ namespace sc3::draw
             before = words;
         }
         // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half;
-        // not while the screen fades (START pressed: it stayed over the fade, then over the next round's arena, empty),
-        // nor once the fight's bars are back, nor on another screen.
+        // none once START is pressed (startPressed: it stayed, empty, over the fade and the next round's arena or the
+        // results), the fight's bars back or on another screen.
         if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() &&
-            ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u && !g_barsNow && !g_barsBefore && g_sceneSince <= g_pressSeen &&
-              g_fadeSeen != g_frames) ||
+            ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u && !g_barsNow && !g_barsBefore && g_sceneSince <= g_pressSeen) ||
              (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u)))
             g_late.push_back(*g_pressBand);
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a

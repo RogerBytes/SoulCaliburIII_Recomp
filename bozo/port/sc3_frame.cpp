@@ -473,11 +473,30 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
+        // START pressed by player 1 or 2 (from up to down): told to the 2D (the band under APPUYEZ ... START, cut at once).
+        void startPresses(PS2Runtime *runtime)
+        {
+            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
+            if (libraries.pad.input == nullptr)
+                return;
+            static bool before[2] = {};
+            for (int player = 0; player < 2; ++player)
+            {
+                bozo::libs::PadInputState state;
+                libraries.pad.input->read(libraries.framesEnded, player, state);
+                const bool down = (state.buttons & bozo::libs::kPadStart) != 0u;
+                if (down && !before[player])
+                    draw::startPressed();
+                before[player] = down;
+            }
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
             loads::watchFrame(rdram);
             screenPosition(rdram);
+            startPresses(runtime);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);

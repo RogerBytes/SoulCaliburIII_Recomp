@@ -119,6 +119,8 @@ namespace sc3
         void setFilm(bool playing);
         // The screen's fade (the display's, 0 clear to 1 black) as the frame's copy has it.
         void setScreenFade(float fade);
+        // START pressed (player 1 or 2, this frame): the band under APPUYEZ ... START cut at once.
+        void startPressed();
         // ZBUF_2's ZMSK where the game's lists set it (0x13AB70), for the context 2 draws played after it; unmasked at a
         // frame's start, as 0x12DB20's set-up packet leaves it.
         void setSecondDepthMasked(bool masked);
