@@ -455,18 +455,19 @@ namespace sc3::frame
             }
         }
 
-        // The screen position page (PAL: 0x36F048's page, its three kinds by their title: 0x3000017 the screen
-        // position's, the interfaces' others) asks the texts (0x18CD48, an id: the block in its top byte, the line + 1
-        // in its low ones) for its lines one after the other; its last, START: DEFAULT (0x300001B, asked from 0x36F118),
-        // is given the help line instead (line 62, saying the setting is off on a PC: screenPosition).
-        constexpr uint32_t kTextById = 0x0018CD48u, kPageTitleReturn = 0x0036F0BCu, kPageStartReturn = 0x0036F120u;
+        // The screen position page (PAL: written at its opening, 0x36E6EC, and again as it changes, 0x36F0B4; its three
+        // kinds by their title: 0x3000017 the screen position's, the interfaces' others) asks the texts (0x18CD48, an id:
+        // the block in its top byte, the line + 1 in its low ones) for its lines one after the other; its last, START:
+        // DEFAULT (0x300001B), is given the help line instead (line 62, saying the setting is off on a PC: screenPosition).
+        constexpr uint32_t kTextById = 0x0018CD48u;
+        constexpr uint32_t kPageTitleReturn[] = {0x0036E6F4u, 0x0036F0BCu}, kPageStartReturn[] = {0x0036E75Cu, 0x0036F120u};
         uint32_t g_pageTitle = 0;
         void textById(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = getRegU32(ctx, 31), id = getRegU32(ctx, 4);
-            if (returnTo == kPageTitleReturn)
+            if (returnTo == kPageTitleReturn[0] || returnTo == kPageTitleReturn[1])
                 g_pageTitle = id;
-            else if (returnTo == kPageStartReturn && g_pageTitle == 0x03000017u && id == 0x0300001Bu)
+            else if ((returnTo == kPageStartReturn[0] || returnTo == kPageStartReturn[1]) && g_pageTitle == 0x03000017u && id == 0x0300001Bu)
                 setRegU32(ctx, 4, 0x0300003Fu);
             if (const RecompiledFunction original = runtime->functions.generated(kTextById))
                 original(rdram, ctx, runtime);
