@@ -603,6 +603,10 @@ namespace sc3::draw
         float g_hudMoveX = 0.0f, g_hudMoveY = 0.0f;
         // The won-rounds medal (the first player's) as the game placed it, its right side and top, kept from the last frame
         // it was seen (its count beside it: the interface (bottom) setting moves both).
+        // The character select's handicap panel (its frame, 288 x 64, and what is in it: its bar, its 100 %), by side,
+        // as the game placed it (this frame, the last).
+        constexpr uint64_t kHandicapFrame = 0x000027baf01606d0ull;
+        Box g_handicapNow[2], g_handicapBefore[2];
         float g_medalScale = 1.0f; // the medals' shrinking (to 18 lines high), their counts' with them
         Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
         constexpr float kMedalPageLower = 12.0f; // the interface (bottom) page draws them 12 lower than a fight
@@ -1306,6 +1310,27 @@ namespace sc3::draw
         // fight hid them); on the page, in its bottom bar. The interface (bottom) setting's move (the first player's medal
         // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
+        // The character select's handicap panel, all of it (its frame, its bar, its 100 %): narrowed as the rest, then
+        // against its player's side of the screen (the left one's frame at the screen's left, the right one's at its
+        // right), as the fights' bars. Told by its frame (drawn after the rest: as last seen, or this frame's).
+        if (scene == kCharacterSelect)
+        {
+            const bool frame = textured && texture == kHandicapFrame && y1 - y0 >= 56.0f && y1 - y0 <= 72.0f;
+            if (frame)
+                g_handicapNow[(x0 + x1) * 0.5f < kCentreX ? 0 : 1] = {x0, x1, y0, y1};
+            for (int side = 0; side < 2; ++side)
+            {
+                const Box &f = g_handicapNow[side].any() ? g_handicapNow[side] : g_handicapBefore[side];
+                // Its own pieces (at its depth, 8.9 M, its 100 % nearer): not the effects round a fighter coming in (0.5 M).
+                if (!f.any() || zFront < 8000000u || x0 < f.x0 - 2.0f || x1 > f.x1 + 2.0f || y0 < f.y0 - 2.0f || y1 > f.y1 + 2.0f)
+                    continue;
+                const float shift = side == 0 ? kLeft - (kCentreX + (f.x0 - kCentreX) * across)
+                                              : kRight - (kCentreX + (f.x1 - kCentreX) * across);
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across + shift;
+                return;
+            }
+        }
         // The title's PRESS START (the font's, 24 to 30 high, about the middle; its copyright lines 18 and 20): not shown
         // in the title's first second, while the screen fades in nor half a second after (after the intro, skipped by a press, it blinked over it as
         // the screen came up). Drawn as a point (see-through, it showed all the same: the font's drawing does not take the
@@ -2616,6 +2641,8 @@ namespace sc3::draw
         ++g_frames;
         g_barsBefore = g_barsNow;
         g_barsNow = false;
+        for (int side = 0; side < 2; ++side)
+            g_handicapBefore[side] = g_handicapNow[side], g_handicapNow[side] = Box{};
         if (g_versusNow)
             g_versusLast = g_frames;
         g_versusBefore = g_versusNow;

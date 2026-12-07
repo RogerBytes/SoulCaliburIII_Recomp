@@ -70,3 +70,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Bande d'APPUYEZ : coupée à l'instant où START est pressé (joueur 1 ou 2, lu à la fin de chaque image) ; la coupure au fondu (`d590cc4`) retirée |
 | 07/12 | (ce commit) | Bande d'APPUYEZ : après START, ignorée seulement tant que ses mots sont encore dessinés (pas 2 s) : un second APPUYEZ juste après a sa bande |
 | 07/12 | (ce commit) | Boutons (page des boutons, Moderne) : affichés à 0,92 de leur taille, autour de leur centre (textures inchangées) |
+| 07/12 | (ce commit) | Sélection des personnages : le panneau de handicap entier (cadre, barre, 100 %) collé au bord de l'écran du côté de son joueur |
