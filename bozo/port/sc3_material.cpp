@@ -598,6 +598,8 @@ namespace sc3::draw
         // The won-rounds medal (the first player's) as the game placed it, its right side and top, kept from the last frame
         // it was seen (its count beside it: the interface (bottom) setting moves both).
         Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
+        constexpr float kMedalPageLower = 12.0f; // the interface (bottom) page draws them 12 lower than a fight
+        constexpr uint32_t kMedalPageBar = 1335877u; // that page's bottom bar's depth
         uint64_t g_medalFrame[2] = {}; // the frame each was last seen in (a count goes by one seen in the last half second)
         struct KeyedBatch;
         const KeyedBatch *g_pressBand = nullptr;
@@ -1294,6 +1296,15 @@ namespace sc3::draw
         // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
         const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
+        // The interface (bottom) page's bar (far behind, 1.3 M, at its foot): raised with its medals and counts (below),
+        // where a fight shows them.
+        if (scene != kFight && zBack == kMedalPageBar && zFront == kMedalPageBar && y0 - kTop >= 390.0f &&
+            ((g_medalRaw[0].any() && g_frames <= g_medalFrame[0] + 30u) || (g_medalRaw[1].any() && g_frames <= g_medalFrame[1] + 30u)))
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y -= 40.0f + kMedalPageLower;
+            y0 -= 40.0f + kMedalPageLower, y1 -= 40.0f + kMedalPageLower;
+        }
         if (medal)
         {
             const int side = x0 - kLeft < 320.0f ? 0 : 1;
@@ -1313,7 +1324,9 @@ namespace sc3::draw
         if (medal || countSide >= 0)
         {
             constexpr float kIn = 8.0f, kGap = 2.0f;
-            const float raise = scene == kFight ? 40.0f : 0.0f;
+            // In a fight 40 higher; on the page as high as in a fight (the page's copy is 12 lower than a fight's), its bar
+            // with them (below).
+            const float raise = scene == kFight ? 40.0f : 40.0f + kMedalPageLower;
             const float moveX = recent(0) ? (g_medalRaw[0].x0 - (kLeft + 27.0f)) * across : 0.0f;
             const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
             if (medal)
@@ -1333,7 +1346,9 @@ namespace sc3::draw
             const Box &m = g_medalShown[countSide];
             const float w = (x1 - x0) * across;
             const float left = !m.any() ? cx - w * 0.5f : countSide == 0 ? m.x1 + kGap : m.x0 - kGap - w;
-            const float down = m.any() ? (m.y0 + m.y1) * 0.5f - cy : -raise;
+            // Its figures' ink 2.5 lines above its cell's middle: put on the medal's middle by their ink.
+            constexpr float kInkHigh = 2.5f;
+            const float down = (m.any() ? (m.y0 + m.y1) * 0.5f - cy : -raise) + kInkHigh;
             for (size_t i = 0; i < count; ++i)
             {
                 vertices[i].x = left + (vertices[i].x - x0) * across;
