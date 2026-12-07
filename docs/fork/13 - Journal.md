@@ -101,3 +101,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir : la ligne de jonction à la longueur médiane des lignes autour (au plus long + 4, elle ressortait en un long trait très foncé par bande) |
 | 07/12 | (ce commit) | Volet noir (essai) : au-delà de la ligne de jonction médiane, une ligne à moitié transparente jusqu'au plus long voisin (les derniers petits trous presque noirs, sans trait foncé). Retour possible : `71e24ce` |
 | 07/12 | (ce commit) | Volet noir : l'essai à moitié transparent retiré (des traits fins détachés dépassaient) ; les longueurs voisines remises à zéro à chaque image (celles de l'image d'avant pouvaient allonger une jonction) |
+| 07/12 | (ce commit) | Onde de choc du KO restaurée (essai) : ses anneaux lisent l'image copiée par le jeu à TBP 0x1180 (CT16, 640 de large), que le port laissait tomber faute de texture ; lus comme l'image en cours (TBP 0) |
