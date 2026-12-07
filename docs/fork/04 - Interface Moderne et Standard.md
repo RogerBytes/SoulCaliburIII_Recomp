@@ -39,6 +39,8 @@ ces menus : le HUD n'est jamais touché).
 - La bande du **bas** suit la règle des barres (24 lignes avec ou sans texte, transparence `0x55`).
 - « APPUYEZ SUR LA TOUCHE START POUR PASSER » : même hauteur de ligne que la référence (17 lignes), centré ; pas dessiné
   sur la première image de chaque réapparition (le jeu le fait clignoter, il sautait).
+- Écran de victoire : « APPUYEZ… » suit la même règle (taille, position au bas de l'écran) et reçoit la bande de la
+  référence derrière lui (le jeu n'en dessine pas), gardée 1,5 s après sa dernière apparition (il clignote).
 - « RALENTI » : en haut à droite, même marge en haut qu'à droite ; lettres espacées selon leur encre dans la police
   (le « I », fin, était décollé), espaces entre mots gardés, toutes langues.
 

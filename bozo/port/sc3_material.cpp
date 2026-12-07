@@ -582,6 +582,13 @@ namespace sc3::draw
         std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
         uint64_t g_helpLastFrame = 0;
         uint64_t g_helpChanged = 0; // the frame the help band last changed height (one line to two)
+        // Modern: the font's words at the foot of a fight's screen with no help band (APPUYEZ SUR LA TOUCHE START POUR
+        // PASSER, under the victory pose): given the reference's band (drawLate), held a second and a half after they
+        // were last seen (they blink).
+        bool g_pressThis = false;
+        uint64_t g_pressSeen = 0;
+        struct KeyedBatch;
+        const KeyedBatch *g_pressBand = nullptr;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
         struct Band
@@ -1231,8 +1238,10 @@ namespace sc3::draw
                 {
                     const GsVertex &p = vertices[i], &q = vertices[i + 1u];
                     const float gx0 = std::min(p.x, q.x), gx1 = std::max(p.x, q.x);
-                    const float u0 = std::min(p.s / p.q, q.s / q.q) * 512.0f, u1 = std::max(p.s / p.q, q.s / q.q) * 512.0f;
-                    const float row = (p.t / p.q + q.t / q.q) * 0.5f * 896.0f;
+                    // The sprite's texture coordinates (Q left 0 by a sprite: taken as 1, as the renderer does).
+                    const float pq = p.q != 0.0f ? p.q : 1.0f, qq = q.q != 0.0f ? q.q : 1.0f;
+                    const float u0 = std::min(p.s / pq, q.s / qq) * 512.0f, u1 = std::max(p.s / pq, q.s / qq) * 512.0f;
+                    const float row = (p.t / pq + q.t / qq) * 0.5f * 896.0f;
                     float a = u1, b = u0;
                     for (const InkRow &r : kInk)
                         if (row >= static_cast<float>(r.top) && row < static_cast<float>(r.top + 20))
@@ -1299,6 +1308,23 @@ namespace sc3::draw
         // A screen's first 2 frames: its help band and its words not drawn (placed from what was seen of them so far,
         // they jumped up 8 lines and back on the character select's opening).
         const bool helpSettling = g_frames <= g_sceneSince + 2u;
+        // Modern: the font's words at a fight screen's foot with no help band (APPUYEZ SUR LA TOUCHE START POUR PASSER
+        // under the victory pose, x 46 to 594, y 410): as on the slow motion's band, the reference's line (the font's
+        // 20 lines shown 17 high, 0.6 across about the middle as the band's words), on the reference's band at the
+        // screen's foot (drawn behind them, drawLate).
+        if (modernUi() && scene == kFight && help.y1 <= help.y0 && textured && texture == 0x001340efc0000900ull &&
+            x1 - x0 >= 300.0f && y0 - kTop >= 400.0f && y0 - kTop <= 420.0f && y1 - y0 <= 26.0f)
+        {
+            constexpr float kAcross = 0.6f * 17.0f / 16.0f, kDown = 17.0f / 20.0f, kMiddle = 436.75f;
+            const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = kCentreX + (vertices[i].x - mx) * kAcross;
+                vertices[i].y = kTop + kMiddle + (vertices[i].y - my) * kDown;
+            }
+            g_pressThis = true;
+            return;
+        }
         // Modern, every help band as the reference (the mode select's, on one line): its lines counted (the tops of its
         // words and buttons, 22 apart), the band 24 high for one line and 16 more for each other (the words' spacing,
         // shrunk), its foot on the screen's; what is on it moved with its middle.
@@ -1512,6 +1538,10 @@ namespace sc3::draw
                         const float mx = (l + r) * 0.5f, my = (t + b) * 0.5f;
                         for (size_t i = 0; i < count; ++i)
                             vertices[i].x = mx + (vertices[i].x - mx) * kAsReference, vertices[i].y = my + (vertices[i].y - my) * kAsReference;
+                        // Its band gone (the victory pose after the slow motion, the last band still used for 30 frames):
+                        // the reference's band drawn behind them (as under the victory pose, drawKeyed).
+                        if (scene == kFight && g_helpNow.y1 <= g_helpNow.y0 && g_helpBefore.y1 <= g_helpBefore.y0)
+                            g_pressThis = true;
                     }
                     const bool icon = !fontWords && (texture == kButtonsPage || texture == 0x001340efc0000900ull);
                     float lower = texture == kButtonsPage ? 1.6f : fontWords ? 1.25f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
@@ -2936,6 +2966,31 @@ namespace sc3::draw
         if (wideScreen && twoD::scene() == kCharacterSelect && material.frameSource < 0 && count > 0u && vertices[0].z >= kWeaponFrontFrom &&
             vertices[0].z < kWeaponFrontTo && meshes::weaponShown())
             late = true;
+        // Modern: APPUYEZ under the victory pose (g_pressThis, wideRules): drawn late, over its band (made here once,
+        // flat black at the reference's alpha, the screen's width, 24 lines at its foot).
+        static KeyedBatch pressBand;
+        if (g_pressThis)
+        {
+            g_pressThis = false;
+            g_pressSeen = g_frames;
+            late = true;
+            if (pressBand.vertices.empty() && count > 0u)
+            {
+                GsMaterial flat = gs;
+                flat.prim.tme = false;
+                flat.prim.abe = true;
+                flat.alpha = 0x44u;
+                flat.texture = nullptr;
+                GsVertex corners[2] = {vertices[0], vertices[0]};
+                for (GsVertex &c : corners)
+                    c.s = c.t = 0.0f, c.q = 1.0f, c.rgba = 0x55000000u;
+                corners[0].x = kLeft, corners[0].y = kTop + 424.0f, corners[1].x = kRight, corners[1].y = kTop + 448.0f;
+                toRenderer(flat, corners, 2u, pressBand.material, pressBand.vertices);
+                pressBand.texture = nullptr;
+                pressBand.late = true;
+            }
+        }
+        g_pressBand = &pressBand;
         if (late)
             batch.secondDepth = false, batch.late = true;
         // The 2D dump: the draw as it is drawn on the screen, every rule of the interface's mode and every correction
@@ -2988,6 +3043,9 @@ namespace sc3::draw
                 std::fprintf(stderr, "[sc3:film] frame %llu: %zu words over the film\n", static_cast<unsigned long long>(g_frames), words);
             before = words;
         }
+        // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half.
+        if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() && g_pressSeen != 0u && g_frames <= g_pressSeen + 90u)
+            g_late.push_back(*g_pressBand);
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).
         for (const bool textured : {false, true})
