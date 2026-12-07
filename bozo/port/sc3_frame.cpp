@@ -634,7 +634,9 @@ namespace sc3::frame
         runtime.registerFunction(addr::VblankHandler, &vblankHandler);
         runtime.registerFunction(addr::FileUpload, &fileUpload);
         runtime.registerFunction(addr::AdxmVsyncSleep, &adxmVsyncSleep);
-        if constexpr (addr::Scene == 0x004F3808u) // PAL (SCES-53312)
-            runtime.registerFunction(kTextById, &textById);
+#ifdef SC3_RAE
+        // A plain address (the override list takes it in R-AE's builds only: scripts/sc3_overrides_list.py --literals).
+        runtime.registerFunction(0x0018CD48u, &textById);
+#endif
     }
 }
