@@ -3478,7 +3478,9 @@ namespace sc3::draw
         // under them (do not remove the card) and the slot's title: the message box hidden. Any other (a question, an
         // error, a press asked for): shown.
         constexpr uint32_t kTelling[] = {0x10u, 0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x1Au, 0x1Bu, 0x1Cu, 0x1Du, 0x45u, 0x46u};
-        if (id == 0x34u || id == 0x35u)
+        // Asked for with every message, not telling what it is: the slot's title, Oui and Non (a question asks for its own
+        // line besides).
+        if (id == 0x34u || id == 0x35u || id == 0x02u || id == 0x27u || id == 0x28u)
             return;
         const bool telling = std::find(std::begin(kTelling), std::end(kTelling), id) != std::end(kTelling);
         if (telling != g_cardTelling)
