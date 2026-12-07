@@ -89,7 +89,10 @@ namespace sc3::draw
         }
 
         // The GS fills the pixels whose integer coordinate lies in [x0, x1); the Renderer centres pixel i on it (i - 0.5 to i + 0.5).
-        float coveredEdge(float edge) { return std::ceil(edge) - 0.5f; }
+        // g_exactEdges (the controller buttons in the Modern interface, drawKeyed): the edge where the rules put it, not
+        // moved to the next whole pixel (made smaller, a button's edge fell between pixels: moved, its ring was cut).
+        bool g_exactEdges = false;
+        float coveredEdge(float edge) { return g_exactEdges ? edge - 0.5f : std::ceil(edge) - 0.5f; }
 
         void toCoveredEdges(float &a, float &b, float &ta, float &tb)
         {
@@ -2656,7 +2659,9 @@ namespace sc3::draw
                 x += vertices[i].x, y += vertices[i].y;
             noteSun(1, x / static_cast<float>(count) - kLeft, y / static_cast<float>(count) - kTop);
         }
+        g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
+        g_exactEdges = false;
         batch.texture = gs.texture;
         // A d-pad the game writes with its font (the help lines' icon, a QTE's direction: 8 of its characters, each with
         // its lit directions), drawn from the controller's kind as the button page is (SC3_BUTTONS, sc3_buttons.cpp): the
