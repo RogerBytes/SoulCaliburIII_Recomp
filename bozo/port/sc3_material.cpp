@@ -1396,6 +1396,8 @@ namespace sc3::draw
                         lower -= 1.6f * static_cast<float>(std::max(0L, std::lround((y0 - top) / kLine)));
                     if (lines > 0 && bandHigh > 0.0f)
                         lower += (bandHigh - bandWanted) * 0.5f;
+                    // Two lines: the block came 1.3 lines higher than the reference's line on its band (measured).
+                    lower += 1.3f * static_cast<float>(std::max(lines - 1, 0));
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += lower;
                 }
