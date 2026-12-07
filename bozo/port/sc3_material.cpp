@@ -845,9 +845,13 @@ namespace sc3::draw
             fit(g_miniFitNow, ox1 - wide43, ox1);
             return;
         }
-        // What is drawn on them: moved with them (by its middle), its shape kept.
+        // What is drawn on them: moved with them (by its middle), its shape kept. Not the field's selector and route dots
+        // passing over the mini-map's place (drawn on the field: the route broke where it crossed it).
+        const bool fieldMark = textured && ((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull ||
+                                            (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull ||
+                                            (texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull);
         for (const MapFit *f : {g_mapNow.any() ? &g_mapNow : &g_mapBefore, g_miniFitNow.any() ? &g_miniFitNow : &g_miniFitBefore})
-            if (f->any() && rx0 >= f->rx0 - 2.0f && rx1 <= f->rx1 + 2.0f && ry0 >= f->ry0 - 2.0f && ry1 <= f->ry1 + 2.0f &&
+            if (!fieldMark && f->any() && rx0 >= f->rx0 - 2.0f && rx1 <= f->rx1 + 2.0f && ry0 >= f->ry0 - 2.0f && ry1 <= f->ry1 + 2.0f &&
                 (rw < f->rx1 - f->rx0 - 4.0f || rh < f->ry1 - f->ry0 - 4.0f))
             {
                 const float middle = (ox0 + ox1) * 0.5f, shift = f->place(middle) - middle;

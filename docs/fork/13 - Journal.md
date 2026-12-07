@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Régressions corrigées : liste des coups (mots du bas, badges H/SP/B), PV du résultat, bordure basse des fenêtres de la Chronique ; galerie : barre double centrée ; APPUYEZ du résultat de la Chronique avec sa bande |
+| 07/12 | (ce commit) | Chronique : les points du chemin qui passaient sur la place de la mini-carte n'étaient plus déplacés avec elle (le chemin se coupait) ; RALENTI reconnu par sa place, toutes langues |
+| 07/12 | `250c705` | Régressions corrigées : liste des coups (mots du bas, badges H/SP/B), PV du résultat, bordure basse des fenêtres de la Chronique ; galerie : barre double centrée ; APPUYEZ du résultat de la Chronique avec sa bande |
 | 07/12 | `9f8820b` | RALENTI : l'encre des lettres enfin trouvée (lignes de la police comptées sur 1024) |
 | 07/12 | `6a6af26` | RALENTI : écarts entre lettres ramenés à l'écart habituel (le I restait décollé) ; détail des lettres dans le relevé F12 |
 | 07/12 | `7fbe983` | Victoire (Moderne) : APPUYEZ avec la bande et la taille de la référence ; RALENTI : espacement selon l'encre enfin actif (Q des sprites) |
