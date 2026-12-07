@@ -1601,6 +1601,32 @@ namespace sc3::draw
                 vertices[i].y += top - y0;
             return;
         }
+        // Modern: the title's APPUYEZ SUR LA TOUCHE START (the font, centred, y 324) and the demo's words (DEMONSTRATION,
+        // APPUYEZ SUR LA TOUCHE START: centred, y 390, no help band): placed as the words on a one-line help band at the
+        // screen's foot (as under the victory pose: the reference's line, 0.6 across about the middle). The title's on
+        // the reference's band (drawn behind, drawLate); the demo's with no band.
+        {
+            const bool centred = std::fabs((x0 + x1) * 0.5f - kCentreX) <= 12.0f && x1 - x0 >= 150.0f && y1 - y0 <= 26.0f;
+            const bool title = scene == kTitleScreen && y0 - kTop >= 300.0f && y0 - kTop <= 350.0f;
+            const bool demo = scene == kFight && y0 - kTop >= 380.0f && y0 - kTop < 400.0f && g_helpNow.y1 <= g_helpNow.y0 &&
+                              g_helpBefore.y1 <= g_helpBefore.y0;
+            if (modernUi() && textured && texture == 0x001340efc0000900ull && zBack == 15516832u && zFront == 15516832u && centred &&
+                (title || demo))
+            {
+                constexpr float kAcross = 0.6f * 17.0f / 16.0f, kDown = 17.0f / 20.0f, kMiddle = 436.75f;
+                const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+                // Held as a point (the title's fade, above): left so, no band.
+                const bool held = vertices[0].x == vertices[count - 1].x && vertices[0].y == vertices[count - 1].y;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = kCentreX + (vertices[i].x - mx) * kAcross;
+                    vertices[i].y = kTop + kMiddle + (vertices[i].y - my) * kDown;
+                }
+                if (title && !held)
+                    g_pressThis = true;
+                return;
+            }
+        }
         // Modern: the font's words at a fight screen's foot with no help band (APPUYEZ SUR LA TOUCHE START POUR PASSER
         // under the victory pose and on the Chronicles' fight result, x 46 to 594, y 410 to 420): as on the slow motion's
         // band, the reference's line (the font's 20 lines shown 17 high, 0.6 across about the middle as the band's words),

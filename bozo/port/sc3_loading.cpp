@@ -254,6 +254,11 @@ namespace sc3::loading
             // The Namco logo passed (modern start-up): the wait for the intro film.
             if (g_enabled && g_scene == kNamcoLogo && !g_waitedFilm)
                 g_waitFilm = g_waitedFilm = true, g_waitFrames = 0;
+            // Modern start-up, later (the title's loop: title, demos, then the Namco logo with PRESS START, the logos and
+            // the intro film): from that Namco screen (0x1D, 0x1E) black with the spinner until the film, as at start-up
+            // (it showed between the demos and the film).
+            if (g_enabled && modernStart() && g_waitedFilm && (scene == 0x1Du || scene == 0x1Eu) && !g_waitFilm)
+                g_waitFilm = true, g_waitFrames = 0;
             g_scene = scene, g_sceneFrames = 0, g_sceneSince = std::chrono::steady_clock::now();
             if (scene == kNamcoLogo)
                 g_lastRead = g_frames; // its loads start with it

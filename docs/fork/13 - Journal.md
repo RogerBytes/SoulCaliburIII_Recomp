@@ -145,3 +145,6 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Combat (Moderne) : les chiffres du timer, que le jeu ajoute à l'image (ALPHA 0x48, le décor transparaissait), mélangés comme les autres mots (0x44) : opaques à 100 %, leur socle inchangé |
 | 07/12 | (ce commit) | Écran de chargement noir entre deux combats d'une chronique (scène 0x8) : CHARGEMENT à la même place que celui de la scène 0x2C (8 lignes du bord droit et du pied) ; son ombre (2 lignes plus bas) suit le mot au lieu de remonter dessus ; les 8 lignes en largeur comptées comme au chargement d'un chapitre |
 | 07/12 | (ce commit) | Test : `SC3_FONDU_VANILLA=1` (`FonduVanilla.bat`) retire notre retouche du fondu noir (les lignes ajoutées entre ses bandes), pour le comparer au jeu tel quel |
+| 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ SUR LA TOUCHE START dans une barre d'aide au pied de l'écran (la bande de référence dessinée derrière, comme sous la pose de victoire) |
+| 07/12 | (ce commit) | Démos (Moderne) : DÉMONSTRATION et APPUYEZ SUR LA TOUCHE START à la même place que les mots d'une barre d'aide, sans barre |
+| 07/12 | (ce commit) | Boucle de l'écran titre (démarrage moderne) : l'écran Namco avec PRESS START (scènes 0x1D/0x1E, entre les démos et le film) caché sous le noir avec le spinner jusqu'au film, comme au démarrage |
