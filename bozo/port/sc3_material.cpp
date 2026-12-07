@@ -1556,7 +1556,7 @@ namespace sc3::draw
         }
         // Modern: a Chronicle fight's sides, each one's emblem, level and name (the emblems at 7.5 M, 33 x 40 at x 19 and 587,
         // y 392; the font's words at 15.5 M beside them, y 392 and 416, the right one's against its emblem): each block
-        // 0.75 of its size in its screen's bottom corner, as far from the side as from the foot (seen alike), drawn over the
+        // 18 lines high in its screen's bottom corner, within the help band's height, as far from the side as from the foot (seen alike), drawn over the
         // help band (late, as the medals). Told by its emblem (as last seen), during the pause as in the fight (the help
         // band's words, at the foot too, not beside an emblem). Not the fight result's stats (its stats diamond).
         if (modernUi() && scene == kFight && textured && !g_diamondNow.any() && !g_diamondBefore.any())
@@ -1582,7 +1582,8 @@ namespace sc3::draw
             if (side >= 0)
             {
                 const Box &e = g_sideEmblemNow[side];
-                constexpr float kScale = 0.75f, kFootMargin = 10.0f;
+                // 18 high (its 48 lines), its middle on a one-line help band's (12 above the foot), as the medals.
+                constexpr float kScale = 18.0f / 48.0f, kFootMargin = 12.0f - 9.0f;
                 // The block's corner: its emblem's outer side, its foot (the name's, 48 below the emblem's top).
                 const float cornerX = kCentreX + ((side == 0 ? e.x0 : e.x1) - kCentreX) * across, cornerY = e.y0 + 48.0f;
                 const float toX = side == 0 ? kLeft + kFootMargin * kGameNarrow : kRight - kFootMargin * kGameNarrow;

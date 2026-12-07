@@ -91,3 +91,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Combats des Chroniques : le bloc de chaque camp (emblème, LV, nom) à 0,75, dans son coin en bas de l'écran (même écart au bord et au bas), par-dessus la bande d'aide, aussi en pause (reconnu à son emblème) |
 | 07/12 | (ce commit) | Volet noir : lignes à 1,5 ligne de haut au lieu de 2 (les fils fins de l'effet gardés, sans les larges interstices) |
 | 07/12 | (ce commit) | Volet noir : lignes à 1,2 ligne de haut (à 1,5 l'effet de fils disparaissait encore, des marches carrées) |
+| 07/12 | (ce commit) | Blocs des camps (Chroniques) : 18 lignes de haut, centrés sur la hauteur de la bande d'aide (12 au-dessus du bas), plus près du coin |
