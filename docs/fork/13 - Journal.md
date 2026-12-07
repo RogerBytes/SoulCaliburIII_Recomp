@@ -134,3 +134,9 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Entrez votre nom : chaque lettre seule (touches, lettres du nom) resserrée autour de son milieu (elle était collée à gauche de sa case) |
 | 07/12 | (ce commit) | Sélection, cadre des persos bonus : la flèche du haut 2,5 lignes plus bas, aussi loin du haut du cadre que celle du bas l'est de son pied (11 lignes) |
 | 07/12 | (ce commit) | Entrez votre nom : RB et LB (sur Espace et Effacer) resserrés comme ailleurs (un tiers trop larges : 2,06 pour 1 au lieu de 1,5) |
+| 07/12 | (ce commit) | Chargement d'une chronique (écran noir, scène 0x2C, Moderne) : CHARGEMENT en bas à droite, à 8 lignes du bord droit et du pied |
+| 07/12 | (ce commit) | Instructions d'une chronique (Moderne) : les tuiles de classe à gauche des noms (30 de haut) ramenées à la hauteur du cadre du nom (27), centrées sur lui, proportions gardées |
+| 07/12 | (ce commit) | Carte des points de départ : la flèche au-dessus d'un point (qui dépasse du haut de la carte) suit la carte comme le point (elle restait à côté et sautait) |
+| 07/12 | (ce commit) | Chroniques : la règle des marques des mini-cartes (petits dessins plats élargis) limitée aux cartes ; la surbrillance du menu d'unité (ses morceaux sous 20 de large pendant qu'elle s'étend) n'est plus élargie (ses bouts glitchaient) |
+| 07/12 | (ce commit) | Chroniques (Moderne) : les effets posés sur la 3D (réparation de Hill, à la profondeur du terrain) laissés où le jeu les met, comme en Standard (ils glissaient vers le milieu en bougeant la caméra) |
+| 07/12 | (ce commit) | Sauvegardes rapides : notre propre cadre au milieu (noir à la transparence de la barre d'aide), « Veuillez patienter » dedans, spinner dessous, 1,5 fois plus grand ; le cadre du jeu reste caché |

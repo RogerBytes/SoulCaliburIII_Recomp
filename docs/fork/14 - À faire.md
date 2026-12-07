@@ -24,7 +24,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 - [x] Plantage d'Astaroth costume 8 (R-AE alpha, aussi celui « après 1 h ») : 0x1B4460 écrit à 0xFFFD3EC4. Contournement R-AE seulement (07/12) : l'appel sauté, noté `[sc3:rae]` ; vérifié : plus de plantage, mais sa bouche ne bouge plus (elle bouge avec ses autres costumes) : mémoire relevée (ram_bad.bin) : derrière les 4 cases de mouvement du combattant (0x4B7F40 + 0x620, 0xB0 chacune), des données de modèle 3D (les mêmes qu'en 0xDD9970) : le modèle du costume 8 déborde sur les données du combattant. Réponse de Zephix : connu, c'est un reste (le Golem d'Urban Reign) qui ne devrait pas exister. Garde-fou gardé ; le retirer quand le costume aura disparu de R-AE.
 - [x] Chroniques (16:9 Moderne) : le sélecteur et les points du chemin à côté de leur cible : laissés où le jeu les met (07/12, à vérifier en jeu).
-- [ ] Chroniques : les effets de réparation des bâtiments pas toujours sur leur bâtiment ; F12 attendu. Mini-carte : identique aux trois zooms, rien à corriger (07/12).
+- [x] Chroniques : les effets de réparation des bâtiments pas toujours sur leur bâtiment (corrigé le 07/12, à vérifier). Mini-carte : identique aux trois zooms, rien à corriger (07/12).
 - [ ] Bras d'un personnage en partie vide en combat : sans doute les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 introuvables, modèle 0x1818800, routine 0x2b0).
 - [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
 
@@ -36,7 +36,8 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [x] Sélection : cadre des persos bonus, flèches symétriques (corrigé le 07/12, à vérifier).
 - [ ] Sélection : les nuages du fond sautent par moments.
 - [x] Sélection : l'épée de Raphael tremble aussi en Standard : c'est le jeu, on n'y touche pas.
-- [ ] Écran d'attente des sauvegardes rapides : à refaire avec un cadre et la police du jeu, spinner plus gros dessous, sans son ; F12 du cadre du jeu reçus le 07/12 (21:14:28, 21:14:49) ; chantier à part (dessiner le cadre et la police du jeu depuis l'écran de chargement du port).
+- [x] Écran d'attente des sauvegardes rapides : notre cadre, « Veuillez patienter », spinner dessous, plus gros (07/12, à vérifier). Reste : sans son.
+- [ ] Capture de mission (bandeau bleu / rouge) : la barre d'aide saute. Rien vu dans le relevé (bande stable à une ligne) ; F12 à refaire au moment du saut.
 
 ## Multijoueur (pour plus tard)
 

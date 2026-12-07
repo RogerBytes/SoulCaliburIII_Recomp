@@ -899,7 +899,10 @@ namespace sc3::draw
                                             (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull ||
                                             (texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull);
         for (const MapFit *f : {g_mapNow.any() ? &g_mapNow : &g_mapBefore, g_miniFitNow.any() ? &g_miniFitNow : &g_miniFitBefore})
-            if (!fieldMark && f->any() && rx0 >= f->rx0 - 2.0f && rx1 <= f->rx1 + 2.0f && ry0 >= f->ry0 - 2.0f && ry1 <= f->ry1 + 2.0f &&
+            // (Also the font's marks reaching above its top: the arrow over a start point, its foot on the map, its top above
+            // it: left behind, it sat off its point, and jumped as it bobbed in and out.)
+            if (!fieldMark && f->any() && rx0 >= f->rx0 - 2.0f && rx1 <= f->rx1 + 2.0f &&
+                ry0 >= f->ry0 - (textured && (texture >> 32) == 0x001340efull && rh <= 30.0f ? 30.0f : 2.0f) && ry1 <= f->ry1 + 2.0f &&
                 (rw < f->rx1 - f->rx0 - 4.0f || rh < f->ry1 - f->ry0 - 4.0f))
             {
                 const float middle = (ox0 + ox1) * 0.5f, shift = f->place(middle) - middle;
@@ -1120,6 +1123,41 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // Modern, the Chronicle's instructions: the class tiles at the left of the unit names (a number, 25 by 30): taller
+        // than the name's frame (its gold lines 27 high), they stood out of it. Made as tall, their shape kept, centred on
+        // it, against it at their right; then placed as before.
+        if (modernUi() && scene == kChronicleMap && textured && (texture >> 32) == 0x001315bdull && x1 - x0 >= 20.0f &&
+            x1 - x0 <= 30.0f && y1 - y0 >= 28.0f && y1 - y0 <= 32.0f)
+        {
+            const float scale = 27.0f / 30.0f, middle = y0 + 15.5f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = x1 - (x1 - vertices[i].x) * scale;
+                vertices[i].y = middle + (vertices[i].y - middle) * scale;
+            }
+            x0 = x1 - (x1 - x0) * scale;
+            y0 = middle + (y0 - middle) * scale, y1 = middle + (y1 - middle) * scale;
+        }
+        // The Chronicle's field: the effects the game draws as sprites at the 3D's depth (a fortress being repaired, Hill's
+        // sparks: at 27 000, near the field's own): placed by the game on the 3D, as Standard shows (right on the tower).
+        // Left there (brought in as the 2D, they slid towards the screen's middle as the camera moved: 58 pixels off at
+        // the left).
+        if (scene == kChronicleMap && zFront < 100000u && x1 - x0 <= 64.0f && y1 - y0 <= 64.0f)
+            return;
+        // Modern, the Chronicle's loading screen (black, scene 0x2C): its LOADING word (the font, at the lower right, in front
+        // of all at 16.7 M, late) against the screen's lower right corner, as far from its right side as from its foot (8
+        // lines; by its place, any language).
+        if (modernUi() && scene == kChronicleMap && textured && (texture >> 32) == 0x001340efull && zFront >= 16690000u &&
+            y0 - kTop >= 390.0f && y1 - kTop <= 430.0f && x0 - kLeft >= 440.0f && y1 - y0 <= 30.0f)
+        {
+            const float right = kRight - 8.0f * square, foot = kTop + 448.0f - 8.0f;
+            for (size_t i = 0; i < count; ++i)
+            {
+                vertices[i].x = right - (x1 - vertices[i].x) * across;
+                vertices[i].y += foot - y1;
+            }
+            return;
+        }
         // The fighters' names on the character select (under the fighters, 13.36 M) and on the VS screen (at their feet):
         // each one centred on its side's quarter of the screen (the game puts the left one against the middle, the right
         // one from it). Its letters brought in about its middle; its shadows (the same words, a few pixels off, after it)
@@ -2075,8 +2113,15 @@ namespace sc3::draw
                 return;
             }
             // The mini-maps' marks (squares and triangles, flat, small): the game narrows them for 16:9 (8 wide where 10
-            // high): their width back about their own middle.
-            if (!textured && x1 - x0 <= 20.0f && y1 - y0 <= 20.0f)
+            // high): their width back about their own middle. On a map only (the mini-map, the unit panel's or the
+            // loading's): the unit menu's highlight (flat, its pieces under 20 wide as it grows) was taken for marks and
+            // widened, its ends glitched.
+            const auto onMap = [&]() {
+                const MapFit &map = g_mapNow.any() ? g_mapNow : g_mapBefore;
+                return within(g_miniNow, g_miniBefore, 4.0f) ||
+                       (map.any() && x0 >= map.rx0 - 4.0f && x1 <= map.rx1 + 4.0f && y0 >= map.ry0 - 4.0f && y1 <= map.ry1 + 4.0f);
+            };
+            if (!textured && x1 - x0 <= 20.0f && y1 - y0 <= 20.0f && onMap())
             {
                 const float middle = (x0 + x1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)

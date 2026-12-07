@@ -106,18 +106,19 @@ namespace sc3::loading
             }
         }
 
-        // centred: at the screen's middle, the words under it centred (the quick saves': g_waitText), else at the bottom
-        // right, the words left of it.
-        void drawSpinner(bozo::render::Renderer &renderer, bool centred = false)
+        // A GS column's width against a GS line's height on the window (640 x 448 shown 16:9 or 4:3): a pixel across, in
+        // GS columns (per GS line of height).
+        float pixelAcross()
         {
-            const bool wide = twoD::screenWide();
-            // A GS column's width against a GS line's height on the window (640 x 448 shown 16:9 or 4:3).
-            const float columnWidth = 448.0f * (wide ? 16.0f / 9.0f : 4.0f / 3.0f) / 640.0f;
-            const float xPixel = 1.0f / columnWidth; // a pixel across, in GS columns (per GS line of height)
-            constexpr float kSize = 20.0f, kMarginRight = 28.0f, kMarginBottom = 24.0f, kGap = 10.0f, kFont = 16.0f;
-            const float cx = centred ? kLeft + kWidth * 0.5f : kLeft + kWidth - (kMarginRight + kSize * 0.5f) * kPixel * xPixel;
-            const float cy = centred ? kTop + kHeight * 0.5f : kTop + kHeight - (kMarginBottom + kSize * 0.5f) * kPixel;
-            const float radius = kSize * 0.5f - 2.0f;
+            const float columnWidth = 448.0f * (twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f) / 640.0f;
+            return 1.0f / columnWidth;
+        }
+
+        // The spinner's spokes about (cx, cy), `scale` times its size.
+        void drawSpokes(bozo::render::Renderer &renderer, float cx, float cy, float scale)
+        {
+            const float xPixel = pixelAcross();
+            const float radius = (20.0f * 0.5f - 2.0f) * scale;
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - g_start).count();
             const float angle = 0.35f * static_cast<float>(std::floor(ms / 60.0));
             std::vector<bozo::render::Vertex> v;
@@ -126,26 +127,55 @@ namespace sc3::loading
             {
                 const float a = angle + static_cast<float>(i) * (2.0f * kPi / kSpokes);
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(128.0f * static_cast<float>(i + 1) / kSpokes));
-                spoke(v, cx, cy, xPixel, (radius - 3.0f) * std::cos(a), (radius - 3.0f) * std::sin(a), radius * std::cos(a),
-                      radius * std::sin(a), 2.4f, (alpha << 24) | 0x00808080u);
+                spoke(v, cx, cy, xPixel, (radius - 3.0f * scale) * std::cos(a), (radius - 3.0f * scale) * std::sin(a), radius * std::cos(a),
+                      radius * std::sin(a), 2.4f * scale, (alpha << 24) | 0x00808080u);
             }
             renderer.draw(flat(), draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
-            if (centred)
+        }
+
+        // Quick saves, the memory card busy (its own box and message hidden): a box of ours at the screen's middle, flat
+        // black at the help band's alpha (0x55), "Please wait" in it (the game's language), the spinner under the words,
+        // 1.5 times the loading screen's sizes.
+        void drawCardWait(bozo::render::Renderer &renderer)
+        {
+            const float xPixel = pixelAcross();
+            constexpr float kScale = 1.5f, kFont = 16.0f * kScale, kSpinner = 20.0f * kScale, kGap = 14.0f * kScale;
+            constexpr float kPadX = 40.0f * kScale, kPadY = 18.0f * kScale, kMinWide = 260.0f * kScale;
+            const float textHigh = g_waitText ? static_cast<float>(g_waitText->height) / 4.0f * (kFont / 16.0f) : 0.0f;
+            const float textWide = g_waitText ? static_cast<float>(g_waitText->width) / 4.0f * (kFont / 16.0f) : 0.0f;
+            // Sizes in pixels of a 1080-line screen.
+            const float boxWide = std::max(kMinWide, textWide + 2.0f * kPadX);
+            const float boxHigh = kPadY + (g_waitText ? textHigh + kGap : 0.0f) + kSpinner + kPadY;
+            const float cx = kLeft + kWidth * 0.5f, cy = kTop + kHeight * 0.5f;
+            const float x0 = cx - boxWide * 0.5f * kPixel * xPixel, x1 = cx + boxWide * 0.5f * kPixel * xPixel;
+            const float y0 = cy - boxHigh * 0.5f * kPixel, y1 = cy + boxHigh * 0.5f * kPixel;
+            std::vector<bozo::render::Vertex> v;
+            quad(v, x0, y0, x1, y1, 0x55000000u);
+            renderer.draw(flat(), draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
+            float top = y0 + kPadY * kPixel;
+            if (g_waitText)
             {
-                if (!g_waitText)
-                    return;
-                // Its words under it, centred, as tall as the loading screen's.
-                const float h = static_cast<float>(g_waitText->height) / 4.0f * kPixel * (kFont / 16.0f);
-                const float w = static_cast<float>(g_waitText->width) / 4.0f * kPixel * xPixel;
-                const float top = cy + (kSize * 0.5f + kGap) * kPixel;
+                const float h = textHigh * kPixel, w = textWide * kPixel * xPixel;
                 v.clear();
                 quad(v, cx - w * 0.5f, top, cx + w * 0.5f, top + h, 0x80747474u);
                 bozo::render::Material m = flat();
                 m.textured = true;
                 m.clampU = m.clampV = true;
                 renderer.draw(m, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()), g_waitText);
-                return;
+                top += h + kGap * kPixel;
             }
+            drawSpokes(renderer, cx, top + kSpinner * 0.5f * kPixel, kScale);
+        }
+
+        // At the bottom right, the words left of it.
+        void drawSpinner(bozo::render::Renderer &renderer)
+        {
+            const float xPixel = pixelAcross();
+            constexpr float kSize = 20.0f, kMarginRight = 28.0f, kMarginBottom = 24.0f, kGap = 10.0f, kFont = 16.0f;
+            const float cx = kLeft + kWidth - (kMarginRight + kSize * 0.5f) * kPixel * xPixel;
+            const float cy = kTop + kHeight - (kMarginBottom + kSize * 0.5f) * kPixel;
+            drawSpokes(renderer, cx, cy, 1.0f);
+            std::vector<bozo::render::Vertex> v;
             if (!g_text)
                 return;
             // The words (an image made at 4 times the font's 16 pixels, cut to their ink): their ink centred on the
@@ -293,8 +323,8 @@ namespace sc3::loading
         }
         else if (g_spinner)
             drawSpinner(renderer);
-        // Quick saves: the memory card busy, its message hidden: the spinner and "Please wait" at the screen's middle.
+        // Quick saves: the memory card busy, its message hidden: our box with "Please wait" and the spinner.
         else if (draw::cardHiding())
-            drawSpinner(renderer, true);
+            drawCardWait(renderer);
     }
 }
