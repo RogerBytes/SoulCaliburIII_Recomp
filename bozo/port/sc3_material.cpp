@@ -3416,9 +3416,12 @@ namespace sc3::draw
                 std::fprintf(stderr, "[sc3:film] frame %llu: %zu words over the film\n", static_cast<unsigned long long>(g_frames), words);
             before = words;
         }
-        // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half.
+        // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half;
+        // not once the fight's bars are back (START pressed: the next round's arena came up under an empty band) nor on
+        // another screen.
         if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() &&
-            ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u) || (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u)))
+            ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u && !g_barsNow && !g_barsBefore && g_sceneSince <= g_pressSeen) ||
+             (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u)))
             g_late.push_back(*g_pressBand);
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).
