@@ -2918,6 +2918,28 @@ namespace sc3::draw
     {
         if (material.dropped || cardHidden(material, vertices, count))
         {
+            // Always (whatever the dump): each page the game reads that the port does not find, once per page and screen
+            // ([sc3:missing]): an effect left out unseen (the knock-out's shock wave was one: a copy of the frame the port
+            // does not make). Played normally, the log tells what the game asked for and never got.
+            if (material.dropped && count > 0u)
+            {
+                static std::vector<uint64_t> told;
+                const uint64_t page = (static_cast<uint64_t>(material.tex0.tbp) << 32) | (static_cast<uint64_t>(material.tex0.psm) << 24) |
+                                      (static_cast<uint64_t>(material.tex0.tbw) << 16) | (twoD::scene() & 0xFFFFu);
+                if (std::find(told.begin(), told.end(), page) == told.end() && told.size() < 512u)
+                {
+                    told.push_back(page);
+                    float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+                    for (uint32_t i = 1; i < count; ++i)
+                        x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+                    std::fprintf(stderr,
+                                 "[sc3:missing] frame %llu scene 0x%x: a draw left out, its page not found: tbp %#x tbw %u psm %#x tw %u th %u, "
+                                 "prim %u n %u, x %.0f..%.0f y %.0f..%.0f z %u%s\n",
+                                 static_cast<unsigned long long>(g_frames), twoD::scene(), material.tex0.tbp, material.tex0.tbw, material.tex0.psm,
+                                 material.tex0.tw, material.tex0.th, static_cast<unsigned>(material.prim.type), count, x0 - kLeft, x1 - kLeft,
+                                 y0 - kTop, y1 - kTop, vertices[0].z, material.sceneSpace ? " (placed in the 3D scene)" : "");
+                }
+            }
             // The 2D dump: a draw left out for want of its texture (the page not found), its place and its texture's key.
             if (g_dumping && material.dropped && count > 0u)
             {

@@ -104,3 +104,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Onde de choc du KO restaurée (essai) : ses anneaux lisent l'image copiée par le jeu à TBP 0x1180 (CT16, 640 de large), que le port laissait tomber faute de texture ; lus comme l'image en cours (TBP 0) |
 | 07/12 | (ce commit) | Onde de choc du KO : restaurée (`642fe46`, F12 : ses 3 anneaux dessinés, bien placés) ; son alpha plus pris dans l'image (CT16 : alpha plein sur PS2, faible dans celle de la fenêtre : l'onde était pâle) |
 | 07/12 | (ce commit) | Onde de choc du KO ronde en 16:9 Moderne : ses anneaux resserrés autour de leur milieu (kGameNarrow), ce qu'ils lisent avec eux (sa déformation gardée, resserrée pareil) |
+| 07/12 | (ce commit) | Journal `[sc3:missing]` permanent (sans F12) : chaque page que le jeu lit sans que le portage la trouve, une fois par page et par écran, pour trouver les effets manquants en jouant normalement ; documenté dans « 09 - Outils de capture » |

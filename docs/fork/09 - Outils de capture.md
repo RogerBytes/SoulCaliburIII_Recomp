@@ -56,6 +56,8 @@ scintiller l'écran : le moins possible.
 | F3 (avec `SC3_2D_DUMP`) | Cache le type de pièce 3D suivant, pour trouver laquelle fait un défaut. |
 | F4 (avec `SC3_2D_DUMP`) | Cache la texture suivante du ciel et du décor lointain. |
 | `SC3_LEAF=<nom>` | Chaque lecture de ce fichier du jeu : où elle va et ce qu'elle couvre. |
+| `[sc3:missing]` (toujours, sans F12) | Chaque image (page de texture) que le jeu demande et que le portage ne trouve pas : le dessin qui la lisait est laissé de côté, sans rien à l'écran. Une ligne par page et par écran : la page (`tbp`, `tbw`, `psm`, taille `tw`/`th`), l'écran (`scene`), la forme dessinée et sa place. C'est ainsi qu'on trouve un effet du jeu qui manque sans le savoir (l'onde de choc du KO lisait une copie de l'image à `tbp 0x1180` que le portage ne faisait pas). Méthode : jouer normalement, puis Claude lit les lignes `[sc3:missing]` d'`erreur.txt`. |
+| `dropped (no texture)` (avec F12) | Le même dessin laissé de côté, dans le relevé 2D de l'image. |
 
 Méthode de travail : lancer `Stats.bat`, faire un F12 sur chaque écran à corriger en notant l'objet en cause, puis
 Claude lit `erreur.txt` et les captures dans `captures`. Toutes les corrections partent dans un seul build.
