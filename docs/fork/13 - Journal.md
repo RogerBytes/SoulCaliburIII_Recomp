@@ -97,3 +97,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir : la recopie de l'image d'avant (`a2c568d`) retirée ; la ligne seule au pied de chaque bande de 22 lignes doublée une ligne plus bas (le trou à chaque jonction de bandes fermé, le reste du volet tel que le jeu le dessine) |
 | 07/12 | (ce commit) | Volet noir : la ligne ajoutée à chaque jonction va jusqu'au bout le plus long des deux bandes (la ligne seule, souvent plus courte, laissait le trou en haut de l'écran) |
 | 07/12 | (ce commit) | Volet noir : la jonction comblée sur une ligne et demie (un trou d'une demi-ligne restait : la capture le montre entre 21,5 et 22) |
+| 07/12 | (ce commit) | Volet noir : la ligne de jonction jusqu'au bout le plus long des lignes autour (les trois dernières de la bande, la première de la suivante) + 4 : les petits trous clairs bouchés |

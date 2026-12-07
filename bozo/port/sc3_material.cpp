@@ -3395,7 +3395,7 @@ namespace sc3::draw
         // (the screen under it showed through as a thin line across the black). That line's pair made: with the next band's
         // first line, a line under the lone one, from the leftmost to the rightmost end of the two.
         static GsVertex wipeLast[2];
-        static float wipeLastY = 0.0f;
+        static float wipeLastY = 0.0f, wipeRecentRight[3] = {};
         static int wipeAtY = 0;
         static uint64_t wipeFrame = ~0ull;
         static std::vector<GsVertex> wipeBoth;
@@ -3417,7 +3417,10 @@ namespace sc3::draw
                     wipeBoth.assign(vertices, vertices + 2);
                     GsVertex a = wipeLast[0], b = wipeLast[1];
                     const float left = std::min({a.x, b.x, vertices[0].x, vertices[1].x});
-                    const float right = std::max({a.x, b.x, vertices[0].x, vertices[1].x});
+                    // To the furthest of the lines round it (the last band's last three, the next one's first) and 4 more:
+                    // short of them, small bits of the screen showed at its end.
+                    const float right = std::max({a.x, b.x, vertices[0].x, vertices[1].x, wipeRecentRight[0], wipeRecentRight[1],
+                                                  wipeRecentRight[2]}) + 4.0f;
                     a.x = left, b.x = right;
                     // A line and a half under it (the next band's top half a line lower than the lone line's pair
                     // would be: a half-line hole was left): two lines, 1 and 1.5 under it.
@@ -3430,6 +3433,8 @@ namespace sc3::draw
             }
             wipeLastY = y;
             wipeLast[0] = vertices[0], wipeLast[1] = vertices[1];
+            wipeRecentRight[2] = wipeRecentRight[1], wipeRecentRight[1] = wipeRecentRight[0];
+            wipeRecentRight[0] = std::max(vertices[0].x, vertices[1].x);
             if (!wipeBoth.empty())
                 vertices = wipeBoth.data(), count = static_cast<uint32_t>(wipeBoth.size());
         }
