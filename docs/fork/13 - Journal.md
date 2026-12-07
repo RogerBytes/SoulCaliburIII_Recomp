@@ -89,3 +89,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir de transition (lignes noires, une ligne sur deux) : chaque ligne dessinée sur 2 lignes de haut, plus de rayures |
 | 07/12 | (ce commit) | Bip du Perfect (Siegfried contre Rock) : un clip de l'annonceur écrasé par autre chose que du texte est aussi renvoyé depuis la copie du démarrage (avant, seulement si c'était du texte) |
 | 07/12 | (ce commit) | Combats des Chroniques : le bloc de chaque camp (emblème, LV, nom) à 0,75, dans son coin en bas de l'écran (même écart au bord et au bas), par-dessus la bande d'aide, aussi en pause (reconnu à son emblème) |
+| 07/12 | (ce commit) | Volet noir : lignes à 1,5 ligne de haut au lieu de 2 (les fils fins de l'effet gardés, sans les larges interstices) |
