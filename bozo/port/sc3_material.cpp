@@ -1145,17 +1145,22 @@ namespace sc3::draw
         // the left).
         if (scene == kChronicleMap && zFront < 100000u && x1 - x0 <= 64.0f && y1 - y0 <= 64.0f)
             return;
-        // Modern, the Chronicle's loading screen (black, scene 0x2C): its LOADING word (the font, at the lower right, in front
+        // Modern, the Chronicle's loading screens (black, scene 0x2C): its LOADING word (the font, at the lower right, in front
         // of all at 16.7 M, late) against the screen's lower right corner, as far from its right side as from its foot (8
         // lines; by its place, any language).
-        if (modernUi() && scene == kChronicleMap && textured && (texture >> 32) == 0x001340efull && zFront >= 16690000u &&
-            y0 - kTop >= 390.0f && y1 - kTop <= 430.0f && x0 - kLeft >= 440.0f && y1 - y0 <= 30.0f)
+        // The same on a fight's black loading screen (scene 0x8, between the fights of a chronicle), same place, same depth.
+        // Its shadow (the same word in black, 2 lower): moved as the word, 2 lower still (moved by its own foot, it came
+        // up onto the word). 8 lines across: in columns as the chapter's loading (squareWide), the same place.
+        if (modernUi() && (scene == kChronicleMap || scene == kFight) && textured && (texture >> 32) == 0x001340efull &&
+            zFront >= 16690000u && y0 - kTop >= 390.0f && y1 - kTop <= 430.0f && x0 - kLeft >= 440.0f && y1 - y0 <= 30.0f)
         {
-            const float right = kRight - 8.0f * square, foot = kTop + 448.0f - 8.0f;
+            const bool shadow = (vertices[0].rgba & 0x00FFFFFFu) == 0u;
+            const float right = kRight - 8.0f * (640.0f / 448.0f * 0.75f * across), foot = kTop + 448.0f - 8.0f;
+            const float wordFoot = shadow ? y1 - 2.0f : y1;
             for (size_t i = 0; i < count; ++i)
             {
                 vertices[i].x = right - (x1 - vertices[i].x) * across;
-                vertices[i].y += foot - y1;
+                vertices[i].y += foot - wordFoot;
             }
             return;
         }
@@ -3244,6 +3249,18 @@ namespace sc3::draw
                 gs.prim.abe = true;
                 gs.alpha = 0x44u; // (source - frame) x source alpha + frame
             }
+        }
+        // Modern, a fight's timer (its digits, the gold font, in their crest at the screen's top middle): the game adds them
+        // to the screen (ALPHA 0x48: source x its alpha + frame), the crest and the stage showing through. Blended as
+        // the other words instead (0x44): the digits fully opaque, their crest as it was.
+        if (wideScreen && modernUi() && twoD::scene() == kFight && material.texture && material.texture->key == 0x001340eff8000900ull &&
+            material.frameSource < 0 && gs.prim.abe && gs.alpha == 0x48u && count > 0u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y1 = vertices[0].y;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y1 = std::max(y1, vertices[i].y);
+            if (y1 - kTop <= 60.0f && x0 >= kCentreX - 60.0f && x1 <= kCentreX + 60.0f)
+                gs.alpha = 0x44u; // (source - frame) x source alpha + frame
         }
         // The move list's backdrop (flat, the list's size, at 16.15 M): the game draws it see-through black at every
         // corner, unseen here. Given the PS2's colour (PCSX2: a near-black, a little blue), 70 % opaque. It is drawn after the
