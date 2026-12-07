@@ -2019,19 +2019,18 @@ namespace sc3::draw
                     vertices[i].x = to + (vertices[i].x - middle) * width;
                 return;
             }
-            // The selector on the map (its four corners): the game puts it narrowed towards the screen's middle for 16:9
-            // (its units' labels it does not): each corner's place back, its size as it was (it sat off its fortress, by as
-            // much as it was from the screen's middle).
-            // The route being drawn (its dots, from the selector along the paths): placed by the game as the selector, the
-            // same way back (they came out nearer the screen's middle than the paths they follow).
+            // The selector on the map (its four corners) and the route being drawn (its dots, from the selector along the
+            // paths): the game places them on the field's 3D as the Standard interface shows them (seen: the selector right on
+            // its tower in Standard). Left where the game puts them, each piece at the Modern's proportions about its own
+            // middle. (Moved before as if the game had narrowed them: brought towards the screen's middle by as much as they
+            // were from it, the selector off its target, the dots off their paths.)
             if (textured && (((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
                                  x1 - x0 <= 40.0f && y1 - y0 <= 40.0f ||
                              (texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull && x1 - x0 <= 16.0f && y1 - y0 <= 16.0f))
             {
-                const float middle = (x0 + x1) * 0.5f, dx = (middle - kCentreX) / kGameNarrow - (middle - kCentreX);
+                const float middle = (x0 + x1) * 0.5f, shape = across / kGameNarrow;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x += dx;
-                aboutCentre();
+                    vertices[i].x = middle + (vertices[i].x - middle) * shape;
                 return;
             }
             // The map's mini-map (its picture, at the lower right) and its marks: the game narrows it for 16:9: its width

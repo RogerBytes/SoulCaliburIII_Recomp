@@ -23,7 +23,8 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 ## Relevé pendant la collecte (07/12)
 
 - [x] Plantage d'Astaroth costume 8 (R-AE alpha, aussi celui « après 1 h ») : 0x1B4460 écrit à 0xFFFD3EC4. Contournement R-AE seulement (07/12) : l'appel sauté, noté `[sc3:rae]` ; vérifié : plus de plantage, mais sa bouche ne bouge plus (elle bouge avec ses autres costumes) : mémoire relevée (ram_bad.bin) : derrière les 4 cases de mouvement du combattant (0x4B7F40 + 0x620, 0xB0 chacune), des données de modèle 3D (les mêmes qu'en 0xDD9970) : le modèle du costume 8 déborde sur les données du combattant. Réponse de Zephix : connu, c'est un reste (le Golem d'Urban Reign) qui ne devrait pas exister. Garde-fou gardé ; le retirer quand le costume aura disparu de R-AE.
-- [ ] Chroniques (16:9 Moderne) : le sélecteur bleu et les effets de réparation des bâtiments ne tombent pas toujours sur leur cible (plus on s'éloigne du centre de l'écran) ; F12 attendus là où ça se voit. Mini-carte : identique aux trois zooms, rien à corriger (07/12).
+- [x] Chroniques (16:9 Moderne) : le sélecteur et les points du chemin à côté de leur cible : laissés où le jeu les met (07/12, à vérifier en jeu).
+- [ ] Chroniques : les effets de réparation des bâtiments pas toujours sur leur bâtiment ; F12 attendu. Mini-carte : identique aux trois zooms, rien à corriger (07/12).
 - [ ] Bras d'un personnage en partie vide en combat : sans doute les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 introuvables, modèle 0x1818800, routine 0x2b0).
 - [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
 

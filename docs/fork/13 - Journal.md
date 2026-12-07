@@ -122,3 +122,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Astaroth costume 8 : la mémoire montre son modèle qui déborde sur les données du combattant (cases de mouvement écrasées) ; signalé à Zephix, photos de la mémoire retirées |
 | 07/12 | (ce commit) | Triche : son propre onglet « Cheats » dans F2 (plus dans Game) |
 | 07/12 | (ce commit) | Chronique, fin d'un combat contre plusieurs : le cadre du résultat (dessiné en dernier) passait par-dessus le volet noir ; les bandes du volet (toute la largeur, 22 de haut, plus près) comptent comme couvertures |
+| 07/12 | (ce commit) | Chroniques (Moderne) : le sélecteur et les points du chemin laissés où le jeu les met (comme en Standard, où le sélecteur tombe pile sur sa tour) ; la règle qui les « dé-resserrait » les rapprochait du milieu de l'écran (sélecteur à côté de sa cible, points à côté des chemins) |
