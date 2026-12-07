@@ -636,6 +636,10 @@ namespace sc3::draw
     // The controller's buttons (their texture page: circle, cross, triangle, square, R1...), wherever drawn: after their
     // rule, made as high as wide on the screen (the PS2's pixels are taller than wide: they were ovals).
     constexpr uint64_t kButtonsPage = 0x001341d718000180ull;
+    // The interface's two modes (F2, Game tab: Interface): Modern, our retouches (the 2D at its own proportions and every
+    // placement, size and look the port changes); Standard, the game as it draws itself. A retouch belongs to one mode
+    // only: the Modern ones below all ask modernUi().
+    inline bool modernUi() { return twoD::wide2d() > 0.0f; }
     // A 4:3 pixel's height against its width, once brought in (across): 448 lines over 640 columns, on 16:9.
     constexpr float kSquare = 448.0f / 640.0f * 16.0f / 9.0f;
     // The bars' block drawn this much wider than its height says (its round won markers, drawn a little tall, round).
@@ -2554,7 +2558,7 @@ namespace sc3::draw
                     wide[0].z < 10000000u && std::fabs(wide[1].y - wide[0].y) <= 60.0f && std::fabs(wide[1].x - wide[0].x) >= 180.0f)
                 {
                     const int top = wide[0].y < wide[1].y ? 0 : 1;
-                    if (material.texture->key == kMenuHighlight)
+                    if (material.texture->key == kMenuHighlight && modernUi())
                     {
                         // The chosen mode's highlight (drawn after its band, 2 or 3 lines lower): put on its band (below).
                         const float left = std::min(wide[0].x, wide[1].x);
@@ -2628,7 +2632,8 @@ namespace sc3::draw
                     const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
                     wide[left].s += ds, wide[1 - left].s -= ds;
                     wide[high].t += dt, wide[1 - high].t -= dt;
-                    wide[0].y += 4.0f, wide[1].y += 4.0f;
+                    if (modernUi())
+                        wide[0].y += 4.0f, wide[1].y += 4.0f;
                 }
                 if (count == 2u && material.texture && material.prim.type == GS_PRIM_SPRITE && wide[0].z >= kBarsDepth && wide[0].z < kBarsDepthEnd &&
                     twoD::scene() == kFight)
@@ -2694,7 +2699,7 @@ namespace sc3::draw
                     batch.material.mipmap = {};
                     batch.material.clampU = batch.material.clampV = true;
                 }
-                else
+                else if (modernUi())
                 {
                     // The game's own d-pad (Buttons on screen: the game's own): as the HD one, square on the screen and
                     // within the same margin (an eighth of its cell all round: 0.75): its quad made so about its middle.
@@ -2717,7 +2722,7 @@ namespace sc3::draw
                 batch.material.nearest = false;
                 batch.material.mipmap = {};
             }
-            else if (!batch.vertices.empty())
+            else if (!batch.vertices.empty() && modernUi())
             {
                 // The game's own buttons (Buttons on screen: the game's own, or a page the port has none for): as large
                 // as the HD ones, which leave a margin of an eighth of their cell all round (scripts/sc3_buttons.py,

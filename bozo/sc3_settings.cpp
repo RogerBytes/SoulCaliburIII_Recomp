@@ -137,7 +137,7 @@ namespace sc3::settings
                     "# the game's own mip levels) or off (level 0 only).\n"
                     "# buttons: auto (the first controller's kind), playstation, xbox, switch or game (the game's own). buttons_filled:\n"
                     "# on (PlayStation's and Xbox's face buttons in colour, the symbol cut out) or off (dark, the symbol in colour).\n"
-                    "# wide_2d: on (the 2D at its own proportions in 16:9) or off (stretched). wide_zoom: on (the fights' 3D zoomed\n"
+                    "# wide_2d: on (the Modern interface: the 2D at its own proportions in 16:9, the port's retouches) or off (Standard). wide_zoom: on (the fights' 3D zoomed\n"
                     "# 1.1 in 16:9) or off.\n"
                     "# language, the European disc only: en, fr, de, es or it (at the next launch; none: English).\n"
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
@@ -201,16 +201,18 @@ namespace sc3::settings
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
             ImGui::SeparatorText("16:9");
             {
-                bool on = twoD::wide2d() > 0.0f;
-                if (ImGui::Checkbox("2D at its own proportions", &on))
+                const char *modes[] = {"Standard (the game's own)", "Modern (retouched)"};
+                int mode = twoD::wide2d() > 0.0f ? 1 : 0;
+                if (ImGui::Combo("Interface", &mode, modes, 2))
                 {
-                    twoD::setWide2d(on ? 1.0f : 0.0f);
-                    g_saved.wide2d = on;
+                    twoD::setWide2d(mode == 1 ? 1.0f : 0.0f);
+                    g_saved.wide2d = mode == 1;
                     saved();
                 }
                 launchValue(kWide2d);
-                help("With the game's 16:9 setting, the menus, the HUD and the buttons drawn at their own shape instead of stretched "
-                     "(applies at once).");
+                help("Modern: with the game's 16:9 setting, the menus, the HUD and the buttons at their own shape and placed for "
+                     "16:9, and the port's other retouches. Standard: the game as it draws itself (stretched in 16:9). Each "
+                     "mode's corrections are its own (applies at once).");
                 bool zoom = twoD::wideZoom() > 1.0f;
                 if (ImGui::Checkbox("Fight zoom", &zoom))
                 {
