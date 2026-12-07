@@ -266,8 +266,8 @@ namespace sc3::movies
         // 1440 x 1080, the disc's alike: parts of the height): the rows lit in any of its pictures. Not found as it plays
         // (taken from the rows lit so far, a film lighting up from black, the opening film and the Chronicles of the
         // Sword's 8 seconds in, was cut to its lit part, then shown whole: a zoom in and out). The film is shown without
-        // them, enlarged in proportion about its centre, its sides cut (which also hides the shaking columns at the left
-        // edge of the films' pictures), in 16:9 and in 4:3 alike.
+        // them in 16:9, enlarged in proportion about its centre, its sides cut (which also hides the shaking columns at the
+        // left edge of the films' pictures); in 4:3 it keeps them.
         struct FilmBands
         {
             float top = 0.0f, bottom = 1.0f; // parts of the height: the lit rows
@@ -288,9 +288,13 @@ namespace sc3::movies
             // u0 v0 u1 v1. A little more left out on every side, about the centre (kEdge of the height above and below,
             // the width in proportion): the films' darker first and last rows showed as thin black lines at the top and
             // bottom.
-            void view(float out[4], bool) const
+            void view(float out[4], bool wide) const
             {
                 constexpr float kEdge = 0.012f;
+                // In 4:3, the whole picture, its bands kept (as the PS2 shows it).
+                out[0] = 0.0f, out[1] = 0.0f, out[2] = 1.0f, out[3] = 1.0f;
+                if (!wide)
+                    return;
                 out[1] = top, out[3] = bottom;
                 const float middle = 0.5f * (out[1] + out[3]), half = 0.5f * (out[3] - out[1]) * (1.0f - 2.0f * kEdge);
                 out[1] = middle - half;

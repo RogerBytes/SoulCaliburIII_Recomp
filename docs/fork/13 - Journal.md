@@ -7,7 +7,7 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Films : plus de détection des bandes noires pendant la lecture ; cadrage fixe par film, mesuré une fois (00 : bande en bas, 01 et 04 : 3 lignes, 02 : cadre noir de 15 lignes), en 16:9 et en 4:3 |
+| 07/12 | `4c54842`, (ce commit) | Films : plus de détection des bandes noires pendant la lecture ; cadrage fixe par film en 16:9, mesuré une fois (00 : bande en bas, 01 et 04 : 3 lignes, 02 : cadre noir de 15 lignes) ; en 4:3, l'image entière avec ses bandes |
 | 07/12 | `52f5234` | Films : bandes noires prises une fois les lignes éclairées stables 3 s, la vue y va en une seconde (vers 8 s, un film qui s'éclaire depuis le noir était recadré sur sa partie éclairée puis montré entier : zoom puis dézoom) |
 | 07/12 | `b16dc31` | Films : essai (mauvaise piste, retiré au commit suivant) : film non placé gardé plein écran |
 | 07/12 | `f9fe03d` | Moderne : menu des modes, bandes et surbrillance 1,9 ligne plus bas (textes centrés sur le bleu ; textes non touchés) |
