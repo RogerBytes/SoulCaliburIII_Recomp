@@ -18,6 +18,12 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [ ] Le netplay, quand il existera, devra couper la triche d'office et lire `options::cheatsUsed()` pour refuser la partie.
 - [ ] Versus local plus solide : repérer le mode Versus dans la mémoire du jeu (aujourd'hui : la triche s'arrête quand la manette 2 appuie sur un bouton). Règle : triche seulement en mode 1 joueur, jamais en versus local ni en netplay.
 
+## Relevé pendant la collecte (07/12)
+
+- [ ] Plantage après 1 h (sélection des personnages) : écriture à une adresse invalide (0xfffd3ec4) en 0x1b4460 ; journal `journaux\journal_session_1h_crash.txt`.
+- [ ] Bras d'un personnage en partie vide en combat : sans doute les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 introuvables, modèle 0x1818800, routine 0x2b0).
+- [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
+
 ## Multijoueur (pour plus tard)
 
 - [ ] Proposer aussi le jeu en LAN (réseau local), en plus du netplay par Internet.
