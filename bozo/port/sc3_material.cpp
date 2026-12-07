@@ -1219,10 +1219,10 @@ namespace sc3::draw
             const float right = kRight - 40.0f * across;
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = right - (x1 - vertices[i].x) * across;
-            // Its letters spaced by their ink, not their cells (the font gives each capital a cell as wide: the I, thin,
-            // sat in the middle of its own, far from the T): each one's empty sides in its cell (the font's columns with
-            // ink, below, by the font's rows of capitals) brought to the word's usual, its right end held; a space between
-            // words kept (it is a cell, not an empty side).
+            // Its letters spaced by their ink, not their cells (the I, thin, sat far from the T): each letter's ink found
+            // in its cell (the font's columns with ink, below, by the font's rows of capitals), the gaps between letters
+            // brought to the word's usual one, its right end held; a space between words kept. The relevé (F12) lists
+            // each letter.
             struct InkRow { int top; int runs[23][2]; };
             static constexpr InkRow kInk[] = {
 {440, {{16, 36}, {70, 83}, {118, 132}, {168, 182}}},
@@ -1256,18 +1256,29 @@ namespace sc3::draw
             if (glyphs.size() >= 2u)
             {
                 std::sort(glyphs.begin(), glyphs.end(), [](const Glyph &l, const Glyph &r) { return l.x0 < r.x0; });
-                std::vector<float> sides;
-                for (const Glyph &g : glyphs)
-                    sides.push_back(g.inkL - g.x0), sides.push_back(g.x1 - g.inkR);
-                std::nth_element(sides.begin(), sides.begin() + sides.size() / 2, sides.end());
-                const float usual = sides[sides.size() / 2];
+                // The gaps between the letters' ink, each brought to the word's usual one (the median); a gap far
+                // larger (a space between two words, a cell or more) kept as it is.
+                std::vector<float> gaps;
+                for (size_t k = 0; k + 1u < glyphs.size(); ++k)
+                    gaps.push_back(glyphs[k + 1u].inkL - glyphs[k].inkR);
+                std::vector<float> sorted = gaps;
+                std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
+                const float usual = std::max(sorted[sorted.size() / 2], 0.0f);
                 float shift = 0.0f;
                 for (size_t k = glyphs.size() - 1u; k-- > 0u;)
                 {
-                    const Glyph &g = glyphs[k], &next = glyphs[k + 1u];
-                    shift += std::max(0.0f, (g.x1 - g.inkR) - usual) + std::max(0.0f, (next.inkL - next.x0) - usual);
-                    vertices[g.first].x += shift, vertices[g.first + 1u].x += shift;
+                    const float gap = gaps[k];
+                    if (gap > usual && gap < usual * 2.5f + 4.0f)
+                        shift += gap - usual;
+                    vertices[glyphs[k].first].x += shift, vertices[glyphs[k].first + 1u].x += shift;
                 }
+                if (dumping2d())
+                    for (const Glyph &g : glyphs)
+                    {
+                        const GsVertex &p = vertices[g.first], &q = vertices[g.first + 1u];
+                        std::fprintf(stderr, "[sc3:2ddump]   letter x %.1f..%.1f ink %.1f..%.1f u %.2f..%.2f t %.4f..%.4f q %.3f %.3f (usual gap %.2f)\n",
+                                     g.x0 - kLeft, g.x1 - kLeft, g.inkL - kLeft, g.inkR - kLeft, p.s, q.s, p.t, q.t, p.q, q.q, usual);
+                    }
             }
             // As high from the screen's top as its ink is from the right side (the band above it gone, it sat low).
             float inkRight = vertices[0].x;
