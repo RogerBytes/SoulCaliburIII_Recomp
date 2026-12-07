@@ -3390,31 +3390,6 @@ namespace sc3::draw
                 vertices = descBox.data();
             }
         }
-        // A screen wipe's ragged edge (black lines, one every other line: a field's): each line 1.2 lines high (a line
-        // high, the lines between showed wide stripes of the screen under it; 1.5 and 2 high, its threads were all gone,
-        // square steps: thin ones kept).
-        constexpr float kWipeHigh = 1.2f;
-        static std::vector<GsVertex> wipeRows;
-        if (!material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count >= 2u)
-        {
-            bool black = true;
-            for (uint32_t i = 0; i < count && black; ++i)
-                black = (vertices[i].rgba & 0x00FFFFFFu) == 0u && std::fabs(vertices[i].y - vertices[i & ~1u].y) < 0.01f;
-            if (black)
-            {
-                wipeRows.clear();
-                for (uint32_t i = 0; i + 1u < count; i += 2u)
-                {
-                    GsVertex a = vertices[i], b = vertices[i + 1u];
-                    const float left = std::min(a.x, b.x), right = std::max(a.x, b.x), y = a.y;
-                    a.x = left, a.y = y - 0.5f;
-                    b.x = right, b.y = y + kWipeHigh - 0.5f;
-                    wipeRows.push_back(a), wipeRows.push_back(b);
-                }
-                gs.prim.type = GS_PRIM_SPRITE;
-                vertices = wipeRows.data();
-            }
-        }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
