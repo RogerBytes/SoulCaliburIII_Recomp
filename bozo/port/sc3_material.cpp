@@ -1439,6 +1439,15 @@ namespace sc3::draw
                 return;
             }
         }
+        // Modern: the title's copyright line (y 359) and red namco logo (y 384) under PRESS START (the font's page, 15.70 M):
+        // not shown (drawn as a point).
+        if (modernUi() && scene == kTitleScreen && textured && (texture >> 32) == 0x001340efull && zBack == 15699171u &&
+            zFront == 15699171u && y0 - kTop >= 350.0f && y1 - kTop <= 420.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+            return;
+        }
         // The title's PRESS START (the font's, 24 to 30 high, about the middle; its copyright lines 18 and 20): not shown
         // in the title's first second, while the screen fades in nor half a second after (after the intro, skipped by a press, it blinked over it as
         // the screen came up). Drawn as a point (see-through, it showed all the same: the font's drawing does not take the
