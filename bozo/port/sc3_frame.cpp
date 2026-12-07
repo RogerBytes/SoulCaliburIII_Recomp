@@ -578,27 +578,37 @@ namespace sc3::frame
             }
 
             static uint32_t right = 0u;
-            static std::vector<std::pair<uint32_t, float>> pairs; // last frame's equal pairs
+            // Every float near the left's (from 0x1000 before it to 0x20000 after), last frame: the one that goes down by a
+            // blow's worth (1 to 150) from 50 or more while its red bar (0xC after it) still shows the old value: the right's.
+            // Until found, the first 200 floats going down so beside a float still at the old value written ([sc3:cheat] down), to see where it is if not found.
+            constexpr uint32_t kFrom = kLeft - 0x1000u, kTo = kLeft + 0x20000u;
+            static std::vector<float> last;
+            static int downs = 0;
             if (right == 0u)
             {
-                for (const auto &[a, was] : pairs)
+                const bool had = !last.empty();
+                last.resize((kTo - kFrom) / 4u);
+                for (uint32_t a = kFrom; a < kTo; a += 4u)
                 {
-                    const float health = get<float>(rdram, a), bar = get<float>(rdram, a + kPairGap);
-                    if (health < was && health > 0.0f && bar == was)
-                    {
-                        right = a;
-                        std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.1f to %.1f)\n", a, was, health);
-                        break;
-                    }
-                }
-                pairs.clear();
-                for (uint32_t a = kLeft - 0x1000u; a < kLeft + kSearched; a += 4u)
-                {
-                    if (a == kLeft || a == kLeft + kPairGap)
-                        continue;
+                    float &was = last[(a - kFrom) / 4u];
                     const float v = get<float>(rdram, a);
-                    if (v >= 50.0f && v <= 10000.0f && v == get<float>(rdram, a + kPairGap))
-                        pairs.emplace_back(a, v);
+                    if (had && a != kLeft && a != kLeft + kPairGap && was >= 50.0f && was <= 10000.0f && v < was && was - v >= 1.0f &&
+                        was - v <= 150.0f)
+                    {
+                        const float bar = get<float>(rdram, a + kPairGap), before = get<float>(rdram, a - kPairGap);
+                        if (downs < 200 && (bar == was || before == was))
+                        {
+                            ++downs;
+                            std::fprintf(stderr, "[sc3:cheat] down %#x %.2f to %.2f (0xC after: %.2f, 0xC before: %.2f)\n", a, was, v, bar,
+                                         before);
+                        }
+                        if (right == 0u && bar == was)
+                        {
+                            right = a;
+                            std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.1f to %.1f)\n", a, was, v);
+                        }
+                    }
+                    was = v;
                 }
             }
             if (right != 0u && get<float>(rdram, right) > kOneBlow)
