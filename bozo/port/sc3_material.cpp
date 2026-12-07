@@ -1296,8 +1296,7 @@ namespace sc3::draw
         // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
         const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
-        // The interface (bottom) page's bar (far behind, 1.3 M, around its medals): raised with its medals and counts
-        // (below), where a fight shows them. Across, as at offset 0 whatever the interface (bottom) setting: its corners
+        // The interface (bottom) page's bar (far behind, 1.3 M, around its medals), where the game puts it. Across, as at offset 0 whatever the interface (bottom) setting: its corners
         // at the screen's sides kept there, the rest brought in; then moved as its medals (the game's move, narrowed).
         // Left to the rules below, moved it lost a side's corners and its half was narrowed apart.
         {
@@ -1315,7 +1314,6 @@ namespace sc3::draw
                     if (x > kLeft + 12.0f && x < kRight - 12.0f)
                         x = kCentreX + (x - kCentreX) * across;
                     vertices[i].x = x + move * across;
-                    vertices[i].y -= 40.0f + kMedalPageLower;
                 }
                 return;
             }
@@ -1339,9 +1337,9 @@ namespace sc3::draw
         if (medal || countSide >= 0)
         {
             constexpr float kIn = 8.0f, kGap = 2.0f;
-            // In a fight 40 higher; on the page as high as in a fight (the page's copy is 12 lower than a fight's), its bar
-            // with them (below).
-            const float raise = scene == kFight ? 40.0f : 40.0f + kMedalPageLower;
+            // Their middle on a two-line help band's (40 high at the screen's foot: 20 above it), in a fight as on the page
+            // (the page's copy, 12 lower than a fight's, is there already).
+            const float raise = scene == kFight ? -kMedalPageLower : 0.0f;
             const float moveX = recent(0) ? (g_medalRaw[0].x0 - (kLeft + 27.0f)) * across : 0.0f;
             const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
             if (medal)
