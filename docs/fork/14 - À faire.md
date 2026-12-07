@@ -41,6 +41,8 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 - [ ] Vidéo d'intro passée (START ou une touche) : APPUYEZ SUR LA TOUCHE START de l'écran titre apparaît 2-3 images avant que la vidéo disparaisse (corrigé avant, revenu) ; trop court pour un F12, à chercher autrement.
 
+- [ ] Choix du mode : le premier O de CHOIX tranché net sur sa gauche (celui de MODE est entier). Le relevé F12 donne maintenant chaque lettre de la police (place et texels) : F12 sur ce menu pour voir sa case.
+
 ## Multijoueur (pour plus tard)
 
 - [ ] Proposer aussi le jeu en LAN (réseau local), en plus du netplay par Internet.

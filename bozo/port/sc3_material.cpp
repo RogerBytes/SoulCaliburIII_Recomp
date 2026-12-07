@@ -3080,6 +3080,19 @@ namespace sc3::draw
                     std::fprintf(stderr, " %.2f,%.2f", vertices[i].s / vertices[i].q * tw, vertices[i].t / vertices[i].q * th);
                 std::fprintf(stderr, "\n");
             }
+            // The font's letters (sprites, two corners each): each one's place and texels, to see a letter's cell (one
+            // cut at a side: its texels against its neighbours').
+            if (material.texture && (material.texture->key >> 32) == 0x001340efull && material.prim.type == GS_PRIM_SPRITE && count <= 128u)
+            {
+                const float tw = static_cast<float>(1u << std::min(material.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                for (uint32_t i = 0; i + 1u < count; i += 2u)
+                {
+                    const GsVertex &a = vertices[i], &b = vertices[i + 1u];
+                    const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
+                    std::fprintf(stderr, "[sc3:2ddump]   letter %u x %.2f..%.2f y %.2f..%.2f u %.2f..%.2f v %.2f..%.2f\n", i / 2u, a.x - kLeft, b.x - kLeft,
+                                 a.y - kTop, b.y - kTop, a.s / qa * tw, b.s / qb * tw, a.t / qa * th, b.t / qb * th);
+                }
+            }
             // A flat draw's colours, each corner's (a backdrop shaded across).
             if (!material.texture && count <= 6u)
             {
