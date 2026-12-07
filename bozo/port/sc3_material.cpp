@@ -648,6 +648,7 @@ namespace sc3::draw
         struct Label
         {
             float x0, x1, y0, y1;
+            bool seen = true; // drawn with some alpha (a left menu's lines are drawn unseen)
         };
         std::vector<Label> g_labelsNow, g_labelsBefore;
         // The mode menu's bands as drawn this frame (their dark texture, then the chosen one's highlight over one of them):
@@ -778,7 +779,7 @@ namespace sc3::draw
         if (twoD::screenWide() && twoD::scene() == kModeMenu && textured && (texture >> 32) == 0x001340efull && count &&
             vertices[0].z >= kLabelDepth)
         {
-            Label l{vertices[0].x, vertices[0].x, vertices[0].y, vertices[0].y};
+            Label l{vertices[0].x, vertices[0].x, vertices[0].y, vertices[0].y, (vertices[0].rgba >> 24) != 0u};
             for (size_t i = 1; i < count; ++i)
                 l.x0 = std::min(l.x0, vertices[i].x), l.x1 = std::max(l.x1, vertices[i].x), l.y0 = std::min(l.y0, vertices[i].y), l.y1 = std::max(l.y1, vertices[i].y);
             if (l.y1 - l.y0 <= 30.0f)
@@ -2739,8 +2740,13 @@ namespace sc3::draw
                 // unseen) are drawn before the bands, the mode menu's labels after them: this frame's held only those,
                 // the bands found none of theirs (Solo's and Options' left against the screen's sides, none raised nor
                 // made taller).
-                std::vector<Label> labels = g_labelsNow;
-                labels.insert(labels.end(), g_labelsBefore.begin(), g_labelsBefore.end());
+                // Seen ones first (one unseen at the band's height: a left menu's line).
+                std::vector<Label> labels;
+                for (int pass = 0; pass < 2; ++pass)
+                    for (const std::vector<Label> *list : {&g_labelsNow, &g_labelsBefore})
+                        for (const Label &l : *list)
+                            if (l.seen == (pass == 0))
+                                labels.push_back(l);
                 for (const Label &l : labels)
                     if (std::fabs(l.y0 - y0) <= 4.0f)
                     {

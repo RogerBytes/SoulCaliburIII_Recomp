@@ -43,6 +43,8 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 - [x] Choix du mode : le premier O de CHOIX tranché net sur sa gauche (corrigé le 07/12, à vérifier).
 
+- [x] Choix du mode : le O de Options tranché à gauche : il l'est dans la police du jeu elle-même (texture d'origine et pack HD) ; natif, pas touché (aucune retouche de texture).
+
 ## Multijoueur (pour plus tard)
 
 - [ ] Proposer aussi le jeu en LAN (réseau local), en plus du netplay par Internet.
