@@ -30,13 +30,13 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Relevés du 07/12 au soir (F12 à refaire avec le relevé sur deux images)
 
-- [ ] Création : le dernier slot de la liste des équipements vide (sous Chaussettes, sans nom ni objet).
-- [ ] Création : liste ouverte, ses textes sautent de gauche à droite.
-- [ ] Entrer votre nom : lettres collées à gauche (touches et aperçu du nom), à centrer.
-- [ ] Sélection : cadre des persos bonus, flèche du haut aussi loin du haut que celle du bas l'est du bas.
+- [x] Création : le dernier slot de la liste des équipements vide (corrigé le 07/12, à vérifier).
+- [x] Création : liste ouverte, ses textes sautent de gauche à droite (corrigé le 07/12, à vérifier).
+- [x] Entrer votre nom : lettres collées à gauche (corrigé le 07/12, à vérifier). Pas de barre d'aide sur cet écran : à comparer avec le jeu d'origine.
+- [ ] Sélection : cadre des persos bonus, flèche du haut aussi loin du haut que celle du bas l'est du bas (les flèches clignotent : absentes des deux images du F12 du 07/12, à refaire quand elles sont visibles).
 - [ ] Sélection : les nuages du fond sautent par moments.
-- [ ] Sélection : l'épée de Raphael tremble (le journal montre son modèle bien rattaché, du même côté à chaque image : sans doute le jeu ; à comparer en Standard).
-- [ ] Écran d'attente des sauvegardes rapides : à refaire avec un cadre et la police du jeu, spinner plus gros dessous, sans son ; il faut un F12 d'un cadre de message du jeu (Quick saves décoché).
+- [x] Sélection : l'épée de Raphael tremble aussi en Standard : c'est le jeu, on n'y touche pas.
+- [ ] Écran d'attente des sauvegardes rapides : à refaire avec un cadre et la police du jeu, spinner plus gros dessous, sans son ; F12 du cadre du jeu reçus le 07/12 (21:14:28, 21:14:49) ; chantier à part (dessiner le cadre et la police du jeu depuis l'écran de chargement du port).
 
 ## Multijoueur (pour plus tard)
 

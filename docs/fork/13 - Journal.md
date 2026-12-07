@@ -129,3 +129,6 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran VS (Moderne) : SOULCALIBUR III au pied, la lueur (2 pixels à gauche du mot) recentrée sur le mot |
 | 07/12 | (ce commit) | Barre d'aide : ses mots plus cachés une image quand l'image d'avant n'en avait pas (sélection des personnages qui charge un combattant : ils sautaient) |
 | 07/12 | (ce commit) | F12 : le relevé des dessins couvre deux images de suite (la liste de la création et le cadre des persos bonus n'étaient dans aucune) |
+| 07/12 | (ce commit) | Création : le dernier slot (Chaussures et sa pièce, y 390, juste au-dessus de la barre d'aide) était caché pour de bon, pris pour une nouvelle ligne de la barre ; la police des listes de la création exclue de cette règle (la flèche du bas de la liste ouverte réapparaît aussi) |
+| 07/12 | (ce commit) | Création : les lignes de la liste ouverte (2,78 M) plus centrées quand leur milieu tombait sur celui d'une boîte (elles sautaient de gauche à droite en faisant défiler) |
+| 07/12 | (ce commit) | Entrez votre nom : chaque lettre seule (touches, lettres du nom) resserrée autour de son milieu (elle était collée à gauche de sa case) |

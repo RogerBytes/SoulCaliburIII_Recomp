@@ -1717,7 +1717,10 @@ namespace sc3::draw
             // Modern: a word or button just above the band (its new line, drawn a frame before the band grows to two
             // lines) not drawn that frame (placed as the rest of the 2D, it jumped up). In a fight, only the pause menus'
             // (the options' words at 16.15 to 16.5 M, not the fight's own 2D).
-            const bool helpTexture = (texture >> 32) == 0x000020dfull || texture == kButtonsPage || (texture >> 32) == 0x001340efull;
+            // Not the character creation's list in its font (its last row, Chaussures and its part, at y 390 just above
+            // the band: hidden for good, the row came out empty).
+            const bool helpTexture = (texture >> 32) == 0x000020dfull || texture == kButtonsPage ||
+                                     ((texture >> 32) == 0x001340efull && scene != kCreation);
             if (modernUi() && helpTexture && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
                 y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
@@ -2335,8 +2338,11 @@ namespace sc3::draw
         };
         // Only the page's own words (at its depths, the titles at 15.5 M): not a message box's over it (at 16.44 M: its Oui and
         // Non, centred on their highlight as it grows, jumped right).
+        // Nor the open list's rows (at 2.78 M, left-aligned: a row whose middle fell within 4 of a box's was centred, the
+        // next not: they jumped left and right as the list scrolled).
+        constexpr uint32_t kOpenListDepth = 2783222u;
         if (scene == kCreation && textured && (texture >> 32) == 0x001340efull && (zFront < kPreviewDepth || zFront == 15516832u) &&
-            creationCentred())
+            zFront != kOpenListDepth && creationCentred())
         {
             const float mid = (x0 + x1) * 0.5f;
             for (size_t i = 0; i < count; ++i)
@@ -2348,8 +2354,11 @@ namespace sc3::draw
             const uint64_t page = texture >> 32;
             if (textured && (page == 0x001340efull || page == 0x000020dfull))
             {
+                // A single letter (one sprite: Entrez votre nom's keys and its name's letters, each in its own cell)
+                // about its own middle: brought in from its left, each sat at its cell's left.
+                const float from = count == 2u ? (x0 + x1) * 0.5f : x0;
                 for (size_t i = 0; i < count; ++i)
-                    vertices[i].x = x0 + (vertices[i].x - x0) * across;
+                    vertices[i].x = from + (vertices[i].x - from) * across;
                 return;
             }
             // Its boxes (a frame, a button, a row: wider than 100, left as the game placed them), for the words centred on them.
