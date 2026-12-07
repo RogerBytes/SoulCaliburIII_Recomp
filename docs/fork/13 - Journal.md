@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Démarrage moderne : roue de chargement gardée jusqu'à la première image de la vidéo d'intro ; la vidéo d'intro lue à partir de 1,5 s la première fois (son noir du début), image et son, fichier non modifié |
+| 07/12 | (ce commit) | Réglage « interface (bas) » : le compte du médaillon suit le médaillon (déplacé, il restait derrière) |
+| 07/12 | `a6ea0fd` | Démarrage moderne : roue de chargement gardée jusqu'à la première image de la vidéo d'intro ; la vidéo d'intro lue à partir de 1,5 s la première fois (son noir du début), image et son, fichier non modifié |
 | 07/12 | `5ab4265` | Démarrage moderne : du logo Namco à la vidéo d'intro, tout passé tout seul sous le noir (logo Namco caché, roue pendant ses chargements ; Sofdec/ADX, vidéo de l'éditeur, attente, « Produced by NAMCO ») ; la vidéo d'intro dès les chargements finis |
 | 07/12 | `751401c` | Démarrage moderne : l'écran « Produced by NAMCO » (scène 0x31) passé tout seul (remplacé au commit suivant) |
 | 07/12 | `4c54842`, `d1fa61f` | Films : plus de détection des bandes noires pendant la lecture ; cadrage fixe par film en 16:9, mesuré une fois (00 : bande en bas, 01 et 04 : 3 lignes, 02 : cadre noir de 15 lignes) ; en 4:3, l'image entière avec ses bandes |
