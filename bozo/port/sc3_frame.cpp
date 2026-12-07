@@ -527,6 +527,8 @@ namespace sc3::frame
         void menuSound(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = getRegU32(ctx, 31);
+            // Diagnostic: every menu sound, its id and where it was asked from (the card's click to tell apart).
+            std::fprintf(stderr, "[sc3:sound] menu sound 0x%x from 0x%x\n", getRegU32(ctx, 4), returnTo);
             if (twoD::wide2d() > 0.0f && getRegU32(ctx, 4) == 0xEu && returnTo >= 0x00209C20u && returnTo < 0x0020AD00u)
             {
                 setReturnS32(ctx, -1);
