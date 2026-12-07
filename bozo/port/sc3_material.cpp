@@ -3608,7 +3608,12 @@ namespace sc3::draw
         static int wipeAtY = 0;
         static uint64_t wipeFrame = ~0ull;
         static std::vector<GsVertex> wipeBoth;
-        if (!material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count == 2u &&
+        // SC3_FONDU_VANILLA=1 (test): the wipe's lines as the game draws them, this pairing left out.
+        static const bool vanillaWipe = [] {
+            const char *on = std::getenv("SC3_FONDU_VANILLA");
+            return on != nullptr && *on != '\0' && *on != '0';
+        }();
+        if (!vanillaWipe && !material.texture && material.prim.type == GS_PRIM_LINE && material.frameSource < 0 && !material.sceneSpace && count == 2u &&
             (vertices[0].rgba & 0x00FFFFFFu) == 0u && (vertices[1].rgba & 0x00FFFFFFu) == 0u && std::fabs(vertices[0].y - vertices[1].y) < 0.01f)
         {
             const float y = vertices[0].y;
