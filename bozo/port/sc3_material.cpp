@@ -2199,8 +2199,10 @@ namespace sc3::draw
             const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && by1 - kTop <= 90.0f && bx0 >= kLeft - 1.0f && bx1 <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
-            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && by1 - kTop <= 72.0f && by0 - kTop >= -40.0f && zFront < kBarsDepthEnd &&
-                          (!copy || zBack >= 15000000u)))
+            // The copy: only while its bars are on (this frame or the last; held as a fight's, the next page's title, at the
+            // same depth as the copy's names, was taken for the block for a quarter of a second and jumped).
+            const bool barsOn = copy ? (g_barsNow || g_barsBefore) : (g_barsNow || g_frames <= g_barsLast + kHold);
+            if (frame || (barsOn && by1 - kTop <= 72.0f && by0 - kTop >= -40.0f && zFront < kBarsDepthEnd && (!copy || zBack >= 15000000u)))
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x -= moveX, vertices[i].y -= moveY;
@@ -2982,8 +2984,16 @@ namespace sc3::draw
                                     // Modern: at a fixed part of the band's height (28.5 of its 43 lines, measured on the
                                     // four modes): by its texture's rows, the bands' own offsets (their top row 1.28 to 1.68)
                                     // put it a line too high on Solo and Magasin, too low on Combat VS and Options.
-                                    constexpr float kDarkPart = 28.5f / 43.0f;
-                                    const float yDark = modernUi() ? yTop + (yFoot - yTop) * kDarkPart
+                                    // Measured twice more, each band its own (the game draws each a fraction of a row off):
+                                    // Solo 28.8, Combat VS 28.35, Magasin 28.7, Options 28.2 of its 43 lines, the bands
+                                    // counted from the top.
+                                    constexpr float kDarkLines[4] = {28.8f, 28.35f, 28.7f, 28.2f};
+                                    size_t order = 0;
+                                    for (const MenuBand &o : g_menuBands)
+                                        if (o.frame == g_frames && o.yTop < b.yTop - 1.0f)
+                                            ++order;
+                                    const float darkLines = order < 4u ? kDarkLines[order] : 28.5f;
+                                    const float yDark = modernUi() ? yTop + (yFoot - yTop) * (darkLines / 43.0f)
                                                                    : yTop + (yFoot - yTop) * (kDarkEnd - tTop) / (tFoot - tTop);
                                     const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
                                     const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
@@ -3112,14 +3122,14 @@ namespace sc3::draw
                 v.t = top.t + (foot.t - top.t) * fy;
                 return v;
             };
-            constexpr float kEdgeX = 12.0f, kEdgeY = 9.0f;
+            // Modern: none (the whole box behind the zoomed book: its edges in front of it covered its corner).
+            constexpr float kEdgeX = 0.0f, kEdgeY = 0.0f;
             const float ix0 = bx0 + kEdgeX, ix1 = bx1 - kEdgeX, iy0 = by0 + kEdgeY, iy1 = by1 - kEdgeY;
             if (ix1 > ix0 && iy1 > iy0)
             {
                 descBox = {at(ix0, iy0), at(ix1, iy1)};
                 for (GsVertex &v : descBox)
                     v.z = 250000u;
-                descEdges = {at(bx0, by0), at(bx1, iy0), at(bx0, iy1), at(bx1, by1), at(bx0, iy0), at(ix0, iy1), at(ix1, iy0), at(bx1, iy1)};
                 vertices = descBox.data();
             }
         }

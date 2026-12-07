@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Moderne : menu des modes, surbrillance à une part fixe de la bande (28,5 / 43) ; boîte de description entière derrière le livre, ses bords de cristal devant |
+| 07/12 | (ce commit) | Moderne : surbrillance réglée bande par bande (Solo 28,8, Combat VS 28,35, Magasin 28,7, Options 28,2 lignes sur 43) ; boîte de description entière derrière le livre ; titre de « Régler affichage » plus pris pour le HUD en sortant de l'aperçu |
+| 07/12 | `e565681` | Moderne : menu des modes, surbrillance à une part fixe de la bande (28,5 / 43) ; boîte de description entière derrière le livre, ses bords de cristal devant |
 | 07/12 | `401f511` | Moderne : HUD du haut, le réglage « interface (haut) » du jeu appliqué à notre HUD (il le cassait) ; surbrillance au quart de rang ; boîte de description derrière les livres |
 | 07/12 | `6be084d` | Moderne : menu des modes, surbrillance et bandes échantillonnées en retrait sur les côtés (traits verticaux), surbrillance un demi-rang plus courte ; relevé F12 des maillages avec leur profondeur |
 | 07/12 | `956abea` | Moderne : QUITTER des pages d'options à sa place (la boîte de description invisible le prenait) ; cadres des boîtes devant leur fond (luminosité, position de l'écran) ; aperçu du HUD de la position de l'écran placé comme en combat, son panneau plus découpé ; bande du magasin noire ; niveaux et noms du début de combat de la Chronique au-dessus de la bande ; surbrillance du menu des modes sans trait ; livre zoomé devant la boîte de description |
