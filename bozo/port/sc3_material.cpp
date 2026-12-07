@@ -2703,14 +2703,15 @@ namespace sc3::draw
                     x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
                 const float pixel = (twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f) / (640.0f / 448.0f);
                 const float shape = y1 > y0 ? (x1 - x0) / (y1 - y0) * pixel : 1.0f;
-                // Modern: square on the screen, the game's d-pad and the HD one alike (the font's cell is taller than
-                // wide: it came out narrow), its quad made so about its middle.
-                if (modernUi())
+                // Modern: the d-pad square on the screen, the game's and the HD one alike. The quad shows 24 of the font's
+                // rows for its 20 columns (2 empty rows above the d-pad, 2 under it): the quad made 20 by 24 on the
+                // screen, its height kept, about its middle (squaring the quad itself flattened the d-pad by a sixth).
+                if (modernUi() && shape > 0.0f)
                 {
-                    const float sx = 1.0f / std::clamp(shape, 1.0f, 1.12f), sy = std::clamp(shape, 0.5f, 1.0f);
-                    const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+                    const float sx = (20.0f / 24.0f) / shape;
+                    const float mx = (x0 + x1) * 0.5f;
                     for (bozo::render::Vertex &v : batch.vertices)
-                        v.x = mx + (v.x - mx) * sx, v.y = my + (v.y - my) * sy;
+                        v.x = mx + (v.x - mx) * sx;
                 }
                 // The HD d-pads (laid out as the font has them, four times larger: scripts/sc3_buttons.py): the font's
                 // texels mapped straight onto them (1:1).
