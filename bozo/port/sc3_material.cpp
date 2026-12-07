@@ -590,7 +590,9 @@ namespace sc3::draw
         bool g_pressThis = false;
         bool g_medalThis = false; // a won-rounds medal or its count placed (wideRules): drawn late, over the help band
         uint64_t g_pressSeen = 0;
-        uint64_t g_pressCut = ~0ull >> 1; // START last pressed (startPressed): its words, if still drawn going, give no band for 2 s
+        // START pressed (startPressed): its words, while still drawn (going), give no band; the next ones (a second
+        // APPUYEZ after a first, the frame after they went) do.
+        bool g_pressWait = false, g_pressWordsNow = false;
         // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
         bool g_demoThis = false;
         uint64_t g_demoSeen = 0;
@@ -3330,7 +3332,9 @@ namespace sc3::draw
         static KeyedBatch pressBand;
         if (g_pressThis || g_demoThis)
         {
-            if (!g_pressThis || g_frames >= g_pressCut + 120u || g_frames < g_pressCut)
+            if (g_pressThis)
+                g_pressWordsNow = true;
+            if (!g_pressThis || !g_pressWait)
                 (g_pressThis ? g_pressSeen : g_demoSeen) = g_frames;
             g_pressThis = false, g_demoThis = false;
             late = true;
@@ -3398,7 +3402,7 @@ namespace sc3::draw
     }
 
     void setFilm(bool playing) { g_film = playing; }
-    void startPressed() { g_pressSeen = 0, g_pressCut = g_frames; }
+    void startPressed() { g_pressSeen = 0, g_pressWait = true; }
     void setScreenFade(float fade)
     {
         if (fade > 0.001f)
@@ -3407,6 +3411,9 @@ namespace sc3::draw
 
     void drawLate(bozo::render::Renderer &renderer)
     {
+        if (!g_pressWordsNow)
+            g_pressWait = false;
+        g_pressWordsNow = false;
         // Diagnostic (SC3_2D_DUMP): while a film plays, how many of its words are drawn over it, written when it changes
         // (a subtitle flickering: frames with none).
         if (g_film && twoD::dump2d())
