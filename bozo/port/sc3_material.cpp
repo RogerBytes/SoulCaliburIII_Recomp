@@ -2686,7 +2686,10 @@ namespace sc3::draw
             float u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f;
             for (const bozo::render::Vertex &v : batch.vertices)
                 u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
-            const float width = static_cast<float>(pageWidth), height = static_cast<float>(pageHeight);
+            // Its rows counted on the font's picture (896 high; the game's page, 1024, holds it scaled: the d-pads at
+            // 766 to 794 there, 670 to 694 here).
+            (void)pageHeight;
+            const float width = static_cast<float>(pageWidth), height = 896.0f;
             const float cx = (u0 + u1) * 0.5f * width, cy = (v0 + v1) * 0.5f * height;
             const float w = (u1 - u0) * width, h = (v1 - v0) * height;
             // The font's d-pads: 20 texels wide, 22 apart from x 68, rows 670 to 693.
