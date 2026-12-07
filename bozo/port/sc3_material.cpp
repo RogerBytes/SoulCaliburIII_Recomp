@@ -595,9 +595,10 @@ namespace sc3::draw
         // last frame it was seen (the interface (top) setting: the whole block moved by it).
         float g_timerX0Now = 1e9f, g_timerY0Now = 0.0f;
         float g_hudMoveX = 0.0f, g_hudMoveY = 0.0f;
-        // The won-rounds medal (the first player's) as the game placed it: the interface (bottom) setting's move, kept from
-        // the last frame it was seen.
-        float g_medalMoveX = 0.0f, g_medalMoveY = 0.0f;
+        // The won-rounds medal (the first player's) as the game placed it, its right side and top, kept from the last frame
+        // it was seen (its count beside it: the interface (bottom) setting moves both).
+        bool g_medalSeen = false;
+        float g_medalX1 = 0.0f, g_medalY0 = 0.0f;
         struct KeyedBatch;
         const KeyedBatch *g_pressBand = nullptr;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
@@ -1700,14 +1701,14 @@ namespace sc3::draw
         // 16:9 (26 wide where it is 32): its width back (its right side, by its count, kept), round on the screen like the
         // bars' markers; both then held at the screen's left side and 40 lines higher (Appuyez sur START ran over it, the
         // help band under the menu after a fight hid it).
-        // The interface (bottom) setting moves both (the medal at 27, 412 with it at 0, the first player's): its count
-        // found where the medal says (moved 30 up, it was left behind, the medal away from it).
+        // The interface (bottom) setting moves both: its count also found against the medal's right side, a little below
+        // its top (the first player's medal as last drawn), wherever the setting put them (moved, it was left behind).
         const bool medal = textured && texture == kMedal;
         if (medal && x0 - kLeft < 320.0f && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f)
-            g_medalMoveX = x0 - (kLeft + 27.0f), g_medalMoveY = y0 - (kTop + 412.0f);
-        const float mx0 = x0 - g_medalMoveX, my0 = y0 - g_medalMoveY;
-        const bool medalCount = scene == kFight && textured && (texture >> 32) == 0x001340efull && mx0 - kLeft >= 50.0f &&
-                                mx0 - kLeft <= 70.0f && my0 - kTop >= 400.0f && my0 - kTop <= 415.0f && x1 - x0 <= 30.0f;
+            g_medalX1 = x1, g_medalY0 = y0, g_medalSeen = true;
+        const bool byMedal = g_medalSeen && std::fabs(x0 - g_medalX1) <= 4.0f && y0 - g_medalY0 >= 0.0f && y0 - g_medalY0 <= 16.0f;
+        const bool medalCount = scene == kFight && textured && (texture >> 32) == 0x001340efull && x1 - x0 <= 30.0f &&
+                                (byMedal || (x0 - kLeft >= 50.0f && x0 - kLeft <= 70.0f && y0 - kTop >= 400.0f && y0 - kTop <= 415.0f));
         if (medal || medalCount)
         {
             const float middle = (y0 + y1) * 0.5f;

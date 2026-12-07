@@ -7,7 +7,7 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Réglage « interface (bas) » : le compte du médaillon suit le médaillon (déplacé, il restait derrière) |
+| 07/12 | `d8fff9b`, (ce commit) | Réglage « interface (bas) » : le compte du médaillon trouvé contre le médaillon, où que le réglage les mette (déplacé, il restait derrière) |
 | 07/12 | `a6ea0fd` | Démarrage moderne : roue de chargement gardée jusqu'à la première image de la vidéo d'intro ; la vidéo d'intro lue à partir de 1,5 s la première fois (son noir du début), image et son, fichier non modifié |
 | 07/12 | `5ab4265` | Démarrage moderne : du logo Namco à la vidéo d'intro, tout passé tout seul sous le noir (logo Namco caché, roue pendant ses chargements ; Sofdec/ADX, vidéo de l'éditeur, attente, « Produced by NAMCO ») ; la vidéo d'intro dès les chargements finis |
 | 07/12 | `751401c` | Démarrage moderne : l'écran « Produced by NAMCO » (scène 0x31) passé tout seul (remplacé au commit suivant) |
