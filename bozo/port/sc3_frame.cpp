@@ -21,7 +21,6 @@
 namespace sc3::draw
 {
     bool markKeyDown(); // sc3_dump_key.cpp
-    bool dumpKeyDown(); // sc3_dump_key.cpp
 }
 
 namespace sc3::audio
@@ -414,32 +413,46 @@ namespace sc3::frame
             }
         }
 
-        // Test (SC3_2D_DUMP, F12 on the options' pages, scene 0x7): the game's memory written whole (ram_<frame>.bin, 32 MB),
-        // to find where a setting is kept (two of them, the setting changed between: their difference).
-        void ramDump(uint8_t *rdram)
+        // The screen position setting (Options, display settings, PAL and R-AE: SCES-53312's addresses): a CRT's, the PC's
+        // picture is never cut at its edges. Its values held at 0 (the display's X and Y, twice each, in half lines: the
+        // window ignored them all the same), and its line of help in the game's own words saying so, in place of "Set the
+        // screen position." (the display settings' texts, block 3 of the table at 0x4B7DC0, its line 62; written in its
+        // own room, a shorter line when the language's would not fit).
+        void screenPosition(uint8_t *rdram)
         {
-            static bool before = false;
-            const bool down = twoD::dump2d() && draw::dumpKeyDown();
-            if (down && !before && get<uint32_t>(rdram, addr::Scene) == 0x7u)
-            {
-                static unsigned frame = 0;
-                char name[64];
-                std::snprintf(name, sizeof(name), "ram_%u.bin", ++frame);
-                if (FILE *out = std::fopen(name, "wb"))
-                {
-                    std::fwrite(rdram, 1, 0x2000000u, out);
-                    std::fclose(out);
-                    std::fprintf(stderr, "[sc3:ram] %s written\n", name);
-                }
-            }
-            before = down;
+            if (addr::Scene != 0x004F3808u)
+                return;
+            for (const uint32_t at : {0x0046E8C8u, 0x0046E8CCu, 0x0046E9D8u, 0x0046E9DCu})
+                if (get<int32_t>(rdram, at) != 0)
+                    put<int32_t>(rdram, at, 0);
+            const uint32_t block = get<uint32_t>(rdram, 0x004B7DCCu);
+            if (block < 0x00100000u || block + 0x2000u > 0x02000000u || get<uint32_t>(rdram, block + 4u) != 252u)
+                return;
+            const uint32_t strings = block + 8u + 252u * 4u, line = strings + get<uint32_t>(rdram, block + 8u + 62u * 4u);
+            const uint32_t next = strings + get<uint32_t>(rdram, block + 8u + 63u * 4u);
+            if (line >= next || next - line > 128u || next + 4u > 0x02000000u)
+                return;
+            const std::string code = options::language();
+            // Latin-1, as the game's texts.
+            const char *full = code == "fr"   ? "D\xe9sactiv\xe9 sur PC (TV \xe0 tube)."
+                               : code == "de" ? "Am PC deaktiviert (R\xf6hren-TV)."
+                               : code == "es" ? "Desactivado en PC (TV CRT)."
+                               : code == "it" ? "Disattivato su PC (TV CRT)."
+                                              : "Disabled on PC (CRT TVs).";
+            const char *brief = code == "fr" ? "Inactif sur PC." : code == "de" ? "Am PC aus." : code == "es" ? "Inactivo en PC."
+                                : code == "it" ? "Inattivo su PC." : "Off on PC.";
+            const size_t room = next - line - 1u; // its letters, its 0 after
+            const char *text = std::strlen(full) <= room ? full : std::strlen(brief) <= room ? brief : nullptr;
+            if (text == nullptr || std::memcmp(rdram + line, text, std::strlen(text) + 1u) == 0)
+                return;
+            std::memcpy(rdram + line, text, std::strlen(text) + 1u);
         }
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
             loads::watchFrame(rdram);
-            ramDump(rdram);
+            screenPosition(rdram);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
