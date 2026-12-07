@@ -581,6 +581,7 @@ namespace sc3::draw
         Box g_glowNow, g_glowBefore;
         std::vector<Box> g_galleryWordsNow, g_galleryWordsBefore;
         uint64_t g_helpLastFrame = 0;
+        uint64_t g_helpChanged = 0; // the frame the help band last changed height (one line to two)
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
         // frame's and the last's, as the game placed them, with the side they are held against.
         struct Band
@@ -1271,11 +1272,27 @@ namespace sc3::draw
             // they left the frame, shrunk and raised).
             constexpr uint64_t kListFrame = 0x00001faf20001200ull;
             const bool listFrame = scene == kFight && textured && texture == kListFrame && zBack >= kListDepth && zFront < kPauseDepthEnd;
+            // Modern, outside a fight: a word or button just above the band (its new line, drawn a frame before the band
+            // grows to two lines) not drawn that frame (placed as the rest of the 2D, it jumped up).
+            if (modernUi() && scene != kFight && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
+                y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                return;
+            }
             if (!listFrame && !fullWidth && y0 >= help.y0 - 6.0f && y0 <= help.y1 && x1 - x0 < 600.0f && (zBack >= help.z || (textured && scene != kFight && y1 - y0 <= 26.0f)))
             {
                 const float middle = (help.y0 + help.y1) * 0.5f;
                 g_helpItemsNow.push_back({x0, x1, y0, y1, textured, count, textured && texture == kButtonsPage});
-                if (helpSettling)
+                // Modern: not drawn while the band changes height (one line to two: the game draws the new lines a frame
+                // before it grows its band, then the lines were placed from the last frame's: they jumped up for 2 or 3
+                // frames). A word above the band (its new line), the band now not the last frame's, or just changed.
+                const bool bandChanging =
+                    modernUi() && (g_frames <= g_helpChanged + 1u ||
+                                   (g_helpNow.y1 > g_helpNow.y0 && g_helpBefore.y1 > g_helpBefore.y0 &&
+                                    (std::fabs(g_helpNow.y0 - g_helpBefore.y0) > 0.5f || std::fabs(g_helpNow.y1 - g_helpBefore.y1) > 0.5f)));
+                if (helpSettling || bandChanging)
                 {
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
@@ -2251,6 +2268,9 @@ namespace sc3::draw
         g_lowNow = false;
         g_rowBefore[0] = g_rowNow[0], g_rowBefore[1] = g_rowNow[1];
         g_rowNow[0] = g_rowNow[1] = false;
+        if (g_helpNow.y1 > g_helpNow.y0 && g_helpBefore.y1 > g_helpBefore.y0 &&
+            (std::fabs(g_helpNow.y0 - g_helpBefore.y0) > 0.5f || std::fabs(g_helpNow.y1 - g_helpBefore.y1) > 0.5f))
+            g_helpChanged = g_frames;
         g_helpBefore = g_helpNow;
         g_glowBefore = g_glowNow, g_glowNow = Box{};
         g_galleryWordsBefore.swap(g_galleryWordsNow);
