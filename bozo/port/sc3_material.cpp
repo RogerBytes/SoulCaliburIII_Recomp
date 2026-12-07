@@ -2979,10 +2979,12 @@ namespace sc3::draw
                                 const float tTop = bandTop.t / bandTop.q, tFoot = bandFoot.t / bandFoot.q;
                                 if (yFoot > yTop && tFoot > tTop)
                                 {
-                                    // Modern: a quarter of a row short of the dark part's end (at its end, a line of the
-                                    // highlight showed under the band's navy; half a row short, a strip of navy under it).
-                                    const float darkEnd = modernUi() ? kDarkEnd - 0.25f / 32.0f : kDarkEnd;
-                                    const float yDark = yTop + (yFoot - yTop) * (darkEnd - tTop) / (tFoot - tTop);
+                                    // Modern: at a fixed part of the band's height (28.5 of its 43 lines, measured on the
+                                    // four modes): by its texture's rows, the bands' own offsets (their top row 1.28 to 1.68)
+                                    // put it a line too high on Solo and Magasin, too low on Combat VS and Options.
+                                    constexpr float kDarkPart = 28.5f / 43.0f;
+                                    const float yDark = modernUi() ? yTop + (yFoot - yTop) * kDarkPart
+                                                                   : yTop + (yFoot - yTop) * (kDarkEnd - tTop) / (tFoot - tTop);
                                     const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
                                     const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
                                     GsVertex &hTop = wide[top], &hFoot = wide[1 - top];
@@ -3087,16 +3089,39 @@ namespace sc3::draw
                 x += vertices[i].x, y += vertices[i].y;
             noteSun(1, x / static_cast<float>(count) - kLeft, y / static_cast<float>(count) - kTop);
         }
-        // Modern, the mode menu: the description box's picture put at a depth behind the books (theirs 0.29 to 0.34 M,
-        // the sky's far less), tested against them (below): a book zoomed out towards it (Options) in front of it.
+        // Modern, the mode menu: the description box's picture put at a depth behind the books (theirs 0.29 to 0.52 M)
+        // and in front of the sea under it (0.15 to 0.18 M there: at 0.15 M the box's lower half failed against it),
+        // tested against them (below): a book zoomed out towards it (Options) in front of it.
+        // Its crystal edges (the picture's outer 9 lines and 12 columns) left as they were, in front of the books (the
+        // light on them showed behind the zoomed book): drawn after it as strips (descEdges, below).
         static std::vector<GsVertex> descBox;
+        std::vector<GsVertex> descEdges;
         if (wideScreen && modernUi() && twoD::scene() == kModeMenu && material.texture && material.texture->key == 0x000022be40000780ull &&
-            material.frameSource < 0 && count > 0u)
+            material.frameSource < 0 && count == 2u && material.prim.type == GS_PRIM_SPRITE)
         {
-            descBox.assign(vertices, vertices + count);
-            for (GsVertex &v : descBox)
-                v.z = 150000u;
-            vertices = descBox.data();
+            const GsVertex &a = vertices[0].x <= vertices[1].x ? vertices[0] : vertices[1];
+            const GsVertex &b = &a == &vertices[0] ? vertices[1] : vertices[0];
+            const float bx0 = a.x, bx1 = b.x;
+            const float by0 = std::min(a.y, b.y), by1 = std::max(a.y, b.y);
+            const GsVertex &top = a.y <= b.y ? a : b, &foot = &top == &a ? b : a;
+            const auto at = [&](float x, float y) {
+                GsVertex v = a;
+                const float fx = bx1 > bx0 ? (x - bx0) / (bx1 - bx0) : 0.0f, fy = by1 > by0 ? (y - by0) / (by1 - by0) : 0.0f;
+                v.x = x, v.y = y;
+                v.s = a.s + (b.s - a.s) * fx;
+                v.t = top.t + (foot.t - top.t) * fy;
+                return v;
+            };
+            constexpr float kEdgeX = 12.0f, kEdgeY = 9.0f;
+            const float ix0 = bx0 + kEdgeX, ix1 = bx1 - kEdgeX, iy0 = by0 + kEdgeY, iy1 = by1 - kEdgeY;
+            if (ix1 > ix0 && iy1 > iy0)
+            {
+                descBox = {at(ix0, iy0), at(ix1, iy1)};
+                for (GsVertex &v : descBox)
+                    v.z = 250000u;
+                descEdges = {at(bx0, by0), at(bx1, iy0), at(bx0, iy1), at(bx1, by1), at(bx0, iy0), at(ix0, iy1), at(ix1, iy0), at(bx1, iy1)};
+                vertices = descBox.data();
+            }
         }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
@@ -3237,6 +3262,13 @@ namespace sc3::draw
         }
         const bool batchSecondDepth = batch.secondDepth;
         g_keyed[key].push_back(std::move(batch));
+        for (size_t e = 0; e + 1u < descEdges.size(); e += 2u)
+        {
+            KeyedBatch edge;
+            toRenderer(gs, descEdges.data() + e, 2u, edge.material, edge.vertices);
+            edge.texture = gs.texture;
+            g_keyed[key].push_back(std::move(edge));
+        }
         if (!holeTop.empty())
         {
             KeyedBatch top;
