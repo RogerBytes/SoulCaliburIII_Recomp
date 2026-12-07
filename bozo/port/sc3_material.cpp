@@ -2389,8 +2389,11 @@ namespace sc3::draw
                             b0 = std::min(b0, vertices[i].x), b1 = std::max(b1, vertices[i].x);
                         const float middle = l.y0 + (l.y1 - l.y0) * kInk, dy = middle - (y0 + (y1 - y0) * kVisible);
                         const float dx = side == kCentreX ? 0.0f : (l.x0 + l.x1 - b0 - b1) * 0.5f;
+                        // Modern: 1.9 lines lower (the band cut before its last row, the labels sat 1.9 lines under its
+                        // navy's middle, measured on Solo: its capitals, no letter below the line).
+                        const float lower = modernUi() ? 1.9f : 0.0f;
                         for (size_t i = 0; i < count; ++i)
-                            vertices[i].x += dx, vertices[i].y = middle + (vertices[i].y + dy - middle) * kTaller;
+                            vertices[i].x += dx, vertices[i].y = middle + (vertices[i].y + dy - middle) * kTaller + lower;
                         break;
                     }
                 return;
