@@ -119,3 +119,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Triche en option : case « Cheats » (onglet Game de F2, éteinte à chaque lancement, `SC3_CHEAT`) ; marque `cheats_used = yes` dans sc3.ini pour de bon dès qu'elle agit (pour le netplay) ; sans effet quand la manette du joueur 2 joue |
 | 07/12 | (ce commit) | Détecteurs : les textures déjà dans `sans_hd` (sessions précédentes) ne sont plus notées, chaque journal ne liste que les nouveautés |
 | 07/12 | (ce commit) | R-AE seulement : Astaroth costume 8 faisait planter (0x1B4460 écrivait hors mémoire, à 0xFFFD3EC4) ; cet appel sauté et noté `[sc3:rae]`, le code PAL intact |
+| 07/12 | (ce commit) | Astaroth costume 8 : la mémoire montre son modèle qui déborde sur les données du combattant (cases de mouvement écrasées) ; signalé à Zephix, photos de la mémoire retirées |
