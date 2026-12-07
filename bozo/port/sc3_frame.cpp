@@ -146,8 +146,11 @@ namespace sc3::frame
                 // No line over the game: the start-up loading screen's spinner shows the loads still going (sc3_loading.cpp).
             }
             before = down;
-            loading::setCurtain(skipping);
-            if (!skipping)
+            // The modern start-up: the screen of text before the intro film (scene 0x31, "Produced by NAMCO": the Namco
+            // logo has said it) passed by itself, under black, as a press would.
+            const bool passed = skipping || (loading::modernStart() && scene == 0x31u);
+            loading::setCurtain(passed);
+            if (!passed)
                 return;
             static uint8_t *task = nullptr;
             static uint32_t taskScene = ~0u;
