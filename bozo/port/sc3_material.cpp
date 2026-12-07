@@ -604,6 +604,9 @@ namespace sc3::draw
         // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
         bool g_demoThis = false;
         uint64_t g_demoSeen = 0;
+        // Modern: the title's APPUYEZ last seen (their band kept after START, into the mode menu, until its own help
+        // band comes: the band stays on the screen; 0 none).
+        uint64_t g_titleBandSeen = 0;
         // The bars' block as the game placed it: its timer's background (the left half of its two pieces, 46 x 64, at
         // 274, 2 in a fight with the interface (top) at 0) seen this frame, and the move it gave the block, kept from the
         // last frame it was seen (the interface (top) setting: the whole block moved by it).
@@ -1630,6 +1633,8 @@ namespace sc3::draw
                 static uint64_t pressedOn = ~0ull;
                 if (title && g_pressWait)
                     pressedOn = g_sceneSince;
+                if (title && !held)
+                    g_titleBandSeen = g_frames;
                 if (title && pressedOn == g_sceneSince)
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
@@ -3927,9 +3932,21 @@ namespace sc3::draw
         // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half;
         // none once START is pressed (startPressed: it stayed, empty, over the fade and the next round's arena or the
         // results), the fight's bars back or on another screen.
+        // The title's (g_titleBandSeen): kept after START (its words gone) on the title and into the mode menu, until the
+        // menu's own help band is drawn (one band all along, no blink between the two screens).
+        bool titleBand = false;
+        if (g_titleBandSeen != 0u)
+        {
+            const uint32_t scene = twoD::scene();
+            const bool otherBand = g_helpNow.y1 > g_helpNow.y0 || g_helpBefore.y1 > g_helpBefore.y0;
+            if ((scene != kTitleScreen && scene != kModeMenu) || otherBand || g_frames > g_titleBandSeen + 180u)
+                g_titleBandSeen = 0;
+            else
+                titleBand = true;
+        }
         if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() &&
             ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u && !g_barsNow && !g_barsBefore && g_sceneSince <= g_pressSeen) ||
-             (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u)))
+             (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u) || titleBand))
             g_late.push_back(*g_pressBand);
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).

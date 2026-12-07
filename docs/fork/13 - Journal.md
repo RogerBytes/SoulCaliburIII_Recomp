@@ -149,3 +149,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Démos (Moderne) : DÉMONSTRATION et APPUYEZ SUR LA TOUCHE START à la même place que les mots d'une barre d'aide, sans barre |
 | 07/12 | (ce commit) | Boucle de l'écran titre (démarrage moderne) : l'écran Namco avec APPUYEZ SUR LA TOUCHE START (scène 0xD, après une démo, 4 s avant le titre) plus montré : noir, sans spinner (la version précédente visait par erreur les scènes 0x1D/0x1E, retirée) |
 | 07/12 | (ce commit) | Écran titre (Moderne) : à l'appui sur START, APPUYEZ SUR LA TOUCHE START disparaît en même temps que sa barre (il restait à clignoter un moment) |
+| 07/12 | (ce commit) | Écran titre (Moderne) : après START, seule la phrase disparaît ; sa barre reste, jusque dans le menu des modes, jusqu'à ce que la barre d'aide du menu arrive (plus de clignotement entre les deux) |
