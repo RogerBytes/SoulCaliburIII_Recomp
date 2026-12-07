@@ -3417,10 +3417,12 @@ namespace sc3::draw
                     wipeBoth.assign(vertices, vertices + 2);
                     GsVertex a = wipeLast[0], b = wipeLast[1];
                     const float left = std::min({a.x, b.x, vertices[0].x, vertices[1].x});
-                    // To the furthest of the lines round it (the last band's last three, the next one's first) and 4 more:
-                    // short of them, small bits of the screen showed at its end.
-                    const float right = std::max({a.x, b.x, vertices[0].x, vertices[1].x, wipeRecentRight[0], wipeRecentRight[1],
-                                                  wipeRecentRight[2]}) + 4.0f;
+                    // To the middle length of the lines round it (the last band's last three, the next one's first): a thread
+                    // among the others (to the furthest and 4 more it stood out as one long dark line in each band).
+                    float ends[5] = {std::max(a.x, b.x), std::max(vertices[0].x, vertices[1].x), wipeRecentRight[0], wipeRecentRight[1],
+                                     wipeRecentRight[2]};
+                    std::sort(std::begin(ends), std::end(ends));
+                    const float right = std::max(ends[2], std::max(a.x, b.x));
                     a.x = left, b.x = right;
                     // A line and a half under it (the next band's top half a line lower than the lone line's pair
                     // would be: a half-line hole was left): two lines, 1 and 1.5 under it.
