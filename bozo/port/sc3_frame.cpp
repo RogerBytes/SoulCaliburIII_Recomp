@@ -543,17 +543,6 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
-        // The whole memory written to <name> next to the game (for comparing a costume that works with the 8th).
-        void dumpRam(const uint8_t *rdram, const char *name)
-        {
-            if (FILE *f = std::fopen(name, "wb"))
-            {
-                std::fwrite(rdram, 1, 0x02000000u, f);
-                std::fclose(f);
-                std::fprintf(stderr, "[sc3:rae] memory written to %s\n", name);
-            }
-        }
-
         // R-AE (an alpha) only: Astaroth's 8th costume brings down the game at the character select (seen twice: 0x1B4460
         // writing at 0xFFFD3EC4). 0x1B4460 (a0: a fighter, a1: a motion slot, read signed from the fighter, a2: the motion,
         // its bank in the top 4 bits) sets the slot at a0 + a1 * 0xB0 + 0x1740 from the bank's table at a0 + bank * 4 +
@@ -571,14 +560,6 @@ namespace sc3::frame
             {
                 static std::vector<uint64_t> seen;
                 const uint64_t key = (static_cast<uint64_t>(fighter) << 32) ^ (static_cast<uint64_t>(static_cast<uint16_t>(slot)) << 16) ^ (motion & 0xFFFFu);
-                // The memory, once, at the first character select stance asked (0x2050, a costume that works if it is the
-                // first one picked): ram_ok.bin.
-                static bool okWritten = false;
-                if (!okWritten && (motion & 0xFFFFu) == 0x2050u && slot == 0)
-                {
-                    okWritten = true;
-                    dumpRam(rdram, "ram_ok.bin");
-                }
                 if (seen.size() < 120u && std::find(seen.begin(), seen.end(), key) == seen.end())
                 {
                     seen.push_back(key);
@@ -591,8 +572,6 @@ namespace sc3::frame
             if ((at & 0x1FFFFFFFu) >= kRam || (table & 0x1FFFFFFFu) >= kRam || slot < 0)
             {
                 static int told = 0;
-                if (told == 0)
-                    dumpRam(rdram, "ram_bad.bin"); // the memory, once, as the broken call comes
                 if (told < 8)
                 {
                     ++told;
