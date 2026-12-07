@@ -3405,7 +3405,7 @@ namespace sc3::draw
             const float y = vertices[0].y;
             wipeBoth.clear();
             if (wipeFrame != g_frames)
-                wipeFrame = g_frames, wipeAtY = 0;
+                wipeFrame = g_frames, wipeAtY = 0, wipeRecentRight[0] = wipeRecentRight[1] = wipeRecentRight[2] = -1e9f;
             if (wipeAtY > 0 && std::fabs(y - wipeLastY) < 1.0f)
                 ++wipeAtY;
             else
@@ -3430,19 +3430,6 @@ namespace sc3::draw
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
                     a.y += 0.5f, b.y += 0.5f;
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
-                    // And on to the furthest of them, half see-through: what is left of the gap under a longer line round
-                    // it nearly black, no dark line standing out past the others (the furthest, fully black, did).
-                    const float furthest = ends[4];
-                    if (furthest > right + 0.5f)
-                    {
-                        GsVertex c = a, d = b;
-                        c.x = right, d.x = furthest;
-                        c.rgba = (c.rgba & 0x00FFFFFFu) | 0x40000000u, d.rgba = (d.rgba & 0x00FFFFFFu) | 0x40000000u;
-                        c.y -= 0.5f, d.y -= 0.5f;
-                        wipeBoth.push_back(c), wipeBoth.push_back(d);
-                        c.y += 0.5f, d.y += 0.5f;
-                        wipeBoth.push_back(c), wipeBoth.push_back(d);
-                    }
                 }
                 wipeAtY = 1;
             }
