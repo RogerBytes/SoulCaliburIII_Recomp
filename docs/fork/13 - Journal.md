@@ -66,3 +66,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | PRESS START : caché en le réduisant à un point (rendu transparent, il restait visible) |
 | 07/12 | (ce commit) | PRESS START : la vraie cause, l'intro passée reste affichée quelques images après le début de l'écran titre, et les mots du jeu (règle des sous-titres) passaient par-dessus le film ; plus sur l'écran titre |
 | 07/12 | (ce commit) | Bande d'APPUYEZ (pose de victoire) : plus tenue 1,5 s une fois START pressé (les barres du combat revenues, ou un autre écran) : elle restait vide sur l'arène |
+| 07/12 | (ce commit) | Bande d'APPUYEZ : coupée aussi pendant le fondu de l'écran (elle restait par-dessus) |
