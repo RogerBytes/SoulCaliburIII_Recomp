@@ -1372,6 +1372,19 @@ namespace sc3::draw
             g_pressThis = true;
             return;
         }
+        // Modern: a Chronicle fight's opening, each side's level, name and emblem at the screen's foot (the font's words at
+        // 15.5 M, y 392 and 416; the emblems at 7.5 M, 392 to 432): 24 higher, above the reference's band (424 to 448),
+        // which ran over the names.
+        if (modernUi() && scene == kFight && textured && g_helpNow.y1 <= g_helpNow.y0 && g_helpBefore.y1 <= g_helpBefore.y0 &&
+            y0 - kTop >= 385.0f && y0 - kTop <= 420.0f && y1 - kTop <= 446.0f && x1 - x0 <= 200.0f &&
+            ((texture == 0x001340efc0000900ull && zBack == 15516832u && zFront == 15516832u && y1 - y0 <= 26.0f) ||
+             ((texture >> 32) == 0x00001fafull && zBack == 7505545u && zFront == 7505545u && y1 - y0 >= 30.0f && y1 - y0 <= 50.0f)))
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y -= 24.0f;
+            aboutCentre();
+            return;
+        }
         // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
         // its band at the foot (its words) left.
         if (modernUi() && scene == kFight && !textured && fullWidth && y0 - kTop <= 0.5f && y1 - y0 >= 20.0f && y1 - y0 <= 40.0f)
@@ -1446,7 +1459,8 @@ namespace sc3::draw
                     for (size_t i = 0; i < count; ++i)
                     {
                         vertices[i].y = foot - (foot - vertices[i].y) * scale;
-                        vertices[i].rgba = (vertices[i].rgba & 0x00ffffffu) | 0x55000000u;
+                        // Black (the shop's band is navy: the reference's is black).
+                        vertices[i].rgba = 0x55000000u;
                     }
                 }
                 return;
@@ -2160,11 +2174,20 @@ namespace sc3::draw
             // by its depth, at the screen's top only (the copy's bottom bar has its icons at that depth).
             // Not a band running out of the screen at that depth (a QTE's bar, from the right side: taken for the bars, its
             // buttons were drawn as the bars' block, stretched).
-            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 - kTop <= 90.0f && x0 >= kLeft - 1.0f && x1 <= kRight + 1.0f;
+            // The options' copy (the screen position page, outside a fight): the game draws it 2 pixels left and 6 lower
+            // than in a fight (measured: frame, timer, horns, bars): put where the fight has it first, then as the fight's
+            // bars. Not the page's own panel behind it (far behind, 1.3 M: caught in part, it came out in pieces).
+            const bool copy = scene != kFight;
+            const float copyX = copy ? 2.0f : 0.0f, copyY = copy ? -6.0f : 0.0f;
+            const bool frame = zBack >= kBarsDepth && zFront < kBarsDepthEnd && y1 + copyY - kTop <= 90.0f && x0 + copyX >= kLeft - 1.0f &&
+                               x1 + copyX <= kRight + 1.0f;
             if (frame)
                 g_barsNow = true;
-            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 - kTop <= 72.0f && zFront < kBarsDepthEnd))
+            if (frame || ((g_barsNow || g_frames <= g_barsLast + kHold) && y1 + copyY - kTop <= 72.0f && zFront < kBarsDepthEnd &&
+                          (!copy || zBack >= 15000000u)))
             {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x += copyX, vertices[i].y += copyY;
                 // The whole bars' block made larger, its proportions kept: half way between its 4:3 size and the screen's
                 // full width (7/8 of the stretch across, as much taller), about the screen's top; and 12 pixels higher, the
                 // ornaments at the top of the timer's background cut by the screen's edge. Its height as on a square
@@ -2295,7 +2318,10 @@ namespace sc3::draw
         {
             // The description box under the books (a picture 480 x 98 behind everything, 5.1 M) and its lines: the lines
             // centred in it as a block, one, two or three of them alike.
-            if (textured && zBack < kLowDepth + 200000u && zBack > kLowDepth && x1 - x0 >= 400.0f && y1 - y0 >= 80.0f && y1 - y0 <= 120.0f)
+            // Seen only (the options' pages draw it unseen, alpha 0: their QUITTER, in it, was taken for its line and moved
+            // under its highlight).
+            if (textured && zBack < kLowDepth + 200000u && zBack > kLowDepth && x1 - x0 >= 400.0f && y1 - y0 >= 80.0f && y1 - y0 <= 120.0f &&
+                (vertices[0].rgba >> 24) != 0u)
             {
                 g_descBoxNow = {y0, y1};
                 g_descBoxX0 = x0, g_descBoxX1 = x1;
@@ -2849,16 +2875,22 @@ namespace sc3::draw
             if (y0 - kTop >= 380.0f)
                 late = true;
         }
-        // Modern, the Chronicle's fight result: its title's frame (edges, corners and ornaments, nearer than its blue box)
-        // came out behind the box: drawn after it (drawLate).
-        if (wideScreen && modernUi() && twoD::scene() == kFight && (g_diamondNow.any() || g_diamondBefore.any()) && material.texture &&
-            material.texture->key == 0x00001faf20001200ull && material.frameSource < 0 && count > 0u && vertices[0].z >= 16300000u &&
-            vertices[0].z < 16460000u)
+        // Modern: a box's frame (edges, corners and ornaments, at 16.32 and 16.45 M, nearer than its blue box at 16.19 M)
+        // came out behind the box (the Chronicle's fight result's title, the options' brightness and screen position
+        // pages): drawn after it (drawLate). In a fight, the result's title only (the move list's frame is this texture).
+        // Not when a box nearer than it covers it (a message over the page: the frame would come over the message).
+        if (wideScreen && modernUi() && material.texture && material.texture->key == 0x00001faf20001200ull && material.frameSource < 0 &&
+            count > 0u && vertices[0].z >= 16300000u && vertices[0].z < 16460000u)
         {
-            float y1 = vertices[0].y;
+            float fx0 = vertices[0].x, fx1 = fx0, fy0 = vertices[0].y, fy1 = fy0;
             for (uint32_t i = 1; i < count; ++i)
-                y1 = std::max(y1, vertices[i].y);
-            if (y1 - kTop <= 80.0f)
+                fx0 = std::min(fx0, vertices[i].x), fx1 = std::max(fx1, vertices[i].x), fy0 = std::min(fy0, vertices[i].y), fy1 = std::max(fy1, vertices[i].y);
+            const bool fight = twoD::scene() == kFight;
+            bool covered = false;
+            for (const Shadow &c : g_coversBefore)
+                if (c.z > vertices[0].z && c.x0 < fx1 && c.x1 > fx0 && c.y0 < fy1 && c.y1 > fy0)
+                    covered = true;
+            if (!covered && (!fight || ((g_diamondNow.any() || g_diamondBefore.any()) && fy1 - kTop <= 80.0f)))
                 late = true;
         }
         static std::vector<GsVertex> wide;
@@ -2932,9 +2964,14 @@ namespace sc3::draw
                                     const float bandLeft = std::min(bandTop.x, bandFoot.x), bandRight = std::max(bandTop.x, bandFoot.x);
                                     const bool topLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q;
                                     hTop.x = topLeft ? bandLeft : bandRight, hFoot.x = topLeft ? bandRight : bandLeft;
-                                    hTop.y = yTop, hFoot.y = yFoot;
-                                    hTop.t = ownTop * hTop.q;
-                                    hFoot.t = (ownTop + (yFoot - yTop) * perLine) * hFoot.q;
+                                    // Modern: on the band's dark part only (its top to its row 22), its texture's lit part
+                                    // only, a texel and a half inside at both ends: past them, its light edge rows showed as a
+                                    // yellow line along its top and foot.
+                                    (void)perLine;
+                                    const float inset = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
+                                    hTop.y = yTop, hFoot.y = yDark;
+                                    hTop.t = (ownTop + inset) * hTop.q;
+                                    hFoot.t = (kLitEnd - inset) * hFoot.q;
                                 }
                                 break;
                             }
@@ -3084,6 +3121,16 @@ namespace sc3::draw
             }
         }
         batch.secondDepth = gs.prim.ctxt && writesDepth(gs.testFromTarget ? kTest2 : gs.test);
+        // Modern, the mode menu: the description box (its picture, far behind, 5.1 M) tested against the depth the books
+        // left: a book zoomed out towards it (Options) passes in front of it instead of under it.
+        if (wideScreen && modernUi() && twoD::scene() == kModeMenu && material.texture && material.texture->key == 0x000022be40000780ull &&
+            material.frameSource < 0)
+        {
+            batch.material.depthTest = true;
+            batch.material.depthGreater = false;
+            batch.material.depthWrite = false;
+            batch.secondDepth = false;
+        }
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar):
         // drawn after the frame (drawLate), over the weapon, as on the PS2. Made before the weapon and played before it,
         // the weapon's nearer pieces (Yoshimitsu's banners, Cheng Ying's blade) covered them, their depth written or not.
