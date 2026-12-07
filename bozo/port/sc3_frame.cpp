@@ -21,6 +21,7 @@
 namespace sc3::draw
 {
     bool markKeyDown(); // sc3_dump_key.cpp
+    bool dumpKeyDown(); // sc3_dump_key.cpp
 }
 
 namespace sc3::audio
@@ -413,10 +414,32 @@ namespace sc3::frame
             }
         }
 
+        // Test (SC3_2D_DUMP, F12 on the options' pages, scene 0x7): the game's memory written whole (ram_<frame>.bin, 32 MB),
+        // to find where a setting is kept (two of them, the setting changed between: their difference).
+        void ramDump(uint8_t *rdram)
+        {
+            static bool before = false;
+            const bool down = twoD::dump2d() && draw::dumpKeyDown();
+            if (down && !before && get<uint32_t>(rdram, addr::Scene) == 0x7u)
+            {
+                static unsigned frame = 0;
+                char name[64];
+                std::snprintf(name, sizeof(name), "ram_%u.bin", ++frame);
+                if (FILE *out = std::fopen(name, "wb"))
+                {
+                    std::fwrite(rdram, 1, 0x2000000u, out);
+                    std::fclose(out);
+                    std::fprintf(stderr, "[sc3:ram] %s written\n", name);
+                }
+            }
+            before = down;
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
             loads::watchFrame(rdram);
+            ramDump(rdram);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);

@@ -1415,7 +1415,9 @@ namespace sc3::draw
         // everything on it (the description on one or two lines, the buttons, Confirmer, Retour): the band put on the
         // screen's bottom edge, its words and buttons a fifth smaller about the band's middle, each side held at its end
         // of the line (a line across the middle at the middle), then brought in like the rest of the 2D.
-        const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f;
+        // Not the interface (bottom) page's panel (the copy of a fight's bottom bar, far behind at 1.3 M): moved up a line or
+        // two by the setting, it came within the band's reach, taken for a help band with its counts and medals.
+        const bool bandPiece = !textured && fullWidth && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f && zFront >= 2000000u;
         if (bandPiece)
         {
             g_helpNow.y0 = std::min(g_helpNow.y0, y0);
@@ -2808,7 +2810,8 @@ namespace sc3::draw
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
             for (uint32_t i = 1; i < count; ++i)
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 400.0f && y1 - kTop >= 446.0f && y1 - kTop <= 448.5f)
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 400.0f && y1 - kTop >= 446.0f && y1 - kTop <= 448.5f &&
+                vertices[0].z >= 2000000u)
             {
                 gs.prim.abe = true;
                 gs.alpha = 0x44u; // (source - frame) x source alpha + frame
