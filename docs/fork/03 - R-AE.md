@@ -18,6 +18,11 @@ costumes, Amy, Hwang et Li Long jouables, Inferno et Night Terror, restaurations
     en C++ dans `bozo/port/sc3_rae.cpp` (elles transforment les numéros des combattants ajoutés en emplacement).
 - **Le 16:9 et l'interface** du mod (branche `pr/rae03-widescreen`).
 - **Les sauvegardes R-AE** à part : `resurrected-arcade-edition/` dans le dossier du portage.
+- **Garde-fou d'Astaroth costume 8** (07/12, `sc3_frame.cpp`, `setMotion`, R-AE seulement) : ce costume (le Golem
+  d'Urban Reign, un reste qui disparaît en 0.3 selon Zephix) a un modèle qui déborde sur les données du combattant ;
+  0x1B4460 (appelée depuis 0x1DD3C8) y lit une case de mouvement absurde (-29172) et écrivait hors mémoire (plantage).
+  L'appel est sauté et noté `[sc3:rae]` : plus de plantage, sa bouche ne bouge plus. À retirer quand le costume aura
+  disparu.
 
 ## Le projet « R-AE dans le portage » (en discussion avec Zephix)
 
