@@ -1301,11 +1301,19 @@ namespace sc3::draw
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
         // The title's PRESS START (the font's, 24 to 30 high, about the middle; its copyright lines 18 and 20): not shown
         // in the title's first second, while the screen fades in nor half a second after (after the intro, skipped by a press, it blinked over it as
-        // the screen came up). Made see-through only, the rules after placing it as before.
+        // the screen came up). Drawn as a point (see-through, it showed all the same: the font's drawing does not take the
+        // vertices' alpha), the rules after it as before.
         if (scene == kTitleScreen && textured && (texture >> 32) == 0x001340efull && y1 - y0 >= 24.0f && y1 - y0 <= 30.0f &&
             std::fabs((x0 + x1) * 0.5f - kCentreX) <= 16.0f && (g_frames < g_fadeSeen + 30u || g_frames < g_sceneSince + 60u))
+        {
+            static uint64_t noted = ~0ull;
+            if (noted != g_sceneSince)
+                noted = g_sceneSince, std::fprintf(stderr, "[sc3:title] frame %llu: PRESS START held (scene since %llu, fading until %llu)\n",
+                                                   static_cast<unsigned long long>(g_frames), static_cast<unsigned long long>(g_sceneSince),
+                                                   static_cast<unsigned long long>(g_fadeSeen));
             for (size_t i = 0; i < count; ++i)
-                vertices[i].rgba &= 0x00FFFFFFu;
+                vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+        }
         const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
         // The interface (bottom) page's bar (far behind, 1.3 M, around its medals), where the game puts it. Across, as at offset 0 whatever the interface (bottom) setting: its corners
         // at the screen's sides kept there, the rest brought in; then moved as its medals (the game's move, narrowed).
