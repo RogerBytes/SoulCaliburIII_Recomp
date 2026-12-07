@@ -1216,7 +1216,7 @@ namespace sc3::draw
         // Only it: its right end at the game's margin (600), not the pause's move list (its rows' badges, at 16.15 M and
         // nearer) nor the result screen's PV (x 444 to 473, y 108).
         if (modernUi() && scene == kFight && textured && texture == 0x001340efc0000900ull && zBack < kListDepth &&
-            x1 - kLeft >= 590.0f && x1 - kLeft <= 610.0f && x1 - x0 >= 60.0f && x1 - x0 <= 200.0f &&
+            x1 - kLeft >= 590.0f && x1 - kLeft <= 610.0f && x1 - x0 >= 40.0f && x1 - x0 <= 360.0f &&
             y0 - kTop >= 70.0f && y0 - kTop <= 90.0f && y1 - y0 <= 32.0f)
         {
             const float right = kRight - 40.0f * across;
