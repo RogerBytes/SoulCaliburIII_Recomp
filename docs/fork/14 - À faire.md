@@ -33,7 +33,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [x] Création : le dernier slot de la liste des équipements vide (corrigé le 07/12, à vérifier).
 - [x] Création : liste ouverte, ses textes sautent de gauche à droite (corrigé le 07/12, à vérifier).
 - [x] Entrer votre nom : lettres collées à gauche (corrigé le 07/12, à vérifier). Pas de barre d'aide sur cet écran : à comparer avec le jeu d'origine.
-- [ ] Sélection : cadre des persos bonus, flèche du haut aussi loin du haut que celle du bas l'est du bas (les flèches clignotent : absentes des deux images du F12 du 07/12, à refaire quand elles sont visibles).
+- [x] Sélection : cadre des persos bonus, flèches symétriques (corrigé le 07/12, à vérifier).
 - [ ] Sélection : les nuages du fond sautent par moments.
 - [x] Sélection : l'épée de Raphael tremble aussi en Standard : c'est le jeu, on n'y touche pas.
 - [ ] Écran d'attente des sauvegardes rapides : à refaire avec un cadre et la police du jeu, spinner plus gros dessous, sans son ; F12 du cadre du jeu reçus le 07/12 (21:14:28, 21:14:49) ; chantier à part (dessiner le cadre et la police du jeu depuis l'écran de chargement du port).

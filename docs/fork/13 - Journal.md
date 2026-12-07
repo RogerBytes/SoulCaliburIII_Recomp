@@ -132,3 +132,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Création : le dernier slot (Chaussures et sa pièce, y 390, juste au-dessus de la barre d'aide) était caché pour de bon, pris pour une nouvelle ligne de la barre ; la police des listes de la création exclue de cette règle (la flèche du bas de la liste ouverte réapparaît aussi) |
 | 07/12 | (ce commit) | Création : les lignes de la liste ouverte (2,78 M) plus centrées quand leur milieu tombait sur celui d'une boîte (elles sautaient de gauche à droite en faisant défiler) |
 | 07/12 | (ce commit) | Entrez votre nom : chaque lettre seule (touches, lettres du nom) resserrée autour de son milieu (elle était collée à gauche de sa case) |
+| 07/12 | (ce commit) | Sélection, cadre des persos bonus : la flèche du haut 2,5 lignes plus bas, aussi loin du haut du cadre que celle du bas l'est de son pied (11 lignes) |

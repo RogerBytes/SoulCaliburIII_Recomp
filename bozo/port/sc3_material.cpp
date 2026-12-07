@@ -2738,6 +2738,17 @@ namespace sc3::draw
             aboutCentre();
             return;
         }
+        // Modern, the character select's bonus fighters' box (at 8.9 M): its up arrow (the font's, at its top) 2.5 lines
+        // lower: as far below the frame's top (11 lines, seen) as the down arrow is above its foot (it was 8.7).
+        constexpr uint32_t kBonusBoxDepth = 8906605u;
+        if (modernUi() && scene == kCharacterSelect && textured && (texture >> 32) == 0x001340efull && zFront == kBonusBoxDepth &&
+            count == 2u && x1 - x0 <= 24.0f && y0 - kTop <= 110.0f)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += 2.5f;
+            aboutCentre();
+            return;
+        }
         // Modern, the shop (scene 0x25): its list's arrows and its LB and RB. The up arrow (the font's, over the list) at the
         // same height, in the middle of the list's frame (the game put it left of it); the left and right arrows and LB and
         // RB (the game put their middles on the frame's sides: narrowed, they sat on it) outside the frame, as far from
