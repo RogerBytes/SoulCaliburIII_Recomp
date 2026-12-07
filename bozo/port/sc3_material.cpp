@@ -3026,9 +3026,9 @@ namespace sc3::draw
                                     // read in the pictures when they are at hand).
                                     const float bandEdge = alphaEdge(b.texture.get(), kDarkEnd), lightEdge = alphaEdge(material.texture.get(), 18.29f / 32.0f);
                                     // Its light's fading rows (a row and a half from lit to clear) ended over the band's own
-                                    // edge, a thin light line past the navy on all four bands: its edge put 0.4 of a row of
+                                    // edge, a thin light line past the navy on all four bands: its edge put 0.25 of a row of
                                     // 32 inside the band's.
-                                    const float ratio = lightEdge / std::max(bandEdge - 0.4f / 32.0f, 0.1f);
+                                    const float ratio = lightEdge / std::max(bandEdge - 0.25f / 32.0f, 0.1f);
                                     hTop.y = yTop, hFoot.y = yFoot;
                                     hTop.t = tTop * ratio * hTop.q;
                                     hFoot.t = tFoot * ratio * hFoot.q;
