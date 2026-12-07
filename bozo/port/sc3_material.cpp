@@ -1204,6 +1204,16 @@ namespace sc3::draw
             return;
         }
         const bool fullWidth = x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f;
+        // Modern: the slow motion's RALENTI (the font's words at the top right, x 460 to 600, y 80): narrowed as the rest,
+        // held at the screen's right side (its margin the game's, 40, narrowed) instead of brought in towards the middle.
+        if (modernUi() && scene == kFight && textured && texture == 0x001340efc0000900ull && x0 - kLeft >= 400.0f &&
+            y0 - kTop >= 60.0f && y0 - kTop <= 110.0f && y1 - y0 <= 32.0f && x1 - x0 <= 200.0f)
+        {
+            const float right = kRight - 40.0f * across;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = right - (x1 - vertices[i].x) * across;
+            return;
+        }
         // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
         // its band at the foot (its words) left.
         if (modernUi() && scene == kFight && !textured && fullWidth && y0 - kTop <= 0.5f && y1 - y0 >= 20.0f && y1 - y0 <= 40.0f)
@@ -1308,7 +1318,7 @@ namespace sc3::draw
                 // before it grows its band, then the lines were placed from the last frame's: they jumped up for 2 or 3
                 // frames). A word above the band (its new line), the band now not the last frame's, or just changed.
                 const bool bandChanging =
-                    modernUi() && (g_frames <= g_helpChanged + 1u ||
+                    modernUi() && (g_frames <= g_helpChanged + 1u || g_helpItemsBefore.empty() ||
                                    (g_helpNow.y1 > g_helpNow.y0 && g_helpBefore.y1 > g_helpBefore.y0 &&
                                     (std::fabs(g_helpNow.y0 - g_helpBefore.y0) > 0.5f || std::fabs(g_helpNow.y1 - g_helpBefore.y1) > 0.5f)));
                 if (helpSettling || bandChanging)
@@ -1430,8 +1440,22 @@ namespace sc3::draw
                 // made the reference's).
                 if (modernUi() && textured)
                 {
-                    const bool icon = texture == kButtonsPage || texture == 0x001340efc0000900ull;
-                    float lower = texture == kButtonsPage ? 1.6f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
+                    // Words in the font (APPUYEZ SUR LA TOUCHE START POUR PASSER, under the slow motion): the reference's
+                    // size (their capitals 27 pixels high at 1440 lines, the reference's 37), about their middle, then on
+                    // the band's middle (their capitals sat 2 pixels high).
+                    const bool fontWords = texture == 0x001340efc0000900ull && x1 - x0 > 40.0f && y1 - y0 <= 26.0f;
+                    if (fontWords)
+                    {
+                        constexpr float kAsReference = 37.0f / 27.0f;
+                        float l = vertices[0].x, r = l, t = vertices[0].y, b = t;
+                        for (size_t i = 1; i < count; ++i)
+                            l = std::min(l, vertices[i].x), r = std::max(r, vertices[i].x), t = std::min(t, vertices[i].y), b = std::max(b, vertices[i].y);
+                        const float mx = (l + r) * 0.5f, my = (t + b) * 0.5f;
+                        for (size_t i = 0; i < count; ++i)
+                            vertices[i].x = mx + (vertices[i].x - mx) * kAsReference, vertices[i].y = my + (vertices[i].y - my) * kAsReference;
+                    }
+                    const bool icon = !fontWords && (texture == kButtonsPage || texture == 0x001340efc0000900ull);
+                    float lower = texture == kButtonsPage ? 1.6f : fontWords ? 1.25f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
                     // The buttons' words too (Confirmer, Retour: right of the first button, on the buttons' lines 22 apart).
                     float buttonsLeft = 1e9f;
                     for (const HelpItem &h : items)
