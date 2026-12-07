@@ -919,6 +919,37 @@ namespace sc3::draw
         }
     }
 
+    // A picture's row (from its top, as a part of its height) where its alpha first falls under half of its upper rows'
+    // (along its middle column), kept by its key; the given part when its texels are not at hand (a compressed copy).
+    float alphaEdge(const bozo::render::Texture *picture, float fallback)
+    {
+        static std::map<uint64_t, float> edges;
+        if (picture == nullptr || picture->rgba.size() < static_cast<size_t>(picture->width) * picture->height || picture->height < 4u)
+            return fallback;
+        const auto it = edges.find(picture->key ^ picture->version);
+        if (it != edges.end())
+            return it->second;
+        const uint32_t w = picture->width, h = picture->height, column = w / 2u;
+        const auto alpha = [&](uint32_t row) { return static_cast<float>(picture->rgba[static_cast<size_t>(row) * w + column] >> 24); };
+        float upper = 0.0f;
+        for (uint32_t r = h / 16u + 1u; r <= h / 4u; ++r)
+            upper = std::max(upper, alpha(r));
+        float edge = fallback;
+        if (upper > 0.0f)
+            for (uint32_t r = 1u; r < h; ++r)
+            {
+                // Between this row's centre and the last's, the alpha's half (bilinear, as it is drawn).
+                const float a0 = alpha(r - 1u), a1 = alpha(r), half = upper * 0.5f;
+                if (r > h / 4u && a0 >= half && a1 < half)
+                {
+                    edge = (static_cast<float>(r) - 0.5f + (a0 - half) / std::max(a0 - a1, 1.0f)) / static_cast<float>(h);
+                    break;
+                }
+            }
+        edges[picture->key ^ picture->version] = edge;
+        return edge;
+    }
+
     void wideRules(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
 #define return for (g_ruleLine = __LINE__;;) return
@@ -2979,39 +3010,28 @@ namespace sc3::draw
                                 const GsVertex &bandTop = b.corners[bt], &bandFoot = b.corners[1 - bt];
                                 const float yTop = bandTop.y, yFoot = bandFoot.y;
                                 const float tTop = bandTop.t / bandTop.q, tFoot = bandFoot.t / bandFoot.q;
+                                GsVertex &hTop = wide[top], &hFoot = wide[1 - top];
+                                // Across as its band (its own left and right kept: the side with the smaller s on the left).
+                                const float bandLeft = std::min(bandTop.x, bandFoot.x), bandRight = std::max(bandTop.x, bandFoot.x);
+                                const bool topLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q;
+                                hTop.x = topLeft ? bandLeft : bandRight, hFoot.x = topLeft ? bandRight : bandLeft;
                                 if (yFoot > yTop && tFoot > tTop)
                                 {
-                                    // Modern: at a fixed part of the band's height (28.5 of its 43 lines, measured on the
-                                    // four modes): by its texture's rows, the bands' own offsets (their top row 1.28 to 1.68)
-                                    // put it a line too high on Solo and Magasin, too low on Combat VS and Options.
-                                    // Measured twice more, each band its own (the game draws each a fraction of a row off):
-                                    // Solo 28.8, Combat VS 28.35, Magasin 28.7, Options 28.2 of its 43 lines, the bands
-                                    // counted from the top.
-                                    constexpr float kDarkLines[4] = {28.8f, 28.35f, 28.7f, 28.2f};
-                                    size_t order = 0;
-                                    for (const MenuBand &o : g_menuBands)
-                                        if (o.frame == g_frames && o.yTop < b.yTop - 1.0f)
-                                            ++order;
-                                    const float darkLines = order < 4u ? kDarkLines[order] : 28.5f;
-                                    const float yDark = modernUi() ? yTop + (yFoot - yTop) * (darkLines / 43.0f)
-                                                                   : yTop + (yFoot - yTop) * (kDarkEnd - tTop) / (tFoot - tTop);
-                                    const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
-                                    const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
-                                    GsVertex &hTop = wide[top], &hFoot = wide[1 - top];
-                                    // Across as its band (its own left and right kept: the side with the smaller s on the left).
-                                    const float bandLeft = std::min(bandTop.x, bandFoot.x), bandRight = std::max(bandTop.x, bandFoot.x);
-                                    const bool topLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q;
-                                    hTop.x = topLeft ? bandLeft : bandRight, hFoot.x = topLeft ? bandRight : bandLeft;
-                                    // Modern: on the band's dark part only (its top to its row 22), its texture's lit part
-                                    // only, a texel and a half inside at both ends: past them, its light edge rows showed as a
-                                    // yellow line along its top and foot.
-                                    (void)perLine;
-                                    const float inset = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
-                                    hTop.y = yTop, hFoot.y = yDark;
-                                    hTop.t = (ownTop + inset) * hTop.q;
-                                    hFoot.t = (kLitEnd - inset) * hFoot.q;
-                                    // Its sides a texel and a half inside too (sampled at the texture's edge, the other
-                                    // side's columns bled in: a thin upright line at each end, beside the band).
+                                    // Modern: on its band's own corners, top to foot, its rows read from the band's: the
+                                    // band's row where its navy ends (its alpha at half, row 22 of 32 in the game's) read as
+                                    // the highlight's row where its light ends (row 18.3 of 32). Drawn as the band is (the
+                                    // same place, the same rows' fractions: the game draws each band a fraction of a row off,
+                                    // the highlight stretched by lines ended a line off on two bands of four, one way or the
+                                    // other), their edges fall on the same line, with or without the texture pack (the edges
+                                    // read in the pictures when they are at hand).
+                                    const float bandEdge = alphaEdge(b.texture.get(), kDarkEnd), lightEdge = alphaEdge(material.texture.get(), 18.29f / 32.0f);
+                                    const float ratio = lightEdge / bandEdge;
+                                    hTop.y = yTop, hFoot.y = yFoot;
+                                    hTop.t = tTop * ratio * hTop.q;
+                                    hFoot.t = tFoot * ratio * hFoot.q;
+                                    (void)kLitEnd;
+                                    // Its sides a texel and a half inside (sampled at the texture's edge, the other side's
+                                    // columns bled in: a thin upright line at each end, beside the band).
                                     const float side = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                                     GsVertex &sLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q ? hTop : hFoot;
                                     GsVertex &sRight = &sLeft == &hTop ? hFoot : hTop;

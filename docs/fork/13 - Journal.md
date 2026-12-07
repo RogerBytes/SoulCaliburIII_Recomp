@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Moderne : surbrillance réglée bande par bande (Solo 28,8, Combat VS 28,35, Magasin 28,7, Options 28,2 lignes sur 43) ; boîte de description entière derrière le livre ; titre de « Régler affichage » plus pris pour le HUD en sortant de l'aperçu |
+| 07/12 | (ce commit) | Moderne : surbrillance du menu des modes posée sur les coins de sa bande, ses lignes lues dans celles de la bande (bord de la lumière sur le bord du bleu, lus dans les images : avec ou sans pack) ; valeurs à l'œil retirées |
+| 07/12 | `e0ef006` | Moderne : surbrillance réglée bande par bande (Solo 28,8, Combat VS 28,35, Magasin 28,7, Options 28,2 lignes sur 43) ; boîte de description entière derrière le livre ; titre de « Régler affichage » plus pris pour le HUD en sortant de l'aperçu |
 | 07/12 | `e565681` | Moderne : menu des modes, surbrillance à une part fixe de la bande (28,5 / 43) ; boîte de description entière derrière le livre, ses bords de cristal devant |
 | 07/12 | `401f511` | Moderne : HUD du haut, le réglage « interface (haut) » du jeu appliqué à notre HUD (il le cassait) ; surbrillance au quart de rang ; boîte de description derrière les livres |
 | 07/12 | `6be084d` | Moderne : menu des modes, surbrillance et bandes échantillonnées en retrait sur les côtés (traits verticaux), surbrillance un demi-rang plus courte ; relevé F12 des maillages avec leur profondeur |
