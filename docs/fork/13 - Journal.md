@@ -86,3 +86,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Quick saves : spinner et « Veuillez patienter » (langue du jeu) au milieu de l'écran pendant les messages de carte cachés |
 | 07/12 | (ce commit) | Dump 2D (F12) : les dessins laissés de côté faute de texture listés (`dropped`) |
 | 07/12 | (ce commit) | Création : le recentrage des mots ne touche plus ceux d'une boîte de message par-dessus (le « Non » sautait à droite) |
+| 07/12 | (ce commit) | Volet noir de transition (lignes noires, une ligne sur deux) : chaque ligne dessinée sur 2 lignes de haut, plus de rayures |
