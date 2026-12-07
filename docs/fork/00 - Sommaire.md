@@ -21,6 +21,7 @@ dans les branches de PR vers le projet principal (TheBozos/SoulCaliburIII_Recomp
 | 11 - À conserver | Ce qui ne se supprime jamais (dossier du jeu, préfixe, VM, dépôt) |
 | 12 - Netplay et contenu perso | Le plan d'action (netplay, persos/armes/arènes perso) ; 12b : sa version courte en anglais |
 | 13 - Journal | Le suivi daté des changements |
+| 14 - À faire | Les prochaines missions, dans l'ordre |
 | `outils/` | Copies des scripts et lanceurs de `SC3 RAE 03/outils` (upscale, polices, DDS, export) |
 
 Les fichiers 06 à 11 viennent de `SC3 RAE 03/outils` (dossier du jeu), où ils ont été écrits au fil du travail. **Le

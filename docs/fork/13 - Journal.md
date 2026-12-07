@@ -105,3 +105,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Onde de choc du KO : restaurée (`642fe46`, F12 : ses 3 anneaux dessinés, bien placés) ; son alpha plus pris dans l'image (CT16 : alpha plein sur PS2, faible dans celle de la fenêtre : l'onde était pâle) |
 | 07/12 | (ce commit) | Onde de choc du KO ronde en 16:9 Moderne : ses anneaux resserrés autour de leur milieu (kGameNarrow), ce qu'ils lisent avec eux (sa déformation gardée, resserrée pareil) |
 | 07/12 | (ce commit) | Journal `[sc3:missing]` permanent (sans F12) : chaque page que le jeu lit sans que le portage la trouve, une fois par page et par écran, pour trouver les effets manquants en jouant normalement ; documenté dans « 09 - Outils de capture » |
+| 07/12 | (ce commit) | Liste « 14 - À faire » : tester `[sc3:missing]`, puis noter les textures 2D et 3D sans version HD (même principe) |
