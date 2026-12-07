@@ -204,6 +204,11 @@ namespace sc3
         // film's start.
         bool logoFilm();
         void setLogoFilm(bool on);
+        // Quick saves (SC3_QUICK_SAVES=0: off, else the Game tab's; on by default): the memory card's messages that only
+        // tell (checking, loading, saving) not shown, not waited on, their sounds not played; its questions and errors as
+        // the game has them.
+        bool quickSaves();
+        void setQuickSaves(bool on);
         // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
         // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
         std::string language();

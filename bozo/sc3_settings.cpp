@@ -29,6 +29,7 @@ namespace sc3::settings
             bool modernStart = true;
             bool moviePack = true;
             bool logoFilm = false;
+            bool quickSaves = true;
         };
         Saved g_saved;
         std::string g_status;
@@ -46,6 +47,7 @@ namespace sc3::settings
         constexpr const char *kModernStart = "SC3_MODERN_START";
         constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
         constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
+        constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
 
         std::filesystem::path configPath()
         {
@@ -120,6 +122,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.moviePack);
                 else if (name == "logo_film")
                     parseOnOff(value, g_saved.logoFilm);
+                else if (name == "quick_saves")
+                    parseOnOff(value, g_saved.quickSaves);
             }
         }
 
@@ -143,6 +147,7 @@ namespace sc3::settings
                     "# modern_start: on (with a save, the memory card's screens hidden under a loading screen) or off (the game's own).\n"
                     "# movie_pack: on (the HD movies of movie_pack/, when there are some) or off (the disc's), the Video tab's.\n"
                     "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
+                    "# quick_saves: on (the memory card's messages that only tell not shown, not waited on, silent) or off.\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -153,7 +158,8 @@ namespace sc3::settings
                  << "language = " << g_saved.language << "\n"
                  << "modern_start = " << (g_saved.modernStart ? "on" : "off") << "\n"
                  << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n"
-                 << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n";
+                 << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
+                 << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -269,6 +275,10 @@ namespace sc3::settings
             option("Publisher's logo", kLogoFilm, &options::logoFilm, &options::setLogoFilm, &Saved::logoFilm,
                    "The publisher's logo film played at start-up (applies at the next launch). Off: left out, the game goes on to "
                    "the title.");
+            ImGui::SeparatorText("Memory card");
+            option("Quick saves", kQuickSaves, &options::quickSaves, &options::setQuickSaves, &Saved::quickSaves,
+                   "The memory card's messages that only tell (checking, loading, saving) not shown, their waits and sounds "
+                   "left out (applies at once). Its questions and errors shown as ever. Off: the game's own.");
             if (!g_status.empty())
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
@@ -296,6 +306,8 @@ namespace sc3::settings
             options::setMoviePack(g_saved.moviePack);
         if (!environment(kLogoFilm))
             options::setLogoFilm(g_saved.logoFilm);
+        if (!environment(kQuickSaves))
+            options::setQuickSaves(g_saved.quickSaves);
         bozo::app::ui::registerTab("Game", &draw);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {

@@ -607,8 +607,8 @@ namespace sc3::draw
         // as the game placed it (this frame, the last).
         constexpr uint64_t kHandicapFrame = 0x000027baf01606d0ull;
         Box g_handicapNow[2], g_handicapBefore[2];
-        // Modern: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what is
-        // in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
+        // Quick saves: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what
+        // is in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
         bool g_cardTelling = false;
         uint64_t g_cardBoxSeen = 0, g_cardSince = 0;
         Box g_cardBoxNow, g_cardBoxBefore;
@@ -962,24 +962,6 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
-        // Modern: a memory card message that only tells: its box and its words not drawn (a point).
-        if (modernUi() && g_cardTelling)
-        {
-            const bool box = !textured && zBack >= 16190000u && zFront < 16200000u;
-            const auto over = [&](const Box &b) { return b.any() && x0 < b.x1 + 4.0f && x1 > b.x0 - 4.0f && y0 < b.y1 + 4.0f && y1 > b.y0 - 4.0f; };
-            if (box)
-            {
-                g_cardBoxNow.x0 = std::min(g_cardBoxNow.x0, x0), g_cardBoxNow.x1 = std::max(g_cardBoxNow.x1, x1);
-                g_cardBoxNow.y0 = std::min(g_cardBoxNow.y0, y0), g_cardBoxNow.y1 = std::max(g_cardBoxNow.y1, y1);
-                g_cardBoxSeen = g_frames;
-            }
-            if (box || (zBack >= 16190000u && (over(g_cardBoxNow) || over(g_cardBoxBefore))))
-            {
-                for (size_t i = 0; i < count; ++i)
-                    vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
-                return;
-            }
-        }
         // The timer's background (the bars' block's left half of it): where the game put the block (see g_hudMoveX).
         if (zBack >= kBarsDepth && zFront < kBarsDepthEnd && texture == 0x00001eb32c001350ull && x1 - x0 >= 44.0f && x1 - x0 <= 48.0f &&
             y1 - y0 >= 60.0f && y1 - y0 <= 68.0f && x0 < g_timerX0Now)
@@ -2842,9 +2824,37 @@ namespace sc3::draw
         }
     }
 
+    namespace
+    {
+        // Quick saves: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what is
+        // in it (its words, nearer) not drawn, in 4:3 as in 16:9 (as the game placed them).
+        bool cardHidden(const GsMaterial &material, const GsVertex *vertices, uint32_t count)
+        {
+            if (!g_cardTelling || !options::quickSaves() || count == 0u || material.sceneSpace || material.frameSource >= 0)
+                return false;
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            uint32_t zBack = vertices[0].z, zFront = zBack;
+            for (uint32_t i = 1; i < count; ++i)
+            {
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+                zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
+            }
+            const bool box = material.texture == nullptr && zBack >= 16190000u && zFront < 16200000u;
+            const auto over = [&](const Box &b) { return b.any() && x0 < b.x1 + 4.0f && x1 > b.x0 - 4.0f && y0 < b.y1 + 4.0f && y1 > b.y0 - 4.0f; };
+            if (box)
+            {
+                g_cardBoxNow.x0 = std::min(g_cardBoxNow.x0, x0), g_cardBoxNow.x1 = std::max(g_cardBoxNow.x1, x1);
+                g_cardBoxNow.y0 = std::min(g_cardBoxNow.y0, y0), g_cardBoxNow.y1 = std::max(g_cardBoxNow.y1, y1);
+                g_cardBoxSeen = g_frames;
+                return true;
+            }
+            return zBack >= 16190000u && (over(g_cardBoxNow) || over(g_cardBoxBefore));
+        }
+    }
+
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
     {
-        if (material.dropped)
+        if (material.dropped || cardHidden(material, vertices, count))
         {
             g_keyed[key];
             return;
