@@ -1253,12 +1253,15 @@ namespace sc3::draw
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
                 // Modern: the reference's height and its black (alpha 0x55: the two-line bands were nearly opaque).
+                // Each point by its own height above the screen's foot (24 kept, the rest at 16 for 28): the band drawn
+                // this frame, whatever the last frame's (the frame it grew to two lines, it reached 45 lines high).
                 if (lines > 0 && bandHigh > 0.0f)
                 {
                     const float foot = kTop + 448.0f;
                     for (size_t i = 0; i < count; ++i)
                     {
-                        vertices[i].y = foot - (foot - vertices[i].y) * bandWanted / bandHigh;
+                        const float above = foot - vertices[i].y;
+                        vertices[i].y = foot - (above <= 24.0f ? above : 24.0f + (above - 24.0f) * (16.0f / 28.0f));
                         vertices[i].rgba = (vertices[i].rgba & 0x00ffffffu) | 0x55000000u;
                     }
                 }
