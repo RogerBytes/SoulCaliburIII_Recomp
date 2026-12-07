@@ -462,11 +462,38 @@ namespace sc3::frame
         constexpr uint32_t kTextById = 0x0018CD48u;
         constexpr uint32_t kPageTitleReturn[] = {0x0036E6F4u, 0x0036F0BCu}, kPageStartReturn[] = {0x0036E75Cu, 0x0036F120u};
         uint32_t g_pageTitle = 0;
+
+        // Modern: a memory card message that only tells (the texts' block 0) held as briefly as the game allows. Its
+        // state machine (PAL: 0x209C20, its object in s1) sets the object's timer (+0x64) as it puts a message up: 60
+        // frames for checking, loading, saving, formatting (the table at 0x50AF08), 120 for their ends (0x20A89C,
+        // 0x20AB24); the card itself answers at once. Its timer cut to a frame when the message's text is asked for from
+        // there (the text wrapper 0x204B68 called from inside the state machine: its return address on the stack).
+        void cardWait(uint8_t *rdram, R5900Context *ctx, uint32_t id)
+        {
+            constexpr uint32_t kTelling[] = {0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x1Au, 0x1Bu, 0x1Cu, 0x1Du, 0x45u, 0x46u};
+            if (twoD::wide2d() <= 0.0f || std::find(std::begin(kTelling), std::end(kTelling), id) == std::end(kTelling))
+                return;
+            const uint32_t sp = getRegU32(ctx, 29) & 0x01FFFFFFu;
+            if (sp + 4u > 0x02000000u)
+                return;
+            const uint32_t caller = get<uint32_t>(rdram, sp);
+            if (caller < 0x00209C20u || caller >= 0x0020AD00u)
+                return;
+            const uint32_t object = getRegU32(ctx, 17);
+            if (object < 0x00100000u || object + 0x68u > 0x02000000u)
+                return;
+            const int32_t timer = get<int32_t>(rdram, object + 0x64u);
+            if (timer > 1 && timer <= 120)
+                put<int32_t>(rdram, object + 0x64u, 1);
+        }
         void textById(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = getRegU32(ctx, 31), id = getRegU32(ctx, 4);
             if ((id >> 16) == 0u)
+            {
                 draw::cardMessage(id, returnTo);
+                cardWait(rdram, ctx, id);
+            }
             if (returnTo == kPageTitleReturn[0] || returnTo == kPageTitleReturn[1])
                 g_pageTitle = id;
             else if ((returnTo == kPageStartReturn[0] || returnTo == kPageStartReturn[1]) && g_pageTitle == 0x03000017u && id == 0x0300001Bu)
