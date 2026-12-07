@@ -110,4 +110,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Boutique (Moderne, 16:9) : la flèche du haut au milieu du cadre de la liste (même hauteur) ; flèches gauche et droite, LB et RB à l'extérieur du cadre, à la même distance de chaque côté |
 | 07/12 | (ce commit) | Détecteurs dans `Detection.bat` (`SC3_DETECT`) : `[sc3:missing]` n'est plus permanent ; `[sc3:nohd]` note chaque texture 2D, 3D ou découpée affichée sans remplacement HD et l'écrit dans `sans_hd/` |
 | 07/12 | (ce commit) | Détecteurs : `[sc3:missing] 3d`, les morceaux 3D laissés de côté faute de texture (avant, seulement comptés) |
-| 07/12 | (ce commit) | `Detection.bat` : le journal précédent rangé dans `journaux\\journal_N.txt` à chaque lancement |
+| 07/12 | (ce commit) | `Detection.bat` : le journal précédent rangé dans `journaux\journal_N.txt` à chaque lancement |
