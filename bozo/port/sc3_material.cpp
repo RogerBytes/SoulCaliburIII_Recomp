@@ -390,6 +390,10 @@ namespace sc3::draw
             std::shared_ptr<const bozo::render::Texture> texture;
             bool secondDepth = false;
             bool late = false; // drawn after the whole frame (drawLate)
+            // The mode menu's description lines: moved by descDown (from the last frame's lines' block, the only one known
+            // then); set right when drawn, from this frame's whole block (descShift).
+            bool descText = false;
+            float descDown = 0.0f;
         };
         std::map<uint64_t, std::vector<KeyedBatch>> g_keyed;
         // The late batches of the frame being drawn, met in its ordering table (the gallery's help band, see drawKeyed).
@@ -673,6 +677,17 @@ namespace sc3::draw
         // The VS screen's picture last seen (its wipe and black bars follow it).
         uint64_t g_versusLast = 0;
         float g_descBoxX0 = 0.0f, g_descBoxX1 = 0.0f;
+        // A description line placed this draw (its move, descDown): told to its batch.
+        bool g_descThis = false;
+        float g_descApplied = 0.0f;
+        // The lines' move for this frame's whole block (drawn: all its lines placed), else the one applied.
+        float descShift(float applied)
+        {
+            const Help &box = g_descBoxNow.y1 > g_descBoxNow.y0 ? g_descBoxNow : g_descBoxBefore;
+            if (box.y1 <= box.y0 || g_descTextNow.y1 <= g_descTextNow.y0)
+                return applied;
+            return (box.y0 + box.y1) * 0.5f + 3.0f - (g_descTextNow.y0 + g_descTextNow.y1) * 0.5f;
+        }
     }
 
     bool versusScreen() { return (g_versusNow || g_versusBefore) && !g_barsNow && !g_barsBefore && twoD::screenWide() && twoD::scene() == kFight; }
@@ -2703,6 +2718,9 @@ namespace sc3::draw
                 const float down = (box.y0 + box.y1) * 0.5f + 3.0f - (text.y0 + text.y1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
+                // The block of the last frame (its lines changed: one more or one less) put right when drawn (takeKeyed):
+                // they jumped 10 lines for a frame each time the description changed.
+                g_descThis = true, g_descApplied = down;
                 aboutCentre();
                 return;
             }
@@ -3175,6 +3193,7 @@ namespace sc3::draw
             return;
         }
         KeyedBatch batch;
+        g_descThis = false;
         GsMaterial gs = material;
         // A context 2 draw where the game moved context 2's XYOFFSET (the weapon effects' panel, laid out about its own
         // origin): moved as the GS would, its coordinates minus that offset against context 1's (the window draws all in
@@ -3732,6 +3751,12 @@ namespace sc3::draw
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
+        // Modern: the font's letters (one draw, all at one depth, each cell overlapping its neighbour's by a pixel or two):
+        // drawn with ZTST GREATER, a letter failed against the one before it where their cells overlap (the O of CHOIX DU
+        // MODE cut flat at its left by the H's cell). Equal depth passes (GEQUAL): drawn in order, as 2D is.
+        if (modernUi() && material.texture && (material.texture->key >> 32) == 0x001340efull && batch.material.depthTest &&
+            batch.material.depthGreater)
+            batch.material.depthGreater = false;
         batch.texture = gs.texture;
         // A d-pad the game writes with its font (the help lines' icon, a QTE's direction: 8 of its characters, each with
         // its lit directions), drawn from the controller's kind as the button page is (SC3_BUTTONS, sc3_buttons.cpp): the
@@ -3872,6 +3897,9 @@ namespace sc3::draw
             }
             std::fprintf(stderr, "%s\n", batch.late ? " late" : "");
         }
+        if (g_descThis)
+            batch.descText = true, batch.descDown = g_descApplied;
+        g_descThis = false;
         const bool batchSecondDepth = batch.secondDepth;
         g_keyed[key].push_back(std::move(batch));
         for (size_t e = 0; e + 1u < descEdges.size(); e += 2u)
@@ -4001,6 +4029,13 @@ namespace sc3::draw
                     g_late.push_back(b);
                 else if (!b.vertices.empty())
                 {
+                    if (b.descText)
+                    {
+                        const float fix = descShift(b.descDown) - b.descDown;
+                        for (Vertex &v : b.vertices)
+                            v.y += fix;
+                        b.descText = false;
+                    }
                     if (b.secondDepth)
                         b.material.depthWrite = !g_secondDepthMasked;
                     if (b.texture)

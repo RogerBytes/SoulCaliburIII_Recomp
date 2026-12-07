@@ -151,3 +151,5 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran titre (Moderne) : à l'appui sur START, APPUYEZ SUR LA TOUCHE START disparaît en même temps que sa barre (il restait à clignoter un moment) |
 | 07/12 | (ce commit) | Écran titre (Moderne) : après START, seule la phrase disparaît ; sa barre reste, jusque dans le menu des modes, jusqu'à ce que la barre d'aide du menu arrive (plus de clignotement entre les deux) |
 | 07/12 | (ce commit) | Relevé F12 : chaque lettre de la police (place et texels), pour voir une lettre coupée (le O de CHOIX DU MODE) |
+| 07/12 | (ce commit) | Police (Moderne) : les lettres d'un même texte, à la même profondeur, ne se coupent plus là où leurs cases se chevauchent (ZTST GREATER rendu GEQUAL) : le O de CHOIX DU MODE n'est plus tranché par le H (le relevé : leurs cases se chevauchent de 1,7 pixel) |
+| 07/12 | (ce commit) | Choix du mode : la description sous les livres ne saute plus d'une image (10 lignes) quand elle change (retour d'un menu, autre livre) : ses lignes recalées au dessin sur le bloc de l'image en cours |
