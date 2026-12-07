@@ -92,10 +92,16 @@ namespace sc3::draw
         // g_exactEdges (the controller buttons in the Modern interface, drawKeyed): the edge where the rules put it, not
         // moved to the next whole pixel (made smaller, a button's edge fell between pixels: moved, its ring was cut).
         bool g_exactEdges = false;
-        float coveredEdge(float edge) { return g_exactEdges ? edge - 0.5f : std::ceil(edge) - 0.5f; }
+        float coveredEdge(float edge) { return std::ceil(edge) - 0.5f; }
 
         void toCoveredEdges(float &a, float &b, float &ta, float &tb)
         {
+            if (g_exactEdges)
+            {
+                // Moved as the pixel centres are, its texels with it (read as the rules left them).
+                a -= 0.5f, b -= 0.5f;
+                return;
+            }
             const float a1 = coveredEdge(a), b1 = coveredEdge(b);
             if (a != b)
             {
@@ -2619,10 +2625,22 @@ namespace sc3::draw
                 {
                     const float ds = 0.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
                     const float dt = 0.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
-                    const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
-                    if (buttons::page())
-                        wide[left].s += ds, wide[1 - left].s -= ds;
-                    wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
+                    if (modernUi())
+                    {
+                        // Modern: every button read the same way, its window (the game's: its cell and the empty row and
+                        // column after it, 21 texels from the cell's corner) moved half a texel up and left: the empty
+                        // line round the cell shared on all four sides, the button centred in it, nothing of a
+                        // neighbour read (its sides and foot were cut, a neighbour's row showed under the triangle).
+                        for (int i = 0; i < 2; ++i)
+                            wide[i].s -= ds * wide[i].q, wide[i].t -= dt * wide[i].q;
+                    }
+                    else
+                    {
+                        const int left = wide[0].s < wide[1].s ? 0 : 1, high = wide[0].t < wide[1].t ? 0 : 1;
+                        if (buttons::page())
+                            wide[left].s += ds, wide[1 - left].s -= ds;
+                        wide[1 - high].t -= dt; // not at its top: its ring reaches it, it was cut flat
+                    }
                 }
                 // A fight's portraits by the bars (their page holds them side by side): sampled a texel and a half inside
                 // their cell on every side (the HD art's neighbours bled in, a thin line either side of each), and 4 lines
