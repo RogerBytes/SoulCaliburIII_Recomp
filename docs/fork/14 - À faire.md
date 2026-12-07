@@ -11,6 +11,11 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 3. [ ] **Textures 3D sans version HD** (`[sc3:nohd] 3d`, écrit, à tester) : la même chose pour les textures 3D (décors, personnages, effets) affichées
    sans remplacement dans le pack HD.
 
+## Triche (pour plus tard)
+
+- [ ] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : réglable dans l'onglet Game du menu F2, désactivée par défaut.
+- [ ] La rendre détectable : un drapeau « triche utilisée » que le netplay (et tout mode à deux joueurs) lira pour refuser la partie ; triche sans effet en versus à deux joueurs humains.
+
 ## En attente
 
 - [ ] Boutique : les modèles 3D de l'aperçu (armes) entrent à moitié dans le mur du fond. Cause pas encore trouvée :
