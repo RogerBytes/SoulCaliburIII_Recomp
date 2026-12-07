@@ -393,7 +393,6 @@ namespace sc3::draw
         std::vector<KeyedBatch> g_late;
         // A film playing (the last frame drawn showed one): its subtitles are drawn over it.
         bool g_film = false;
-        uint64_t g_filmSeen = 0; // the last frame a film played (setFilm)
         bool g_secondDepthMasked = false;
 
         bool writesDepth(uint64_t test)
@@ -437,7 +436,6 @@ namespace sc3::draw
         constexpr float kCentreX = 2048.0f, kCentreY = 2048.0f;
         // The weapon select's 2D in front of the weapon (its effect icons, the icon data window, its words and scroll bar).
         constexpr uint32_t kWeaponFrontFrom = 8900000u, kWeaponFrontTo = 9600000u;
-        constexpr uint32_t kTitleScreen = 0x6u;
         constexpr uint32_t kFight = 0x8u, kCharacterSelect = 0xBu, kModeMenu = 0x7u, kMissionSelect = 0x2Fu, kGallery = 0x1Fu;
         constexpr uint32_t kCreation = 0x27u; // the character creation (and the Chronicles' choice of sex)
         constexpr float kHelpSize = 0.8f; // the help line's words and buttons
@@ -1299,15 +1297,6 @@ namespace sc3::draw
         // fight hid them); on the page, in its bottom bar. The interface (bottom) setting's move (the first player's medal
         // from 27 across, 400 down in a fight, 412 on the page) given to all four. A count is the font's words against its
         // medal's inner side, from its top to 16 lines below it (each medal as last drawn: the counts come first).
-        // The title's PRESS START (the font's, 26 high; its copyright lines under it 18 and 20): not shown until a second
-        // after a film (the intro, skipped by a press: it came over the film as it faded out).
-        if (scene == kTitleScreen && textured && (texture >> 32) == 0x001340efull && y1 - y0 >= 24.0f && g_filmSeen != 0u &&
-            g_frames < g_filmSeen + 60u)
-        {
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].rgba &= 0x00FFFFFFu;
-            return;
-        }
         const bool medal = textured && texture == kMedal && x1 - x0 >= 20.0f && x1 - x0 <= 32.0f && y1 - y0 >= 26.0f && y1 - y0 <= 40.0f;
         // The interface (bottom) page's bar (far behind, 1.3 M, around its medals), where the game puts it. Across, as at offset 0 whatever the interface (bottom) setting: its corners
         // at the screen's sides kept there, the rest brought in; then moved as its medals (the game's move, narrowed).
@@ -3388,12 +3377,7 @@ namespace sc3::draw
         }
     }
 
-    void setFilm(bool playing)
-    {
-        g_film = playing;
-        if (playing)
-            g_filmSeen = g_frames;
-    }
+    void setFilm(bool playing) { g_film = playing; }
 
     void drawLate(bozo::render::Renderer &renderer)
     {
