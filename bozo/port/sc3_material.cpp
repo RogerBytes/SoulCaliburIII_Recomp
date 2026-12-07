@@ -2278,7 +2278,10 @@ namespace sc3::draw
                         return true;
             return false;
         };
-        if (scene == kCreation && textured && (texture >> 32) == 0x001340efull && creationCentred())
+        // Only the page's own words (at its depths, the titles at 15.5 M): not a message box's over it (at 16.44 M: its Oui and
+        // Non, centred on their highlight as it grows, jumped right).
+        if (scene == kCreation && textured && (texture >> 32) == 0x001340efull && (zFront < kPreviewDepth || zFront == 15516832u) &&
+            creationCentred())
         {
             const float mid = (x0 + x1) * 0.5f;
             for (size_t i = 0; i < count; ++i)
