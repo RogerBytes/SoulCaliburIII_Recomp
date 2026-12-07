@@ -157,3 +157,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Choix du mode : les bandes prennent d'abord un libellé visible (en revenant de Magasin ou de Combat VS, les lignes invisibles du menu quitté passent après) |
 | 07/12 | (ce commit) | Écran titre : APPUYEZ SUR LA TOUCHE START retenu 1,25 s après la dernière image d'un film (la vidéo d'intro passée : il apparaissait un quart de seconde par-dessus) ; reconnu aussi par sa place (celui de R-AE fait 20 de haut : par sa hauteur seule, il n'était jamais retenu) |
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright (™&©1995…) et le logo namco rouge ne sont plus affichés |
+| 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ SUR LA TOUCHE START et sa barre font partie du fondu d'ouverture (plus cachés pendant, puis affichés d'un coup) ; toujours retenus 1,25 s après la vidéo d'intro |

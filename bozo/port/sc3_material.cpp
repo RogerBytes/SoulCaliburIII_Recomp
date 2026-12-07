@@ -1452,12 +1452,15 @@ namespace sc3::draw
         // in the title's first second, while the screen fades in nor half a second after (after the intro, skipped by a press, it blinked over it as
         // the screen came up). Drawn as a point (see-through, it showed all the same: the font's drawing does not take the
         // vertices' alpha), the rules after it as before.
+        // Modern: shown from the screen's start, under its fade (the display's copy fades all drawn, its band with it): it
+        // comes up with the screen; held only after a film.
         // (Also by its place: the R-AE's line is 20 high, y 324, above the copyright at 359: by its height alone it was
         // not held, and came over the intro film's last pictures.)
         if (scene == kTitleScreen && textured && (texture >> 32) == 0x001340efull &&
             ((y1 - y0 >= 24.0f && y1 - y0 <= 30.0f) || (y0 - kTop >= 300.0f && y0 - kTop <= 350.0f && x1 - x0 >= 150.0f)) &&
             std::fabs((x0 + x1) * 0.5f - kCentreX) <= 16.0f &&
-            (g_frames < g_fadeSeen + 30u || g_frames < g_sceneSince + 60u || (g_filmLast != 0u && g_frames < g_filmLast + kAfterFilm)))
+            (modernUi() ? (g_filmLast != 0u && g_frames < g_filmLast + kAfterFilm)
+                        : (g_frames < g_fadeSeen + 30u || g_frames < g_sceneSince + 60u || (g_filmLast != 0u && g_frames < g_filmLast + kAfterFilm))))
         {
             static uint64_t noted = ~0ull;
             if (noted != g_sceneSince)
