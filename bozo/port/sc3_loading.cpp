@@ -42,6 +42,10 @@ namespace sc3::loading
         bool g_enabled = true, g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
         std::atomic<bool> g_hidden{false};
         bool g_spinner = false, g_curtain = false;
+        // The modern start-up, from the Namco logo's end to the intro film's first picture (the logos and screens passed
+        // under it, the game's fades): black with the spinner, one wait with the loading screen's (it was black alone).
+        bool g_waitFilm = false, g_waitedFilm = false;
+        uint64_t g_waitFrames = 0;
         uint32_t g_scene = ~0u;
         uint64_t g_sceneFrames = 0, g_frames = 0, g_lastRead = 0;
         std::chrono::steady_clock::time_point g_sceneSince = std::chrono::steady_clock::now();
@@ -173,13 +177,26 @@ namespace sc3::loading
 
     void setCurtain(bool on) { g_curtain = on && g_enabled; }
 
-    bool curtain() { return g_curtain && !g_spinner; } // not while the spinner turns: its picture goes on
+    // Not while the spinner turns: its picture goes on (the wait for the intro film is drawn black, with it).
+    bool curtain() { return g_curtain && !g_spinner && !g_waitFilm; }
+
+    void noteFilm(bool shown)
+    {
+        if (shown && g_waitFilm)
+        {
+            g_waitFilm = false;
+            g_hidden.store(false, std::memory_order_relaxed);
+        }
+    }
 
     void frame(uint32_t scene, uint32_t namcoStep)
     {
         ++g_frames;
         if (scene != g_scene)
         {
+            // The Namco logo passed (modern start-up): the wait for the intro film.
+            if (g_enabled && g_scene == kNamcoLogo && !g_waitedFilm)
+                g_waitFilm = g_waitedFilm = true, g_waitFrames = 0;
             g_scene = scene, g_sceneFrames = 0, g_sceneSince = std::chrono::steady_clock::now();
             if (scene == kNamcoLogo)
                 g_lastRead = g_frames; // its loads start with it
@@ -207,6 +224,16 @@ namespace sc3::loading
         // then black until the film (sc3_frame.cpp passes the logos).
         if (g_enabled && scene == kNamcoLogo)
             hidden = true;
+        // The wait for the intro film: through the logos and screens passed (0x1D, 0x1E, 0x32, 0x31) to the film's scene
+        // (0xC), 10 s at most.
+        if (g_waitFilm)
+        {
+            const bool between = scene == 0x1Du || scene == 0x1Eu || scene == 0x32u || scene == 0x31u || scene == 0xCu;
+            if (!between || ++g_waitFrames > 600u)
+                g_waitFilm = false;
+            else
+                hidden = true;
+        }
         // The spinner over the Namco logo while its loads go on.
         bool spinner = false;
         if (g_enabled && !g_spinnerOver && scene == kNamcoLogo)

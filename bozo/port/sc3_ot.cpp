@@ -448,7 +448,9 @@ namespace sc3::ot
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;
-        // The start-up loading screen over all of it (sc3_loading.cpp), while it is on.
+        // The start-up loading screen over all of it (sc3_loading.cpp), while it is on (not over the intro film's first
+        // picture: the wait for it ends there).
+        loading::noteFilm(filmShown);
         loading::draw(renderer);
         // A skip of the logos going on: its frames dropped, the window keeps the last picture (the Namco logo) until a
         // film's (the screens the skip goes through not seen, no black between).

@@ -130,6 +130,8 @@ namespace sc3
         // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known.
         void frame(uint32_t scene, uint32_t namcoStep);
         void noteDiscRead();
+        // A film's picture drawn this frame (ot::kick): the modern start-up's wait for the intro film ends at its first.
+        void noteFilm(bool shown);
         // A skip of the logos going on: its frames not shown (the screens it goes through not seen), the last picture held.
         void setCurtain(bool on);
         bool curtain();
