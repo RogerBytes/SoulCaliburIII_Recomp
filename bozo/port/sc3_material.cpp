@@ -1272,9 +1272,10 @@ namespace sc3::draw
             // they left the frame, shrunk and raised).
             constexpr uint64_t kListFrame = 0x00001faf20001200ull;
             const bool listFrame = scene == kFight && textured && texture == kListFrame && zBack >= kListDepth && zFront < kPauseDepthEnd;
-            // Modern, outside a fight: a word or button just above the band (its new line, drawn a frame before the band
-            // grows to two lines) not drawn that frame (placed as the rest of the 2D, it jumped up).
-            if (modernUi() && scene != kFight && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
+            // Modern: a word or button just above the band (its new line, drawn a frame before the band grows to two
+            // lines) not drawn that frame (placed as the rest of the 2D, it jumped up). In a fight, only the pause menus'
+            // (the options' words at 16.15 to 16.5 M, not the fight's own 2D).
+            if (modernUi() && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
                 y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
                 for (size_t i = 0; i < count; ++i)
