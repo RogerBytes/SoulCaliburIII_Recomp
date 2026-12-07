@@ -1212,6 +1212,65 @@ namespace sc3::draw
             const float right = kRight - 40.0f * across;
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = right - (x1 - vertices[i].x) * across;
+            // Its letters spaced by their ink, not their cells (the font gives each capital a cell as wide: the I, thin,
+            // sat in the middle of its own, far from the T): each one's empty sides in its cell (the font's columns with
+            // ink, below, by the font's rows of capitals) brought to the word's usual, its right end held; a space between
+            // words kept (it is a cell, not an empty side).
+            struct InkRow { int top; int runs[23][2]; };
+            static constexpr InkRow kInk[] = {
+{440, {{16, 36}, {70, 83}, {118, 132}, {168, 182}}},
+{462, {{2, 22}, {25, 42}, {46, 65}, {68, 87}, {91, 108}, {114, 130}, {134, 154}, {156, 175}, {184, 192}, {202, 217}, {223, 242}, {246, 262}, {266, 287}, {288, 308}, {310, 330}, {334, 350}, {354, 374}, {377, 395}, {400, 416}, {421, 439}, {443, 462}, {465, 484}, {486, 506}}},
+{488, {{2, 22}, {25, 44}, {48, 65}, {68, 89}, {95, 106}, {113, 130}, {135, 152}, {158, 175}, {180, 197}, {202, 218}, {225, 240}, {246, 263}, {268, 284}, {290, 306}, {317, 324}, {335, 349}, {361, 367}, {384, 392}, {402, 411}, {428, 434}, {450, 457}, {474, 481}, {486, 506}}},
+{514, {{6, 19}, {30, 44}, {46, 60}, {68, 110}, {112, 132}, {135, 154}, {156, 176}, {178, 198}, {200, 220}, {222, 242}, {244, 264}, {266, 286}, {288, 308}, {310, 330}, {334, 352}, {354, 372}, {376, 394}, {400, 418}, {423, 437}, {444, 460}, {464, 484}, {486, 506}}},
+{540, {{2, 22}, {24, 44}, {48, 66}, {68, 86}, {90, 108}, {114, 132}, {137, 151}, {159, 174}, {180, 195}, {202, 218}, {225, 239}, {249, 260}, {268, 284}, {291, 306}, {316, 324}, {335, 347}, {357, 372}, {382, 390}, {399, 418}, {422, 437}, {445, 459}, {467, 482}, {489, 504}}}
+            };
+            struct Glyph { size_t first; float x0, x1, inkL, inkR; };
+            std::vector<Glyph> glyphs;
+            if (count % 2u == 0u)
+                for (size_t i = 0; i + 1u < count; i += 2u)
+                {
+                    const GsVertex &p = vertices[i], &q = vertices[i + 1u];
+                    const float gx0 = std::min(p.x, q.x), gx1 = std::max(p.x, q.x);
+                    const float u0 = std::min(p.s / p.q, q.s / q.q) * 512.0f, u1 = std::max(p.s / p.q, q.s / q.q) * 512.0f;
+                    const float row = (p.t / p.q + q.t / q.q) * 0.5f * 896.0f;
+                    float a = u1, b = u0;
+                    for (const InkRow &r : kInk)
+                        if (row >= static_cast<float>(r.top) && row < static_cast<float>(r.top + 20))
+                            for (const auto &run : r.runs)
+                                if (run[1] > run[0] && static_cast<float>(run[1]) > u0 && static_cast<float>(run[0]) < u1)
+                                    a = std::min(a, std::max(u0, static_cast<float>(run[0]))), b = std::max(b, std::min(u1, static_cast<float>(run[1])));
+                    if (b <= a || u1 <= u0)
+                        a = u0, b = u1;
+                    const float scale = (gx1 - gx0) / (u1 - u0);
+                    glyphs.push_back({i, gx0, gx1, gx0 + (a - u0) * scale, gx0 + (b - u0) * scale});
+                }
+            if (glyphs.size() >= 2u)
+            {
+                std::sort(glyphs.begin(), glyphs.end(), [](const Glyph &l, const Glyph &r) { return l.x0 < r.x0; });
+                std::vector<float> sides;
+                for (const Glyph &g : glyphs)
+                    sides.push_back(g.inkL - g.x0), sides.push_back(g.x1 - g.inkR);
+                std::nth_element(sides.begin(), sides.begin() + sides.size() / 2, sides.end());
+                const float usual = sides[sides.size() / 2];
+                float shift = 0.0f;
+                for (size_t k = glyphs.size() - 1u; k-- > 0u;)
+                {
+                    const Glyph &g = glyphs[k], &next = glyphs[k + 1u];
+                    shift += std::max(0.0f, (g.x1 - g.inkR) - usual) + std::max(0.0f, (next.inkL - next.x0) - usual);
+                    vertices[g.first].x += shift, vertices[g.first + 1u].x += shift;
+                }
+            }
+            // As high from the screen's top as its ink is from the right side (the band above it gone, it sat low).
+            float inkRight = vertices[0].x;
+            for (const Glyph &g : glyphs)
+                inkRight = std::max(inkRight, g.inkR);
+            if (glyphs.empty())
+                for (size_t i = 0; i < count; ++i)
+                    inkRight = std::max(inkRight, vertices[i].x);
+            const float pixel = (twoD::screenWide() ? 16.0f / 9.0f : 4.0f / 3.0f) / (640.0f / 448.0f);
+            const float top = kTop + (kRight - inkRight) * pixel - 2.0f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].y += top - y0;
             return;
         }
         // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
@@ -1441,12 +1500,12 @@ namespace sc3::draw
                 if (modernUi() && textured)
                 {
                     // Words in the font (APPUYEZ SUR LA TOUCHE START POUR PASSER, under the slow motion): the reference's
-                    // size (their capitals 27 pixels high at 1440 lines, the reference's 37), about their middle, then on
-                    // the band's middle (their capitals sat 2 pixels high).
+                    // line height (17 lines, theirs 16; by their capitals they came out far too large: all capitals, wide
+                    // apart, against the reference's mostly small letters), about their middle, then on the band's middle.
                     const bool fontWords = texture == 0x001340efc0000900ull && x1 - x0 > 40.0f && y1 - y0 <= 26.0f;
                     if (fontWords)
                     {
-                        constexpr float kAsReference = 37.0f / 27.0f;
+                        constexpr float kAsReference = 17.0f / 16.0f;
                         float l = vertices[0].x, r = l, t = vertices[0].y, b = t;
                         for (size_t i = 1; i < count; ++i)
                             l = std::min(l, vertices[i].x), r = std::max(r, vertices[i].x), t = std::min(t, vertices[i].y), b = std::max(b, vertices[i].y);
