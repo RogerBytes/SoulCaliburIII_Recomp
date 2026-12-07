@@ -1089,7 +1089,11 @@ namespace sc3
             uint32_t most = 0u;
             for (const auto &[key, other] : g_selectBefore)
                 most = std::max(most, other.vertices);
-            const auto isBody = [&](const VersusModel &other) { return other.vertices * 5u >= most * 2u; };
+            // Or 4000 vertices and more, whatever the other fighter: a fighter of few vertices (Zasalamel's costumes 3 and
+            // 4, Cassandra's 6: 5900) against one of many (Tira's 2nd: 24 000) was no body, given to the other fighter as
+            // his piece, and moved out to the other side (stood near the middle). The weapons and held pieces: 2700 at most.
+            constexpr uint32_t kBodyVertices = 4000u;
+            const auto isBody = [&](const VersusModel &other) { return other.vertices * 5u >= most * 2u || other.vertices >= kBodyVertices; };
             const VersusModel *owner = nullptr;
             uint32_t ownerKey = model;
             // A model new this frame (a fighter just come): by its own side until the next frame. Its first parts, few,

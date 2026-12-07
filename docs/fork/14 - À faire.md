@@ -4,7 +4,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Missions suivantes (notées le 07/12/2026)
 
-1. [ ] **Tester le journal `[sc3:missing]`** : jouer normalement (sans F12), puis lire les lignes `[sc3:missing]`
+1. [ ] **Tester le journal `[sc3:missing]`** (le build du 07/12 à 13 h venait de `797f2d1`, avant ce journal : à refaire) : jouer normalement (sans F12), puis lire les lignes `[sc3:missing]`
    d'`erreur.txt` : les effets que le jeu demande et que le portage ne trouve pas (voir 09 - Outils de capture).
 2. [ ] **Textures 2D sans version HD** : le même principe, en continu et sans F12 : noter chaque texture 2D affichée
    qui n'a pas de remplacement dans le pack HD (pas upscalée), une fois par texture et par écran, pour compléter le pack.
@@ -12,6 +12,10 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
    sans remplacement dans le pack HD.
 
 ## En attente
+
+- [ ] Boutique : les modèles 3D de l'aperçu (armes) entrent à moitié dans le mur du fond. Cause pas encore trouvée :
+  dans la boutique (Stats.bat), appuyer sur F3 jusqu'à ce que l'arme de l'aperçu disparaisse, puis F12 (la routine
+  cachée est notée dans `erreur.txt`), pour savoir quels dessins avancer.
 
 - [ ] Fond rouge et bleu des Chroniques (derrière les camps, au début d'un combat) : manquant, à rechercher avec
   `[sc3:missing]`.

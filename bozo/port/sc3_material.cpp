@@ -2676,6 +2676,32 @@ namespace sc3::draw
             }
             return;
         }
+        // Modern, the shop (scene 0x25): its list's arrows and its LB and RB. The up arrow (the font's, over the list) at the
+        // same height, in the middle of the list's frame (the game put it left of it); the left and right arrows and LB and
+        // RB (the game put their middles on the frame's sides: narrowed, they sat on it) outside the frame, as far from
+        // it on each side (kShopGap). The frame: x 16 to 428 where the game draws it.
+        constexpr uint32_t kShop = 0x25u, kShopListDepth = 11133289u;
+        if (modernUi() && scene == kShop && textured && zBack == kShopListDepth && zFront == kShopListDepth && x1 - x0 <= 24.0f &&
+            y1 - y0 >= 18.0f && y1 - y0 <= 26.0f && ((texture >> 32) == 0x001340efull || texture == kButtonsPage))
+        {
+            constexpr float kShopFrame0 = 16.0f, kShopFrame1 = 428.0f, kShopGap = 4.0f;
+            const float frame0 = kCentreX + (kLeft + kShopFrame0 - kCentreX) * across;
+            const float frame1 = kCentreX + (kLeft + kShopFrame1 - kCentreX) * across;
+            const float middle = (x0 + x1) * 0.5f - kLeft;
+            const bool up = (texture >> 32) == 0x001340efull && y0 - kTop <= 60.0f && middle > kShopFrame0 + 40.0f && middle < kShopFrame1 - 40.0f;
+            const bool left = std::fabs(middle - kShopFrame0) <= 12.0f, right = std::fabs(middle - (kShopFrame1 + 2.0f)) <= 12.0f;
+            if (up || left || right)
+            {
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const float x = vertices[i].x;
+                    vertices[i].x = up     ? (frame0 + frame1) * 0.5f + (x - (x0 + x1) * 0.5f) * across
+                                    : left ? frame0 - kShopGap - (x1 - x) * across
+                                           : frame1 + kShopGap + (x - x0) * across;
+                }
+                return;
+            }
+        }
         // A flat draw at a side of the 4:3 screen (within 8 pixels of it, part of a frame that touches or runs out of it: a title bar and its ends,
         // the masks either side of a frame that hide what scrolls under its edges, the screen position page's bars): its
         // corners at the screen's sides kept there, the others brought in like the rest; what the game put off the screen
