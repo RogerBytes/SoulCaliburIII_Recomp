@@ -402,6 +402,7 @@ namespace sc3::draw
         bool g_film = false;
         uint64_t g_filmLast = 0; // the last frame a film played (setFilm), in g_frames
         float g_screenFadeNow = 0.0f; // the display's fade to black (setScreenFade: 1 black, 0 none)
+        float g_screenShown = 1.0f;   // how much of the picture shows (setScreenShown: 0 black, 1 all)
         constexpr uint64_t kAfterFilm = 75u; // the title's PRESS START held this long after a film (1.25 s)
         uint64_t g_fadeSeen = 0; // the last frame the screen was fading (setScreenFade)
         bool g_secondDepthMasked = false;
@@ -1673,9 +1674,9 @@ namespace sc3::draw
                 // Under the screen's fade as the picture (drawn late, over its band, the display's fade left them out:
                 // they showed at once over the black): their colour brought down with it (the font's drawing does not
                 // take the vertices' alpha), their band's alpha too (drawLate).
-                if (title && g_screenFadeNow > 0.0f)
+                if (title && g_screenShown < 1.0f)
                 {
-                    const float keep = 1.0f - g_screenFadeNow;
+                    const float keep = g_screenShown;
                     for (size_t i = 0; i < count; ++i)
                     {
                         uint32_t c = vertices[i].rgba;
@@ -4003,6 +4004,8 @@ namespace sc3::draw
     }
     bool cardHiding() { return g_cardTelling && options::quickSaves(); }
     void startPressed() { g_pressSeen = 0, g_pressWait = true; }
+    void setScreenShown(float shown) { g_screenShown = shown; }
+
     void setScreenFade(float fade)
     {
         g_screenFadeNow = std::clamp(fade, 0.0f, 1.0f);
@@ -4052,9 +4055,9 @@ namespace sc3::draw
         {
             g_late.push_back(*g_pressBand);
             // The title's band under the screen's fade (as its words, above): its alpha brought down with it.
-            if (titleBand && twoD::scene() == kTitleScreen && g_screenFadeNow > 0.0f)
+            if (titleBand && twoD::scene() == kTitleScreen && g_screenShown < 1.0f)
                 for (Vertex &v : g_late.back().vertices)
-                    v.rgba = (v.rgba & 0x00FFFFFFu) | (static_cast<uint32_t>((v.rgba >> 24) * (1.0f - g_screenFadeNow)) << 24);
+                    v.rgba = (v.rgba & 0x00FFFFFFu) | (static_cast<uint32_t>((v.rgba >> 24) * g_screenShown) << 24);
         }
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).

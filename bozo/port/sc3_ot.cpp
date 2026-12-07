@@ -438,6 +438,11 @@ namespace sc3::ot
             const uint32_t bits = word(rdram, display + 0xE0u);
             std::memcpy(&fade, &bits, 4u);
             draw::setScreenFade(fade);
+            float bright = 0.0f, sceneFade = 0.0f;
+            const uint32_t brightBits = word(rdram, display + 0x54u), sceneBits = word(rdram, 0x4F3808u + 0x54u);
+            std::memcpy(&bright, &brightBits, 4u), std::memcpy(&sceneFade, &sceneBits, 4u);
+            const auto unit = [](float v) { return v == v ? std::clamp(v, 0.0f, 1.0f) : 1.0f; };
+            draw::setScreenShown(unit(bright) * unit(sceneFade) * (1.0f - unit(fade)));
         }
         // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
         if (!film)

@@ -119,6 +119,9 @@ namespace sc3
         void setFilm(bool playing);
         // The screen's fade (the display's, 0 clear to 1 black) as the frame's copy has it.
         void setScreenFade(float fade);
+        // How much of the picture shows (0 black, 1 all): the display's brightness, the scene changer's fade and the
+        // display's fade together (the title's band and words drawn late follow it).
+        void setScreenShown(float shown);
         // START pressed (player 1 or 2, this frame): the band under APPUYEZ ... START cut at once.
         void startPressed();
         // A memory card message's text asked for (its id in the texts' block 0: sc3_frame.cpp's textById).
