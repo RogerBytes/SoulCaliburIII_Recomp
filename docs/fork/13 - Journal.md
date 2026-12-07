@@ -147,4 +147,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Test : `SC3_FONDU_VANILLA=1` (`FonduVanilla.bat`) retire notre retouche du fondu noir (les lignes ajoutées entre ses bandes), pour le comparer au jeu tel quel |
 | 07/12 | (ce commit) | Écran titre (Moderne) : APPUYEZ SUR LA TOUCHE START dans une barre d'aide au pied de l'écran (la bande de référence dessinée derrière, comme sous la pose de victoire) |
 | 07/12 | (ce commit) | Démos (Moderne) : DÉMONSTRATION et APPUYEZ SUR LA TOUCHE START à la même place que les mots d'une barre d'aide, sans barre |
-| 07/12 | (ce commit) | Boucle de l'écran titre (démarrage moderne) : l'écran Namco avec PRESS START (scènes 0x1D/0x1E, entre les démos et le film) caché sous le noir avec le spinner jusqu'au film, comme au démarrage |
+| 07/12 | (ce commit) | Boucle de l'écran titre (démarrage moderne) : l'écran Namco avec APPUYEZ SUR LA TOUCHE START (scène 0xD, après une démo, 4 s avant le titre) plus montré : noir, sans spinner (la version précédente visait par erreur les scènes 0x1D/0x1E, retirée) |

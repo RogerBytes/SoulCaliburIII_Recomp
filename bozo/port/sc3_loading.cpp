@@ -42,6 +42,10 @@ namespace sc3::loading
         bool g_enabled = true, g_save = false, g_hiddenOver = false, g_gaveUp = false, g_spinnerOver = false;
         std::atomic<bool> g_hidden{false};
         bool g_spinner = false, g_curtain = false;
+        // Modern start-up: the Namco logo with PRESS START in the title's loop (scene 0xD, after a demo): never shown
+        // (black, no spinner).
+        constexpr uint32_t kNamcoLoop = 0xDu;
+        bool g_namcoLoop = false;
         // The modern start-up, from the Namco logo's end to the intro film's first picture (the logos and screens passed
         // under it, the game's fades): black with the spinner, one wait with the loading screen's (it was black alone).
         bool g_waitFilm = false, g_waitedFilm = false;
@@ -254,11 +258,8 @@ namespace sc3::loading
             // The Namco logo passed (modern start-up): the wait for the intro film.
             if (g_enabled && g_scene == kNamcoLogo && !g_waitedFilm)
                 g_waitFilm = g_waitedFilm = true, g_waitFrames = 0;
-            // Modern start-up, later (the title's loop: title, demos, then the Namco logo with PRESS START, the logos and
-            // the intro film): from that Namco screen (0x1D, 0x1E) black with the spinner until the film, as at start-up
-            // (it showed between the demos and the film).
-            if (g_enabled && modernStart() && g_waitedFilm && (scene == 0x1Du || scene == 0x1Eu) && !g_waitFilm)
-                g_waitFilm = true, g_waitFrames = 0;
+            // The title's loop, after a demo (0x8): the Namco logo with PRESS START (0xD, 4 s, then the title).
+            g_namcoLoop = modernStart() && scene == kNamcoLoop && g_scene == 0x8u;
             g_scene = scene, g_sceneFrames = 0, g_sceneSince = std::chrono::steady_clock::now();
             if (scene == kNamcoLogo)
                 g_lastRead = g_frames; // its loads start with it
@@ -296,6 +297,8 @@ namespace sc3::loading
             else
                 hidden = true;
         }
+        if (g_namcoLoop && scene == kNamcoLoop)
+            hidden = true;
         // The spinner over the Namco logo while its loads go on.
         bool spinner = false;
         if (g_enabled && !g_spinnerOver && scene == kNamcoLogo)
@@ -323,7 +326,7 @@ namespace sc3::loading
             quad(v, kLeft - 64.0f, kTop - 64.0f, kLeft + kWidth + 64.0f, kTop + kHeight + 64.0f, 0x80000000u);
             renderer.draw(black, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
             // The spinner: over the screens before the logo; over the logo while its loads go on.
-            if (g_scene != kNamcoLogo || g_spinner)
+            if ((g_scene != kNamcoLogo || g_spinner) && !g_namcoLoop)
                 drawSpinner(renderer);
         }
         else if (g_spinner)
