@@ -64,3 +64,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Position de l'écran : seule sa paire de flottants (0x50D730) est bloquée ; les deux suivantes sont celles des interfaces (haut, bas), bloquées par erreur depuis `f54de89` |
 | 07/12 | `18b5bca`, (ce commit) | Écran titre : PRESS START caché tant que l'écran s'éclaircit (le fondu du display, +0xE0) et une demi-seconde après ; la version liée au film (`bd44efc`) retirée (elle cassait le retour à l'écran titre) |
 | 07/12 | (ce commit) | PRESS START : caché en le réduisant à un point (rendu transparent, il restait visible) |
+| 07/12 | (ce commit) | PRESS START : la vraie cause, l'intro passée reste affichée quelques images après le début de l'écran titre, et les mots du jeu (règle des sous-titres) passaient par-dessus le film ; plus sur l'écran titre |

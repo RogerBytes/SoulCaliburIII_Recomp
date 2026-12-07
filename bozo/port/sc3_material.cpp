@@ -2981,8 +2981,9 @@ namespace sc3::draw
             }
         }
         // While a film plays, the words (its subtitles): drawn after the film's picture (drawLate), which the window puts
-        // over the frame (the film shook otherwise): they were under it, unseen.
-        if (g_film && material.texture && material.frameSource < 0 &&
+        // over the frame (the film shook otherwise): they were under it, unseen. Not the title's (a skipped intro still
+        // shows a few frames once the title has begun: its PRESS START came over the film; under it, unseen).
+        if (g_film && twoD::scene() != kTitleScreen && material.texture && material.frameSource < 0 &&
             ((material.texture->key >> 32) == 0x001340efull || (material.texture->key >> 32) == 0x000020dfull))
             late = true;
         // The band's words and buttons (the gallery's 2D at the band's depth and nearer): drawn after it (drawLate), as
