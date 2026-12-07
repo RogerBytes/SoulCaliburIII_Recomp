@@ -11,6 +11,7 @@ Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout j
 | Fichier | À quoi il sert |
 |---|---|
 | `Launch.bat` | Jouer normalement. |
+| `Triche.bat` | Comme `Detection.bat` (détecteurs, journaux rangés), plus la triche (`SC3_CHEAT`) : joueur 1 invincible (code PAL, 240.0 à 0x4BB6A4 et 0x4BB6B0), joueur 2 trouvé au premier coup d'un combat puis gardé à 1.0 (tombe en un coup). Journal `[sc3:cheat]`. Pour parcourir le jeu vite (Chroniques). |
 | `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`, rangé à chaque lancement suivant dans `journaux\journal_N.txt` (rien de perdu). Rien de tout ça dans `Launch.bat`. |
 | `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
 | `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |

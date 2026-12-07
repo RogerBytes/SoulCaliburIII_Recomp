@@ -543,12 +543,67 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
+        // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
+        // Player 1 can't lose: his health kept full (the PAL raw code: 240.0 at 0x4BB6A4 and 0x4BB6B0). Player 2 falls at the
+        // first blow: his health found (a pair like player 1's, 240.0 at a and a+0xC after it, that goes down: he is hit),
+        // then kept at 1.0, so a blow fells him (the first blow of a fight found him: from the next, one blow).
+        void cheats(uint8_t *rdram)
+        {
+            static const bool on = [] {
+                const char *env = std::getenv("SC3_CHEAT");
+                return env != nullptr && *env != '\0' && *env != '0';
+            }();
+            if (!on)
+                return;
+            constexpr uint32_t kP1Health = 0x004BB6A4u, kPairGap = 0xCu, kSearched = 0x8000u;
+            constexpr float kFull = 240.0f, kOneBlow = 1.0f;
+            static bool told = false;
+            if (!told)
+            {
+                told = true;
+                std::fprintf(stderr, "[sc3:cheat] on: player 1 can't lose, player 2 falls at one blow\n");
+            }
+            static float before = -1.0f;
+            const float p1 = get<float>(rdram, kP1Health);
+            if (p1 != before && p1 != kFull)
+                std::fprintf(stderr, "[sc3:cheat] player 1's health %.2f (scene %#x)\n", p1, get<uint32_t>(rdram, addr::Scene));
+            put<float>(rdram, kP1Health, kFull);
+            put<float>(rdram, kP1Health + kPairGap, kFull);
+            before = kFull;
+
+            static uint32_t p2 = 0u;
+            static std::vector<uint32_t> full;
+            if (p2 == 0u)
+            {
+                for (const uint32_t a : full)
+                {
+                    const float now = get<float>(rdram, a);
+                    if (now < kFull && now > 0.0f)
+                    {
+                        p2 = a;
+                        std::fprintf(stderr, "[sc3:cheat] player 2's health found at %#x (%.2f after the blow)\n", a, now);
+                        break;
+                    }
+                }
+                full.clear();
+                for (uint32_t a = kP1Health + 0x10u; a < kP1Health + kSearched; a += 4u)
+                    if (get<float>(rdram, a) == kFull && get<float>(rdram, a + kPairGap) == kFull)
+                        full.push_back(a);
+            }
+            if (p2 != 0u && get<float>(rdram, p2) > kOneBlow)
+            {
+                put<float>(rdram, p2, kOneBlow);
+                put<float>(rdram, p2 + kPairGap, kOneBlow);
+            }
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
             loads::watchFrame(rdram);
             screenPosition(rdram);
             startPresses(runtime);
+            cheats(rdram);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);

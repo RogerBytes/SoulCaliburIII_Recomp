@@ -111,3 +111,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Détecteurs dans `Detection.bat` (`SC3_DETECT`) : `[sc3:missing]` n'est plus permanent ; `[sc3:nohd]` note chaque texture 2D, 3D ou découpée affichée sans remplacement HD et l'écrit dans `sans_hd/` |
 | 07/12 | (ce commit) | Détecteurs : `[sc3:missing] 3d`, les morceaux 3D laissés de côté faute de texture (avant, seulement comptés) |
 | 07/12 | (ce commit) | `Detection.bat` : le journal précédent rangé dans `journaux\journal_N.txt` à chaque lancement |
+| 07/12 | (ce commit) | Triche (`SC3_CHEAT`, `Triche.bat`) : joueur 1 invincible, joueur 2 en un coup, pour parcourir le jeu pendant la détection |
