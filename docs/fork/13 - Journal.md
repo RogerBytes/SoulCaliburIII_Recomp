@@ -99,3 +99,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir : la jonction comblée sur une ligne et demie (un trou d'une demi-ligne restait : la capture le montre entre 21,5 et 22) |
 | 07/12 | (ce commit) | Volet noir : la ligne de jonction jusqu'au bout le plus long des lignes autour (les trois dernières de la bande, la première de la suivante) + 4 : les petits trous clairs bouchés |
 | 07/12 | (ce commit) | Volet noir : la ligne de jonction à la longueur médiane des lignes autour (au plus long + 4, elle ressortait en un long trait très foncé par bande) |
+| 07/12 | (ce commit) | Volet noir (essai) : au-delà de la ligne de jonction médiane, une ligne à moitié transparente jusqu'au plus long voisin (les derniers petits trous presque noirs, sans trait foncé). Retour possible : `71e24ce` |

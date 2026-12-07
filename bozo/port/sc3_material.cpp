@@ -3430,6 +3430,19 @@ namespace sc3::draw
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
                     a.y += 0.5f, b.y += 0.5f;
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
+                    // And on to the furthest of them, half see-through: what is left of the gap under a longer line round
+                    // it nearly black, no dark line standing out past the others (the furthest, fully black, did).
+                    const float furthest = ends[4];
+                    if (furthest > right + 0.5f)
+                    {
+                        GsVertex c = a, d = b;
+                        c.x = right, d.x = furthest;
+                        c.rgba = (c.rgba & 0x00FFFFFFu) | 0x40000000u, d.rgba = (d.rgba & 0x00FFFFFFu) | 0x40000000u;
+                        c.y -= 0.5f, d.y -= 0.5f;
+                        wipeBoth.push_back(c), wipeBoth.push_back(d);
+                        c.y += 0.5f, d.y += 0.5f;
+                        wipeBoth.push_back(c), wipeBoth.push_back(d);
+                    }
                 }
                 wipeAtY = 1;
             }
