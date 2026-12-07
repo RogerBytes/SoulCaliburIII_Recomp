@@ -586,6 +586,7 @@ namespace sc3::draw
         // PASSER, under the victory pose): given the reference's band (drawLate), held a second and a half after they
         // were last seen (they blink).
         bool g_pressThis = false;
+        bool g_medalThis = false; // a won-rounds medal or its count placed (wideRules): drawn late, over the help band
         uint64_t g_pressSeen = 0;
         // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
         bool g_demoThis = false;
@@ -1336,7 +1337,8 @@ namespace sc3::draw
         }
         if (medal || countSide >= 0)
         {
-            constexpr float kIn = 8.0f, kGap = 2.0f;
+            constexpr float kGap = 2.0f;
+            g_medalThis = true;
             // Their middle on a two-line help band's (40 high at the screen's foot: 20 above it), in a fight as on the page
             // (the page's copy, 12 lower than a fight's, is there already).
             const float raise = scene == kFight ? -kMedalPageLower : 0.0f;
@@ -1346,6 +1348,9 @@ namespace sc3::draw
             {
                 const int side = x0 - kLeft < 320.0f ? 0 : 1;
                 const float w = (x1 - x0) / kGameNarrow * across, h = (y1 - y0) * square;
+                // From the screen's side as far as from its foot by default (its middle 20 above the foot), seen alike:
+                // across in its own width's measure (w for h).
+                const float kIn = std::max(20.0f - h * 0.5f, 0.0f) * (w / h);
                 const float left = side == 0 ? kLeft + kIn + moveX : kRight - kIn + moveX - w, top = cy - raise - h * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                 {
@@ -3320,6 +3325,9 @@ namespace sc3::draw
             }
         }
         g_pressBand = &pressBand;
+        // The won-rounds medals and their counts (wideRules): over the help band at the screen's foot (drawn late).
+        if (g_medalThis)
+            g_medalThis = false, late = true;
         if (late)
             batch.secondDepth = false, batch.late = true;
         // The 2D dump: the draw as it is drawn on the screen, every rule of the interface's mode and every correction
