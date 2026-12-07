@@ -1238,7 +1238,12 @@ namespace sc3::draw
         const int lines = modernUi() ? helpLines() : 0;
         const float bandHigh = help.y1 - help.y0;
         const float grown = std::clamp((bandHigh - 24.0f) / 28.0f, 0.0f, 1.0f);
-        const float bandWanted = bandHigh <= 24.0f ? bandHigh : 24.0f + (bandHigh - 24.0f) * (16.0f / 28.0f);
+        // The reference's heights: a line 24 (the game's 24 to 32: the fight's pause draws its one line 32 high), two 40
+        // (the game's 52), between along the way.
+        const auto wantedHigh = [](float high) {
+            return high <= 24.0f ? high : high <= 32.0f ? 24.0f : high >= 52.0f ? 40.0f : 24.0f + (high - 32.0f) * (16.0f / 20.0f);
+        };
+        const float bandWanted = wantedHigh(bandHigh);
         if (help.y1 > help.y0)
         {
             const float down = kTop + 448.0f - help.y1;
@@ -1253,15 +1258,16 @@ namespace sc3::draw
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
                 // Modern: the reference's height and its black (alpha 0x55: the two-line bands were nearly opaque).
-                // Each point by its own height above the screen's foot (24 kept, the rest at 16 for 28): the band drawn
-                // this frame, whatever the last frame's (the frame it grew to two lines, it reached 45 lines high).
+                // By the band drawn this frame (its pieces so far: the top half comes first; the foot, the last frame's),
+                // whatever the last frame's height (the frame it grew to two lines, it reached 45 lines high).
                 if (lines > 0 && bandHigh > 0.0f)
                 {
-                    const float foot = kTop + 448.0f;
+                    const float foot = kTop + 448.0f, gameFoot = std::max(g_helpNow.y1, help.y1);
+                    const float high = gameFoot - std::min(g_helpNow.y0, y0);
+                    const float scale = high > 0.0f ? wantedHigh(high) / high : 1.0f;
                     for (size_t i = 0; i < count; ++i)
                     {
-                        const float above = foot - vertices[i].y;
-                        vertices[i].y = foot - (above <= 24.0f ? above : 24.0f + (above - 24.0f) * (16.0f / 28.0f));
+                        vertices[i].y = foot - (foot - vertices[i].y) * scale;
                         vertices[i].rgba = (vertices[i].rgba & 0x00ffffffu) | 0x55000000u;
                     }
                 }
@@ -1417,7 +1423,12 @@ namespace sc3::draw
                 {
                     const bool icon = texture == kButtonsPage || texture == 0x001340efc0000900ull;
                     float lower = texture == kButtonsPage ? 1.6f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
-                    if (icon)
+                    // The buttons' words too (Confirmer, Retour: right of the first button, on the buttons' lines 22 apart).
+                    float buttonsLeft = 1e9f;
+                    for (const HelpItem &h : items)
+                        if (h.button)
+                            buttonsLeft = std::min(buttonsLeft, h.x0);
+                    if (icon || (buttons && x0 >= buttonsLeft - 2.0f))
                         lower -= 1.6f * static_cast<float>(std::max(0L, std::lround((y0 - top) / kLine)));
                     if (lines > 0 && bandHigh > 0.0f)
                         lower += (bandHigh - bandWanted) * 0.5f;
