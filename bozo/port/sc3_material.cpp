@@ -1361,6 +1361,14 @@ namespace sc3::draw
                     }
                     vertices[i].y += down;
                 }
+                // Modern: each on the band's middle, as seen (measured at 2560 x 1440: the words' capitals 2.5 pixels
+                // high, the buttons 5, the d-pad 1.5), in the frame's lines.
+                if (modernUi() && textured)
+                {
+                    const float lower = texture == kButtonsPage ? 1.6f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].y += lower;
+                }
                 // The gallery's band: its words and buttons come from the game unnarrowed (its own 16:9 factor is on the
                 // screen's other 2D only): brought in the whole way, as on every other screen (they were a third too wide).
                 const float bandAcross = std::pow(0.75f, amount);
