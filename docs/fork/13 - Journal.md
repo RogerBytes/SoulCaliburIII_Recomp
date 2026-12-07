@@ -56,3 +56,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 06/12 | `22e5109`, `4d162c6` | Horloge calée sur l'heure prévue (59,9 images par seconde en combat) |
 | 07/12 | (ce commit) | Médaillons : position par défaut centrée sur le bandeau d'aide à deux lignes (milieu à 20 lignes du bas), en combat comme sur la page « interface (bas) » (au lieu de 40 lignes plus haut) |
 | 07/12 | (ce commit) | Médaillons et chiffres dessinés par-dessus le bandeau d'aide (drawLate) ; écart au bord de l'écran égal à l'écart au bas (vu pareil, mesuré dans la largeur du médaillon) |
+| 07/12 | (ce commit) | Médaillons : calés sur le bandeau d'aide à une ligne (milieu à 12 du bas), réduits à 18 lignes de haut avec leurs chiffres ; même écart au bord et au bas |

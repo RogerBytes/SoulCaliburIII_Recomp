@@ -598,6 +598,7 @@ namespace sc3::draw
         float g_hudMoveX = 0.0f, g_hudMoveY = 0.0f;
         // The won-rounds medal (the first player's) as the game placed it, its right side and top, kept from the last frame
         // it was seen (its count beside it: the interface (bottom) setting moves both).
+        float g_medalScale = 1.0f; // the medals' shrinking (to 18 lines high), their counts' with them
         Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
         constexpr float kMedalPageLower = 12.0f; // the interface (bottom) page draws them 12 lower than a fight
         constexpr uint32_t kMedalPageBar = 1335877u; // that page's bottom bar's depth
@@ -1339,18 +1340,21 @@ namespace sc3::draw
         {
             constexpr float kGap = 2.0f;
             g_medalThis = true;
-            // Their middle on a two-line help band's (40 high at the screen's foot: 20 above it), in a fight as on the page
-            // (the page's copy, 12 lower than a fight's, is there already).
-            const float raise = scene == kFight ? -kMedalPageLower : 0.0f;
+            // Their middle on a one-line help band's (24 high at the screen's foot: 12 above it), in a fight as on the page
+            // (the page's copy is 12 lower than a fight's), the medal 18 high in it (3 from its edges), its count with it.
+            constexpr float kBandMiddle = 12.0f, kMedalHigh = 18.0f;
+            const float raise = (scene == kFight ? -kMedalPageLower : 0.0f) - 8.0f;
             const float moveX = recent(0) ? (g_medalRaw[0].x0 - (kLeft + 27.0f)) * across : 0.0f;
             const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
             if (medal)
             {
                 const int side = x0 - kLeft < 320.0f ? 0 : 1;
-                const float w = (x1 - x0) / kGameNarrow * across, h = (y1 - y0) * square;
-                // From the screen's side as far as from its foot by default (its middle 20 above the foot), seen alike:
-                // across in its own width's measure (w for h).
-                const float kIn = std::max(20.0f - h * 0.5f, 0.0f) * (w / h);
+                const float scale = kMedalHigh / ((y1 - y0) * square);
+                const float w = (x1 - x0) / kGameNarrow * across * scale, h = kMedalHigh;
+                g_medalScale = scale;
+                // From the screen's side as far as from its foot by default, seen alike: across in its own width's
+                // measure (w for h).
+                const float kIn = std::max(kBandMiddle - h * 0.5f, 0.0f) * (w / h);
                 const float left = side == 0 ? kLeft + kIn + moveX : kRight - kIn + moveX - w, top = cy - raise - h * 0.5f;
                 for (size_t i = 0; i < count; ++i)
                 {
@@ -1360,17 +1364,19 @@ namespace sc3::draw
                 g_medalShown[side] = {left, left + w, top, top + h};
                 return;
             }
-            // Its count: narrowed about its middle as the 2D's words, then against its medal (as last drawn), on its middle.
+            // Its count: narrowed about its middle as the 2D's words and shrunk as its medal, then against it (as last
+            // drawn), on its middle.
             const Box &m = g_medalShown[countSide];
-            const float w = (x1 - x0) * across;
-            const float left = !m.any() ? cx - w * 0.5f : countSide == 0 ? m.x1 + kGap : m.x0 - kGap - w;
+            const float k = g_medalScale;
+            const float w = (x1 - x0) * across * k;
+            const float left = !m.any() ? cx - w * 0.5f : countSide == 0 ? m.x1 + kGap * k : m.x0 - kGap * k - w;
             // Its figures' ink 2.5 lines above its cell's middle: put on the medal's middle by their ink.
             constexpr float kInkHigh = 2.5f;
-            const float down = (m.any() ? (m.y0 + m.y1) * 0.5f - cy : -raise) + kInkHigh;
+            const float down = (m.any() ? (m.y0 + m.y1) * 0.5f - cy : -raise) + kInkHigh * k;
             for (size_t i = 0; i < count; ++i)
             {
-                vertices[i].x = left + (vertices[i].x - x0) * across;
-                vertices[i].y += down;
+                vertices[i].x = left + (vertices[i].x - x0) * across * k;
+                vertices[i].y = cy + (vertices[i].y - cy) * k + down;
             }
             return;
         }
