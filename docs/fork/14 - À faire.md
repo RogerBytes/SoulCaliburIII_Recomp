@@ -39,7 +39,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [x] Écran d'attente des sauvegardes rapides : notre cadre, « Veuillez patienter », spinner dessous, plus gros (07/12, à vérifier). Reste : sans son.
 - [ ] Capture de mission (bandeau bleu / rouge) : la barre d'aide saute. Rien vu dans le relevé (bande stable à une ligne) ; F12 à refaire au moment du saut.
 
-- [ ] Vidéo d'intro passée (START ou une touche) : APPUYEZ SUR LA TOUCHE START de l'écran titre apparaît 2-3 images avant que la vidéo disparaisse (corrigé avant, revenu) ; trop court pour un F12, à chercher autrement.
+- [x] Vidéo d'intro passée : APPUYEZ SUR LA TOUCHE START apparaissait par-dessus (corrigé le 07/12, à vérifier).
 
 - [x] Choix du mode : le premier O de CHOIX tranché net sur sa gauche (corrigé le 07/12, à vérifier).
 
