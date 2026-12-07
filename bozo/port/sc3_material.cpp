@@ -541,7 +541,7 @@ namespace sc3::draw
         // The character creation's preview (its arch's top piece seen, drawn): this frame's, the last's, and its middle.
         bool g_previewNow = false, g_previewBefore = false;
         float g_previewMid = 0.0f;
-        constexpr uint32_t kColours = 0x28u, kLogos = 0x1Du, kChronicleMap = 0x2Cu, kTournament = 0x16u;
+        constexpr uint32_t kColours = 0x28u, kLogos = 0x1Du, kChronicleMap = 0x2Cu, kChronicleData = 0x29u, kTournament = 0x16u;
         // The Chronicles' panels (the dialogue's or the unit's box, its name plate, its portrait's round frame), laid out
         // by the game for 16:9.
         // The dialogue's box narrower at its left (its lines used little more than half of it), its name plate shorter.
@@ -1128,15 +1128,17 @@ namespace sc3::draw
                     vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
                     vertices[i].y = middle + (vertices[i].y + centring - middle) * kHelpSize + down;
                 }
+                // Each letter at the reference's size about its own middle (the line's words and Retour are one draw:
+                // grown about the line's middle, Désactiver ran over the buttons before it).
                 if (fontWords)
                 {
                     constexpr float kAsReference = 17.0f / 16.0f;
-                    float l = vertices[0].x, r = l, t = vertices[0].y, b = t;
-                    for (size_t i = 1; i < count; ++i)
-                        l = std::min(l, vertices[i].x), r = std::max(r, vertices[i].x), t = std::min(t, vertices[i].y), b = std::max(b, vertices[i].y);
-                    const float mx = (l + r) * 0.5f, my = (t + b) * 0.5f;
-                    for (size_t i = 0; i < count; ++i)
-                        vertices[i].x = mx + (vertices[i].x - mx) * kAsReference, vertices[i].y = my + (vertices[i].y - my) * kAsReference;
+                    for (size_t g = 0; g + 1 < count; g += 2)
+                    {
+                        const float mx = (vertices[g].x + vertices[g + 1].x) * 0.5f, my = (vertices[g].y + vertices[g + 1].y) * 0.5f;
+                        for (size_t i = g; i < g + 2; ++i)
+                            vertices[i].x = mx + (vertices[i].x - mx) * kAsReference, vertices[i].y = my + (vertices[i].y - my) * kAsReference;
+                    }
                 }
                 // The help rule's offsets for a one-line band (32 high made 24: its middle 4 lower, and 1.3 x 8 / 28).
                 const float high = kBandFoot - kBandTop, grown = std::clamp((high - 24.0f) / 28.0f, 0.0f, 1.0f);
@@ -2720,10 +2722,11 @@ namespace sc3::draw
                 late = true;
             }
         }
-        // Modern, the Chronicle's map screens: the help band drawn before the 3D, its depth written: the field failed the
+        // Modern, the Chronicle's map screens and its data screen (load, save: the wall): the help band drawn before the 3D, its depth written: the field failed the
         // depth test under it (a flat grey band, opaque at any alpha). Drawn last (drawLate), as the gallery's, its words and
         // buttons after it (below).
-        if (wideScreen && modernUi() && twoD::scene() == kChronicleMap && !material.texture && material.frameSource < 0 && count > 0u &&
+        if (wideScreen && modernUi() && (twoD::scene() == kChronicleMap || twoD::scene() == kChronicleData) && !material.texture &&
+            material.frameSource < 0 && count > 0u &&
             vertices[0].z == kGalleryHelpDepth)
         {
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
@@ -2836,14 +2839,26 @@ namespace sc3::draw
             late = true;
         // Modern, the Chronicle's map screens: the band's words and buttons (at its depth and nearer, on it) after it (by
         // their place as the game drew them: at 420 and below, none were).
-        if (wideScreen && modernUi() && twoD::scene() == kChronicleMap && material.texture && material.frameSource < 0 && count > 0u &&
-            vertices[0].z >= kGalleryHelpDepth)
+        if (wideScreen && modernUi() && (twoD::scene() == kChronicleMap || twoD::scene() == kChronicleData) && material.texture &&
+            material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
         {
             float y0 = vertices[0].y;
             for (uint32_t i = 1; i < count; ++i)
                 y0 = std::min(y0, vertices[i].y);
             // As the game placed them (the band's rules come after): its words and buttons from 380 down.
             if (y0 - kTop >= 380.0f)
+                late = true;
+        }
+        // Modern, the Chronicle's fight result: its title's frame (edges, corners and ornaments, nearer than its blue box)
+        // came out behind the box: drawn after it (drawLate).
+        if (wideScreen && modernUi() && twoD::scene() == kFight && (g_diamondNow.any() || g_diamondBefore.any()) && material.texture &&
+            material.texture->key == 0x00001faf20001200ull && material.frameSource < 0 && count > 0u && vertices[0].z >= 16300000u &&
+            vertices[0].z < 16460000u)
+        {
+            float y1 = vertices[0].y;
+            for (uint32_t i = 1; i < count; ++i)
+                y1 = std::max(y1, vertices[i].y);
+            if (y1 - kTop <= 80.0f)
                 late = true;
         }
         static std::vector<GsVertex> wide;
