@@ -285,7 +285,13 @@ namespace sc3::settings
             option("Quick saves", kQuickSaves, &options::quickSaves, &options::setQuickSaves, &Saved::quickSaves,
                    "The memory card's messages that only tell (checking, loading, saving) not shown, their waits and sounds "
                    "left out (applies at once). Its questions and errors shown as ever. Off: the game's own.");
-            ImGui::SeparatorText("Cheats");
+            if (!g_status.empty())
+                ImGui::TextDisabled("%s", g_status.c_str());
+        }
+
+        // The Cheats tab: for going through the game fast (one player only), and the mark they leave.
+        void drawCheats()
+        {
             {
                 bool on = options::cheats();
                 if (ImGui::Checkbox("Cheats", &on))
@@ -297,8 +303,6 @@ namespace sc3::settings
                 if (options::cheatsUsed())
                     ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Cheats have been used with this game.");
             }
-            if (!g_status.empty())
-                ImGui::TextDisabled("%s", g_status.c_str());
         }
     }
 
@@ -332,6 +336,7 @@ namespace sc3::settings
             save();
         });
         bozo::app::ui::registerTab("Game", &draw);
+        bozo::app::ui::registerTab("Cheats", &drawCheats);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {
             option("HD movies", kMoviePack, &options::moviePack, &options::setMoviePack, &Saved::moviePack,

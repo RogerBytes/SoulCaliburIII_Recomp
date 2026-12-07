@@ -13,7 +13,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Triche (pour plus tard)
 
-- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : case « Cheats » de l'onglet Game du menu F2, éteinte à chaque lancement (07/12).
+- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : case « Cheats » dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12).
 - [x] La rendre détectable : `cheats_used = yes` dans sc3.ini dès qu'elle a agi (pour de bon), affiché dans F2 ; sans effet quand la manette du joueur 2 joue (versus) (07/12).
 - [ ] Le netplay, quand il existera, devra couper la triche d'office et lire `options::cheatsUsed()` pour refuser la partie.
 - [ ] Versus local plus solide : repérer le mode Versus dans la mémoire du jeu (aujourd'hui : la triche s'arrête quand la manette 2 appuie sur un bouton). Règle : triche seulement en mode 1 joueur, jamais en versus local ni en netplay.

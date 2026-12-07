@@ -116,7 +116,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Triche : vie de gauche fixe (0x4BB724, vue en combat), remise à son maximum ; celle de droite trouvée à son premier coup (paire qui baisse pendant que la barre rouge attend) |
 | 07/12 | (ce commit) | Triche : vie de droite = valeur stable au moins une seconde qui baisse d'un coup vers une valeur à virgule (le 0xC d'après n'est pas une barre rouge qui attend) |
 | 07/12 | (ce commit) | Triche : vies fixes trouvées dans un combat des Chroniques (gauche 0x4BB724, droite 0x4D8EA4 ; trois copies, +0, +4, +0xC) |
-| 07/12 | (ce commit) | Triche en option : case « Cheats » (onglet Game de F2, éteinte à chaque lancement, `SC3_CHEAT`) ; marque `cheats_used = yes` dans sc3.ini pour de bon dès qu'elle agit (pour le netplay) ; sans effet quand la manette du joueur 2 joue |
+| 07/12 | (ce commit) | Triche en option : case « Cheats » (onglet Cheats de F2, éteinte à chaque lancement, `SC3_CHEAT`) ; marque `cheats_used = yes` dans sc3.ini pour de bon dès qu'elle agit (pour le netplay) ; sans effet quand la manette du joueur 2 joue |
 | 07/12 | (ce commit) | Détecteurs : les textures déjà dans `sans_hd` (sessions précédentes) ne sont plus notées, chaque journal ne liste que les nouveautés |
 | 07/12 | (ce commit) | R-AE seulement : Astaroth costume 8 faisait planter (0x1B4460 écrivait hors mémoire, à 0xFFFD3EC4) ; cet appel sauté et noté `[sc3:rae]`, le code PAL intact |
 | 07/12 | (ce commit) | Astaroth costume 8 : la mémoire montre son modèle qui déborde sur les données du combattant (cases de mouvement écrasées) ; signalé à Zephix, photos de la mémoire retirées |
+| 07/12 | (ce commit) | Triche : son propre onglet « Cheats » dans F2 (plus dans Game) |
