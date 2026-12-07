@@ -20,7 +20,9 @@ from PIL import Image
 
 SCALE = 4
 PAGE = (128, 64)
-MARGIN = 0.12  # of the cell, round each button: the game samples a texel past its cells (a neighbour's ring showed beside a button)
+# Each button fills its cell as the game's own does (1:1: the same size and place, only the drawing changes); the empty
+# row and column between the game's cells stay empty here too (the port reads each button the same way, either page).
+MARGIN = 0.0
 
 # The game's cells (left, top, right, bottom, inclusive, in its 128 x 64 page), in the page's order.
 CELLS = {
@@ -91,9 +93,11 @@ STYLES = {
 }
 
 
-# The font's d-pads, in its order (a cell each).
+# The font's d-pads, in its order (a cell each). Laid out as the font has them, four times larger: from its x 68, a cell
+# every 22 texels (20 wide, 2 empty), rows 670 to 693 (24 high), the d-pad 20 by 20 from row 672: the port maps the font's
+# texels straight onto this page (1:1).
 DPADS = ('all', 'vertical', 'horizontal', 'up', 'down', 'left', 'right', 'none')
-DPAD_CELL = 96
+DPAD_PITCH, DPAD_WIDTH, DPAD_HEIGHT, DPAD_TOP, DPAD_SIZE = 22, 20, 24, 2, 20
 DPAD_PREFIX = {'playstation': 'playstation_dpad', 'xbox': 'xbox_dpad', 'switch': 'switch_dpad'}
 
 
@@ -105,7 +109,15 @@ def render(svg, size, work):
     return image.crop(box) if box else image
 
 
-def page(kenney, style, work, filled=False):
+def keep(svg, vectors, style, name):
+    """The vector model a button is drawn from, kept beside the pages (bozo/buttons/vector/<style>/<name>.svg)."""
+    import shutil
+    folder = os.path.join(vectors, style)
+    os.makedirs(folder, exist_ok=True)
+    shutil.copyfile(svg, os.path.join(folder, name + '.svg'))
+
+
+def page(kenney, style, work, vectors, filled=False):
     folder, names = STYLES[style]
     out = Image.new('RGBA', (PAGE[0] * SCALE, PAGE[1] * SCALE), (0, 0, 0, 0))
     for cell, name in names.items():
@@ -115,6 +127,7 @@ def page(kenney, style, work, filled=False):
         svg = os.path.join(kenney, folder, 'Vector', name + '.svg')
         if cell in COLOURS.get(style, {}):
             svg = recoloured(svg, COLOURS[style][cell], work, filled)
+        keep(svg, vectors, style, cell + ('_filled' if filled else ''))
         icon = render(svg, 1024, work)
         fit = min((width - 2 * margin) / icon.width, (height - 2 * margin) / icon.height)
         icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
@@ -122,17 +135,20 @@ def page(kenney, style, work, filled=False):
     return out
 
 
-def dpads(kenney, style, work):
+def dpads(kenney, style, work, vectors):
     folder = STYLES[style][0]
-    out = Image.new('RGBA', (DPAD_CELL * len(DPADS), DPAD_CELL), (0, 0, 0, 0))
-    margin = round(DPAD_CELL * MARGIN)
+    out = Image.new('RGBA', (DPAD_PITCH * len(DPADS) * SCALE, DPAD_HEIGHT * SCALE), (0, 0, 0, 0))
     for i, variant in enumerate(DPADS):
         # All lit: the plain d-pad (the help lines' icon), not Kenney's all-pressed one.
         name = DPAD_PREFIX[style] if variant == 'all' else '%s_%s' % (DPAD_PREFIX[style], variant)
-        icon = render(os.path.join(kenney, folder, 'Vector', name + '.svg'), 1024, work)
-        fit = min((DPAD_CELL - 2 * margin) / icon.width, (DPAD_CELL - 2 * margin) / icon.height)
+        svg = os.path.join(kenney, folder, 'Vector', name + '.svg')
+        keep(svg, vectors, style, 'dpad_' + variant)
+        icon = render(svg, 1024, work)
+        size = DPAD_SIZE * SCALE
+        fit = min(size / icon.width, size / icon.height)
         icon = icon.resize((max(1, round(icon.width * fit)), max(1, round(icon.height * fit))), Image.LANCZOS)
-        out.alpha_composite(icon, (i * DPAD_CELL + (DPAD_CELL - icon.width) // 2, (DPAD_CELL - icon.height) // 2))
+        left, top = i * DPAD_PITCH * SCALE, DPAD_TOP * SCALE
+        out.alpha_composite(icon, (left + (size - icon.width) // 2, top + (size - icon.height) // 2))
     return out
 
 
@@ -142,20 +158,21 @@ def main():
     parser.add_argument('--out', default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bozo', 'buttons'))
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    vectors = os.path.join(args.out, 'vector')
     pages = []
     with tempfile.TemporaryDirectory() as work:
         for style in STYLES:
             path = os.path.join(args.out, style + '.png')
-            page(args.kenney, style, work).save(path, optimize=True)
+            page(args.kenney, style, work, vectors).save(path, optimize=True)
             pages.append(path)
             print('%s: %s' % (style, path))
             if style in COLOURS:
                 path = os.path.join(args.out, style + '_filled.png')
-                page(args.kenney, style, work, True).save(path, optimize=True)
+                page(args.kenney, style, work, vectors, True).save(path, optimize=True)
                 pages.append(path)
                 print('%s, filled buttons: %s' % (style, path))
             path = os.path.join(args.out, style + '_dpad.png')
-            dpads(args.kenney, style, work).save(path, optimize=True)
+            dpads(args.kenney, style, work, vectors).save(path, optimize=True)
             pages.append(path)
             print('%s d-pads: %s' % (style, path))
     scripts = os.path.dirname(os.path.abspath(__file__))
