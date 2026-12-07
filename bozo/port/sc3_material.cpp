@@ -1221,6 +1221,19 @@ namespace sc3::draw
         // A screen's first 2 frames: its help band and its words not drawn (placed from what was seen of them so far,
         // they jumped up 8 lines and back on the character select's opening).
         const bool helpSettling = g_frames <= g_sceneSince + 2u;
+        // Modern, every help band as the reference (the mode select's, on one line): its lines counted (the tops of its
+        // words and buttons, 22 apart), the band 24 high for one line and 16 more for each other (the words' spacing,
+        // shrunk), its foot on the screen's; what is on it moved with its middle.
+        const auto helpLines = [&]() {
+            const std::vector<HelpItem> &items = g_helpItemsBefore.empty() ? g_helpItemsNow : g_helpItemsBefore;
+            float low = 1e9f, high = -1e9f;
+            for (const HelpItem &h : items)
+                if (h.textured && h.y1 - h.y0 >= 18.0f && (h.y1 - h.y0 <= 26.0f || h.count >= 8u))
+                    low = std::min(low, h.y0), high = std::max(high, h.y0);
+            return high < low ? 0 : std::clamp(1 + static_cast<int>(std::lround((high - low) / 22.0f)), 1, 3);
+        };
+        const int lines = modernUi() ? helpLines() : 0;
+        const float bandHigh = help.y1 - help.y0, bandWanted = 24.0f + 16.0f * static_cast<float>(std::max(lines - 1, 0));
         if (help.y1 > help.y0)
         {
             const float down = kTop + 448.0f - help.y1;
@@ -1234,6 +1247,16 @@ namespace sc3::draw
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].y += down;
+                // Modern: the reference's height and its black (alpha 0x55: the two-line bands were nearly opaque).
+                if (lines > 0 && bandHigh > 0.0f)
+                {
+                    const float foot = kTop + 448.0f;
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        vertices[i].y = foot - (foot - vertices[i].y) * bandWanted / bandHigh;
+                        vertices[i].rgba = (vertices[i].rgba & 0x00ffffffu) | 0x55000000u;
+                    }
+                }
                 return;
             }
             // Not what passes behind the band (a fight's sparks and dust near the screen's foot, under the slow motion's
@@ -1362,10 +1385,17 @@ namespace sc3::draw
                     vertices[i].y += down;
                 }
                 // Modern: each on the band's middle, as seen (measured at 2560 x 1440: the words' capitals 2.5 pixels
-                // high, the buttons 5, the d-pad 1.5), in the frame's lines.
+                // high, the buttons 5, the d-pad 1.5), in the frame's lines. A button or d-pad on its own line's words (the
+                // buttons' lines 22 apart, the words' 20: shrunk, 1.6 more a line). With the band's middle (its height
+                // made the reference's).
                 if (modernUi() && textured)
                 {
-                    const float lower = texture == kButtonsPage ? 1.6f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
+                    const bool icon = texture == kButtonsPage || texture == 0x001340efc0000900ull;
+                    float lower = texture == kButtonsPage ? 1.6f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f;
+                    if (icon)
+                        lower -= 1.6f * static_cast<float>(std::max(0L, std::lround((y0 - top) / kLine)));
+                    if (lines > 0 && bandHigh > 0.0f)
+                        lower += (bandHigh - bandWanted) * 0.5f;
                     for (size_t i = 0; i < count; ++i)
                         vertices[i].y += lower;
                 }
