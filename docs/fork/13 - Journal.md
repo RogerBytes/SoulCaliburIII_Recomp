@@ -163,3 +163,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran titre (Moderne) : la barre et APPUYEZ suivent tout ce qui assombrit l'écran (luminosité de l'affichage, fondu du changement de scène et fondu de l'affichage), plus seulement ce dernier : ils ne s'affichent plus sur le noir du début de l'écran |
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright (™&©1995…) de nouveau affichée ; seul le logo namco rouge reste caché |
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright descendue juste au-dessus de la barre d'aide (4 lignes au-dessus) |
+| 07/12 | (ce commit) | Barre d'aide (Moderne) : quand seul le dernier mot de la ligne de droite change (Retour → Annuler, création), ses boutons et Confirmer restent en place, le mot plus long va plus à droite (le jeu recalait toute la ligne contre le bord : elle bougeait de 8) |

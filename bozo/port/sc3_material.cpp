@@ -1995,11 +1995,33 @@ namespace sc3::draw
                             top = h.y0;
                 const float foot = last + kLine;
                 const float centring = middle - (top + foot) * 0.5f - (texture == kButtonsPage ? 1.0f : 0.0f);
+                // Modern: the line held against the right side keeps its buttons and its first words where they were when
+                // only its last word changes (Retour, then Annuler: the game sets the line against the right side again,
+                // all of it moved 8 to the left): moved back, the longer word running further right. By its words' start
+                // (the first of the line's words drawn, before its buttons), held while the screen lasts; a line much
+                // further left or right (another line) taken as it comes, and none past the screen's right side.
+                float keep = 0.0f;
+                if (modernUi() && textured && end == kRight - 8.0f && x0 - kLeft >= 200.0f)
+                {
+                    static float anchor = 0.0f, shift = 0.0f;
+                    static uint64_t anchorScreen = ~0ull, shiftFrame = ~0ull;
+                    if (shiftFrame != g_frames && texture != kButtonsPage && texture != 0x001341d718000180ull && x1 - kLeft >= 600.0f)
+                    {
+                        shiftFrame = g_frames, shift = 0.0f;
+                        const float delta = anchor - x0;
+                        if (anchorScreen == g_sceneSince && std::fabs(delta) <= 40.0f && x1 + delta <= kRight - 1.0f)
+                            shift = delta;
+                        else
+                            anchor = x0, anchorScreen = g_sceneSince;
+                    }
+                    if (shiftFrame == g_frames)
+                        keep = shift;
+                }
                 for (size_t i = 0; i < count; ++i)
                 {
                     if (textured)
                     {
-                        vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
+                        vertices[i].x = end + (vertices[i].x + keep - end) * kHelpSize;
                         vertices[i].y = middle + (vertices[i].y + centring - middle) * kHelpSize;
                     }
                     vertices[i].y += down;
