@@ -103,3 +103,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir : l'essai à moitié transparent retiré (des traits fins détachés dépassaient) ; les longueurs voisines remises à zéro à chaque image (celles de l'image d'avant pouvaient allonger une jonction) |
 | 07/12 | (ce commit) | Onde de choc du KO restaurée (essai) : ses anneaux lisent l'image copiée par le jeu à TBP 0x1180 (CT16, 640 de large), que le port laissait tomber faute de texture ; lus comme l'image en cours (TBP 0) |
 | 07/12 | (ce commit) | Onde de choc du KO : restaurée (`642fe46`, F12 : ses 3 anneaux dessinés, bien placés) ; son alpha plus pris dans l'image (CT16 : alpha plein sur PS2, faible dans celle de la fenêtre : l'onde était pâle) |
+| 07/12 | (ce commit) | Onde de choc du KO ronde en 16:9 Moderne : ses anneaux resserrés autour de leur milieu (kGameNarrow), ce qu'ils lisent avec eux (sa déformation gardée, resserrée pareil) |

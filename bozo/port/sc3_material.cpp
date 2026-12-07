@@ -3446,6 +3446,28 @@ namespace sc3::draw
             if (!wipeBoth.empty())
                 vertices = wipeBoth.data(), count = static_cast<uint32_t>(wipeBoth.size());
         }
+        // Modern, 16:9: the knock-out's shock wave (its rings reading the game's copy of the frame, TBP 0x1180 CT16) round:
+        // the game draws it as wide as high in the GS's columns, stretched with the picture into an oval 24 % wide. Each ring
+        // brought in about its middle to the 16:9 picture's square (kGameNarrow), and what it reads with it (its texel
+        // under each corner the frame's there, its pull out of shape kept and narrowed alike), not to read beside itself.
+        static std::vector<GsVertex> waveRound;
+        if (modernUi() && twoD::screenWide() && material.frameSource == 0 && !material.texture && material.tex0.tbp == 0x1180u &&
+            material.tex0.psm == 2u && count >= 3u)
+        {
+            float wx0 = vertices[0].x, wx1 = wx0;
+            for (uint32_t i = 1; i < count; ++i)
+                wx0 = std::min(wx0, vertices[i].x), wx1 = std::max(wx1, vertices[i].x);
+            const float middle = (wx0 + wx1) * 0.5f, k = kGameNarrow, width = static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+            waveRound.assign(vertices, vertices + count);
+            for (GsVertex &v : waveRound)
+            {
+                const float q = v.q != 0.0f ? v.q : 1.0f;
+                const float texel = v.s / q * width, pull = texel - (v.x - kLeft);
+                v.x = middle + (v.x - middle) * k;
+                v.s = ((v.x - kLeft) + pull * k) / width * q;
+            }
+            vertices = waveRound.data();
+        }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
