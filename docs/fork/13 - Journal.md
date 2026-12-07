@@ -75,3 +75,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | ∞ du handicap : au lieu de rapprocher les moitiés, leur bord intérieur coupé de son contour (7 %, texels compris) : un trait restait |
 | 07/12 | (ce commit) | ∞ du handicap : à sa place et sa taille d'origine, seuls ses texels pris après le contour du côté intérieur (9 %) |
 | 07/12 | (ce commit) | ∞ du handicap : seule la moitié dessinée en second a ses texels pris après son contour intérieur ; la première telle quelle |
+| 07/12 | (ce commit) | Moderne : les messages de carte mémoire qui ne font qu'informer (vérification, chargement, sauvegarde, formatage, création, « terminé ») cachés : textes du bloc 0 reconnus à leur demande (0x18CD48), leur boîte (16,19 M) et ce qui est dedans plus dessinés tant qu'elle l'est ; questions et erreurs affichées. `[sc3:card]` dans erreur.txt |

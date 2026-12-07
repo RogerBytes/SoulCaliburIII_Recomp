@@ -607,6 +607,11 @@ namespace sc3::draw
         // as the game placed it (this frame, the last).
         constexpr uint64_t kHandicapFrame = 0x000027baf01606d0ull;
         Box g_handicapNow[2], g_handicapBefore[2];
+        // Modern: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what is
+        // in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
+        bool g_cardTelling = false;
+        uint64_t g_cardBoxSeen = 0;
+        Box g_cardBoxNow, g_cardBoxBefore;
         float g_medalScale = 1.0f; // the medals' shrinking (to 18 lines high), their counts' with them
         Box g_medalRaw[2], g_medalShown[2]; // the players' won-rounds medals as the game placed them, as shown
         constexpr float kMedalPageLower = 12.0f; // the interface (bottom) page draws them 12 lower than a fight
@@ -957,6 +962,24 @@ namespace sc3::draw
             zBack = std::min(zBack, vertices[i].z), zFront = std::max(zFront, vertices[i].z);
         }
         const uint32_t scene = twoD::scene();
+        // Modern: a memory card message that only tells: its box and its words not drawn (a point).
+        if (modernUi() && g_cardTelling)
+        {
+            const bool box = !textured && zBack >= 16190000u && zFront < 16200000u;
+            const auto over = [&](const Box &b) { return b.any() && x0 < b.x1 + 4.0f && x1 > b.x0 - 4.0f && y0 < b.y1 + 4.0f && y1 > b.y0 - 4.0f; };
+            if (box)
+            {
+                g_cardBoxNow.x0 = std::min(g_cardBoxNow.x0, x0), g_cardBoxNow.x1 = std::max(g_cardBoxNow.x1, x1);
+                g_cardBoxNow.y0 = std::min(g_cardBoxNow.y0, y0), g_cardBoxNow.y1 = std::max(g_cardBoxNow.y1, y1);
+                g_cardBoxSeen = g_frames;
+            }
+            if (box || (zBack >= 16190000u && (over(g_cardBoxNow) || over(g_cardBoxBefore))))
+            {
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                return;
+            }
+        }
         // The timer's background (the bars' block's left half of it): where the game put the block (see g_hudMoveX).
         if (zBack >= kBarsDepth && zFront < kBarsDepthEnd && texture == 0x00001eb32c001350ull && x1 - x0 >= 44.0f && x1 - x0 <= 48.0f &&
             y1 - y0 >= 60.0f && y1 - y0 <= 68.0f && x0 < g_timerX0Now)
@@ -2656,6 +2679,9 @@ namespace sc3::draw
         g_barsNow = false;
         for (int side = 0; side < 2; ++side)
             g_handicapBefore[side] = g_handicapNow[side], g_handicapNow[side] = Box{};
+        g_cardBoxBefore = g_cardBoxNow, g_cardBoxNow = Box{};
+        if (g_cardTelling && g_frames > g_cardBoxSeen + 2u)
+            g_cardTelling = false;
         if (g_versusNow)
             g_versusLast = g_frames;
         g_versusBefore = g_versusNow;
@@ -3446,6 +3472,22 @@ namespace sc3::draw
     }
 
     void setFilm(bool playing) { g_film = playing; }
+    void cardMessage(uint32_t id)
+    {
+        // The messages that only tell (checking, loading, saving, formatting, creating, and their ends), the line
+        // under them (do not remove the card) and the slot's title: the message box hidden. Any other (a question, an
+        // error, a press asked for): shown.
+        constexpr uint32_t kTelling[] = {0x10u, 0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x1Au, 0x1Bu, 0x1Cu, 0x1Du, 0x45u, 0x46u};
+        if (id == 0x34u || id == 0x35u)
+            return;
+        const bool telling = std::find(std::begin(kTelling), std::end(kTelling), id) != std::end(kTelling);
+        if (telling != g_cardTelling)
+            std::fprintf(stderr, "[sc3:card] frame %llu: message 0x%x, %s\n", static_cast<unsigned long long>(g_frames), id,
+                         telling ? "hidden" : "shown");
+        g_cardTelling = telling;
+        if (telling)
+            g_cardBoxSeen = g_frames;
+    }
     void startPressed() { g_pressSeen = 0, g_pressWait = true; }
     void setScreenFade(float fade)
     {

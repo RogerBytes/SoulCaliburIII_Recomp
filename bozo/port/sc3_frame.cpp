@@ -465,6 +465,8 @@ namespace sc3::frame
         void textById(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = getRegU32(ctx, 31), id = getRegU32(ctx, 4);
+            if ((id >> 16) == 0u)
+                draw::cardMessage(id);
             if (returnTo == kPageTitleReturn[0] || returnTo == kPageTitleReturn[1])
                 g_pageTitle = id;
             else if ((returnTo == kPageStartReturn[0] || returnTo == kPageStartReturn[1]) && g_pageTitle == 0x03000017u && id == 0x0300001Bu)

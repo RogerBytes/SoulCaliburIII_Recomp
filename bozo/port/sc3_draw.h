@@ -121,6 +121,8 @@ namespace sc3
         void setScreenFade(float fade);
         // START pressed (player 1 or 2, this frame): the band under APPUYEZ ... START cut at once.
         void startPressed();
+        // A memory card message's text asked for (its id in the texts' block 0: sc3_frame.cpp's textById).
+        void cardMessage(uint32_t id);
         // ZBUF_2's ZMSK where the game's lists set it (0x13AB70), for the context 2 draws played after it; unmasked at a
         // frame's start, as 0x12DB20's set-up packet leaves it.
         void setSecondDepthMasked(bool masked);
