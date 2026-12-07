@@ -72,3 +72,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Boutons (page des boutons, Moderne) : affichés à 0,92 de leur taille, autour de leur centre (textures inchangées) |
 | 07/12 | (ce commit) | Sélection des personnages : le panneau de handicap entier (cadre, barre, 100 %) collé au bord de l'écran du côté de son joueur |
 | 07/12 | (ce commit) | Panneau de handicap : les deux moitiés du ∞ rapprochées (0,45 chacune) : plus de trait noir entre elles |
+| 07/12 | (ce commit) | ∞ du handicap : au lieu de rapprocher les moitiés, leur bord intérieur coupé de son contour (7 %, texels compris) : un trait restait |
