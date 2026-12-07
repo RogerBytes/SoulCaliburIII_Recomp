@@ -602,7 +602,8 @@ namespace sc3::frame
                             std::fprintf(stderr, "[sc3:cheat] down %#x %.2f to %.2f (0xC after: %.2f, 0xC before: %.2f)\n", a, was, v, bar,
                                          before);
                         }
-                        if (right == 0u && bar == was)
+                        // A blow leaves a broken value (240 to 193.03, seen): a count going down (62 to 1, seen) is no health.
+                        if (right == 0u && bar == was && v != std::floor(v))
                         {
                             right = a;
                             std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.1f to %.1f)\n", a, was, v);
