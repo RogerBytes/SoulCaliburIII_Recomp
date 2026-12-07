@@ -76,11 +76,9 @@ namespace
     // The loading screen's words ("Loading" in the game's language, options::language) drawn with the system's sans-serif font,
     // as Ludis's loading screen has them (sans-serif, regular, 16 pixels: here at 4 times that, 64), cut to their ink:
     // white, alpha 255 opaque. Nothing when no font is found (the spinner alone).
-    std::vector<uint32_t> loadingWords(uint32_t &width, uint32_t &height)
+    std::vector<uint32_t> loadingWords(const char *words, uint32_t &width, uint32_t &height)
     {
         width = height = 0;
-        const std::string code = sc3::options::language();
-        const char *words = code == "fr" ? "Chargement" : code == "de" ? "Wird geladen" : code == "es" ? "Cargando" : code == "it" ? "Caricamento" : "Loading";
         std::vector<std::filesystem::path> fonts;
         if (const char *windir = std::getenv("WINDIR"))
             for (const char *name : {"arial.ttf", "segoeui.ttf", "tahoma.ttf"})
@@ -327,8 +325,22 @@ int main(int argc, char **argv)
     sc3::buttons::setDetector(padKind);
     {
         uint32_t width = 0, height = 0;
-        std::vector<uint32_t> words = loadingWords(width, height);
+        const std::string code = sc3::options::language();
+        std::vector<uint32_t> words = loadingWords(code == "fr"   ? "Chargement"
+                                                   : code == "de" ? "Wird geladen"
+                                                   : code == "es" ? "Cargando"
+                                                   : code == "it" ? "Caricamento"
+                                                                  : "Loading",
+                                                   width, height);
         sc3::loading::setText(std::move(words), width, height);
+        // The quick saves' words, under the spinner at the screen's middle while the card is busy.
+        std::vector<uint32_t> wait = loadingWords(code == "fr"   ? "Veuillez patienter"
+                                                  : code == "de" ? "Bitte warten"
+                                                  : code == "es" ? "Espere, por favor"
+                                                  : code == "it" ? "Attendere prego"
+                                                                 : "Please wait",
+                                                  width, height);
+        sc3::loading::setWaitText(std::move(wait), width, height);
     }
     if (opt.iso.empty())
         opt.iso = sc3::findDiscImage(opt.elf);

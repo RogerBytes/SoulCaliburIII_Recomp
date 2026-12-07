@@ -125,6 +125,8 @@ namespace sc3
         void setModernStart(bool on);
         // The words under it ("Loading" in the game's language), white on transparent, alpha 255 opaque.
         void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
+        // The quick saves' words ("Please wait" in the game's language), under the spinner at the screen's middle.
+        void setWaitText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height);
         // The screen shown now (the sound is muted while it is).
         bool active();
         // namcoStep: the Namco logo's loads, 0 to 8 (8 done: the logo can be passed), ~0 not known.

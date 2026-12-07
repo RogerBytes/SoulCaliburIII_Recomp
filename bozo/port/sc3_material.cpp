@@ -607,6 +607,7 @@ namespace sc3::draw
         // as the game placed it (this frame, the last).
         constexpr uint64_t kHandicapFrame = 0x000027baf01606d0ull;
         Box g_handicapNow[2], g_handicapBefore[2];
+        std::vector<Box> g_creationBoxesNow, g_creationBoxesBefore; // the creation's boxes (wideRules), this frame, the last
         // Quick saves: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what
         // is in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
         bool g_cardTelling = false;
@@ -1554,7 +1555,10 @@ namespace sc3::draw
         // Modern: a Chronicle fight's opening, each side's level, name and emblem at the screen's foot (the font's words at
         // 15.5 M, y 392 and 416; the emblems at 7.5 M, 392 to 432): 24 higher, above the reference's band (424 to 448),
         // which ran over the names.
+        // Not the fight result's stats (its third row, at 396: EXP SUIV. and its value, Égalités' value, raised over the
+        // second): the result shows its stats diamond.
         if (modernUi() && scene == kFight && textured && g_helpNow.y1 <= g_helpNow.y0 && g_helpBefore.y1 <= g_helpBefore.y0 &&
+            !g_diamondNow.any() && !g_diamondBefore.any() &&
             y0 - kTop >= 385.0f && y0 - kTop <= 420.0f && y1 - kTop <= 446.0f && x1 - x0 <= 200.0f &&
             ((texture == 0x001340efc0000900ull && zBack == 15516832u && zFront == 15516832u && y1 - y0 <= 26.0f) ||
              ((texture >> 32) == 0x00001fafull && zBack == 7505545u && zFront == 7505545u && y1 - y0 >= 30.0f && y1 - y0 <= 50.0f)))
@@ -2262,6 +2266,25 @@ namespace sc3::draw
                 vertices[i].x = middle + (vertices[i].x - middle) * across;
             return;
         }
+        // The creation's words the game centred on a box (its menu's on their buttons, the characters list's on its rows,
+        // the titles MENU and PERSONNAGES on their frame and list: their middle on the box's, within 4): brought in about
+        // their middle, the boxes being left as the game placed them (brought in from their left, the words sat left of
+        // their buttons; the titles, about the screen's middle, off their frames).
+        const auto creationCentred = [&]() {
+            const float mid = (x0 + x1) * 0.5f;
+            for (const std::vector<Box> *list : {&g_creationBoxesNow, &g_creationBoxesBefore})
+                for (const Box &b : *list)
+                    if (std::fabs((b.x0 + b.x1) * 0.5f - mid) <= 4.0f && x0 >= b.x0 && x1 <= b.x1 && y1 >= b.y0 - 40.0f && y0 <= b.y1)
+                        return true;
+            return false;
+        };
+        if (scene == kCreation && textured && (texture >> 32) == 0x001340efull && creationCentred())
+        {
+            const float mid = (x0 + x1) * 0.5f;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = mid + (vertices[i].x - mid) * across;
+            return;
+        }
         if (scene == kCreation && zFront < kPreviewDepth)
         {
             const uint64_t page = texture >> 32;
@@ -2271,6 +2294,9 @@ namespace sc3::draw
                     vertices[i].x = x0 + (vertices[i].x - x0) * across;
                 return;
             }
+            // Its boxes (a frame, a button, a row: wider than 100, left as the game placed them), for the words centred on them.
+            if (textured && x1 - x0 >= 100.0f && g_creationBoxesNow.size() < 64u)
+                g_creationBoxesNow.push_back({x0, x1, y0, y1});
             // The tabs' emblems and the chosen tab's glow: round, and 25 % larger (brought in, they looked small in their
             // arches).
             constexpr float kEmblemLarger = 1.25f;
@@ -2662,6 +2688,7 @@ namespace sc3::draw
         for (int side = 0; side < 2; ++side)
             g_handicapBefore[side] = g_handicapNow[side], g_handicapNow[side] = Box{};
         g_cardBoxBefore = g_cardBoxNow, g_cardBoxNow = Box{};
+        g_creationBoxesBefore.swap(g_creationBoxesNow), g_creationBoxesNow.clear();
         if (g_cardTelling && g_frames > g_cardBoxSeen + 2u)
         {
             g_cardTelling = false;
@@ -2856,6 +2883,15 @@ namespace sc3::draw
     {
         if (material.dropped || cardHidden(material, vertices, count))
         {
+            // The 2D dump: a draw left out for want of its texture (the page not found), its place and its texture's key.
+            if (g_dumping && material.dropped && count > 0u)
+            {
+                float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+                for (uint32_t i = 1; i < count; ++i)
+                    x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+                std::fprintf(stderr, "[sc3:2ddump] dropped (no texture) x %.0f..%.0f y %.0f..%.0f z %u n %u key %016llx\n", x0 - kLeft,
+                             x1 - kLeft, y0 - kTop, y1 - kTop, vertices[0].z, count, static_cast<unsigned long long>(key));
+            }
             g_keyed[key];
             return;
         }
@@ -3509,6 +3545,7 @@ namespace sc3::draw
         if (telling)
             g_cardBoxSeen = g_frames;
     }
+    bool cardHiding() { return g_cardTelling && options::quickSaves(); }
     void startPressed() { g_pressSeen = 0, g_pressWait = true; }
     void setScreenFade(float fade)
     {

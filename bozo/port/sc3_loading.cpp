@@ -52,7 +52,7 @@ namespace sc3::loading
         const auto g_start = std::chrono::steady_clock::now();
 
         // The words: an image the window makes (setText), cut to the letters' ink, white.
-        std::shared_ptr<bozo::render::Texture> g_text;
+        std::shared_ptr<bozo::render::Texture> g_text, g_waitText;
 
         bozo::render::Material flat()
         {
@@ -106,15 +106,17 @@ namespace sc3::loading
             }
         }
 
-        void drawSpinner(bozo::render::Renderer &renderer)
+        // centred: at the screen's middle, the words under it centred (the quick saves': g_waitText), else at the bottom
+        // right, the words left of it.
+        void drawSpinner(bozo::render::Renderer &renderer, bool centred = false)
         {
             const bool wide = twoD::screenWide();
             // A GS column's width against a GS line's height on the window (640 x 448 shown 16:9 or 4:3).
             const float columnWidth = 448.0f * (wide ? 16.0f / 9.0f : 4.0f / 3.0f) / 640.0f;
             const float xPixel = 1.0f / columnWidth; // a pixel across, in GS columns (per GS line of height)
             constexpr float kSize = 20.0f, kMarginRight = 28.0f, kMarginBottom = 24.0f, kGap = 10.0f, kFont = 16.0f;
-            const float cx = kLeft + kWidth - (kMarginRight + kSize * 0.5f) * kPixel * xPixel;
-            const float cy = kTop + kHeight - (kMarginBottom + kSize * 0.5f) * kPixel;
+            const float cx = centred ? kLeft + kWidth * 0.5f : kLeft + kWidth - (kMarginRight + kSize * 0.5f) * kPixel * xPixel;
+            const float cy = centred ? kTop + kHeight * 0.5f : kTop + kHeight - (kMarginBottom + kSize * 0.5f) * kPixel;
             const float radius = kSize * 0.5f - 2.0f;
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - g_start).count();
             const float angle = 0.35f * static_cast<float>(std::floor(ms / 60.0));
@@ -128,6 +130,22 @@ namespace sc3::loading
                       radius * std::sin(a), 2.4f, (alpha << 24) | 0x00808080u);
             }
             renderer.draw(flat(), draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()));
+            if (centred)
+            {
+                if (!g_waitText)
+                    return;
+                // Its words under it, centred, as tall as the loading screen's.
+                const float h = static_cast<float>(g_waitText->height) / 4.0f * kPixel * (kFont / 16.0f);
+                const float w = static_cast<float>(g_waitText->width) / 4.0f * kPixel * xPixel;
+                const float top = cy + (kSize * 0.5f + kGap) * kPixel;
+                v.clear();
+                quad(v, cx - w * 0.5f, top, cx + w * 0.5f, top + h, 0x80747474u);
+                bozo::render::Material m = flat();
+                m.textured = true;
+                m.clampU = m.clampV = true;
+                renderer.draw(m, draw::kIdentity, v.data(), static_cast<uint32_t>(v.size()), g_waitText);
+                return;
+            }
             if (!g_text)
                 return;
             // The words (an image made at 4 times the font's 16 pixels, cut to their ink): their ink centred on the
@@ -160,6 +178,15 @@ namespace sc3::loading
     {
         g_enabled = modernStart();
         g_save = saveOnCard && g_enabled;
+    }
+
+    void setWaitText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height)
+    {
+        if (rgba.empty() || width == 0u || height == 0u)
+            return;
+        auto text = std::make_shared<bozo::render::Texture>();
+        text->width = width, text->height = height, text->rgba = std::move(rgba), text->key = 0x5741495457414954ull, text->version = 1;
+        g_waitText = std::move(text);
     }
 
     void setText(std::vector<uint32_t> rgba, uint32_t width, uint32_t height)
@@ -266,5 +293,8 @@ namespace sc3::loading
         }
         else if (g_spinner)
             drawSpinner(renderer);
+        // Quick saves: the memory card busy, its message hidden: the spinner and "Please wait" at the screen's middle.
+        else if (draw::cardHiding())
+            drawSpinner(renderer, true);
     }
 }

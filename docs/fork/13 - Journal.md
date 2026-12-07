@@ -81,3 +81,7 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Moderne : le son d'accès à la carte (son de menu 0xE, 0x2AF128, joué par la machine d'état de la carte) plus joué |
 | 07/12 | (ce commit) | Moderne : le clic entendu était le son de fermeture 0xF de la carte (journal `[sc3:sound]`), plus joué non plus (seulement depuis ses fins de messages, pas la réponse aux questions) ; journal des sons retiré |
 | 07/12 | (ce commit) | Option « Quick saves » (F2, onglet Game, section Memory card ; sc3.ini `quick_saves`, SC3_QUICK_SAVES ; active par défaut) : messages de carte informatifs cachés (en 4:3 comme en 16:9), attentes et sons coupés ; plus liée à l'interface Moderne |
+| 07/12 | (ce commit) | Résultat de combat (Chroniques) : sa 3e ligne (EXP SUIV., Égalités) n'est plus remontée par la règle de l'ouverture des combats des Chroniques (pas avec le diamant des stats) |
+| 07/12 | (ce commit) | Création de personnages : les mots que le jeu centre sur une boîte (menu, liste des personnages, titres MENU et PERSONNAGES) resserrés autour de leur milieu |
+| 07/12 | (ce commit) | Quick saves : spinner et « Veuillez patienter » (langue du jeu) au milieu de l'écran pendant les messages de carte cachés |
+| 07/12 | (ce commit) | Dump 2D (F12) : les dessins laissés de côté faute de texture listés (`dropped`) |
