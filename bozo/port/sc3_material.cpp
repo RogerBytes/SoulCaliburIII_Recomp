@@ -607,6 +607,8 @@ namespace sc3::draw
         // as the game placed it (this frame, the last).
         constexpr uint64_t kHandicapFrame = 0x000027baf01606d0ull;
         Box g_handicapNow[2], g_handicapBefore[2];
+        Box g_sideEmblemNow[2]; // a Chronicle fight's sides' emblems, as last seen (wideRules)
+        uint64_t g_sideEmblemFrame[2] = {};
         std::vector<Box> g_creationBoxesNow, g_creationBoxesBefore; // the creation's boxes (wideRules), this frame, the last
         // Quick saves: a memory card message that only tells (cardMessage) on screen: its box (flat, at 16.19 M) and what
         // is in it (its words, nearer) hidden, as long as the box is drawn (its place this frame, the last).
@@ -1552,21 +1554,48 @@ namespace sc3::draw
             g_pressThis = true;
             return;
         }
-        // Modern: a Chronicle fight's opening, each side's level, name and emblem at the screen's foot (the font's words at
-        // 15.5 M, y 392 and 416; the emblems at 7.5 M, 392 to 432): 24 higher, above the reference's band (424 to 448),
-        // which ran over the names.
-        // Not the fight result's stats (its third row, at 396: EXP SUIV. and its value, Égalités' value, raised over the
-        // second): the result shows its stats diamond.
-        if (modernUi() && scene == kFight && textured && g_helpNow.y1 <= g_helpNow.y0 && g_helpBefore.y1 <= g_helpBefore.y0 &&
-            !g_diamondNow.any() && !g_diamondBefore.any() &&
-            y0 - kTop >= 385.0f && y0 - kTop <= 420.0f && y1 - kTop <= 446.0f && x1 - x0 <= 200.0f &&
-            ((texture == 0x001340efc0000900ull && zBack == 15516832u && zFront == 15516832u && y1 - y0 <= 26.0f) ||
-             ((texture >> 32) == 0x00001fafull && zBack == 7505545u && zFront == 7505545u && y1 - y0 >= 30.0f && y1 - y0 <= 50.0f)))
+        // Modern: a Chronicle fight's sides, each one's emblem, level and name (the emblems at 7.5 M, 33 x 40 at x 19 and 587,
+        // y 392; the font's words at 15.5 M beside them, y 392 and 416, the right one's against its emblem): each block
+        // 0.75 of its size in its screen's bottom corner, as far from the side as from the foot (seen alike), drawn over the
+        // help band (late, as the medals). Told by its emblem (as last seen), during the pause as in the fight (the help
+        // band's words, at the foot too, not beside an emblem). Not the fight result's stats (its stats diamond).
+        if (modernUi() && scene == kFight && textured && !g_diamondNow.any() && !g_diamondBefore.any())
         {
-            for (size_t i = 0; i < count; ++i)
-                vertices[i].y -= 24.0f;
-            aboutCentre();
-            return;
+            const bool emblem = (texture >> 32) == 0x00001fafull && zBack == 7505545u && zFront == 7505545u && y1 - y0 >= 30.0f &&
+                                y1 - y0 <= 50.0f && x1 - x0 <= 40.0f && y0 - kTop >= 380.0f;
+            if (emblem)
+            {
+                const int side = (x0 + x1) * 0.5f < kCentreX ? 0 : 1;
+                g_sideEmblemNow[side] = {x0, x1, y0, y1};
+                g_sideEmblemFrame[side] = g_frames;
+            }
+            int side = emblem ? ((x0 + x1) * 0.5f < kCentreX ? 0 : 1) : -1;
+            if (!emblem && texture == 0x001340efc0000900ull && zBack == 15516832u && zFront == 15516832u && y1 - y0 <= 26.0f)
+                for (int s = 0; s < 2 && side < 0; ++s)
+                {
+                    const Box &e = g_sideEmblemNow[s];
+                    if (!e.any() || g_frames > g_sideEmblemFrame[s] + 2u || y0 < e.y0 - 4.0f || y1 > e.y0 + 52.0f)
+                        continue;
+                    if ((s == 0 && x0 >= e.x1 - 2.0f && x0 <= e.x1 + 20.0f) || (s == 1 && x1 <= e.x0 + 2.0f && x1 >= e.x0 - 20.0f))
+                        side = s;
+                }
+            if (side >= 0)
+            {
+                const Box &e = g_sideEmblemNow[side];
+                constexpr float kScale = 0.75f, kFootMargin = 10.0f;
+                // The block's corner: its emblem's outer side, its foot (the name's, 48 below the emblem's top).
+                const float cornerX = kCentreX + ((side == 0 ? e.x0 : e.x1) - kCentreX) * across, cornerY = e.y0 + 48.0f;
+                const float toX = side == 0 ? kLeft + kFootMargin * kGameNarrow : kRight - kFootMargin * kGameNarrow;
+                const float toY = kTop + 448.0f - kFootMargin;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const float x = kCentreX + (vertices[i].x - kCentreX) * across;
+                    vertices[i].x = toX + (x - cornerX) * kScale;
+                    vertices[i].y = toY + (vertices[i].y - cornerY) * kScale;
+                }
+                g_medalThis = true; // drawn late, over the help band
+                return;
+            }
         }
         // Modern: the fight's slow-motion band at the screen's top (flat black, 30 high from its top edge) not drawn: only
         // its band at the foot (its words) left.
