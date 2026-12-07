@@ -520,16 +520,20 @@ namespace sc3::frame
             }
         }
 
-        // Modern: the memory card's access sound (the menus' sound 0xE: 0x2AF128, its id in a0), played by the card's state
-        // machine (0x209C20 to 0x20AD00) as it starts checking, loading, saving or formatting: not played (the message
-        // hidden, a click over nothing).
+        // Modern: the memory card's sounds as it checks, loads, saves or formats (the menus' sounds, 0x2AF128, its id in a0):
+        // its access sound (0xE, from its state machine, 0x209C20 to 0x20AD00) and its closing click, not played (the
+        // message hidden, a click over nothing).
         constexpr uint32_t kMenuSound = 0x002AF128u;
         void menuSound(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = getRegU32(ctx, 31);
-            // Diagnostic: every menu sound, its id and where it was asked from (the card's click to tell apart).
-            std::fprintf(stderr, "[sc3:sound] menu sound 0x%x from 0x%x\n", getRegU32(ctx, 4), returnTo);
-            if (twoD::wide2d() > 0.0f && getRegU32(ctx, 4) == 0xEu && returnTo >= 0x00209C20u && returnTo < 0x0020AD00u)
+            // And its closing click (0xF) as a telling message ends (asked from these, after the card's 0x275800; not the
+            // 0xF a question's answer plays, from 0x207EF0 and the like).
+            constexpr uint32_t kCardClose[] = {0x00208190u, 0x00208650u, 0x002087E4u, 0x00208C90u, 0x002094B8u, 0x00209678u, 0x0020983Cu};
+            const uint32_t sound = getRegU32(ctx, 4);
+            const bool access = sound == 0xEu && returnTo >= 0x00209C20u && returnTo < 0x0020AD00u;
+            const bool close = sound == 0xFu && std::find(std::begin(kCardClose), std::end(kCardClose), returnTo) != std::end(kCardClose);
+            if (twoD::wide2d() > 0.0f && (access || close))
             {
                 setReturnS32(ctx, -1);
                 ctx->pc = returnTo;

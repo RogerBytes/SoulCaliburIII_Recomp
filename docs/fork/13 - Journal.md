@@ -79,3 +79,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Messages de carte : Oui et Non (0x27, 0x28, 0x2), demandés avec chaque message, ne décident plus (ils faisaient réafficher la boîte) |
 | 07/12 | (ce commit) | Moderne, messages de carte informatifs : leur minuteur (objet de la machine d'état 0x209C20, +0x64 : 60 images en cours, 120 pour « terminé ») ramené à 1 image quand leur texte est demandé ; la carte répond déjà tout de suite |
 | 07/12 | (ce commit) | Moderne : le son d'accès à la carte (son de menu 0xE, 0x2AF128, joué par la machine d'état de la carte) plus joué |
+| 07/12 | (ce commit) | Moderne : le clic entendu était le son de fermeture 0xF de la carte (journal `[sc3:sound]`), plus joué non plus (seulement depuis ses fins de messages, pas la réponse aux questions) ; journal des sons retiré |
