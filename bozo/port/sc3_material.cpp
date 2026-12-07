@@ -1812,10 +1812,14 @@ namespace sc3::draw
         // it (counted by lines, the band and its words jumped for a few frames going from one line to two).
         const int lines = modernUi() ? helpLines() : 0;
         const float bandHigh = help.y1 - help.y0;
-        const float grown = std::clamp((bandHigh - 24.0f) / 28.0f, 0.0f, 1.0f);
+        // Modern: no growing along the way (the band rose from the screen's foot over a few frames when it went from one
+        // line to two): at one height or the other at once (two lines past 32 of the game's).
+        const float grown = modernUi() ? (bandHigh > 32.0f ? 1.0f : 0.0f) : std::clamp((bandHigh - 24.0f) / 28.0f, 0.0f, 1.0f);
         // The reference's heights: a line 24 (the game's 24 to 32: the fight's pause draws its one line 32 high), two 40
         // (the game's 52), between along the way.
         const auto wantedHigh = [](float high) {
+            if (modernUi())
+                return high <= 24.0f ? high : high <= 32.0f ? 24.0f : 40.0f;
             return high <= 24.0f ? high : high <= 32.0f ? 24.0f : high >= 52.0f ? 40.0f : 24.0f + (high - 32.0f) * (16.0f / 20.0f);
         };
         const float bandWanted = wantedHigh(bandHigh);
@@ -1823,7 +1827,12 @@ namespace sc3::draw
         {
             const float bandFoot = kTop + 448.0f;
             const float down = bandFoot - help.y1;
-            if (bandPiece && helpSettling)
+            // Modern: a band's first frame (none the frame before, nor the same one two frames before: the screens that draw
+            // their 2D every other frame): placed from its pieces drawn so far, its top half alone, it came out one line
+            // high, then grew: not drawn that frame (its words neither: bandChanging), shown the next at its height.
+            const bool bandFirst = modernUi() && g_helpBefore.y1 <= g_helpBefore.y0 &&
+                                   !(g_frames <= g_helpLastFrame + 2u && std::fabs(g_helpLast.y0 - g_helpNow.y0) < 2.0f);
+            if (bandPiece && (helpSettling || bandFirst))
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
