@@ -587,6 +587,9 @@ namespace sc3::draw
         // were last seen (they blink).
         bool g_pressThis = false;
         uint64_t g_pressSeen = 0;
+        // Modern: the move demo's help line (Désactiver les infos, Retour: no band under it), given the same band, while seen.
+        bool g_demoThis = false;
+        uint64_t g_demoSeen = 0;
         struct KeyedBatch;
         const KeyedBatch *g_pressBand = nullptr;
         // The menus' dark bands that run out of the screen at a side (the mode menu's, under Solo, Combat VS...): this
@@ -995,6 +998,18 @@ namespace sc3::draw
             {
                 for (size_t i = 0; i < count; ++i)
                     vertices[i].x = kCentreX + (vertices[i].x - kCentreX) / kGameNarrow;
+                // Modern: the wall's foot (its gold ledge, the picture's last 14 lines of 448) left out, the wall reaching
+                // the screen's foot: the help band at the foot as everywhere (over the ledge, bright under it, the band
+                // looked cut in two; above it, a strip under the band).
+                if (modernUi())
+                {
+                    constexpr float kWall = 434.0f / 448.0f;
+                    float top = vertices[0].t;
+                    for (size_t i = 1; i < count; ++i)
+                        top = std::min(top, vertices[i].t);
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].t = top + (vertices[i].t - top) * kWall;
+                }
                 return;
             }
             if (textured && texture == kGalleryFont)
@@ -1097,6 +1112,42 @@ namespace sc3::draw
         if (scene == kFight && zBack == kDemoHelp && zFront == kDemoHelp && y0 - kTop >= 370.0f && y1 - kTop <= 405.0f && !g_barsNow &&
             !g_barsBefore && !g_listPartNow && !g_listPartBefore)
         {
+            if (modernUi() && textured)
+            {
+                // Modern: placed as a one-line help band's (the game's 32 high, its line 5.5 under its top: here 372 to
+                // 404, its words and buttons at 378), at the screen's right, on the reference's band (24 high, drawLate).
+                constexpr float kBandTop = 372.0f, kBandFoot = 404.0f, kLineTop = 378.0f, kLine = 22.0f;
+                const float middle = kTop + (kBandTop + kBandFoot) * 0.5f, down = kTop + 448.0f - (kTop + kBandFoot);
+                const float lineTop = kTop + kLineTop;
+                const float end = kRight - 8.0f;
+                const bool page = texture == kButtonsPage;
+                const float centring = middle - (lineTop + lineTop + kLine) * 0.5f - (page ? 1.0f : 0.0f);
+                const bool fontWords = texture == 0x001340efc0000900ull && x1 - x0 > 40.0f && y1 - y0 <= 26.0f;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    vertices[i].x = end + (vertices[i].x - end) * kHelpSize;
+                    vertices[i].y = middle + (vertices[i].y + centring - middle) * kHelpSize + down;
+                }
+                if (fontWords)
+                {
+                    constexpr float kAsReference = 17.0f / 16.0f;
+                    float l = vertices[0].x, r = l, t = vertices[0].y, b = t;
+                    for (size_t i = 1; i < count; ++i)
+                        l = std::min(l, vertices[i].x), r = std::max(r, vertices[i].x), t = std::min(t, vertices[i].y), b = std::max(b, vertices[i].y);
+                    const float mx = (l + r) * 0.5f, my = (t + b) * 0.5f;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = mx + (vertices[i].x - mx) * kAsReference, vertices[i].y = my + (vertices[i].y - my) * kAsReference;
+                }
+                // The help rule's offsets for a one-line band (32 high made 24: its middle 4 lower, and 1.3 x 8 / 28).
+                const float high = kBandFoot - kBandTop, grown = std::clamp((high - 24.0f) / 28.0f, 0.0f, 1.0f);
+                const float lower = (page ? 1.6f : fontWords ? 1.25f : texture == 0x001340efc0000900ull ? 0.5f : 0.8f) + (high - 24.0f) * 0.5f +
+                                    1.3f * grown;
+                for (size_t i = 0; i < count; ++i)
+                    vertices[i].y += lower;
+                aboutCentre();
+                g_demoThis = true;
+                return;
+            }
             for (size_t i = 0; i < count; ++i)
                 vertices[i].y += 44.0f;
             aboutCentre();
@@ -1369,9 +1420,7 @@ namespace sc3::draw
         const float bandWanted = wantedHigh(bandHigh);
         if (help.y1 > help.y0)
         {
-            // Modern, the gallery: the band left on the game's foot (440), its ledge (the wall's foot, drawn after it) covers
-            // the screen under it: put at 448, the band's lower half and the buttons' line went under the ledge.
-            const float bandFoot = modernUi() && scene == kGallery ? help.y1 : kTop + 448.0f;
+            const float bandFoot = kTop + 448.0f;
             const float down = bandFoot - help.y1;
             if (bandPiece && helpSettling)
             {
@@ -2680,7 +2729,7 @@ namespace sc3::draw
             float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
             for (uint32_t i = 1; i < count; ++i)
                 x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 400.0f && y1 - kTop <= 448.5f)
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 360.0f && y1 - kTop <= 448.5f && y1 - y0 <= 80.0f)
                 late = true;
         }
         // Modern: a band at the screen's foot the game draws opaque (the fight's slow-motion band, ALPHA 0x2A) see-through
@@ -2785,14 +2834,16 @@ namespace sc3::draw
         // its depth did not keep them in front (they came out dimmed under it).
         if (wideScreen && twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
             late = true;
-        // Modern, the Chronicle's map screens: the band's words and buttons (at its depth and nearer, on it) after it.
+        // Modern, the Chronicle's map screens: the band's words and buttons (at its depth and nearer, on it) after it (by
+        // their place as the game drew them: at 420 and below, none were).
         if (wideScreen && modernUi() && twoD::scene() == kChronicleMap && material.texture && material.frameSource < 0 && count > 0u &&
             vertices[0].z >= kGalleryHelpDepth)
         {
             float y0 = vertices[0].y;
             for (uint32_t i = 1; i < count; ++i)
                 y0 = std::min(y0, vertices[i].y);
-            if (y0 - kTop >= 420.0f)
+            // As the game placed them (the band's rules come after): its words and buttons from 380 down.
+            if (y0 - kTop >= 380.0f)
                 late = true;
         }
         static std::vector<GsVertex> wide;
@@ -3028,10 +3079,10 @@ namespace sc3::draw
         // Modern: APPUYEZ under the victory pose (g_pressThis, wideRules): drawn late, over its band (made here once,
         // flat black at the reference's alpha, the screen's width, 24 lines at its foot).
         static KeyedBatch pressBand;
-        if (g_pressThis)
+        if (g_pressThis || g_demoThis)
         {
-            g_pressThis = false;
-            g_pressSeen = g_frames;
+            (g_pressThis ? g_pressSeen : g_demoSeen) = g_frames;
+            g_pressThis = false, g_demoThis = false;
             late = true;
             if (pressBand.vertices.empty() && count > 0u)
             {
@@ -3103,7 +3154,8 @@ namespace sc3::draw
             before = words;
         }
         // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half.
-        if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() && g_pressSeen != 0u && g_frames <= g_pressSeen + 90u)
+        if (modernUi() && g_pressBand && !g_pressBand->vertices.empty() &&
+            ((g_pressSeen != 0u && g_frames <= g_pressSeen + 90u) || (g_demoSeen != 0u && g_frames <= g_demoSeen + 1u)))
             g_late.push_back(*g_pressBand);
         // The band first, then its words and buttons over it; with no depth test (a film's picture under them left a
         // depth some of a subtitle's letters failed against: they flickered).

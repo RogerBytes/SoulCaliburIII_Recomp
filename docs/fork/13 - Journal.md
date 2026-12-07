@@ -7,7 +7,8 @@ détail complet reste dans `git log` (branche `rae-support`).
 
 | Date | Commit | Changement |
 |---|---|---|
-| 07/12 | (ce commit) | Moderne : galerie, barre laissée au pied du jeu (le rebord du mur passait dessus) ; Chronique, barre d'aide dessinée en dernier (le décor 3D ne passait plus dessous, elle semblait opaque) ; liste des coups, ligne sélectionnée (titre et badge SP/H) plus prise pour une ligne de saisies |
+| 07/12 | (ce commit) | Moderne : galerie, rebord doré du mur retiré et barre au pied de l'écran ; Chronique, textes et boutons de la barre repassés devant elle ; démo d'un coup (liste des coups), ligne d'aide avec la bande de référence et les règles habituelles |
+| 07/12 | `3f7327e` | Moderne : galerie, barre laissée au pied du jeu (le rebord du mur passait dessus) ; Chronique, barre d'aide dessinée en dernier (le décor 3D ne passait plus dessous, elle semblait opaque) ; liste des coups, ligne sélectionnée (titre et badge SP/H) plus prise pour une ligne de saisies |
 | 07/12 | `adb41c2` | Chronique : les points du chemin qui passaient sur la place de la mini-carte n'étaient plus déplacés avec elle (le chemin se coupait) ; RALENTI reconnu par sa place, toutes langues |
 | 07/12 | `250c705` | Régressions corrigées : liste des coups (mots du bas, badges H/SP/B), PV du résultat, bordure basse des fenêtres de la Chronique ; galerie : barre double centrée ; APPUYEZ du résultat de la Chronique avec sa bande |
 | 07/12 | `9f8820b` | RALENTI : l'encre des lettres enfin trouvée (lignes de la police comptées sur 1024) |
