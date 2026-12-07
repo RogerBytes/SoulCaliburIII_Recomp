@@ -1312,10 +1312,12 @@ namespace sc3
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
+                uint32_t z0 = triangles[0].z, z1 = z0;
                 for (const GsVertex &v : triangles)
-                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
-                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f q %.4f..%.4f routine %#x n %zu tex %#llx ctxt %d origin %.0f %.0f\n", x0 - 1728.0f, x1 - 1728.0f,
-                             y0 - 1824.0f, y1 - 1824.0f, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0),
+                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q),
+                    z0 = std::min(z0, v.z), z1 = std::max(z1, v.z);
+                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f routine %#x n %zu tex %#llx ctxt %d origin %.0f %.0f\n", x0 - 1728.0f, x1 - 1728.0f,
+                             y0 - 1824.0f, y1 - 1824.0f, z0, z1, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0),
                              material.prim.ctxt ? 1 : 0, g_submitOffset[0], g_submitOffset[1]);
             }
             s.stats.triangles += triangles.size() / 3u;

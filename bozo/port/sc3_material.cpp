@@ -2956,7 +2956,10 @@ namespace sc3::draw
                                 const float tTop = bandTop.t / bandTop.q, tFoot = bandFoot.t / bandFoot.q;
                                 if (yFoot > yTop && tFoot > tTop)
                                 {
-                                    const float yDark = yTop + (yFoot - yTop) * (kDarkEnd - tTop) / (tFoot - tTop);
+                                    // Modern: half a row short of the dark part's end (at its end, a line of the highlight
+                                    // showed under the band's navy).
+                                    const float darkEnd = modernUi() ? kDarkEnd - 0.5f / 32.0f : kDarkEnd;
+                                    const float yDark = yTop + (yFoot - yTop) * (darkEnd - tTop) / (tFoot - tTop);
                                     const float ownTop = std::min(wide[0].t / wide[0].q, wide[1].t / wide[1].q);
                                     const float perLine = (kLitEnd - ownTop) / (yDark - yTop);
                                     GsVertex &hTop = wide[top], &hFoot = wide[1 - top];
@@ -2972,6 +2975,12 @@ namespace sc3::draw
                                     hTop.y = yTop, hFoot.y = yDark;
                                     hTop.t = (ownTop + inset) * hTop.q;
                                     hFoot.t = (kLitEnd - inset) * hFoot.q;
+                                    // Its sides a texel and a half inside too (sampled at the texture's edge, the other
+                                    // side's columns bled in: a thin upright line at each end, beside the band).
+                                    const float side = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                                    GsVertex &sLeft = hTop.s / hTop.q <= hFoot.s / hFoot.q ? hTop : hFoot;
+                                    GsVertex &sRight = &sLeft == &hTop ? hFoot : hTop;
+                                    sLeft.s += side * sLeft.q, sRight.s -= side * sRight.q;
                                 }
                                 break;
                             }
@@ -2980,6 +2989,13 @@ namespace sc3::draw
                     {
                         const float texel = 1.5f / static_cast<float>(1u << std::min(material.tex0.th, 10u));
                         wide[top].t += wide[top].t > wide[1 - top].t ? -texel : texel;
+                        // Modern: the band's sides a texel and a half inside (an upright line at each end otherwise).
+                        if (modernUi())
+                        {
+                            const float side = 1.5f / static_cast<float>(1u << std::min(material.tex0.tw, 10u));
+                            const int left = wide[0].s / wide[0].q <= wide[1].s / wide[1].q ? 0 : 1;
+                            wide[left].s += side * wide[left].q, wide[1 - left].s -= side * wide[1 - left].q;
+                        }
                         if (material.texture->key == kMenuBand)
                         {
                             if (!g_menuBands.empty() && g_menuBands.front().frame != g_frames)
