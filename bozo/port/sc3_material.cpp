@@ -219,6 +219,7 @@ namespace sc3::draw
             out->key = (image->key * 0x9E3779B97F4A7C15ull) ^ clamp;
             out->asset = image->asset;
             texture_dump::write(*out);
+            texture_dump::checkHd(*out, "autres");
             windows.emplace(key, out);
             return out;
         }
@@ -2944,10 +2945,10 @@ namespace sc3::draw
     {
         if (material.dropped || cardHidden(material, vertices, count))
         {
-            // Always (whatever the dump): each page the game reads that the port does not find, once per page and screen
+            // With the detectors (SC3_DETECT, Detection.bat): each page the game reads that the port does not find, once per page and screen
             // ([sc3:missing]): an effect left out unseen (the knock-out's shock wave was one: a copy of the frame the port
             // does not make). Played normally, the log tells what the game asked for and never got.
-            if (material.dropped && count > 0u)
+            if (material.dropped && count > 0u && texture_dump::detecting())
             {
                 static std::vector<uint64_t> told;
                 const uint64_t page = (static_cast<uint64_t>(material.tex0.tbp) << 32) | (static_cast<uint64_t>(material.tex0.psm) << 24) |

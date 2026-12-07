@@ -1,5 +1,7 @@
 #include "sc3_texture_dump.h"
 
+#include "sc3_port.h"
+
 #include "bozo/render/texture.h"
 #include "bozo/render/texture_replace.h"
 
@@ -391,5 +393,106 @@ namespace sc3::texture_dump
         for (std::thread &t : threads)
             if (t.joinable())
                 t.join();
+    }
+
+    namespace
+    {
+        // The detectors (SC3_DETECT): textures with no replacement, written to their own folder by one thread.
+        struct Detector
+        {
+            std::string folder;
+            std::mutex mutex;
+            std::condition_variable wake;
+            std::deque<Job> jobs;
+            std::unordered_set<uint64_t> seen, replaced;
+            std::string listed; // the replacement folder `replaced` was listed from
+            uint64_t found[3] = {0, 0, 0};
+
+            Detector()
+            {
+                const char *env = std::getenv("SC3_DETECT");
+                if (!env || !*env)
+                    return;
+                folder = env;
+                std::error_code error;
+                for (const char *sub : {"2d", "3d", "autres"})
+                    std::filesystem::create_directories(std::filesystem::path(folder) / sub, error);
+                std::fprintf(stderr, "[sc3:detect] on: pages not found ([sc3:missing]), 2D and 3D textures with no HD replacement ([sc3:nohd], in %s)\n",
+                             folder.c_str());
+                std::thread([this] { run(); }).detach();
+            }
+
+            // The texture pack folder's <identity>.png and .dds, listed again when the folder changes.
+            void list()
+            {
+                const std::string now = bozo::render::TextureReplacements::instance().folder();
+                if (now == listed)
+                    return;
+                listed = now;
+                replaced.clear();
+                std::error_code error;
+                if (!now.empty())
+                    for (const auto &entry : std::filesystem::recursive_directory_iterator(std::filesystem::path(now), error))
+                    {
+                        const std::string name = entry.path().filename().string();
+                        if (name.size() == 20 && (name.compare(16, 4, ".png") == 0 || name.compare(16, 4, ".dds") == 0))
+                            replaced.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
+                    }
+                std::fprintf(stderr, "[sc3:detect] texture pack folder %s: %zu replacements\n", now.empty() ? "(none)" : now.c_str(),
+                             replaced.size());
+            }
+
+            void run()
+            {
+                for (;;)
+                {
+                    Job job;
+                    {
+                        std::unique_lock<std::mutex> lock(mutex);
+                        wake.wait(lock, [this] { return !jobs.empty(); });
+                        job = std::move(jobs.front());
+                        jobs.pop_front();
+                    }
+                    const std::vector<uint8_t> png = encode(job);
+                    if (FILE *f = std::fopen(job.path.c_str(), "wb"))
+                    {
+                        std::fwrite(png.data(), 1, png.size(), f);
+                        std::fclose(f);
+                    }
+                }
+            }
+        };
+
+        Detector &detector()
+        {
+            static Detector *d = new Detector();
+            return *d;
+        }
+    }
+
+    bool detecting() { return !detector().folder.empty(); }
+
+    void checkHd(const bozo::render::Texture &texture, const char *kind)
+    {
+        Detector &d = detector();
+        if (d.folder.empty() || t_exporting || !texture.asset || texture.width == 0u || texture.height == 0u ||
+            texture.rgba.size() != static_cast<size_t>(texture.width) * texture.height)
+            return;
+        const uint64_t identity = bozo::render::textureIdentity(texture);
+        std::lock_guard<std::mutex> lock(d.mutex);
+        d.list();
+        // No texture pack folder (the option off, or not set yet at start): nothing to compare with, nothing noted.
+        if (d.listed.empty())
+            return;
+        if (d.replaced.count(identity) != 0u || !d.seen.insert(identity).second)
+            return;
+        const int which = kind[0] == '3' ? 1 : kind[0] == '2' ? 0 : 2;
+        ++d.found[which];
+        std::fprintf(stderr, "[sc3:nohd] %s %016llx %ux%u scene 0x%x (%llu %s so far)\n", kind, static_cast<unsigned long long>(identity),
+                     texture.width, texture.height, sc3::twoD::scene(), static_cast<unsigned long long>(d.found[which]), kind);
+        char name[24];
+        std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
+        d.jobs.push_back({(std::filesystem::path(d.folder) / kind / name).string(), texture.width, texture.height, texture.rgba});
+        d.wake.notify_one();
     }
 }

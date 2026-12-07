@@ -184,6 +184,7 @@ namespace sc3
             bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
             image->key = id;
             texture_dump::write(*image);
+            texture_dump::checkHd(*image, "3d");
             return image;
         }
     }

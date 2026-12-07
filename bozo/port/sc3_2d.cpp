@@ -613,6 +613,7 @@ namespace sc3
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
+                    texture_dump::checkHd(*it->second, "2d");
                 }
                 if (!it->second->rgba.empty())
                 {

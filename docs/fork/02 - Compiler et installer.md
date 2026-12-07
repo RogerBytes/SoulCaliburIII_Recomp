@@ -59,6 +59,6 @@ Le 16:9 se choisit dans les options du jeu (l'ancienne variable `SC3_ASPECT` n'e
 
 ## Les lanceurs (dossier du jeu)
 
-`Launch.bat` (jouer, `SC3_LANGUAGE=fr`), `Stats.bat`, `Test2D.bat`, `TestVideo.bat` (tests, voir 09),
+`Launch.bat` (jouer, `SC3_LANGUAGE=fr`), `Detection.bat` (détecteurs, voir 09), `Stats.bat`, `Test2D.bat`, `TestVideo.bat` (tests, voir 09),
 `Surveillance.bat` (mesures, voir 10), `outils/Export.bat` et `outils/Dump.bat` (textures, voir 06). Ils ne font pas
 partie du build : les garder.

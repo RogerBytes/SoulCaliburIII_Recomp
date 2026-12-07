@@ -4,11 +4,11 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Missions suivantes (notées le 07/12/2026)
 
-1. [ ] **Tester le journal `[sc3:missing]`** (le build du 07/12 à 13 h venait de `797f2d1`, avant ce journal : à refaire) : jouer normalement (sans F12), puis lire les lignes `[sc3:missing]`
+1. [ ] **Les trois détecteurs, avec `Detection.bat`** (écrits le 07/12, à tester) : **le journal `[sc3:missing]`** (le build du 07/12 à 13 h venait de `797f2d1`, avant ce journal : à refaire) : jouer normalement (sans F12), puis lire les lignes `[sc3:missing]`
    d'`erreur.txt` : les effets que le jeu demande et que le portage ne trouve pas (voir 09 - Outils de capture).
-2. [ ] **Textures 2D sans version HD** : le même principe, en continu et sans F12 : noter chaque texture 2D affichée
+2. [ ] **Textures 2D sans version HD** (`[sc3:nohd] 2d`, écrit, à tester) : le même principe, en continu et sans F12 : noter chaque texture 2D affichée
    qui n'a pas de remplacement dans le pack HD (pas upscalée), une fois par texture et par écran, pour compléter le pack.
-3. [ ] **Textures 3D sans version HD** : la même chose pour les textures 3D (décors, personnages, effets) affichées
+3. [ ] **Textures 3D sans version HD** (`[sc3:nohd] 3d`, écrit, à tester) : la même chose pour les textures 3D (décors, personnages, effets) affichées
    sans remplacement dans le pack HD.
 
 ## En attente

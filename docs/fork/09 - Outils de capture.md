@@ -11,6 +11,7 @@ Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout j
 | Fichier | À quoi il sert |
 |---|---|
 | `Launch.bat` | Jouer normalement. |
+| `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`. Rien de tout ça dans `Launch.bat`. |
 | `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
 | `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |
 | `TestVideo.bat` | Comme `Test2D.bat`, sans interpolation d'images (`PS2X_FRAME_RATE=game`) : pour regarder les vidéos. |
@@ -56,7 +57,8 @@ scintiller l'écran : le moins possible.
 | F3 (avec `SC3_2D_DUMP`) | Cache le type de pièce 3D suivant, pour trouver laquelle fait un défaut. |
 | F4 (avec `SC3_2D_DUMP`) | Cache la texture suivante du ciel et du décor lointain. |
 | `SC3_LEAF=<nom>` | Chaque lecture de ce fichier du jeu : où elle va et ce qu'elle couvre. |
-| `[sc3:missing]` (toujours, sans F12) | Chaque image (page de texture) que le jeu demande et que le portage ne trouve pas : le dessin qui la lisait est laissé de côté, sans rien à l'écran. Une ligne par page et par écran : la page (`tbp`, `tbw`, `psm`, taille `tw`/`th`), l'écran (`scene`), la forme dessinée et sa place. C'est ainsi qu'on trouve un effet du jeu qui manque sans le savoir (l'onde de choc du KO lisait une copie de l'image à `tbp 0x1180` que le portage ne faisait pas). Méthode : jouer normalement, puis Claude lit les lignes `[sc3:missing]` d'`erreur.txt`. |
+| `[sc3:missing]` (avec `Detection.bat`, sans F12) | Chaque image (page de texture) que le jeu demande et que le portage ne trouve pas : le dessin qui la lisait est laissé de côté, sans rien à l'écran. Une ligne par page et par écran : la page (`tbp`, `tbw`, `psm`, taille `tw`/`th`), l'écran (`scene`), la forme dessinée et sa place. C'est ainsi qu'on trouve un effet du jeu qui manque sans le savoir (l'onde de choc du KO lisait une copie de l'image à `tbp 0x1180` que le portage ne faisait pas). Méthode : jouer avec `Detection.bat`, puis Claude lit les lignes `[sc3:missing]` d'`erreur.txt`. |
+| `[sc3:nohd]` (avec `Detection.bat`, sans F12) | Chaque texture 2D (`2d`), 3D (`3d`) ou morceau découpé d'une texture (`autres`) que le portage décode pour le jeu et qui n'a pas de remplacement dans le dossier du pack de textures (pas upscalée) : une ligne par texture (son identité, sa taille, l'écran où elle est apparue la première fois), et l'image écrite dans `sans_hd/2d`, `sans_hd/3d` ou `sans_hd/autres`, prête pour l'upscale. Rien n'est noté si le pack de textures n'est pas activé. |
 | `dropped (no texture)` (avec F12) | Le même dessin laissé de côté, dans le relevé 2D de l'image. |
 
 Méthode de travail : lancer `Stats.bat`, faire un F12 sur chaque écran à corriger en notant l'objet en cause, puis
