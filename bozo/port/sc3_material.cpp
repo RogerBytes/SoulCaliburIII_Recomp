@@ -799,11 +799,15 @@ namespace sc3::draw
         float x0 = vertices[0].x, x1 = x0;
         for (size_t i = 1; i < count; ++i)
             x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
-        // At the game's size: a replacement (the HD buttons, a texture pack's page) fills its cell as the game's does, 1:1.
-        (void)x0, (void)x1;
-        const float middle = (y0 + y1) * 0.5f, square = std::pow(0.75f, twoD::wide2d()) * kSquare;
+        // At the game's size: a replacement (the HD buttons, a texture pack's page) fills its cell as the game's does, 1:1;
+        // then a little smaller about their middle, both ways (kButtonShown: at their full size they looked heavy).
+        constexpr float kButtonShown = 0.92f;
+        const float middle = (y0 + y1) * 0.5f, centre = (x0 + x1) * 0.5f, square = std::pow(0.75f, twoD::wide2d()) * kSquare;
         for (size_t i = 0; i < count; ++i)
-            vertices[i].y = middle + (vertices[i].y - middle) * square;
+        {
+            vertices[i].y = middle + (vertices[i].y - middle) * square * kButtonShown;
+            vertices[i].x = centre + (vertices[i].x - centre) * kButtonShown;
+        }
     }
 
     namespace
