@@ -1369,7 +1369,10 @@ namespace sc3::draw
         const float bandWanted = wantedHigh(bandHigh);
         if (help.y1 > help.y0)
         {
-            const float down = kTop + 448.0f - help.y1;
+            // Modern, the gallery: the band left on the game's foot (440), its ledge (the wall's foot, drawn after it) covers
+            // the screen under it: put at 448, the band's lower half and the buttons' line went under the ledge.
+            const float bandFoot = modernUi() && scene == kGallery ? help.y1 : kTop + 448.0f;
+            const float down = bandFoot - help.y1;
             if (bandPiece && helpSettling)
             {
                 for (size_t i = 0; i < count; ++i)
@@ -1386,7 +1389,7 @@ namespace sc3::draw
                 // With words or not (the fight's slow-motion band: 30 high bare, 24 under its words, it jumped).
                 if (modernUi() && bandHigh > 0.0f)
                 {
-                    const float foot = kTop + 448.0f, gameFoot = std::max(g_helpNow.y1, help.y1);
+                    const float foot = bandFoot, gameFoot = std::max(g_helpNow.y1, help.y1);
                     const float high = gameFoot - std::min(g_helpNow.y0, y0);
                     const float scale = high > 0.0f ? wantedHigh(high) / high : 1.0f;
                     for (size_t i = 0; i < count; ++i)
@@ -2177,13 +2180,19 @@ namespace sc3::draw
                     {
                         if (texture == kButtonFont && count == 2u && x0 - kLeft >= 460.0f && x1 - x0 >= 30.0f && x1 - x0 <= 50.0f)
                             g_cardIconsNow.push_back(y0);
+                        // On an icon's line first, whatever the order of the icons: a card's second icon (PO under GI,
+                        // 22 lower) put the next card's top line 56 under it, taken for its inputs (the selected card's
+                        // name and letter icon went 14 right, against its right edge).
                         int line = 0; // 1: the top line, 2: the inputs
                         for (const std::vector<float> *list : {&g_cardIconsNow, &g_cardIconsBefore})
                             for (const float icon : *list)
-                                if (line == 0 && std::fabs(y0 - icon) <= 4.0f)
+                                if (std::fabs(y0 - icon) <= 4.0f)
                                     line = 1;
-                                else if (line == 0 && y0 - icon >= 30.0f && y0 - icon <= 60.0f)
-                                    line = 2;
+                        if (line == 0)
+                            for (const std::vector<float> *list : {&g_cardIconsNow, &g_cardIconsBefore})
+                                for (const float icon : *list)
+                                    if (line == 0 && y0 - icon >= 30.0f && y0 - icon <= 60.0f)
+                                        line = 2;
                         if (line != 0)
                         {
                             for (size_t i = 0; i < count; ++i)
@@ -2662,6 +2671,18 @@ namespace sc3::draw
                 late = true;
             }
         }
+        // Modern, the Chronicle's map screens: the help band drawn before the 3D, its depth written: the field failed the
+        // depth test under it (a flat grey band, opaque at any alpha). Drawn last (drawLate), as the gallery's, its words and
+        // buttons after it (below).
+        if (wideScreen && modernUi() && twoD::scene() == kChronicleMap && !material.texture && material.frameSource < 0 && count > 0u &&
+            vertices[0].z == kGalleryHelpDepth)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (x0 <= kLeft + 2.0f && x1 >= kRight - 2.0f && y0 - kTop >= 400.0f && y1 - kTop <= 448.5f)
+                late = true;
+        }
         // Modern: a band at the screen's foot the game draws opaque (the fight's slow-motion band, ALPHA 0x2A) see-through
         // as the reference's (its alpha 0x55, set afterwards by the band's rule; opaque still where that rule leaves it).
         if (wideScreen && modernUi() && !material.texture && material.frameSource < 0 && count > 0u && (!gs.prim.abe || gs.alpha == 0x2au))
@@ -2764,6 +2785,16 @@ namespace sc3::draw
         // its depth did not keep them in front (they came out dimmed under it).
         if (wideScreen && twoD::scene() == kGallery && material.texture && material.frameSource < 0 && count > 0u && vertices[0].z >= kGalleryHelpDepth)
             late = true;
+        // Modern, the Chronicle's map screens: the band's words and buttons (at its depth and nearer, on it) after it.
+        if (wideScreen && modernUi() && twoD::scene() == kChronicleMap && material.texture && material.frameSource < 0 && count > 0u &&
+            vertices[0].z >= kGalleryHelpDepth)
+        {
+            float y0 = vertices[0].y;
+            for (uint32_t i = 1; i < count; ++i)
+                y0 = std::min(y0, vertices[i].y);
+            if (y0 - kTop >= 420.0f)
+                late = true;
+        }
         static std::vector<GsVertex> wide;
         if (twoD::screenWide() && material.frameSource < 0)
         {
