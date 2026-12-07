@@ -1,0 +1,27 @@
+# 13 · Journal
+
+Le suivi des changements du fork. Une ligne par changement important, la plus récente en haut, avec son commit. Le
+détail complet reste dans `git log` (branche `rae-support`).
+
+## Décembre 2026
+
+| Date | Commit | Changement |
+|---|---|---|
+| 07/12 | (ce commit) | Documentation du fork créée (`docs/fork/`), à partir des notes de `SC3 RAE 03/outils` |
+| 07/12 | `bccd467` | Ralenti (Moderne) : APPUYEZ à la hauteur de ligne de la référence ; RALENTI espacé selon l'encre, remonté dans le coin |
+| 07/12 | `5d7054e` | Ralenti (Moderne) : APPUYEZ sans saut à sa réapparition, RALENTI en haut à droite |
+| 07/12 | `bf28533` | Ralenti (Moderne) : bande noire du haut retirée |
+| 07/12 | `f15c376` | Ralenti (Moderne) : bande du bas à 24 lignes avec ou sans texte, transparence de la référence |
+| 07/12 | `2436a77` | Barres d'aide (Moderne) : barre simple 24 lignes partout ; Retour aligné sur ses boutons en 2e ligne |
+| 07/12 | `2693c5f` → `27f7445` | Barres d'aide (Moderne) : plus de saut ni de débordement en passant d'une à deux lignes (menus pause compris) |
+| 07/12 | `22447ac`, `728a1f9` | Barres d'aide (Moderne) : règle globale simple/double (hauteur, noir `0x55`, boutons sur leur ligne, bloc centré) |
+| 07/12 | `4747760` | Barres d'aide (Moderne) : textes, boutons et croix centrés en hauteur (référence : Choix du mode) |
+| 07/12 | `5f00c5f`, `82f7442` | Croix : enfin reconnue (lignes comptées sur l'image de la police) ; carrée à l'écran en Moderne |
+| 07/12 | `3627c22` | Boutons HD 1:1 depuis les vecteurs de Kenney (modèles gardés), compensations retirées |
+| 07/12 | `dd4d44a`, `f336ba4` | Interface Standard / Moderne (F2) ; relevé F12 avec les lignes « shown » |
+| 06/12 | `174d9f3`, `190bc95` | Options : film du logo, films HD (onglet Vidéo, correctif du moteur) ; `SC3_ASPECT` retiré |
+| 06/12 | `ab148b0` | Textures des persos créés : plus lues comme une échelle de film |
+| 06/12 | `409d5d2` → `a37b2b4` | 16:9 : Chronique (cadre, panneau, cartes 4:3, sélecteur, points de route) et création de personnage |
+| 06/12 | `1c69a33`, `35fa00c`, `c206aca` | Films HD (`movie_pack`), aperçus du menu, FFmpeg H.264 du kit, extraction des films |
+| 06/12 | `62ec4a1` → `58703b7` | Outils de coût (`[sc3:cost]`, `[sc3:cost3d]`, `[sc3:costloop]`) |
+| 06/12 | `22e5109`, `4d162c6` | Horloge calée sur l'heure prévue (59,9 images par seconde en combat) |

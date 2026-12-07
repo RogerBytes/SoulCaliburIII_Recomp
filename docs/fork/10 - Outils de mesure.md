@@ -1,0 +1,65 @@
+# Soulcalibur III (portage) : outils de mesure (fluidité, optimisation)
+
+Les outils qui mesurent où part le temps de chaque image, pour trouver ce qui ralentit le jeu. À compléter au fur et à
+mesure.
+
+Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout jeu construit dessus. Les `SC3_…` sont
+propres au portage de Soulcalibur III. Toutes ces mesures ne s'activent qu'avec leur variable : sans elle, rien ne
+tourne et le jeu n'est pas ralenti.
+
+## Le lanceur : `Surveillance.bat`
+
+```bat
+set SC3_FIGHT_TRACE=1
+set SC3_AUDIO_STATS=1
+set SC3_SLOW_FRAME_MS=18
+set PS2X_FRAME_STATS=1
+set SC3_TIMER=4f2f54:16
+set SC3_WATCH=1ed7a80,1ef4b30,1eff950,1f0bac0
+```
+
+Journal dans `erreur.txt`. Faire un ou plusieurs rounds, quitter, puis Claude lit le journal.
+
+## Les variables
+
+| Variable | Côté | Effet |
+|---|---|---|
+| `PS2X_FRAME_STATS=1` | moteur | Toutes les 2 s : temps moyen d'une image, 95 %, pire, nombre d'images au-delà de 16,7 ms (`[frame]`, `[window]`). |
+| `SC3_AUDIO_STATS=1` | portage | Toutes les 120 images (`[sc3:cost]`) : où part le temps d'une image (attentes, passage au rendu, calcul : hooks 3D, hooks 2D, chargements, code du jeu). Avec en plus le détail des étapes 3D (`[sc3:cost3d]`), le coût de chaque hook, et le temps de chaque fonction de la boucle principale du jeu (`[sc3:costloop]`). |
+| `SC3_SLOW_FRAME_MS=<ms>` | portage | Images plus longues que ce seuil (25 ms par défaut) notées avec leur détail. Pendant un combat suivi, notées en mémoire et écrites à la fin du combat. |
+| `SC3_FIGHT_TRACE=1` | portage | Pendant un combat : images lentes et événements sonores notés en mémoire, écrits d'un coup à la fin du combat (`[sc3:fight]`). F1 met une marque (le moment d'un défaut entendu). |
+| `SC3_TIMER=<adresse>[:16]` | portage | Le chronomètre du round : seules les images où les joueurs ont la main sont comptées. Sans lui, le portage cherche des candidats et les écrit. |
+| `SC3_WATCH=<adresse>,…` | portage | Ce qui modifie ces adresses de la mémoire du jeu (lectures, copies, images). |
+
+## Lire `[sc3:cost]`
+
+Exemple (combat, après la correction de l'horloge) :
+
+```
+[sc3:cost] 120 frames, per frame: 16.79 ms = waits 12.57 (field 0.02, pacer 12.55) + handing over 0.31
+  + computing 3.91 (3D hooks …, 2D hooks …, loads …, the game and the rest …); computing 95% 6.63, worst 20.20
+```
+
+- **waits** : temps passé à attendre l'image suivante (normal, c'est la cadence de 60 images par seconde).
+- **handing over** : passage de l'image au rendu.
+- **computing** : le vrai travail. En combat, environ 14,5 ms : hooks 3D 6,5 à 9 ms, code du jeu environ 6 ms, 2D
+  0,45 ms, chargements 0,45 ms.
+
+## Ce qui a été trouvé et corrigé
+
+- **Dérive de l'horloge** (déc. 2026) : quand une image était en retard de moins d'une trame, l'horloge se recalait
+  sur l'heure réelle et le retard s'accumulait. Corrigé dans `sc3_clock.cpp` (`anchor()` se cale sur l'heure prévue) :
+  médiane 16,68 ms, presque toujours 59,9 images par seconde. À remonter dans le moteur : le problème vient du calage de
+  l'horloge PS2 sur le temps réel, commun à tous les jeux.
+- **Écrire le journal ligne par ligne ralentit le jeu** (sortie d'erreur sans tampon) : les mesures en combat sont
+  notées en mémoire et écrites à la fin.
+- **L'échelle de rendu ne change rien au temps de calcul** : le coût est côté processeur, pas carte graphique.
+
+## Pistes ouvertes
+
+- Hooks 3D : aucun point chaud unique (chainPart 2,8 ms, strandPart/rawPartTail 1,7 ms, rawPart 1,25 ms,
+  otInsertFixed 0,65 ms, clipper 0,6 ms). Piste : répartir la conversion 3D sur plusieurs cœurs (gain estimé 4 à
+  6 ms). À faire dans le rendu du moteur pour servir aux autres jeux.
+- Rollback (jeu en ligne) : il faut savoir quelle part des 6 ms du jeu est la logique du combat et quelle part prépare
+  l'affichage. La mesure `[sc3:costloop]` est en place (build `35fa00c` et suivants) : un round avec
+  `Surveillance.bat` la donnera.

@@ -1,0 +1,64 @@
+# 02 · Compiler et installer
+
+## Où ça se passe
+
+- **Compilation** : la VM Windows, terminal MSYS2. Le clone est `C:\sc3\recomp-v2` (branche `rae-support`), le kit
+  de compilation `C:\sc3\kit2` (avec le FFmpeg qui lit le H.264 des films HD), le dossier de compilation
+  `C:\sc3\build-rae03`.
+- **ISO** : `SoulCalibur III Arcade Edition PS2 PAL v0.3.iso` sur le Bureau de la VM. **Ce chemin exact** : un autre
+  chemin fait tout reconvertir, textures comprises.
+- **Jeu** : le préfixe Lutris `~/Games/soul-calibur-3`, dossier unique du jeu `drive_c/Games/SC3 RAE 03`. Une mise à
+  jour = remplacer `sc3.exe`, rien d'autre. `built_from.ini` donne le commit dont il vient. Un dossier de test à part
+  existe : `drive_c/Games/SC3 TEST`.
+- **Jeu sous Proton** : c'est la version Windows qui est jouée et testée (cible stable, celle des joueurs). La version
+  Linux native est à recompiler de temps en temps pour vérifier qu'elle compile encore.
+
+## Le bloc de compilation (VM, MSYS2)
+
+```
+cd /c/sc3/recomp-v2 && git fetch origin && git checkout rae-support && git reset --hard origin/rae-support
+cp -r patches/fight-trace/BozoEngine/. BozoEngine/
+git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
+git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
+ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
+python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
+```
+
+Puis copier le nouveau `sc3.exe` dans `SC3 RAE 03`.
+
+## Les correctifs du moteur (`patches/`)
+
+Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soient dans le moteur :
+
+| Correctif | Effet |
+|---|---|
+| `fight-trace/` | Les mesures en combat (diagnostic, voir 10), copiées dans `BozoEngine/` |
+| `bozoengine-quit-button.patch` | Un bouton Quitter dans le menu F2 |
+| `bozoengine-video-options.patch` | Un portage peut ajouter ses options dans l'onglet Vidéo (ex. « HD movies ») |
+| `bozoengine-cursor-hide.patch` | Le curseur caché en jeu |
+| `bozoengine-dds-textures.patch` | Le pack de textures HD en DDS |
+| `bozoengine-mapped-packs.patch` | Les packs lus en mémoire projetée |
+| `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |
+
+## Les réglages (menu F2, enregistrés dans `sc3.ini`)
+
+Le fichier est dans `drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/`, avec `video.ini`.
+
+| Clé `sc3.ini` | Option | Variable d'environnement |
+|---|---|---|
+| `language` | Langue du jeu | `SC3_LANGUAGE` |
+| `wide_2d` | **Interface** : Standard (celle du jeu) ou Moderne (retouchée), voir 04 | |
+| `buttons`, `buttons_filled` | Style des boutons (jeu, PlayStation, Xbox, Switch) et variante pleine, voir 05 | `SC3_BUTTONS` |
+| `movie_pack` | Films HD (onglet Vidéo) | `SC3_MOVIE_PACK` |
+| `logo_film` | Film du logo de l'éditeur au démarrage | `SC3_LOGO_FILM` |
+| `deflicker` | Filtre anti-scintillement PS2 | `SC3_NO_DEFLICKER` |
+| `mipmaps` | Mip levels | `SC3_MIPMAPS` |
+| `modern_start`, `wide_zoom` | Démarrage, zoom 16:9 | |
+
+Le 16:9 se choisit dans les options du jeu (l'ancienne variable `SC3_ASPECT` n'existe plus).
+
+## Les lanceurs (dossier du jeu)
+
+`Launch.bat` (jouer, `SC3_LANGUAGE=fr`), `Stats.bat`, `Test2D.bat`, `TestVideo.bat` (tests, voir 09),
+`Surveillance.bat` (mesures, voir 10), `outils/Export.bat` et `outils/Dump.bat` (textures, voir 06). Ils ne font pas
+partie du build : les garder.

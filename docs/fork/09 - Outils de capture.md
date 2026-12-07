@@ -1,0 +1,68 @@
+# Soulcalibur III (portage) : outils de capture
+
+Les outils qui servent à repérer et sortir ce que le jeu affiche : textures, relevés 2D, captures d'écran. À compléter
+au fur et à mesure.
+
+Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout jeu construit dessus. Les variables
+`SC3_…` sont propres au portage de Soulcalibur III.
+
+## Les lanceurs (dossier du jeu)
+
+| Fichier | À quoi il sert |
+|---|---|
+| `Launch.bat` | Jouer normalement. |
+| `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
+| `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |
+| `TestVideo.bat` | Comme `Test2D.bat`, sans interpolation d'images (`PS2X_FRAME_RATE=game`) : pour regarder les vidéos. |
+| `outils/Export.bat` | Exporter **toutes** les textures des packs au démarrage (laisser tourner à l'écran titre, environ 3 minutes). |
+| `outils/Dump.bat` | Jouer et écrire les textures affichées dans `dump`. |
+| `Surveillance.bat` | Mesures de fluidité en combat (voir « outils de mesure »). |
+
+Les réglages du jeu (langue, filtre anti-scintillement, mip levels, 16:9, boutons, démarrage) sont dans le menu F2,
+onglet Game, enregistrés dans `sc3.ini`.
+
+## Les textures
+
+| Variable | Effet |
+|---|---|
+| `SC3_TEXTURE_DUMP=<dossier>` | Chaque texture décodée par le portage est écrite une fois, en `<empreinte>.png` : le nom attendu dans `texture_pack`. |
+| `SC3_TEXTURE_EXPORT=1` | Avec la ligne précédente : toutes les textures des packs sont écrites au démarrage, en arrière-plan (`2d/` interface, `3d/` personnages et arènes). |
+
+- L'empreinte est calculée sur les pixels : elle ne dépend ni de la compilation ni de la langue.
+- Les PNG paraissent à moitié transparents dans une visionneuse : la PS2 note l'opacité de 0 à 128 (128 = opaque).
+- Certaines textures ne sont fabriquées qu'en jeu (couleurs de costume, page avec une autre palette) : `Dump.bat`,
+  puis jouer, pour les ajouter.
+- Certaines polices ont échappé à l'export : voir le dictionnaire des textures, section 4.
+
+## Les captures d'écran (moteur)
+
+| Touche / variable | Effet |
+|---|---|
+| F12 | Capture de l'image (`PS2X_SCREENSHOT_DIR`, sinon `screenshots` du dossier du portage). Avec `SC3_2D_DUMP`, écrit aussi le relevé 2D de cette image. |
+| F8 + `PS2X_CAPTURE_SEQUENCE=<n>` | `n` images de suite en `seq<k>_<i>.png`, avec `seq<k>.txt` (heure et image du jeu de chacune), dans `PS2X_CAPTURE_SEQUENCE_DIR`. Pour attraper un saut qui ne dure qu'une image. |
+| F9 | Rafale on/off, dix captures par seconde. |
+| `PS2X_CAPTURE_DIR` + `PS2X_CAPTURE_INTERVAL=<s>` | Une capture toutes les `s` secondes. |
+
+Ne jamais utiliser F5, F6 ou F7 comme touches de test : elles servent aux sauvegardes d'état du moteur. F12 fait
+scintiller l'écran : le moins possible.
+
+## Les relevés 2D (portage)
+
+| Variable / touche | Effet |
+|---|---|
+| `SC3_2D_DUMP=1` | F10 ou F12 : relevé de tous les éléments 2D de l'image dans le journal (`[sc3:2ddump]` : position d'origine, règle appliquée `rule N`, position finale, empreinte `id` de la texture ; ligne `corners` pour les aplats de couleur). |
+| `[sc3:jump]` (avec `SC3_2D_DUMP`) | Détecteur de sauts : un élément 2D qui bouge pendant les 300 premières images d'un écran. |
+| `SC3_TRACE_SCENE=1` | Écrit chaque changement d'écran (numéro de scène) dans le journal. |
+| F3 (avec `SC3_2D_DUMP`) | Cache le type de pièce 3D suivant, pour trouver laquelle fait un défaut. |
+| F4 (avec `SC3_2D_DUMP`) | Cache la texture suivante du ciel et du décor lointain. |
+| `SC3_LEAF=<nom>` | Chaque lecture de ce fichier du jeu : où elle va et ce qu'elle couvre. |
+
+Méthode de travail : lancer `Stats.bat`, faire un F12 sur chaque écran à corriger en notant l'objet en cause, puis
+Claude lit `erreur.txt` et les captures dans `captures`. Toutes les corrections partent dans un seul build.
+
+## Les vidéos
+
+| Outil | Effet |
+|---|---|
+| `scripts/sc3_movies_extract.py <ISO> <dossier>` | Sort les 22 vidéos de `MOVIE.AFS` (voir « vidéos HD »). |
+| Journal `[sc3:movies]` | Chaque vidéo jouée : son numéro, son empreinte, le fichier HD utilisé, sa taille, son nombre d'images. |

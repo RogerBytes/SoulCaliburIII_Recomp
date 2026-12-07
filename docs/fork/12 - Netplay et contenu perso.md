@@ -1,0 +1,183 @@
+# 0 — Plan d'action : netplay et contenu personnalisé (portage SC3 R-AE)
+
+Ce fichier remplace la lecture croisée des fichiers 1, 2 et 3 : il donne l'ordre des travaux et ce qui doit être
+pensé *avant* le netplay, même si ce n'est pas fait tout de suite.
+
+---
+
+## L'idée de base : le « walking skeleton »
+
+On pose d'abord la structure complète **de bout en bout, mais vide** : le netplay sait déjà qu'il existera des
+personnages, des armes et des arènes personnalisés, il a leur place dans ses messages, mais au début il ne transporte
+que du contenu officiel. Plus tard, ajouter un perso, une arme ou une arène perso = ajouter des valeurs, pas changer
+le netplay.
+
+On ne fait **pas** de prototypes d'arènes, d'armes ou de persos avant le netplay. On prévoit seulement **leur place**
+dans le protocole réseau, parce que c'est lui qui coûte cher à changer une fois que des joueurs l'utilisent.
+
+---
+
+## R-AE vit dans le portage
+
+- Le joueur n'a besoin que de son **ISO PAL standard** de Soulcalibur III.
+- À la **compilation** (`sc3_build.py`), le portage vérifie l'ISO (empreinte de la PAL standard). Le **patch R-AE**
+  (fichier de différences type xdelta, fourni par le dev de R-AE, versionné dans le projet) s'applique aux données au
+  chargement du jeu ; s'il touche l'exécutable (`SCES_533.12`), cette partie s'applique avant de recompiler.
+- **Mises à jour sans recompiler** :
+  - le joueur compile **une seule fois**, au départ, à partir de son ISO (le binaire contient le code du jeu de Namco,
+    traduit : on ne le distribue pas déjà compilé) ;
+  - les changements de **données** de R-AE (movesets, costumes, textes : ROOT.OLK et ses `.pkg`) arrivent en **petits
+    patchs** téléchargés, appliqués au chargement du jeu, comme les packs de textures ou les films HD aujourd'hui ;
+  - un changement de **code** (l'exécutable) demanderait de recompiler : on le traduit plutôt en correctif C++ dans le
+    portage, livré avec ses mises à jour ; ce cas doit rester rare.
+- **Pour le netplay**, les deux joueurs doivent avoir la même version du portage **et** la même version des données
+  R-AE : les deux sont vérifiées au handshake.
+- À voir avec le dev : quels fichiers il modifie (ROOT.OLK et ses `.pkg`, l'exécutable ?), avec quels outils, et son
+  accord pour intégrer le patch (il contient des données de la version Arcade, qui appartiennent à Namco : un patch
+  de différences vaut mieux que des fichiers complets).
+- Plus tard, le portage étant du C/C++ recompilé (pas de l'émulation), il pourrait en principe être compilé pour
+  d'autres plateformes (Android…) : R-AE suivrait partout. Pas prévu pour l'instant.
+
+## La règle qui simplifie tout : gameplay ≠ visuel
+
+| Type de donnée | Exemples | Doit être identique chez les deux joueurs ? |
+|---|---|---|
+| **Gameplay** | style de combat (movelist), stats d'arme, collision / murs / ring-out d'une arène | **Oui**, vérifié par un hash avant le match |
+| **Visuel** | textures, mesh d'armure, couleurs, décor d'arène | **Non** : si l'adversaire ne l'a pas, il voit l'officiel, le match reste synchro |
+
+Conséquences :
+- un **personnage perso** = un squelette et une movelist **officiels** + un habillage libre ;
+- une **arme perso** = un visuel libre qui pointe vers une **arme officielle** pour ses stats ;
+- une **arène perso** = d'abord un **reskin** d'une arène existante (même collision) ; une vraie nouvelle géométrie,
+  beaucoup plus tard.
+
+---
+
+## Étape 1 — Lever le vrai loup : déterminisme et sauvegarde d'état
+
+Avant tout le reste, mesurer :
+- le portage est-il **parfaitement déterministe** (mêmes entrées → même match, au bit près, sur deux PC différents) ?
+- peut-il **sauvegarder et recharger tout son état** (la mémoire de la PS2 recompilée) assez vite pour le rollback ?
+  C'est là que les « ms par image » comptent : il faut que ça tienne plusieurs fois par image.
+
+- les calculs à virgule donnent-ils **exactement le même résultat sur tous les processeurs** (Intel, AMD,
+  générations différentes) ? EdgeGuard (l'outil netplay de la communauté, pour les émulateurs) a eu ce problème : deux
+  PC aux processeurs différents ne calculaient pas le début du combat pareil.
+
+Si la réponse est non, le reste attend : c'est la fondation.
+
+## Étape 2 — Le squelette du protocole (à figer avant le netplay)
+
+1. **Le message d'inventaire du handshake** : chaque joueur envoie la liste de ce qu'il utilise. Chaque entrée :
+   - un **type** : `personnage`, `arme`, `arène` (la liste accepte d'autres types plus tard) ;
+   - un **identifiant** ;
+   - un **hash gameplay** et un **hash visuel** ;
+   - une **taille** (en octets, pour le transfert éventuel).
+2. **Le canal de transfert** de pair à pair, avec le choix **Oui / Non** côté joueur.
+3. **Les règles de repli** :
+   - visuel refusé ou manquant → on charge l'officiel ;
+   - gameplay différent → le match est refusé (avec un message clair).
+4. **La règle du match** (Libre / Standard sans boss) dans le handshake.
+5. **Les numéros de version** : version du build (les deux joueurs doivent avoir exactement le même) et version du
+   format de contenu (`config.json`), avec des emplacements déjà prévus pour les options futures (calques, textures
+   multiples…), même vides.
+6. **Les garde-fous de sécurité** sur tout fichier reçu :
+   - un zip ne peut rien écrire hors de son dossier ;
+   - taille maximale ;
+   - rien n'est jamais exécuté ;
+   - squelette vérifié (structure des os intacte) ;
+   - contenu invalide ou fichier manquant → repli silencieux sur l'officiel.
+7. **Le schéma `config.json` figé** dès maintenant, champs obligatoires :
+   - ID du squelette, ID de la movelist officielle (et ID de l'arme officielle pour les stats) ;
+   - offsets des pièces d'armure `[X, Y, Z, Rot, Scale]` ;
+   - chemins des textures (`.png` / `.dds`) et des meshs ;
+   - emplacements vides pour les options futures (calques / decals, textures multiples).
+8. **Le chargeur de dossier de test** : le moteur charge un personnage bonus perso à partir d'un `config.json` écrit à
+   la main, avec une texture de test fluo pour vérifier que le remplacement marche.
+
+## Étape 3 — Le netplay, avec les persos créés du jeu
+
+- **Architecture** : un petit serveur d'annuaire (comptes, identifiants uniques, salons, mise en relation ; il ne
+  fait pas tourner le jeu, il consomme très peu) + combats en **P2P** direct pour une latence minimale, traversée des
+  box par **UDP hole punching** (ou un SDK qui le fait), sans que les joueurs ouvrent de ports, et un **relais de
+  secours** quand le P2P échoue (certaines box et la 4G).
+- **Notre propre netplay, intégré et libre** : pas de dépendance à EdgeGuard (code fermé, distribué par lien privé :
+  si son dev arrête ou change tout, notre netplay casserait, et on ne pourrait ni reprendre son code ni le livrer).
+  On s'inspire de son expérience seulement.
+- **Rollback** + option de délai d'entrée.
+- **Rapports de désynchronisation** utiles : ils montrent où les deux PC ont divergé pour la première fois.
+- **Raccourcis de manette** (ex. L1 = A+B) actifs seulement en combat, jamais dans les menus ; un bouton maintenu ne
+  compte jamais comme un deuxième appui dans les écrans de sélection.
+- **Premier vrai contenu** : les personnages créés dans le **mode création de SC3** (leur sauvegarde et leur
+  utilisation complète en jeu sont encore à finir dans le portage ; l'assignation des styles officiels, elle, marche). Ils existent déjà, les joueurs
+  voudront les utiliser en VS en ligne, et ils passent par tout le squelette (inventaire, hash, transfert, Oui/Non).
+  Le squelette est donc testé avec du vrai contenu, sans rien inventer.
+
+## Étape 4 — Le contenu personnalisé (plus tard)
+
+Ce ne sont que de nouvelles valeurs pour des types déjà prévus :
+- formats de fichiers des persos, armes, arènes (`.zip` / `.sc3char` avec `config.json`), décompressés **une seule
+  fois** à l'import ;
+- chargeurs correspondants ;
+- **liste bonus extensible** : on passe par la section des **personnages bonus** pour dépasser les 10 cases d'origine ;
+  le moteur scanne le dossier local des persos décompressés au démarrage et remplit la liste ; l'écran de sélection a
+  des cases fixes, il faudra une page à défilement ;
+- templates Blender à os verrouillés + script de validation à l'export ;
+- plus tard, l'éditeur.
+
+---
+
+## Modes en ligne
+
+- **Aucune limite d'arènes ni de modes de jeu.**
+- Deux règles de match au choix, annoncées dans le salon :
+  - **Libre** : tout est autorisé, boss compris ;
+  - **Standard** : les trois boss (**Abyss, Night Terror, Inferno**) sont interdits ; tout le reste est autorisé.
+- La règle choisie fait partie du **handshake** : les deux joueurs doivent avoir la même, sinon le match ne part pas
+  (à prévoir dans le squelette du protocole, étape 2).
+
+## Le contenu de l'adversaire en netplay
+
+1. Avant le match, le handshake compare les inventaires.
+2. S'il manque l'apparence d'un perso (ou d'une arme, d'une arène) adverse :
+   « Votre adversaire utilise un personnage personnalisé (2 Mo). Le télécharger ? »
+   - **Oui** : transfert direct, installation locale ;
+   - **Non** : on voit l'officiel (le Siegfried de base, l'arène d'origine…).
+3. Dans tous les cas, les données de gameplay sont échangées et vérifiées : le match reste synchronisé.
+4. Après le match, si on avait accepté : « Garder ce personnage dans votre collection ? » → Oui : il rejoint la liste
+   bonus ; Non : supprimé.
+5. Réglage netplay : **Toujours accepter / Toujours demander / Toujours refuser**.
+
+---
+
+## Menu principal : une page « En ligne / Contenu »
+
+Une entrée du menu principal qui regroupe :
+- **Netplay** (salons, mise en relation) ;
+- **Import** de persos, armes, arènes ;
+- **Packs** (textures HD, cinématiques HD) : le jeu détecte les packs que le joueur a placés lui-même.
+
+## Packs HD : le côté légal (à faire relire)
+
+Les textures et cinématiques upscalées dérivent de l'œuvre de Namco. Ne pas les héberger réduit nettement le risque,
+mais un bouton « télécharger » intégré qui pointe dessus peut quand même être vu comme facilitant leur diffusion,
+selon les pays. Le plus sûr :
+- **aucun lien intégré** au projet ;
+- le jeu **détecte** simplement un pack placé par le joueur ;
+- à terme, un **outil qui génère l'upscale** à partir du disque du joueur.
+
+---
+
+## Ordre résumé
+
+0. R-AE dans le portage (ISO PAL standard, compilée une fois ; données R-AE en petits patchs, sans recompiler), avec
+   l'accord du dev.
+1. Déterminisme (y compris entre processeurs) + sauvegarde d'état (mesurer).
+2. Squelette du protocole (inventaire à 3 types, règle du match, transfert Oui/Non, repli, versions, sécurité).
+3. Netplay avec les persos créés du jeu.
+4. Contenu personnalisé : persos, puis armes, puis arènes (reskins), puis éditeur.
+
+## Prochaine étape
+
+Préparer les questions pour le dev de R-AE : ce qu'il aimerait voir (contenu, netplay, menus), en lui précisant de
+rester raisonnable : même si les bonus ne sont pas faits tout de suite, le squelette les prévoit dès le départ.
