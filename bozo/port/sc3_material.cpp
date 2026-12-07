@@ -3393,7 +3393,7 @@ namespace sc3::draw
         // A screen wipe (black lines in bands of 22 lines, each band from its own place): within a band its lines come two
         // by two, one under the other, touching; its last one alone, its band's foot a line short of the next band's top
         // (the screen under it showed through as a thin line across the black). That line's pair made: with the next band's
-        // first line, the last band's lone one again a line lower.
+        // first line, a line under the lone one, from the leftmost to the rightmost end of the two.
         static GsVertex wipeLast[2];
         static float wipeLastY = 0.0f;
         static int wipeAtY = 0;
@@ -3412,8 +3412,13 @@ namespace sc3::draw
             {
                 if (wipeAtY == 1 && y - wipeLastY >= 1.5f && y - wipeLastY <= 3.0f)
                 {
+                    // Across both bands' ends: the lone line's and the next band's first (the lone one, often shorter, left the
+                    // rest of the line open where the lines above and below run further).
                     wipeBoth.assign(vertices, vertices + 2);
                     GsVertex a = wipeLast[0], b = wipeLast[1];
+                    const float left = std::min({a.x, b.x, vertices[0].x, vertices[1].x});
+                    const float right = std::max({a.x, b.x, vertices[0].x, vertices[1].x});
+                    a.x = left, b.x = right;
                     a.y += 1.0f, b.y += 1.0f;
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
                 }

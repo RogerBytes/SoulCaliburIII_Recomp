@@ -95,3 +95,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Volet noir : retour au dessin d'origine (lignes du jeu telles quelles) ; l'épaississement (`957bbd5` à `9bb839b`) en faisait des marches carrées sans les fils |
 | 07/12 | (ce commit) | Volet noir : chaque ligne dessinée avec celle de l'image d'avant une ligne plus bas (les deux trames de l'image entrelacée de la PS2 vues ensemble : les fils serrés, sans trous) |
 | 07/12 | (ce commit) | Volet noir : la recopie de l'image d'avant (`a2c568d`) retirée ; la ligne seule au pied de chaque bande de 22 lignes doublée une ligne plus bas (le trou à chaque jonction de bandes fermé, le reste du volet tel que le jeu le dessine) |
+| 07/12 | (ce commit) | Volet noir : la ligne ajoutée à chaque jonction va jusqu'au bout le plus long des deux bandes (la ligne seule, souvent plus courte, laissait le trou en haut de l'écran) |
