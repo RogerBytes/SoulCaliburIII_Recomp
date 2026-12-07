@@ -20,7 +20,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Relevé pendant la collecte (07/12)
 
-- [ ] Plantage après 1 h (sélection des personnages) : écriture à une adresse invalide (0xfffd3ec4) en 0x1b4460 ; journal `journaux\journal_session_1h_crash.txt`.
+- [ ] Plantage d'Astaroth costume 8 (R-AE alpha, aussi celui « après 1 h ») : 0x1B4460 écrit à 0xFFFD3EC4. Contournement R-AE seulement (07/12) : l'appel sauté, noté `[sc3:rae]` ; à vérifier en jeu.
 - [ ] Bras d'un personnage en partie vide en combat : sans doute les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 introuvables, modèle 0x1818800, routine 0x2b0).
 - [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
 

@@ -543,6 +543,35 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
+        // R-AE (an alpha) only: Astaroth's 8th costume brings down the game at the character select (seen twice: 0x1B4460
+        // writing at 0xFFFD3EC4). 0x1B4460 (a0: a fighter, a1: a motion slot, read signed from the fighter, a2: the motion,
+        // its bank in the top 4 bits) sets the slot at a0 + a1 * 0xB0 + 0x1740 from the bank's table at a0 + bank * 4 +
+        // 0x403C: with that costume a1 or a0 is out of the fighter, the slot out of the memory. Such a call left out (the
+        // slot set nowhere: on the PS2 the write goes to no memory either), written once; the PAL's own code untouched.
+        constexpr uint32_t kSetMotion = 0x001B4460u;
+        void setMotion(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t fighter = getRegU32(ctx, 4), motion = getRegU32(ctx, 6);
+            const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
+            const uint32_t at = fighter + static_cast<uint32_t>(slot) * 0xB0u + 0x1740u;
+            const uint32_t table = fighter + ((motion & 0xF000u) >> 10) + 0x403Cu;
+            constexpr uint32_t kRam = 0x02000000u;
+            if ((at & 0x1FFFFFFFu) >= kRam || (table & 0x1FFFFFFFu) >= kRam || slot < 0)
+            {
+                static int told = 0;
+                if (told < 8)
+                {
+                    ++told;
+                    std::fprintf(stderr, "[sc3:rae] 0x1B4460 left out (would write at %#x): fighter %#x slot %d motion %#x, from %#x\n", at,
+                                 fighter, slot, motion, getRegU32(ctx, 31));
+                }
+                ctx->pc = getRegU32(ctx, 31);
+                return;
+            }
+            if (const RecompiledFunction original = runtime->functions.generated(kSetMotion))
+                original(rdram, ctx, runtime);
+        }
+
         // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
@@ -766,6 +795,7 @@ namespace sc3::frame
         // A plain address (the override list takes it in R-AE's builds only: scripts/sc3_overrides_list.py --literals).
         runtime.registerFunction(0x0018CD48u, &textById);
         runtime.registerFunction(0x002AF128u, &menuSound);
+        runtime.registerFunction(0x001B4460u, &setMotion);
 #endif
     }
 }
