@@ -3419,7 +3419,11 @@ namespace sc3::draw
                     const float left = std::min({a.x, b.x, vertices[0].x, vertices[1].x});
                     const float right = std::max({a.x, b.x, vertices[0].x, vertices[1].x});
                     a.x = left, b.x = right;
+                    // A line and a half under it (the next band's top half a line lower than the lone line's pair
+                    // would be: a half-line hole was left): two lines, 1 and 1.5 under it.
                     a.y += 1.0f, b.y += 1.0f;
+                    wipeBoth.push_back(a), wipeBoth.push_back(b);
+                    a.y += 0.5f, b.y += 0.5f;
                     wipeBoth.push_back(a), wipeBoth.push_back(b);
                 }
                 wipeAtY = 1;
@@ -3427,7 +3431,7 @@ namespace sc3::draw
             wipeLastY = y;
             wipeLast[0] = vertices[0], wipeLast[1] = vertices[1];
             if (!wipeBoth.empty())
-                vertices = wipeBoth.data(), count = 4u;
+                vertices = wipeBoth.data(), count = static_cast<uint32_t>(wipeBoth.size());
         }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
