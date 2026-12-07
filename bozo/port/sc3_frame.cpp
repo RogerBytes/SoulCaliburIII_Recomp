@@ -544,10 +544,9 @@ namespace sc3::frame
         }
 
         // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
-        // The fighter on the left can't lose (his health kept full), the one on the right falls at one blow (his kept at 1.0).
-        // Their healths: pairs of floats (a and a+0xC, as the PAL code's 0x4BB6A4 and 0x4BB6B0), 240.0 both at a round's start,
-        // found near that code's (R-AE moved them: 0x4BB724 seen, 0x4BB6A4 always 0). The two found together at a round's
-        // start: the left's first (the lower address), the right's after.
+        // The fighter on the left can't lose: his health (0x4BB724 in R-AE, the PAL code's 0x4BB6A4 moved; with the red bar
+        // 0xC after it) kept full. The one on the right falls at one blow: his health found at his first blow (a pair of equal
+        // floats, a and a+0xC, the first going down while the second, the red bar, waits), then kept at 1.0.
         void cheats(uint8_t *rdram)
         {
             static const bool on = [] {
@@ -556,36 +555,53 @@ namespace sc3::frame
             }();
             if (!on)
                 return;
-            constexpr uint32_t kNear = 0x004BB6A4u, kPairGap = 0xCu, kSearched = 0x8000u;
-            constexpr float kFull = 240.0f, kOneBlow = 1.0f;
-            static uint32_t left = 0u, right = 0u;
+            constexpr uint32_t kLeft = 0x004BB724u, kPairGap = 0xCu, kSearched = 0x8000u;
+            constexpr float kOneBlow = 1.0f;
             static bool told = false;
             if (!told)
             {
                 told = true;
                 std::fprintf(stderr, "[sc3:cheat] on: the fighter on the left can't lose, the one on the right falls at one blow\n");
             }
-            uint32_t found[2] = {0u, 0u};
-            size_t count = 0u;
-            for (uint32_t a = kNear - 0x1000u; a < kNear + kSearched && count < 3u; a += 4u)
-                if (get<float>(rdram, a) == kFull && get<float>(rdram, a + kPairGap) == kFull)
-                {
-                    if (count < 2u)
-                        found[count] = a;
-                    ++count;
-                    a += kPairGap; // not the same pair's second float again
-                }
-            if (count == 2u && (found[0] != left || found[1] != right))
+            // The left's: back to the most it had (its full health, whatever the mode gives) as soon as it goes down.
+            static float most = 0.0f;
+            const float now = get<float>(rdram, kLeft);
+            if (now > most && now <= 10000.0f)
             {
-                left = found[0];
-                right = found[1];
-                std::fprintf(stderr, "[sc3:cheat] healths found: left %#x, right %#x (scene %#x)\n", left, right, get<uint32_t>(rdram, addr::Scene));
+                most = now;
+                std::fprintf(stderr, "[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
             }
-            if (left == 0u)
-                return;
-            put<float>(rdram, left, kFull);
-            put<float>(rdram, left + kPairGap, kFull);
-            if (get<float>(rdram, right) > kOneBlow)
+            if (now > 0.0f && now < most)
+            {
+                put<float>(rdram, kLeft, most);
+                put<float>(rdram, kLeft + kPairGap, most);
+            }
+
+            static uint32_t right = 0u;
+            static std::vector<std::pair<uint32_t, float>> pairs; // last frame's equal pairs
+            if (right == 0u)
+            {
+                for (const auto &[a, was] : pairs)
+                {
+                    const float health = get<float>(rdram, a), bar = get<float>(rdram, a + kPairGap);
+                    if (health < was && health > 0.0f && bar == was)
+                    {
+                        right = a;
+                        std::fprintf(stderr, "[sc3:cheat] right's health found at %#x (%.1f to %.1f)\n", a, was, health);
+                        break;
+                    }
+                }
+                pairs.clear();
+                for (uint32_t a = kLeft - 0x1000u; a < kLeft + kSearched; a += 4u)
+                {
+                    if (a == kLeft || a == kLeft + kPairGap)
+                        continue;
+                    const float v = get<float>(rdram, a);
+                    if (v >= 50.0f && v <= 10000.0f && v == get<float>(rdram, a + kPairGap))
+                        pairs.emplace_back(a, v);
+                }
+            }
+            if (right != 0u && get<float>(rdram, right) > kOneBlow)
             {
                 put<float>(rdram, right, kOneBlow);
                 put<float>(rdram, right + kPairGap, kOneBlow);

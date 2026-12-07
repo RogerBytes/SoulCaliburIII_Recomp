@@ -113,3 +113,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | `Detection.bat` : le journal précédent rangé dans `journaux\journal_N.txt` à chaque lancement |
 | 07/12 | (ce commit) | Triche (`SC3_CHEAT`, `Triche.bat`) : joueur 1 invincible, joueur 2 en un coup, pour parcourir le jeu pendant la détection |
 | 07/12 | (ce commit) | Triche : le code PAL (0x4BB6A4) ne vaut pas pour R-AE ; vies trouvées au début du round (gauche invincible, droite en un coup) |
+| 07/12 | (ce commit) | Triche : vie de gauche fixe (0x4BB724, vue en combat), remise à son maximum ; celle de droite trouvée à son premier coup (paire qui baisse pendant que la barre rouge attend) |
