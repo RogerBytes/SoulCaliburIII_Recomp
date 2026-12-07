@@ -55,6 +55,7 @@ Améliorations possibles :
 - [ ] Un effet de lumière passe à travers certains murs : l'arène d'Égypte et l'arène sur le radeau qui flotte.
 
 Idée :
+- [ ] Polices de remplacement choisies (8 déc.) : menus (Solo, Combat VS, Options, livres…) → Forum ; aides et descriptions (Confirmer, Retour, textes du livre) → BIZ UDMincho Bold (polices libres Google Fonts). Titres non concernés.
 - [ ] Finir la Chronique de l'épée débloquerait le cheat « sauvegarde complète » (tout déverrouiller).
 
 ## Multijoueur (pour plus tard)
