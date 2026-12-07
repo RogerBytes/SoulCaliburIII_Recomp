@@ -133,3 +133,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Création : les lignes de la liste ouverte (2,78 M) plus centrées quand leur milieu tombait sur celui d'une boîte (elles sautaient de gauche à droite en faisant défiler) |
 | 07/12 | (ce commit) | Entrez votre nom : chaque lettre seule (touches, lettres du nom) resserrée autour de son milieu (elle était collée à gauche de sa case) |
 | 07/12 | (ce commit) | Sélection, cadre des persos bonus : la flèche du haut 2,5 lignes plus bas, aussi loin du haut du cadre que celle du bas l'est de son pied (11 lignes) |
+| 07/12 | (ce commit) | Entrez votre nom : RB et LB (sur Espace et Effacer) resserrés comme ailleurs (un tiers trop larges : 2,06 pour 1 au lieu de 1,5) |

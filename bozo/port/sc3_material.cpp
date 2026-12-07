@@ -2383,7 +2383,9 @@ namespace sc3::draw
                               (texture == 0x000070b740001a40ull || texture == 0x000070b760001a80ull || texture == 0x000070b780001ac0ull ||
                                texture == 0x000070b7a0001b00ull || texture == 0x000070b998001bc0ull || texture == 0x000070c494001e80ull ||
                                texture == 0x000070c4a0001ec0ull || (texture == 0x000070bad0001c80ull && x1 - x0 <= 20.0f));
-            if (icon)
+            // And the buttons' page (Entrez votre nom's RB and LB on Espace and Effacer: left as wide as the game drew them,
+            // they came out a third too wide, 2.06 wide for 1 high where the help bands' are 1.5).
+            if (icon || (textured && texture == kButtonsPage))
             {
                 const float middle = (x0 + x1) * 0.5f;
                 for (size_t i = 0; i < count; ++i)
