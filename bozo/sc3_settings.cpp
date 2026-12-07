@@ -7,6 +7,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -31,6 +32,7 @@ namespace sc3::settings
             bool logoFilm = false;
             bool quickSaves = true;
             bool cheatsUsed = false;
+            int movieVolume = 100; // percent
         };
         Saved g_saved;
         std::string g_status;
@@ -50,6 +52,7 @@ namespace sc3::settings
         constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
         constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
         constexpr const char *kCheat = "SC3_CHEAT";
+        constexpr const char *kMovieVolume = "SC3_MOVIE_VOLUME";
 
         std::filesystem::path configPath()
         {
@@ -126,6 +129,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.logoFilm);
                 else if (name == "quick_saves")
                     parseOnOff(value, g_saved.quickSaves);
+                else if (name == "movie_volume")
+                    g_saved.movieVolume = std::clamp(std::atoi(value.c_str()), 0, 100);
                 else if (name == "cheats_used")
                     g_saved.cheatsUsed = value == "yes";
             }
@@ -152,6 +157,7 @@ namespace sc3::settings
                     "# movie_pack: on (the HD movies of movie_pack/, when there are some) or off (the disc's), the Video tab's.\n"
                     "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
                     "# quick_saves: on (the memory card's messages that only tell not shown, not waited on, silent) or off.\n"
+                    "# movie_volume: the films' sound, 0 to 100 (percent; 100 as the game has it).\n"
                     "# cheats_used: yes once cheats have acted in a fight (kept for good: the netplay to come refuses such a game).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
@@ -165,6 +171,7 @@ namespace sc3::settings
                  << "movie_pack = " << (g_saved.moviePack ? "on" : "off") << "\n"
                  << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
                  << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n"
+                 << "movie_volume = " << g_saved.movieVolume << "\n"
                  << "cheats_used = " << (g_saved.cheatsUsed || options::cheatsUsed() ? "yes" : "no") << "\n";
             return static_cast<bool>(file);
         }
@@ -281,6 +288,20 @@ namespace sc3::settings
             option("Publisher's logo", kLogoFilm, &options::logoFilm, &options::setLogoFilm, &Saved::logoFilm,
                    "The publisher's logo film played at start-up (applies at the next launch). Off: left out, the game goes on to "
                    "the title.");
+            ImGui::SeparatorText("Sound");
+            {
+                int volume = options::movieVolume();
+                if (ImGui::SliderInt("Movie volume", &volume, 0, 100, "%d %%"))
+                {
+                    options::setMovieVolume(volume);
+                    g_saved.movieVolume = volume;
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                    saved();
+                launchValue(kMovieVolume);
+                help("The films' sound (the intro, the endings, the Chronicles'), against the rest of the game's (applies at "
+                     "once). 100: as the game has it.");
+            }
             ImGui::SeparatorText("Memory card");
             option("Quick saves", kQuickSaves, &options::quickSaves, &options::setQuickSaves, &Saved::quickSaves,
                    "The memory card's messages that only tell (checking, loading, saving) not shown, their waits and sounds "
@@ -330,6 +351,8 @@ namespace sc3::settings
             options::setLogoFilm(g_saved.logoFilm);
         if (!environment(kQuickSaves))
             options::setQuickSaves(g_saved.quickSaves);
+        if (!environment(kMovieVolume))
+            options::setMovieVolume(g_saved.movieVolume);
         options::setCheatsUsed(g_saved.cheatsUsed);
         options::onCheatsUsed([] {
             g_saved.cheatsUsed = true;

@@ -164,3 +164,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright (™&©1995…) de nouveau affichée ; seul le logo namco rouge reste caché |
 | 07/12 | (ce commit) | Écran titre (Moderne) : la ligne de copyright descendue juste au-dessus de la barre d'aide (4 lignes au-dessus) |
 | 07/12 | (ce commit) | Barre d'aide (Moderne) : quand seul le dernier mot de la ligne de droite change (Retour → Annuler, création), ses boutons et Confirmer restent en place, le mot plus long va plus à droite (le jeu recalait toute la ligne contre le bord : elle bougeait de 8) |
+| 08/12 | (ce commit) | Son : réglage « Movie volume » (onglet Game de F2, section Sound, curseur 0 à 100 %, utilisable à la manette) pour le volume des vidéos ; enregistré dans sc3.ini (movie_volume), SC3_MOVIE_VOLUME au lancement |

@@ -211,6 +211,9 @@ namespace sc3
         // the game has them.
         bool quickSaves();
         void setQuickSaves(bool on);
+        // The films' sound volume in percent, 0 to 100 (SC3_MOVIE_VOLUME, else the Game tab's slider; 100 by default).
+        int movieVolume();
+        void setMovieVolume(int percent);
         // Cheats (SC3_CHEAT=1 or the Game tab's, off at each launch): in a fight, the fighter on the left can't lose, the
         // one on the right falls at one blow; nothing when player 2's controller plays (versus).
         bool cheats();
