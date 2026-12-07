@@ -1,6 +1,7 @@
 // SC3's 3D parts in plain C++: the hooks at the game's per-part calls find each part in the mesh pack and shade it under the
 // header and material the game sends (the microprograms' arithmetic), and the draw joins the native ordering table where the
 // game links the part's packet. RECOMP_NOTES "Native meshes". No VIF or GIF packet is read or needed: there is no VU1 path.
+#include "sc3_texture_dump.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_state.h"
@@ -1270,6 +1271,20 @@ namespace sc3
                     ++s.stats.noTexture;
                     ++s.stats.textureMisses[part.tex0 & ((0x3FFFull) | (0x3Full << 20) | (0x3FFFull << 37))];
                     ++s.stats.packDropped;
+                    // With the detectors (SC3_DETECT, Detection.bat): a 3D part left out for want of its texture, once per
+                    // texture page and screen ([sc3:missing] 3d), as the 2D's.
+                    if (texture_dump::detecting())
+                    {
+                        static std::vector<uint64_t> told;
+                        const uint64_t page = (part.tex0 & ((0x3FFFull) | (0x3Full << 20) | (0x3FFFull << 37))) ^ (static_cast<uint64_t>(peek32(addr::Scene) & 0xFFFFu) << 48);
+                        if (std::find(told.begin(), told.end(), page) == told.end() && told.size() < 512u)
+                        {
+                            told.push_back(page);
+                            std::fprintf(stderr, "[sc3:missing] 3d frame %llu scene 0x%x: a 3D part left out, its texture not found: tex0 %#llx %ux%u routine %#x model %#x\n",
+                                         static_cast<unsigned long long>(g_state.frames), peek32(addr::Scene), static_cast<unsigned long long>(part.tex0),
+                                         width, height, routine, source.object - source.offset);
+                        }
+                    }
                     draw = Sc3Draw{};
                     return true;
                 }
