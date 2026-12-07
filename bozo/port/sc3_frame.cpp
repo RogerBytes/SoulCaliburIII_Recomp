@@ -415,7 +415,7 @@ namespace sc3::frame
 
         // The screen position setting (Options, display settings, PAL and R-AE: SCES-53312's addresses): a CRT's, the PC's
         // picture is never cut at its edges. Its values held at 0: the page's own (floats at 0x50D730, X and Y in half
-        // lines, three pairs for its three pages: 0x36F048, it shows them halved) and the display's (0x46E8C8, twice).
+        // lines, shown halved: 0x36F048; the next two pairs are the interfaces' (top, bottom), left alone) and the display's (0x46E8C8, twice).
         // Its line of help in the game's own words saying so, in place of "Set the screen position." (the display
         // settings' texts, block 3 of the table at 0x4B7DC0, its lines 62 and 179; written in their own room, a shorter
         // line when the language's would not fit).
@@ -423,7 +423,7 @@ namespace sc3::frame
         {
             if (addr::Scene != 0x004F3808u)
                 return;
-            for (uint32_t at = 0x0050D730u; at < 0x0050D748u; at += 4u)
+            for (const uint32_t at : {0x0050D730u, 0x0050D734u})
                 if (get<uint32_t>(rdram, at) != 0u)
                     put<uint32_t>(rdram, at, 0u);
             for (const uint32_t at : {0x0046E8C8u, 0x0046E8CCu, 0x0046E9D8u, 0x0046E9DCu})
