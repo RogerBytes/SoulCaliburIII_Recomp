@@ -2273,8 +2273,8 @@ namespace sc3::draw
         {
             float dx = 0.0f, dy = 0.0f;
             twoD::contextOffset(dx, dy);
-            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d) context 2 offset %g %g\n", tag.c_str(), scene,
-                         static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0, dx, dy);
+            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d) interface %s context 2 offset %g %g\n", tag.c_str(), scene,
+                         static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0, modernUi() ? "Modern" : "Standard", dx, dy);
         }
     }
 
@@ -2746,6 +2746,26 @@ namespace sc3::draw
             late = true;
         if (late)
             batch.secondDepth = false, batch.late = true;
+        // The 2D dump: the draw as it is drawn on the screen, every rule of the interface's mode and every correction
+        // applied (its place in the 640 x 448 frame, and for a texture the texels read in the page the game made it from).
+        if (g_dumping && !batch.vertices.empty())
+        {
+            float x0 = batch.vertices[0].x, x1 = x0, y0 = batch.vertices[0].y, y1 = y0, u0 = batch.vertices[0].u, u1 = u0, v0 = batch.vertices[0].v, v1 = v0;
+            for (const bozo::render::Vertex &v : batch.vertices)
+            {
+                x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+                u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
+            }
+            std::fprintf(stderr, "[sc3:2ddump]   shown (%s) x %.1f..%.1f y %.1f..%.1f", modernUi() ? "Modern" : "Standard", x0 - kLeft, x1 - kLeft,
+                         y0 - kTop, y1 - kTop);
+            if (batch.texture)
+            {
+                const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+                const bool own = batch.texture == gs.texture;
+                std::fprintf(stderr, " texels %.2f..%.2f, %.2f..%.2f%s", u0 * tw, u1 * tw, v0 * th, v1 * th, own ? "" : " (HD page)");
+            }
+            std::fprintf(stderr, "%s\n", batch.late ? " late" : "");
+        }
         const bool batchSecondDepth = batch.secondDepth;
         g_keyed[key].push_back(std::move(batch));
         if (!holeTop.empty())
