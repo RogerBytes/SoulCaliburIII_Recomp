@@ -145,10 +145,15 @@ namespace sc3::fonts
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
         constexpr int kPad = 40;                            // picture texels round each letter (its distance field's reach: the halo's)
         // The EB Garamond and Cinzel faces' halo in place of an outline (a black outline round its letters looked drawn, a
-        // cartoon's): the letters' shape made 6 picture texels fuller and blurred (a Gaussian of 10), black, its blur's
-        // middle 1.3 times as dark (full black near the letters): as if printed over a soft shadow (the comparisons of
-        // 08/12, B then D; then stronger still: it did not show on the timer's dark ground).
-        constexpr float kHaloWidth = 6.0f, kHaloSoft = 10.0f, kHaloOpacity = 1.3f;
+        // cartoon's): the letters' shape made fuller and blurred (a Gaussian), black, its blur's middle darker still: as
+        // if printed over a soft shadow. The menus', the books', the title's and the names': 3.75 fuller, 8.75, 1.0 (the
+        // comparisons of 08/12, B then D). The timer's (its figures and its ∞ only): 6 fuller, 10, 1.3 (full black near
+        // its figures: on its dark ground the other did not show).
+        struct Halo
+        {
+            float width, soft, opacity; // picture texels, picture texels, the blur's middle's darkness
+        };
+        constexpr Halo kTextHalo{3.75f, 8.75f, 1.0f}, kTimerHalo{6.0f, 10.0f, 1.3f};
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -218,7 +223,7 @@ namespace sc3::fonts
             size_t pairCount;
             const Ligature *ligatures;
             size_t ligatureCount;
-            bool halo;           // a soft dark halo round the letters in place of their outline
+            const Halo *halo;    // a soft dark halo round the letters in place of their outline (none: the outline)
             bool tabular;        // each letter in a cell as wide as the widest figure's, in its middle (the timer's)
             char32_t reference;  // the letter capHeight measures (the H; the timer's figures: the 4, its font has no H)
             float letterSpacing; // added between two letters, in ems
@@ -228,16 +233,16 @@ namespace sc3::fonts
         const FaceInfo kFaces[] = {
             // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
-            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, false, U'H', 0.05f},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, false, U'H', 0.05f},
+            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), nullptr, false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
             // Its two figures 0.07 em further apart (it had room across: wider set, not stretched), each in a fixed cell
             // (the left one did not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, true, U'4', 0.07f},
+            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f},
             // Its infinite sign: EB Garamond's ∞ (Cinzel's, of an even stroke, looked plain), 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
-            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, true, false, U'H', 0.0f},
+            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f},
         };
         constexpr int kFaceCount = 5;
 
@@ -514,7 +519,8 @@ namespace sc3::fonts
                 {
                     // The letters' shape 2.5 fuller, blurred (a Gaussian of 5): its edge's share at each distance outside.
                     const float out = std::max(0.0f, -d);
-                    const float under = std::min(1.0f, kHaloOpacity * 0.5f * std::erfc((out - kHaloWidth) / (1.41421356f * kHaloSoft)));
+                    const Halo &halo = *info.halo;
+                    const float under = std::min(1.0f, halo.opacity * 0.5f * std::erfc((out - halo.width) / (1.41421356f * halo.soft)));
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
                 }
