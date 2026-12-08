@@ -271,9 +271,9 @@ namespace sc3::fonts
         constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 59, 39, 20}, {0.300f, 111, 85, 51}, {0.400f, 147, 109, 60}, {0.500f, 177, 127, 68}, {0.600f, 180, 129, 69}, {0.700f, 217, 171, 82}, {0.800f, 237, 209, 105}, {0.900f, 249, 240, 133}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
-        constexpr float kScratch = 0.35f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.25f, kGlint = 0.35f;
-        // The fight's titles' black outline (kTitleOutlined), picture texels.
-        constexpr float kFightOutline = 10.0f;
+        constexpr float kScratch = 0.175f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.25f, kGlint = 0.35f;
+        // The fight's titles' black outline (kTitleOutlined), picture texels (a third of the first's: 08/12, C2).
+        constexpr float kFightOutline = 3.5f;
         uint32_t wearHash(int i, int j, uint32_t seed)
         {
             uint32_t h = static_cast<uint32_t>(i) * 374761393u + static_cast<uint32_t>(j) * 668265263u + seed * 2246822519u;
@@ -312,6 +312,26 @@ namespace sc3::fonts
             const uint32_t h = wearHash(static_cast<int>(std::floor(x / 2.5f)), static_cast<int>(std::floor(y / 2.5f)), 31u);
             const float r = static_cast<float>(h & 1023u) / 1023.0f;
             return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
+        }
+        // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: marked veins, scratches half as dark).
+        constexpr float kMarble = 0.6f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
+        float valueNoise(float x, float y, uint32_t seed)
+        {
+            const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
+            float tx = x - static_cast<float>(ix), ty = y - static_cast<float>(iy);
+            tx = tx * tx * (3.0f - 2.0f * tx), ty = ty * ty * (3.0f - 2.0f * ty);
+            auto h = [seed](int i, int j) { return static_cast<float>(wearHash(i, j, seed) & 65535u) / 65535.0f; };
+            const float a = h(ix, iy) + (h(ix + 1, iy) - h(ix, iy)) * tx, b = h(ix, iy + 1) + (h(ix + 1, iy + 1) - h(ix, iy + 1)) * tx;
+            return a + (b - a) * ty;
+        }
+        // The veins (0 to 1): a turbulence (noise at four sizes) bending stripes across, sharpened to thin lines.
+        float marbleAt(float x, float y)
+        {
+            float turb = 0.0f, amp = 1.0f, f = 1.0f / kMarbleScale;
+            for (int o = 0; o < 4; ++o, amp *= 0.5f, f *= 2.0f)
+                turb += amp * valueNoise(x * f, y * f, 41u + static_cast<uint32_t>(o));
+            const float stripe = std::sin((x * 0.6f + y) / kMarbleScale * 3.14159265f + kMarbleTurb * turb);
+            return std::pow(1.0f - std::fabs(stripe), kMarbleSharp);
         }
         float rampChannel(float light, int shift, uint32_t palette)
         {
@@ -793,6 +813,8 @@ namespace sc3::fonts
                             v += kGlint * std::pow(key, 6.0f);
                             v *= 1.0f - kScratch * scratchAt(px, py) - kPits * pitAt(px, py);
                         }
+                        if (colour & kTitleMarble)
+                            v *= 1.0f - kMarble * marbleAt(px, py);
                         const float band = along < kBandAt ? (kBandAt - along) / kBandAt : (along - kBandAt) / (1.0f - kBandAt);
                         lit = std::clamp(v * (1.0f - kBandDrop * std::pow(band, kRampEnds)), 0.0f, 1.0f);
                     }

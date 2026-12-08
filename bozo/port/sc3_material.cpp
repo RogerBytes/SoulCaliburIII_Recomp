@@ -3601,10 +3601,10 @@ namespace sc3::draw
             if ((!fight && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u ||
                 (count & 1u) != 0u)
                 return false;
-            // Theirs worn (scratches, pits, a glint) and outlined in black, as the game's (the versus screen's names, large:
-            // 08/12, D).
+            // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
+            // screen's names, large: 08/12, D then C2).
             const uint32_t colour = !fight ? 0xFFFFFFu
-                                           : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleOutlined |
+                                           : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined |
                                                  (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             // The first sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title.
