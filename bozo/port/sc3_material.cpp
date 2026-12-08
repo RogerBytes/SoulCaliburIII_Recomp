@@ -3304,21 +3304,24 @@ namespace sc3::draw
 
     namespace
     {
-        // Modern fonts (test, sc3_fonts.cpp): a mode menu label (one draw of the font page's sprites, a letter each, in
-        // front of the bands) drawn as its word in the TrueType font, one sprite on the word's picture: its capitals as
-        // high as the game's, its baseline on theirs, its ink's middle on the middle of their cells (where the 2D's rules
-        // put them). Each sprite's letter read back from its cell (its texels' corner); a gap wider than the font's own
-        // advance by a third of a capital is a space. False (left to the game): a cell it does not know, or the option off.
+        // Modern fonts (test, sc3_fonts.cpp): a mode menu label or a book's line (one draw of the font page's sprites, a
+        // letter each, in front of the bands; its white letters or their black shadow, the same cells) drawn as its words in
+        // the TrueType font, one sprite on their picture: its capitals as high as the game's, its baseline on theirs, its
+        // first letter's ink where the game's first letter's ink starts (lists line up on their left as the game's).
+        // Each sprite's letter read back from its cell; inks 3 texels or more apart, a space between them. False (left to
+        // the game): a cell it does not know, or the option off.
         bool fontsLabel(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
-            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.texture->key != kFontPage ||
+            constexpr uint64_t kFontShadow = 0x001340eff0000900ull; // the same page, black (the letters' shadow)
+            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture ||
+                (gs.texture->key != kFontPage && gs.texture->key != kFontShadow) ||
                 gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u || (count & 1u) != 0u ||
                 vertices[0].z < kLabelDepth)
                 return false;
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             struct Cell
             {
-                float x0, x1, top, perX, perY;
+                float x0, x1, top, perX, perY, inkLeft, inkRight;
                 char32_t letter;
             };
             std::vector<Cell> cells;
@@ -3330,14 +3333,18 @@ namespace sc3::draw
                 if (std::fabs(ub - ua) < 1.0f || std::fabs(vb - va) < 1.0f)
                     return false;
                 const char32_t letter = fonts::menuLetter(std::min(ua, ub), std::min(va, vb));
-                if (!letter)
+                float inkLeft = 0.0f, inkRight = 0.0f;
+                if (!letter || !fonts::menuInk(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight))
                     return false;
                 // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller at
                 // their top (wide2d), their foot is as the game put it.
                 const GsVertex &foot = a.y >= b.y ? a : b;
                 const float vFoot = std::max(va, vb), cellTop = 462.0f + 26.0f * std::round((std::min(va, vb) - 462.0f) / 26.0f);
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
-                cells.push_back({std::min(a.x, b.x), std::max(a.x, b.x), foot.y - (vFoot - cellTop) * perY, perX, perY, letter});
+                // Its ink on the screen: the cell's columns from its left, mirrored if the sprite is.
+                const float x0 = std::min(a.x, b.x);
+                cells.push_back({x0, std::max(a.x, b.x), foot.y - (vFoot - cellTop) * perY, perX, perY, x0 + inkLeft * perX,
+                                 x0 + inkRight * perX, letter});
             }
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
             std::u32string text;
@@ -3345,8 +3352,7 @@ namespace sc3::draw
             {
                 if (i > 0u)
                 {
-                    const float apart = (cells[i].x0 - cells[i - 1u].x0) / cells[i - 1u].perX;
-                    if (apart - fonts::advance(cells[i - 1u].letter) > fonts::capHeight() / 3.0f)
+                    if ((cells[i].inkLeft - cells[i - 1u].inkRight) / cells[i - 1u].perX >= fonts::spaceGap())
                         text.push_back(U' ');
                 }
                 text.push_back(cells[i].letter);
@@ -3358,10 +3364,10 @@ namespace sc3::draw
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
             const float sy = first.perY / word->scale, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
-            const float middle = (cells.front().x0 + cells.back().x1) * 0.5f;
+            const float start = first.inkLeft;
             const float baseline = first.top + fonts::cellBaseline() * first.perY;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            const float left = middle - (word->inkLeft + word->inkRight) * 0.5f * sx, top = baseline - word->baseline * sy;
+            const float left = start - word->inkLeft * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             out.assign(2u, corner);

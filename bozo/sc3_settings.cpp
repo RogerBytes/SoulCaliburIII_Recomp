@@ -250,7 +250,7 @@ namespace sc3::settings
                      "the sides (applies at once).");
             }
             option("Modern fonts (test)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
-                   "Modern interface: the mode menu's labels (Solo, VS Battle, Shop, Options) written with a TrueType font, "
+                   "Modern interface: the mode menu's labels and the books' lists written with a TrueType font, "
                    "Forum (applies at once). Off: the game's letters.");
             ImGui::SeparatorText("Controller");
             {

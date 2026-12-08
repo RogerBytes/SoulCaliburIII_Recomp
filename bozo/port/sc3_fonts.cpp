@@ -47,6 +47,32 @@ namespace sc3::fonts
             U"ÓÍá",
         };
 
+        // Each cell's ink (its letter with its outline), its first and last columns in the cell, measured on the page
+        // (-1: an empty cell). Two letters of a word are drawn with their inks touching (-2.5 to 1 texel apart): 3 or more
+        // apart, a space between them (5 to 6 in the game's words).
+        constexpr float kInkLeft[9][23] = {
+            {0.0f, 0.5f, 0.0f, 0.25f, 1.0f, 2.0f, 0.0f, 0.25f, 5.5f, 2.0f, 0.5f, 2.0f, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.5f, 2.0f, 1.0f, 0.5f, 0.5f, 0.0f},
+            {0.0f, 1.0f, 2.0f, 0.25f, 5.0f, 1.25f, 1.25f, 2.0f, 2.0f, 2.0f, 2.75f, 2.25f, 2.0f, 2.0f, 7.0f, 3.0f, 7.0f, 8.25f, 4.0f, 8.0f, 7.5f, 10.25f, 0.0f},
+            {4.0f, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.25f, 0.25f, 2.0f, 0.25f, 0.25f, 2.0f, 3.0f, 2.0f, 0.0f, 0.25f},
+            {0.25f, 0.25f, 2.0f, 0.25f, 0.25f, 2.0f, 2.75f, 2.5f, 2.25f, 2.0f, 3.0f, 5.0f, 2.0f, 3.25f, 6.25f, 3.25f, 3.25f, 6.25f, 1.0f, 2.25f, 3.25f, 3.25f, 3.0f},
+            {4.5f, 3.75f, 3.0f, 2.5f, 2.0f, 1.0f, 2.25f, 3.0f, 3.5f, 6.0f, 2.0f, 5.5f, 6.0f, 2.5f, 3.5f, 2.0f, 2.5f, 3.0f, 3.0f, 2.25f, 4.25f, 1.25f, 1.0f},
+            {0.0f, 0.0f, 1.0f, 3.5f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 4.25f, 0.0f, 0.5f, 0.0f, 1.0f, 4.25f, 0.0f, 0.5f, 0.0f, 0.0f, 0.5f, 7.0f, 2.0f, 2.25f},
+            {2.75f, 3.0f, 3.5f, 3.25f, 2.5f, 3.0f, 4.75f, 3.25f, 2.75f, 2.5f, 3.0f, 4.5f, 3.25f, 2.5f, 2.75f, 3.0f, 4.5f, 3.25f, 2.5f, 2.25f, 0.0f, 0.0f, 0.25f},
+            {0.0f, 7.0f, 6.25f, 5.25f, 0.25f, 0.0f, 0.0f, 0.25f, 8.0f, 1.25f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 3.0f, 3.0f, 3.0f, 3.25f, 2.0f, 0.0f, 0.5f},
+            {0.0f, 6.25f, 2.75f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.25f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+        constexpr float kInkRight[9][23] = {
+            {20.5f, 18.25f, 19.0f, 19.25f, 18.0f, 18.0f, 20.0f, 19.5f, 14.25f, 17.5f, 20.25f, 18.0f, 20.75f, 20.0f, 20.25f, 18.0f, 20.0f, 19.25f, 18.0f, 18.75f, 19.75f, 19.75f, 20.5f},
+            {20.0f, 19.75f, 18.75f, 20.75f, 15.75f, 18.0f, 18.0f, 19.0f, 19.0f, 18.25f, 18.0f, 19.0f, 18.0f, 18.0f, 14.0f, 17.0f, 13.0f, 15.75f, 13.0f, 14.0f, 15.0f, 17.5f, 19.75f},
+            {17.0f, 20.0f, 14.0f, 21.0f, 20.0f, 20.0f, 20.25f, 20.0f, 20.0f, 20.0f, 20.0f, 19.75f, 19.75f, 20.0f, 19.75f, 19.75f, 18.0f, 18.0f, 19.75f, 17.0f, 18.0f, 19.75f, 19.75f},
+            {20.0f, 19.75f, 19.75f, 18.0f, 18.0f, 19.75f, 17.75f, 18.0f, 16.75f, 17.75f, 17.5f, 16.5f, 18.0f, 18.0f, 14.0f, 14.5f, 18.75f, 13.75f, 20.0f, 17.0f, 17.0f, 18.5f, 17.75f},
+            {16.25f, 17.0f, 14.25f, 17.0f, 17.0f, 18.75f, 17.5f, 17.75f, 16.75f, 13.0f, 17.5f, 13.5f, 14.0f, 17.0f, 16.5f, 18.0f, 17.0f, 17.5f, 18.0f, 17.0f, 16.5f, 18.75f, 18.75f},
+            {19.0f, 20.5f, 18.0f, 15.75f, 20.25f, 19.75f, 18.0f, 20.5f, 18.0f, 15.75f, 20.25f, 19.75f, 20.5f, 18.0f, 16.0f, 20.25f, 19.75f, 20.0f, 19.75f, 18.0f, 14.0f, 16.0f, 16.75f},
+            {17.75f, 17.5f, 15.5f, 17.0f, 17.0f, 17.5f, 16.5f, 17.0f, 17.0f, 17.75f, 17.5f, 15.75f, 17.0f, 17.0f, 17.5f, 17.5f, 16.0f, 17.0f, 17.0f, 17.0f, 20.25f, 20.25f, 19.75f},
+            {20.0f, 13.0f, 14.75f, 13.75f, 19.75f, 19.5f, 19.5f, 18.0f, 12.0f, 18.25f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 19.0f, 17.0f, 17.0f, 16.75f, 17.0f, 10.0f, 20.5f, 19.75f},
+            {20.0f, 18.5f, 17.75f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.25f, 20.0f, 20.0f, 18.5f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+
         // The word's picture: kScale texels a game texel (the font page's). Measured on the page (the H): its white
         // rows 1 to 18 of its cell's 25 (17 high, its foot on row 18), its black outline a texel round it.
         constexpr float kScale = 8.0f;
@@ -160,12 +186,17 @@ namespace sc3::fonts
         return letter == U'\1' ? 0 : letter;
     }
 
-    float advance(char32_t letter)
+    bool menuInk(float u, float v, float &left, float &right)
     {
-        int advance, bearing;
-        stbtt_GetCodepointHMetrics(&font(), static_cast<int>(letter), &advance, &bearing);
-        return (advance * pictureScale() + 2.0f * kBold) / kScale;
+        const int row = static_cast<int>(std::lround((v - 462.0f) / 26.0f));
+        const int column = static_cast<int>(std::lround((u - 2.0f) / 22.0f));
+        if (row < 0 || row > 8 || column < 0 || column > 22 || kInkLeft[row][column] < 0.0f)
+            return false;
+        left = kInkLeft[row][column], right = kInkRight[row][column];
+        return true;
     }
+
+    float spaceGap() { return 3.0f; }
 
     float capHeight() { return kCapHeight; }
     float cellBaseline() { return kCellBaseline; }

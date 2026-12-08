@@ -21,8 +21,11 @@ namespace sc3::fonts
     void setOn(bool enabled);
     // The character in the font page's menu cell at texel (u, v) (its top-left corner), 0 if none or not a letter.
     char32_t menuLetter(float u, float v);
-    // A letter's advance, its capitals' height and their foot's row in the game's cell, in font page texels.
-    float advance(char32_t letter);
+    // The ink (the letter and its outline) of the menu cell at texel (u, v): its first and last columns in the cell.
+    bool menuInk(float u, float v, float &left, float &right);
+    // The gap between two letters' inks (font page texels) from which the game's word has a space between them.
+    float spaceGap();
+    // Its capitals' height and their foot's row in the game's cell, in font page texels.
     float capHeight();
     float cellBaseline();
     // The word's picture (made once, kept).
