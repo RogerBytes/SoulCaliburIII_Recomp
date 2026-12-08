@@ -17,7 +17,8 @@ namespace sc3::fonts
     {
         Menu,
         Help,
-        Caps, // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright, a fight's names and PAUSE J1)
+        Caps,  // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright, a fight's names and PAUSE J1)
+        Timer, // a fight's timer (the titles' big figures): Cinzel
     };
     // A line of a picture: its text, its first letter's ink and its baseline from the first line's, in picture texels.
     // Its ink's width (the outline's edges) if asked for (0: the font's own): the glyphs spaced out (or in) evenly.
@@ -48,6 +49,9 @@ namespace sc3::fonts
     // corner), 0 if none; its ink's first and last columns in the cell; the capitals' foot's row in the cell.
     char32_t capsLetter(float u, float v, float &left, float &right);
     float capsBaseline();
+    // A fight's timer's figures (the titles' big letters, in the menus' page): the figure in the cell at texel (u, v)
+    // (its top-left corner), 0 if none.
+    char32_t timerLetter(float u, float v);
     // The help's page: the character in the cell holding texel (u, v) (a sprite's middle), 0 if none; its ink's first and
     // last columns and its foot's row, in the page's texels.
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);
@@ -55,7 +59,9 @@ namespace sc3::fonts
     // with the font's own underline or not.
     // colour: the letters' (R low byte), white by default; bottom: their colour at their capitals' foot (a gradient from
     // colour at their top; ~0: none).
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u);
+    // middle: their colour half-way down (colour at the top and the foot; ~0: none).
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u,
+                     uint32_t middle = ~0u);
     // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the
     // game's sigils, VS, CPU, kept).
     std::u32string sentenceCase(const std::u32string &text);

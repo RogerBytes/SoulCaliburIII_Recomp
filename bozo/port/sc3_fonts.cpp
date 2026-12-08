@@ -1,6 +1,6 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists) with EB Garamond SemiBold, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
+// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
 // sc3_font_garamond.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
@@ -28,6 +28,7 @@
 namespace sc3::fonts
 {
     extern const uint8_t kGaramond[];
+    extern const uint8_t kCinzel[];
     extern const uint8_t kBiz[];
 
     namespace
@@ -159,6 +160,53 @@ namespace sc3::fonts
         constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
         constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
                                                    {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
+        // Cinzel's spacing between two figures (its GPOS pair adjustments, as HarfBuzz applies them).
+        constexpr Pair kCinzelPairs[] = {
+        {0x0030, 0x0030, -5},
+        {0x0030, 0x0032, -25},
+        {0x0030, 0x0033, -20},
+        {0x0030, 0x0036, 8},
+        {0x0030, 0x0037, -2},
+        {0x0031, 0x0031, 17},
+        {0x0031, 0x0034, -7},
+        {0x0031, 0x0039, -8},
+        {0x0032, 0x0030, 5},
+        {0x0032, 0x0033, -15},
+        {0x0032, 0x0034, -7},
+        {0x0032, 0x0039, -5},
+        {0x0033, 0x0030, 8},
+        {0x0033, 0x0034, 8},
+        {0x0033, 0x0037, 3},
+        {0x0034, 0x0032, -12},
+        {0x0034, 0x0033, -27},
+        {0x0034, 0x0037, -17},
+        {0x0034, 0x0039, -8},
+        {0x0035, 0x0030, -5},
+        {0x0035, 0x0032, -7},
+        {0x0035, 0x0033, -15},
+        {0x0035, 0x0039, -13},
+        {0x0036, 0x0032, -35},
+        {0x0036, 0x0033, -43},
+        {0x0036, 0x0037, -20},
+        {0x0036, 0x0039, -33},
+        {0x0037, 0x0030, -30},
+        {0x0037, 0x0034, -55},
+        {0x0037, 0x0035, -18},
+        {0x0037, 0x0036, -30},
+        {0x0037, 0x0038, -28},
+        {0x0037, 0x0039, -8},
+        {0x0038, 0x0032, -17},
+        {0x0038, 0x0033, -25},
+        {0x0038, 0x0034, 8},
+        {0x0038, 0x0037, -10},
+        {0x0038, 0x0039, -16},
+        {0x0039, 0x0030, 8},
+        {0x0039, 0x0032, -15},
+        {0x0039, 0x0033, -8},
+        {0x0039, 0x0036, -7},
+        {0x0039, 0x0037, -5},
+        {0x0039, 0x0038, -5}
+        };
         struct FaceInfo
         {
             const uint8_t *data;
@@ -179,8 +227,10 @@ namespace sc3::fonts
             {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
             {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, 0.0f}, // its own thin outline (the game's four black copies left out)
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
+            // The fight's timer: Cinzel (650), its figures 1.1 of the game's (their white 41.5 rows: 45.65).
+            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, 0.0f},
         };
-        constexpr int kFaceCount = 3;
+        constexpr int kFaceCount = 4;
 
         struct Loaded
         {
@@ -266,6 +316,8 @@ namespace sc3::fonts
                                                    field(Face::Help, lig.glyph);
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
+                                               for (char32_t c = U'0'; c <= U'9'; ++c)
+                                                   field(Face::Timer, stbtt_FindGlyphIndex(&loaded(Face::Timer).info, static_cast<int>(c)));
                                                for (const char32_t *row : kCapsRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        if (*c != U'\1')
@@ -275,7 +327,7 @@ namespace sc3::fonts
                            });
         }
 
-        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom)
+        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom, uint32_t middle)
         {
             Loaded &l = loaded(face);
             const float scale = l.scale, outline = kFaces[static_cast<int>(face)].outline;
@@ -427,10 +479,14 @@ namespace sc3::fonts
                 // their foot) over their black outline (or halo).
                 const float row = static_cast<float>(i / static_cast<size_t>(w)), capTop = static_cast<float>(above) - capPixels;
                 const float along = std::clamp((row - capTop) / capPixels, 0.0f, 1.0f);
+                // A middle colour (the timer's): colour at the top and the foot, middle half-way (a polished metal's light).
                 auto channel = [&](int shift)
                 {
                     const float top = static_cast<float>((colour >> shift) & 0xFFu), foot = static_cast<float>((bottom >> shift) & 0xFFu);
-                    return static_cast<uint32_t>(std::lround(16.0f + (top + (foot - top) * along - 16.0f) * ink));
+                    float c = top + (foot - top) * along;
+                    if (middle != ~0u)
+                        c = top + (static_cast<float>((middle >> shift) & 0xFFu) - top) * (1.0f - std::fabs(2.0f * along - 1.0f));
+                    return static_cast<uint32_t>(std::lround(16.0f + (c - 16.0f) * ink));
                 };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
                 texture->rgba[i] = (alpha << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
@@ -500,6 +556,20 @@ namespace sc3::fonts
 
     float capsBaseline() { return kCapsBaseline; }
 
+    char32_t timerLetter(float u, float v)
+    {
+        // The titles' big letters' figures (50 texels apart from x 1, 46 high): 4 to 0 in the row from 139, 1 to 3 at
+        // the end of the row from 93.
+        const int column = static_cast<int>(std::lround((u - 1.0f) / 50.0f));
+        if (std::fabs(u - (1.0f + 50.0f * column)) > 1.5f)
+            return 0;
+        if (std::fabs(v - 139.0f) <= 1.5f && column >= 0 && column <= 6)
+            return U"4567890"[column];
+        if (std::fabs(v - 93.0f) <= 1.5f && column >= 7 && column <= 9)
+            return U"123"[column - 7];
+        return 0;
+    }
+
     std::u32string sentenceCase(const std::u32string &text)
     {
         // Words kept in capitals (a sigil the game writes as such), besides those with a digit (J1).
@@ -555,18 +625,18 @@ namespace sc3::fonts
         return letters[column];
     }
 
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom)
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom, uint32_t middle)
     {
         static std::mutex mutex;
-        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t>, Word> pictures;
+        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t, uint32_t>, Word> pictures;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
         if (bottom == ~0u)
             bottom = colour;
-        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom);
+        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom, middle);
         auto it = pictures.find(key);
         if (it == pictures.end())
-            it = pictures.emplace(key, make(face, lines, shadow, underline, colour, bottom)).first;
+            it = pictures.emplace(key, make(face, lines, shadow, underline, colour, bottom, middle)).first;
         return &it->second;
     }
 }

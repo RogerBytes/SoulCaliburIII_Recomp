@@ -3352,6 +3352,65 @@ namespace sc3::draw
             return false;
         }
 
+        // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
+        // gold): drawn in Cinzel (650), 1.1 times as high about their middle, centred where the game's are, gold light in
+        // its middle and deeper at its top and foot (a polished metal's; the comparison of 08/12, C), the soft halo
+        // round it. False (left to the game): a cell not a figure (the infinite time's sign), or the option off.
+        bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
+        {
+            constexpr uint64_t kFontGold = 0x001340eff8000900ull;
+            if (!fonts::on() || !modernUi() || twoD::scene() != kFight || !gs.texture || gs.texture->key != kFontGold || gs.frameSource >= 0 ||
+                gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 8u || (count & 1u) != 0u)
+                return false;
+            const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+            std::vector<std::pair<float, char32_t>> figures;
+            float x0 = 1e9f, x1 = -1e9f, cellTop = 0.0f, perY = 0.0f;
+            for (uint32_t i = 0; i + 1u < count; i += 2u)
+            {
+                const GsVertex &a = vertices[i], &b = vertices[i + 1u];
+                const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
+                const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
+                if (std::fabs(vb - va) < 30.0f) // not the big figures (46 high)
+                    return false;
+                const char32_t figure = fonts::timerLetter(std::min(ua, ub), std::min(va, vb));
+                if (!figure)
+                    return false;
+                const GsVertex &foot = a.y >= b.y ? a : b;
+                perY = std::fabs(b.y - a.y) / std::fabs(vb - va);
+                cellTop = foot.y - (std::max(va, vb) - std::min(va, vb)) * perY;
+                x0 = std::min(x0, std::min(a.x, b.x)), x1 = std::max(x1, std::max(a.x, b.x));
+                figures.push_back({std::min(a.x, b.x), figure});
+            }
+            std::sort(figures.begin(), figures.end());
+            std::u32string text;
+            for (const auto &f : figures)
+                text.push_back(f.second);
+            const float sy = perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
+            if (!(sy > 0.0f))
+            {
+                out.clear();
+                return true;
+            }
+            // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6.
+            const float baseline = cellTop + 45.6f * perY;
+            const fonts::Word *word = fonts::text(fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false, 0x3AA8C6u, 0x3AA8C6u, 0xA0F2FAu);
+            if (!word || !word->texture)
+                return false;
+            const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
+            const float left = (x0 + x1) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = baseline - word->baseline * sy;
+            GsVertex corner = vertices[0];
+            corner.q = 1.0f;
+            out.assign(2u, corner);
+            out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
+            out[1].x = left + width * sx, out[1].y = top + height * sy;
+            gs.texture = word->texture;
+            gs.tex0.tw = gs.tex0.th = 10u;
+            out[1].s = width / 1024.0f, out[1].t = height / 1024.0f;
+            gs.clamp = 1u | (1u << 2);
+            gs.tex1 = (1u << 5) | (1u << 6);
+            return true;
+        }
+
         // Modern fonts (test, sc3_fonts.cpp), the mode menu and its books: a line of the menus' font (one draw of its
         // page's sprites, a letter each, in front of the bands: a label, a book's list; its white letters or their black
         // shadow, the same cells) or of the help's (the help band's words, a book's description: a line or a paragraph a
@@ -4289,7 +4348,7 @@ namespace sc3::draw
                 return;
         }
         static std::vector<GsVertex> fontsWord;
-        const bool fontsWordDrawn = fontsLabel(gs, vertices, count, fontsWord);
+        const bool fontsWordDrawn = fontsTimer(gs, vertices, count, fontsWord) || fontsLabel(gs, vertices, count, fontsWord);
         if (fontsWordDrawn && fontsWord.empty())
             return;
         if (fontsWordDrawn)
