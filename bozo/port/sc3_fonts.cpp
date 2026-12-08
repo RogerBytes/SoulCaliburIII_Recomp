@@ -230,7 +230,8 @@ namespace sc3::fonts
             {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, U'H', 0.05f},
             // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
-            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.0f},
+            // Its two figures 0.07 em further apart (it had room across: wider set, not stretched).
+            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.07f},
             // Its infinite sign (Cinzel's ∞ is small, 274 units high against its 4's 714): 1.1 of the game's (its white
             // 38 rows: 41.8), its 4 then 108.9.
             {kCinzel, 108.9f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.0f},
