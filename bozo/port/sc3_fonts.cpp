@@ -4,9 +4,8 @@
 // sc3_font_forum.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
-// HarfBuzz applies them: sc3_font_forum_pairs.h), every letter at one size on its line's baseline. The menus' letters
-// with a thin black outline (theirs have one); the help's without (the game draws them four times in black round the
-// white ones: each of those drawn the same way).
+// HarfBuzz applies them: sc3_font_forum_pairs.h), every letter at one size on its line's baseline, a thin black outline
+// round them (the game's own: drawn in its letters for the menus', four black copies round the help's, left out).
 #include "sc3_fonts.h"
 #include "sc3_font_forum_pairs.h"
 
@@ -128,7 +127,7 @@ namespace sc3::fonts
         };
         const FaceInfo kFaces[] = {
             {kForum, 17.0f, 2.6f, kForumPairs, std::size(kForumPairs)},
-            {kBiz, 15.0f, 0.0f, nullptr, 0u},
+            {kBiz, 15.0f, 2.6f, nullptr, 0u}, // its own thin outline (the game's four black copies left out)
         };
 
         struct Loaded

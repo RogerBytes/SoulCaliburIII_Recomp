@@ -3382,6 +3382,13 @@ namespace sc3::draw
             if (!help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth))
                 return false;
             const fonts::Face face = help ? fonts::Face::Help : fonts::Face::Menu;
+            // The help's four black copies round its white letters (the game's outline: with BIZ UDMincho's strokes, a
+            // thick black halo): not drawn, the font's own thin outline instead (sc3_fonts.cpp).
+            if (help && (vertices[0].rgba & 0x00FFFFFFu) == 0u)
+            {
+                out.clear();
+                return true;
+            }
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             struct Cell
             {
@@ -3421,6 +3428,10 @@ namespace sc3::draw
                         const char32_t l = c.letter;
                         c.onBaseline = ((l >= U'A' && l <= U'Z') || (l >= U'a' && l <= U'z') || (l >= U'0' && l <= U'9') || (l >= 0xC0u && l <= 0xFFu)) &&
                                        std::u32string_view(U"gjpqyQçÇ").find(l) == std::u32string_view::npos;
+                        // The page's small letters stand 1 to 2 texels above its capitals' feet (17.5 / 17 against 18.5
+                        // / 19): the line's baseline taken at the capitals' (the small letters' put a line 1.5 high).
+                        if ((l >= U'a' && l <= U'z') || (l >= 0xDFu && l <= 0xFFu))
+                            c.baseline += 1.5f * perY;
                     }
                 }
                 else
@@ -3459,11 +3470,20 @@ namespace sc3::draw
             for (std::vector<Cell> &row : rows)
             {
                 std::sort(row.begin(), row.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
-                // The help's advance: the nearest two letters' (every letter as wide).
+                // The help's advance: the middle one of its letters' (nearly every letter as wide; an apostrophe
+                // narrower: the nearest two, taken for it, made a space of every other gap).
                 float advance = 1e9f;
-                for (size_t i = 1; i < row.size(); ++i)
-                    if (row[i].x0 - row[i - 1u].x0 > 1.0f)
-                        advance = std::min(advance, row[i].x0 - row[i - 1u].x0);
+                {
+                    std::vector<float> steps;
+                    for (size_t i = 1; i < row.size(); ++i)
+                        if (row[i].x0 - row[i - 1u].x0 > 1.0f)
+                            steps.push_back(row[i].x0 - row[i - 1u].x0);
+                    if (!steps.empty())
+                    {
+                        std::nth_element(steps.begin(), steps.begin() + steps.size() / 2, steps.end());
+                        advance = steps[steps.size() / 2];
+                    }
+                }
                 Placed line;
                 std::vector<float> feet;
                 bool started = false;
@@ -3473,7 +3493,10 @@ namespace sc3::draw
                     {
                         if (help)
                         {
-                            const int gaps = static_cast<int>(std::lround((row[i].x0 - row[i - 1u].x0) / advance)) - 1;
+                            // Its space narrower than a letter (a letter 11 to 14 apart, 12 the usual; with a space 18 to 20):
+                            // a space from 1.35 advances, one more for each 0.6 of an advance beyond.
+                            const float step = row[i].x0 - row[i - 1u].x0;
+                            const int gaps = step >= 1.35f * advance ? std::max(1, static_cast<int>(std::lround((step - advance) / (0.6f * advance)))) : 0;
                             for (int g = 0; g < gaps && g < 8; ++g)
                                 line.text.push_back(U' ');
                         }
@@ -3570,7 +3593,9 @@ namespace sc3::draw
                                  word->texture->width, word->texture->height);
                 }
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            const float left = start - word->anchor * sx, top = baseline - word->baseline * sy;
+            // The help's game letters have no outline (it is drawn round them): its picture's letters, not their
+            // outline, where theirs start.
+            const float left = start - (word->anchor + (help ? 2.6f : 0.0f)) * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             corner.rgba = (corner.rgba & 0x00FFFFFFu) | (alpha << 24);
@@ -4191,6 +4216,8 @@ namespace sc3::draw
             return;
         static std::vector<GsVertex> fontsWord;
         const bool fontsWordDrawn = fontsLabel(gs, vertices, count, fontsWord);
+        if (fontsWordDrawn && fontsWord.empty())
+            return;
         if (fontsWordDrawn)
             vertices = fontsWord.data(), count = static_cast<uint32_t>(fontsWord.size());
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
