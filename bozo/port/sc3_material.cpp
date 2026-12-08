@@ -794,7 +794,9 @@ namespace sc3::draw
                 const float s = vertices[i].s / vertices[i].q, t = vertices[i].t / vertices[i].q;
                 s0 = std::min(s0, s), s1 = std::max(s1, s), t0 = std::min(t0, t), t1 = std::max(t1, t);
             }
-            auto texel = [](float v) { return static_cast<int16_t>(std::clamp(std::lround(v), -32000l, 32000l)); };
+            // ST (0 to 1) as 1/1024ths, texels as they are: one picture of an atlas told from the next.
+            const float unit = std::max(std::fabs(s1), std::fabs(t1)) <= 1.5f ? 1024.0f : 1.0f;
+            auto texel = [unit](float v) { return static_cast<int16_t>(std::clamp(std::lround(v * unit), -32000l, 32000l)); };
             g_drawn.push_back({g_frames, twoD::scene(), texture, texel(s0), texel(t0), texel(s1), texel(t1), x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop,
                                vertices[0].rgba});
             while (!g_drawn.empty() && g_drawn.front().frame + 200u < g_frames)
