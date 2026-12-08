@@ -3571,8 +3571,10 @@ namespace sc3::draw
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
             // Lower than the font (squash), about its capitals' middle: its baseline raised by half what they lost.
             const float squash = fonts::squash(fonts::Face::Title), syDrawn = sy * squash;
-            // Their capitals' middle on the game's (its capitals 38.5 high on its baseline).
-            const float raised = baseline - (38.5f - fonts::capHeight(fonts::Face::Title) * squash) * 0.5f * cells.front().perY;
+            // Their capitals' top where it was at 1.05 as high (their middle then on the game's: its capitals 38.5 high on
+            // its baseline; checked against the game's, 08/12), stretched downward from it.
+            const float cap = fonts::capHeight(fonts::Face::Title);
+            const float raised = baseline - (38.5f + cap * 1.05f) * 0.5f * cells.front().perY + cap * squash * cells.front().perY;
             const float left = (start + end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = raised - word->baseline * syDrawn;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
