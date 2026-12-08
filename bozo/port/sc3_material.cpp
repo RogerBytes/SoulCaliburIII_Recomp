@@ -3400,11 +3400,12 @@ namespace sc3::draw
             // middle, 45.6, reached the screen's top). The
             // infinite sign's middle on the game's (its row 24: EB Garamond's ∞ 26.3 above its baseline at its size).
             const float baseline = cellTop + (sign ? 50.3f : 43.5f) * perY;
-            // Gold (250, 205, 105: its slopes lit near 255, 215, 110, the others half as light; the comparison of 08/12, 2c),
+            // Gold a little orange (250, 192, 96; 250, 205, 105 before, paler in the game: the comparison of 08/12, 3), its
+            // slopes lit near white gold, the others half as light,
             // or red as the game's (240, 80, 72).
             const bool red = gs.texture->key == kFontRed;
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
-                                                  red ? 0x4850F0u : 0x69CDFAu);
+                                                  red ? 0x4850F0u : 0x60C0FAu);
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
