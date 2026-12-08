@@ -238,17 +238,15 @@ namespace sc3::fonts
         // The game's title's colours at each light of ours, as many of its texels as of ours below each (its picture on
         // the screen, its metal's colours in order, against our light's): the game's filter taken out of them (our white
         // shows 229, 245, 248 on the screen: its colours divided by that, 08/12). Neutral greys (its cyan the filter's).
-        constexpr RampStop kTitleRamp[] = {{0.00f, 45, 45, 46}, {0.396f, 53, 56, 60}, {0.424f, 75, 72, 69}, {0.447f, 93, 89, 85}, {0.471f, 111, 107, 105},
-                                           {0.82f, 143, 139, 136}, {0.882f, 215, 214, 213}, {0.918f, 247, 246, 247}, {0.945f, 254, 253, 253}, {1.00f, 255, 255, 255}};
+        constexpr RampStop kTitleRamp[] = {{0.00f, 0, 0, 0}, {1.00f, 255, 255, 255}}; // neutral: the game tints it blue-grey itself (08/12)
         constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
-        // The titles' metal's light (metalStyle 2): its lit and shaded slopes, its dark rim's depth (picture texels).
-        constexpr float kLitFace = 0.92f, kShadeFace = 0.46f, kRimDepth = 5.0f;
-        // Its light from the left, a little above (kLightX, kLightY: 5 degrees up; the game's titles, 08/12), its
-        // faces' grain (brushed metal: streaks along, kGrain each way) and its top and foot's darkening share.
-        constexpr float kLightX = 0.996f, kLightY = 0.087f, kGrain = 0.01f;
-        // The light's size: a face fully lit from kLightFrom of facing it, shaded below kLightTo (a smaller light: a
-        // narrower span, the faces a little turned from it, a bar's top, less lit).
-        constexpr float kLightFrom = 0.45f, kLightTo = 0.0f;
+        // The titles' metal's light (metalStyle 2), on its bevel's faces (their normal from the field's slope): an ambient
+        // share, a key light from the left (5 degrees up, 20 above the letters' plane) and a soft fill toward us, raised
+        // (08/12, S2: key 0.3, fill 0.5); the dark rim's depth (picture texels); the faces' grain (brushed metal).
+        constexpr float kAmbient = 0.3f, kKey = 0.3f, kFill = 0.5f, kRimDepth = 5.0f, kGrain = 0.01f;
+        constexpr float kKeyX = -0.9359f, kKeyY = -0.0818f, kKeyZ = 0.3420f, kFillX = -0.4379f, kFillY = -0.4779f, kFillZ = 0.7615f;
+        // The letter's height's darkening: none at kBandAt of it from its top, kBandDrop at its top and foot.
+        constexpr float kBandAt = 0.3f, kBandDrop = 0.2f;
         // Its brush's streaks: their length and thickness (picture texels), their two sizes' share.
         constexpr float kBrushLong = 220.0f, kBrushThin = 0.018f, kBrushA = 0.6f; // the finest (08/12, 6)
         // A value noise (0 to 1), smooth between the corners of a grid of cells (cx by cy texels).
@@ -724,22 +722,23 @@ namespace sc3::fonts
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
                     if (info.metalStyle == 2)
                     {
-                        // Light only (0 to 1; its colours after, kTitleRamp): the slope facing the top left lit (kLitFace),
-                        // the other shaded (kShadeFace), the ridge between them sharp; a thin dark rim at the letter's very
+                        // Light only (0 to 1; its colours after, kTitleRamp): each face lit by the two lights (its own shade
+                        // of dark, an edge seen on every stroke); a thin dark rim at the letter's very
                         // edge (the game's: its strokes' edges 45 to 80 against 230 and 110 on their faces); the top and
                         // the foot a little darker than the middle (08/12, its metal started again).
                         const float rim = std::clamp(depthOf[i] / kRimDepth, 0.0f, 1.0f);
-                        // Its facing to a light from the left, a little above (the gradient's own, before the shaped facing).
-                        const float glen = std::max(std::sqrt(gx * gx + gy * gy), 0.35f);
-                        const float face = std::clamp((kLightX * gx + kLightY * gy) / glen, -1.0f, 1.0f);
-                        const float sl = std::clamp((face - kLightTo) / (kLightFrom - kLightTo), 0.0f, 1.0f), sw = sl * sl * (3.0f - 2.0f * sl);
-                        float v = kShadeFace + (kLitFace - kShadeFace) * sw;
+                        // Its face's normal (the field's slope as the bevel's, 45 degrees) and its light from each.
+                        const float nl = std::sqrt(gx * gx + gy * gy + 1.0f), nx = -gx / nl, ny = -gy / nl, nz = 1.0f / nl;
+                        const float key = std::max(0.0f, nx * kKeyX + ny * kKeyY + nz * kKeyZ);
+                        const float fill = std::max(0.0f, nx * kFillX + ny * kFillY + nz * kFillZ);
+                        float v = kAmbient + kKey * key + kFill * fill;
                         v *= 0.55f + 0.45f * std::min(1.0f, rim * 1.5f);
                         // Brushed: streaks along (long across, short down), two sizes.
                         const float px = static_cast<float>(i % static_cast<size_t>(w)), py = static_cast<float>(i / static_cast<size_t>(w));
                         const float grain = kBrushA * grainAt(px, py, kBrushLong, kBrushThin, 1u) + (1.0f - kBrushA) * grainAt(px, py, kBrushLong * 0.3f, kBrushThin * 0.7f, 2u) - 0.5f;
                         v *= 1.0f + 2.0f * kGrain * grain;
-                        lit = std::clamp(v * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f);
+                        const float band = along < kBandAt ? (kBandAt - along) / kBandAt : (along - kBandAt) / (1.0f - kBandAt);
+                        lit = std::clamp(v * (1.0f - kBandDrop * std::pow(band, kRampEnds)), 0.0f, 1.0f);
                     }
                     else if (info.metalStyle == 1)
                     {

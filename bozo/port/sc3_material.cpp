@@ -4535,8 +4535,9 @@ namespace sc3::draw
                 return;
         }
         static std::vector<GsVertex> fontsWord;
-        const bool fontsWordDrawn = fontsTimer(gs, vertices, count, fontsWord) || fontsTitle(gs, vertices, count, fontsWord) ||
-                                    fontsLabel(gs, vertices, count, fontsWord);
+        const bool fontsTimerDrawn = fontsTimer(gs, vertices, count, fontsWord);
+        const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
+        const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
         if (fontsWordDrawn && fontsWord.empty())
             return;
         if (fontsWordDrawn)
@@ -4552,6 +4553,9 @@ namespace sc3::draw
             batch.material.mipmap.linearTexel = true;
             batch.material.mipmap.linearLevels = true;
             batch.material.mipmap.lod = bozo::render::Material::Mipmap::Lod::Screen;
+            // The 3D titles a little sharper: a finer level than the screen's scale (their ridges and edges, 08/12).
+            if (fontsTitleDrawn)
+                batch.material.mipmap.bias = -0.75f;
             batch.material.nearest = false;
         }
         // Modern: the font's letters (one draw, all at one depth, each cell overlapping its neighbour's by a pixel or two):
