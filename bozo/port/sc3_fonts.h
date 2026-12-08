@@ -18,7 +18,7 @@ namespace sc3::fonts
         Menu,
         Help,
         Caps,  // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright, a fight's names and PAUSE J1)
-        Timer,     // a fight's timer (the titles' big figures): Cinzel
+        Timer,     // a fight's timer (the titles' big figures): Della Respira, wider, chiselled gold
         TimerSign, // its infinite sign: EB Garamond's ∞, larger than the game's
         Title,     // the titles' big letters (CHOIX DU MODE, a book's Solo): Della Respira, narrower, fuller, chiselled
     };
@@ -60,6 +60,8 @@ namespace sc3::fonts
     char32_t titleLetter(float u, float v, float &left, float &right);
     float titleBaseline();
     float titleNarrow();
+    // A face's pictures' width as drawn, of the font's (the titles' 0.8, the timer's figures' 1.25, the others' 1).
+    float across(Face face);
     // The help's page: the character in the cell holding texel (u, v) (a sprite's middle), 0 if none; its ink's first and
     // last columns and its foot's row, in the page's texels.
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);

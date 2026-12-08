@@ -3353,9 +3353,9 @@ namespace sc3::draw
         }
 
         // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
-        // gold): drawn in Cinzel (650), 1.1 times as high about their middle, centred where the game's are, gold light in
-        // its middle and deeper at its top and foot (a polished metal's; the comparison of 08/12, C), the soft halo
-        // round it; the infinite time's sign too (EB Garamond's ∞, larger). False (left to the game): another cell, or the option off.
+        // gold): drawn in Della Respira, 1.1 times as high about their middle, 1.25 as wide, centred where the game's are,
+        // chiselled gold as the titles' steel (the comparison of 08/12, 2c), its strong halo round it; the infinite
+        // time's sign too (EB Garamond's ∞, larger, chiselled). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
             // Its figures gold, or red (its last 9 seconds blink gold and red: the page's red palette, 001340efc8000900 in
@@ -3389,7 +3389,8 @@ namespace sc3::draw
             std::u32string text;
             for (const auto &f : figures)
                 text.push_back(f.second);
-            const float sy = perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
+            const bool sign = text == U"\u221e";
+            const float sy = perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f) * fonts::across(sign ? fonts::Face::TimerSign : fonts::Face::Timer);
             if (!(sy > 0.0f))
             {
                 out.clear();
@@ -3397,14 +3398,12 @@ namespace sc3::draw
             }
             // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6. The
             // infinite sign's middle on the game's (its row 24: EB Garamond's ∞ 26.3 above its baseline at its size).
-            const bool sign = text == U"\u221e";
             const float baseline = cellTop + (sign ? 50.3f : 45.6f) * perY;
-            // A warmer gold than the names' (the comparison of 08/12, B): 196, 146, 52 at its top and foot, 252, 224, 150
-            // in its middle.
-            // Red as the game's (232, 80, 78 on the screen): 190, 52, 48 at the top and the foot, 255, 120, 110 in the middle.
+            // Gold (250, 205, 105: its slopes lit near 255, 215, 110, the others half as light; the comparison of 08/12, 2c),
+            // or red as the game's (240, 80, 72).
             const bool red = gs.texture->key == kFontRed;
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
-                                                  red ? 0x3034BEu : 0x3492C4u, red ? 0x3034BEu : 0x3492C4u, red ? 0x6E78FFu : 0x96E0FCu);
+                                                  red ? 0x4850F0u : 0x69CDFAu);
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
@@ -3484,7 +3483,7 @@ namespace sc3::draw
                 text.push_back(cells[i].letter);
             }
             const float start = cells.front().inkLeft, end = cells.back().inkRight, baseline = cells.front().baseline;
-            const float sy = cells.front().perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f) * fonts::titleNarrow();
+            const float sy = cells.front().perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f) * fonts::across(fonts::Face::Title);
             if (!(sy > 0.0f))
             {
                 out.clear();

@@ -1,7 +1,7 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the titles' big letters with Della Respira, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (embedded:
-// sc3_font_garamond.cpp, sc3_font_biz.cpp, sc3_font_cinzel.cpp, sc3_font_dellarespira.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
+// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, the titles' big letters and a fight's timer with Della Respira, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (embedded:
+// sc3_font_garamond.cpp, sc3_font_biz.cpp, sc3_font_dellarespira.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
 // HarfBuzz applies them: sc3_font_garamond_pairs.h), every letter at one size on its line's baseline, a thin black outline
@@ -30,7 +30,6 @@
 namespace sc3::fonts
 {
     extern const uint8_t kGaramond[];
-    extern const uint8_t kCinzel[];
     extern const uint8_t kDellaRespira[];
     extern const uint8_t kBiz[];
 
@@ -189,7 +188,7 @@ namespace sc3::fonts
         constexpr float kCellBaseline = 18.0f, kCapsBaseline = 14.0f; // the H's white rows' end in their cells
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
         constexpr int kPad = 40;                            // picture texels round each letter (its distance field's reach: the halo's)
-        // The EB Garamond and Cinzel faces' halo in place of an outline (a black outline round its letters looked drawn, a
+        // The EB Garamond and Della Respira faces' halo in place of an outline (a black outline round its letters looked drawn, a
         // cartoon's): the letters' shape made fuller and blurred (a Gaussian), black, its blur's middle darker still: as
         // if printed over a soft shadow. The menus', the books', the title's and the names': 3.75 fuller, 8.75, 1.0 (the
         // comparisons of 08/12, B then D). The timer's (its figures and its ∞ only): 6 fuller, 10, 1.3 (full black near
@@ -224,53 +223,6 @@ namespace sc3::fonts
         constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
         constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
                                                    {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
-        // Cinzel's spacing between two figures (its GPOS pair adjustments, as HarfBuzz applies them).
-        constexpr Pair kCinzelPairs[] = {
-        {0x0030, 0x0030, -5},
-        {0x0030, 0x0032, -25},
-        {0x0030, 0x0033, -20},
-        {0x0030, 0x0036, 8},
-        {0x0030, 0x0037, -2},
-        {0x0031, 0x0031, 17},
-        {0x0031, 0x0034, -7},
-        {0x0031, 0x0039, -8},
-        {0x0032, 0x0030, 5},
-        {0x0032, 0x0033, -15},
-        {0x0032, 0x0034, -7},
-        {0x0032, 0x0039, -5},
-        {0x0033, 0x0030, 8},
-        {0x0033, 0x0034, 8},
-        {0x0033, 0x0037, 3},
-        {0x0034, 0x0032, -12},
-        {0x0034, 0x0033, -27},
-        {0x0034, 0x0037, -17},
-        {0x0034, 0x0039, -8},
-        {0x0035, 0x0030, -5},
-        {0x0035, 0x0032, -7},
-        {0x0035, 0x0033, -15},
-        {0x0035, 0x0039, -13},
-        {0x0036, 0x0032, -35},
-        {0x0036, 0x0033, -43},
-        {0x0036, 0x0037, -20},
-        {0x0036, 0x0039, -33},
-        {0x0037, 0x0030, -30},
-        {0x0037, 0x0034, -55},
-        {0x0037, 0x0035, -18},
-        {0x0037, 0x0036, -30},
-        {0x0037, 0x0038, -28},
-        {0x0037, 0x0039, -8},
-        {0x0038, 0x0032, -17},
-        {0x0038, 0x0033, -25},
-        {0x0038, 0x0034, 8},
-        {0x0038, 0x0037, -10},
-        {0x0038, 0x0039, -16},
-        {0x0039, 0x0030, 8},
-        {0x0039, 0x0032, -15},
-        {0x0039, 0x0033, -8},
-        {0x0039, 0x0036, -7},
-        {0x0039, 0x0037, -5},
-        {0x0039, 0x0038, -5}
-        };
         struct FaceInfo
         {
             const uint8_t *data;
@@ -286,6 +238,7 @@ namespace sc3::fonts
             float letterSpacing; // added between two letters, in ems
             float bold = 0.0f;   // picture texels added round the letters' edge (fuller)
             bool ridge = false;  // cut as a roof (the titles': chiselled metal, lit from the top left)
+            float across = 1.0f; // its pictures' width as drawn, of the font's (the titles' narrower, the timer's wider)
         };
         // The small capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
@@ -297,16 +250,18 @@ namespace sc3::fonts
             // menus' own font, the help lost its own look.
             {kBiz, 13.5f, 0.0f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), &kTextHalo, false, U'H', 0.0f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
-            // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
-            // Its two figures 0.07 em further apart (it had room across: wider set, not stretched), each in a fixed cell
-            // (the left one did not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f},
-            // Its infinite sign: EB Garamond's ∞ (Cinzel's, of an even stroke, looked plain), 91 texels across (1.43 of
+            // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) 1.1 of
+            // the game's (their white 41.5 rows: 45.65), fuller, cut as a roof as the titles, 1.25 as wide as the font (its
+            // figures narrow in the frame). Its two figures 0.07 em further apart, each in a fixed cell (the left one did
+            // not stay where it was when the right one changed: a 1 is narrower than an 8).
+            {kDellaRespira, 45.65f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 3.0f, true, 1.25f},
+            // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
+            // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
-            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f},
+            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 0.0f, true},
             // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.02f, 5.0f, true},
+            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.02f, 5.0f, true, kTitleNarrow},
         };
         constexpr int kFaceCount = 6;
 
@@ -604,13 +559,13 @@ namespace sc3::fonts
                 const float along = std::clamp((row - capTop) / capPixels, 0.0f, 1.0f);
                 // Cut as a roof (the titles'): each slope from the letter's edge to its middle lit by its side's facing,
                 // the light from the top left (the game's: the slopes facing it near white, the others half as light, a
-                // sharp ridge between): the distance's rise across 4 texels (its slope's facing; across as drawn, 0.8 as wide).
+                // sharp ridge between): the distance's rise across 4 texels (its slope's facing; across as drawn: the face's width).
                 float lit = 1.0f;
                 if (info.ridge && d > -1.0f)
                 {
                     const size_t x = i % static_cast<size_t>(w), y = i / static_cast<size_t>(w);
                     auto at = [&](size_t xx, size_t yy) { return static_cast<float>(joined[std::min(yy, static_cast<size_t>(h - 1)) * w + std::min(xx, static_cast<size_t>(w - 1))]); };
-                    const float gx = (at(x + 2u, y) - at(x >= 2u ? x - 2u : 0u, y)) / (4.0f * kPerTexel) / kTitleNarrow;
+                    const float gx = (at(x + 2u, y) - at(x >= 2u ? x - 2u : 0u, y)) / (4.0f * kPerTexel) / info.across;
                     const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel);
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
@@ -730,6 +685,7 @@ namespace sc3::fonts
 
     float titleBaseline() { return 42.5f; }
     float titleNarrow() { return kTitleNarrow; }
+    float across(Face face) { return kFaces[static_cast<int>(face)].across; }
 
     std::u32string sentenceCase(const std::u32string &text)
     {
