@@ -1,4 +1,4 @@
-// Modern fonts (test): the mode menu's labels written with a TrueType font (sc3_fonts.cpp).
+// Modern fonts (test): the mode menu's and its books' lines written with TrueType fonts (sc3_fonts.cpp).
 #pragma once
 
 #include "bozo/render/texture.h"
@@ -6,29 +6,46 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <tuple>
+#include <vector>
 
 namespace sc3::fonts
 {
-    // A word's picture: `scale` of its texels a font page texel; its baseline's row; its ink's first and last columns.
+    // The game's two fonts: the menus' (labels, the books' lists: Forum) and the help's (the help band, the books'
+    // descriptions: BIZ UDMincho Bold).
+    enum class Face
+    {
+        Menu,
+        Help,
+    };
+    // A line of a picture: its text, its first letter's ink and its baseline from the first line's, in picture texels.
+    struct Line
+    {
+        std::u32string text;
+        int dx = 0, dy = 0;
+        bool operator<(const Line &o) const { return std::tie(text, dx, dy) < std::tie(o.text, o.dx, o.dy); }
+    };
+    // A picture: `scale` of its texels a font page texel; the first line's baseline's row; where a line's ink starts.
     struct Word
     {
         std::shared_ptr<const bozo::render::Texture> texture;
-        float scale = 1.0f, baseline = 0.0f, inkLeft = 0.0f, inkRight = 0.0f;
+        float scale = 1.0f, baseline = 0.0f, anchor = 0.0f;
     };
 
     // The Game tab's "Modern fonts (test)" (SC3_TTF_FONTS, sc3.ini's ttf_fonts), off by default.
     bool on();
     void setOn(bool enabled);
-    // The character in the font page's menu cell at texel (u, v) (its top-left corner), 0 if none or not a letter.
+    // The menus' page: the character in the cell at texel (u, v) (its top-left corner), 0 if none or not a letter; its
+    // ink's first and last columns in the cell; the inks' gap from which there is a space between two letters; the
+    // capitals' foot's row in the cell.
     char32_t menuLetter(float u, float v);
-    // The ink (the letter and its outline) of the menu cell at texel (u, v): its first and last columns in the cell.
     bool menuInk(float u, float v, float &left, float &right);
-    // The gap between two letters' inks (font page texels) from which the game's word has a space between them.
     float spaceGap();
-    // Its capitals' height and their foot's row in the game's cell, in font page texels.
-    float capHeight();
     float cellBaseline();
-    // The line's picture (made once, kept): its white letters with their outline, or their shadow (black); underlined
+    // The help's page: the character in the cell holding texel (u, v) (a sprite's middle), 0 if none; its ink's first and
+    // last columns and its foot's row, in the page's texels.
+    char32_t helpLetter(float u, float v, float &left, float &right, float &foot);
+    // The lines' picture (made once, kept): white letters (with the face's outline), or their shadow (black); underlined
     // with the font's own underline or not.
-    const Word *menuWord(const std::u32string &text, bool shadow, bool underline);
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline);
 }

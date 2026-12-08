@@ -1,12 +1,12 @@
-// Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): the mode menu's labels and
-// its books' lists (Solo...) written with a TrueType font (Forum, embedded: sc3_font_forum.cpp) in place of the game's
-// letters. The game draws a line as one draw of sprites, a letter each, from its font page (001340ef: the white letters
-// with their black outline, or the same cells black for a shadow); the port reads each sprite's cell back to its
-// character, then draws the whole line at once from a picture made here once per line: Forum's own advances and its
-// pair adjustments (GPOS, as HarfBuzz applies them: sc3_font_forum_pairs.h), every letter at one size on one baseline,
-// a thin black outline. Placed on the game's line as the 2D's rules left it: its first letter's ink where theirs starts,
-// its baseline on theirs, its capitals as high as theirs. A line with anything it cannot read (an icon, a symbol) is
-// left to the game.
+// Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
+// books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
+// books' lists) with Forum, the help's (the help band, the books' descriptions) with BIZ UDMincho Bold (both embedded:
+// sc3_font_forum.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
+// page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
+// the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
+// HarfBuzz applies them: sc3_font_forum_pairs.h), every letter at one size on its line's baseline. The menus' letters
+// with a thin black outline (theirs have one); the help's without (the game draws them four times in black round the
+// white ones: each of those drawn the same way).
 #include "sc3_fonts.h"
 #include "sc3_font_forum_pairs.h"
 
@@ -16,20 +16,20 @@
 
 #include <algorithm>
 #include <atomic>
-#include <iterator>
-#include <utility>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <thread>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace sc3::fonts
 {
     extern const uint8_t kForum[];
-    extern const size_t kForumSize;
+    extern const uint8_t kBiz[];
 
     namespace
     {
@@ -39,8 +39,8 @@ namespace sc3::fonts
             return setting && *setting && *setting != '0';
         }();
 
-        // The menus' letters in the font page (001340ef), cell by cell: 22 texels apart from x 2, rows 26 apart from
-        // y 462 (the white letters with their outline, under the titles' big ones). 0: an icon, a symbol (not read).
+        // The menus' letters in their font page (001340ef), cell by cell: 22 texels apart from x 2, rows 26 apart from
+        // y 462 (the white letters with their outline, under the titles' big ones). \1: an icon, a symbol (not read).
         const char32_t *const kMenuRows[] = {
             U"ABCDEFGHIJKLMNOPQRSTUVW",
             U"XYZ&1234567890!?.,-:;’",
@@ -79,43 +79,87 @@ namespace sc3::fonts
             {20.0f, 18.5f, 17.75f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.25f, 20.0f, 20.0f, 18.5f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
         };
 
-        // The word's picture: kScale texels a game texel (the font page's; about the screen's own at 1440 lines, the GPU's
-        // levels below it). Measured on the page (the H): its white rows 1 to 18 of its cell's 25 (17 high, its foot on
-        // row 18). The font as drawn (no bolder stroke); a thin black outline round it (0.65 of a game texel: Forum's
-        // strokes are thin, a thicker one filled the gaps between letters); the shadow (the black page's draw) the letter
-        // itself, a quarter of a game texel fuller, its edge soft (spread over a game texel).
+        // The help's letters in their font page (000020df, 1024 x 512): 51 cells a row, 20 texels wide, rows 20.48 apart
+        // (512 / 25) from the top. Its first three rows (the Latin letters; kana and kanji after them: not read).
+        const char32_t *const kHelpRows[] = {
+            U" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQR",
+            U"STUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~Œœ¡€·º¿",
+            U"ÀÁÂÄÇÈÉÊËÌÍÎÏÑÒÓÔÖÙÚÛÜßàáâäçèéêëìíîïñòóôöùúûü©®™",
+        };
+        constexpr float kHelpPitch = 512.0f / 25.0f;
+        // Each help cell's ink, measured on the game's page: its first and last columns in the cell, its foot's row
+        // below the cell's top (-1: empty).
+        constexpr float kHelpInkLeft[3][51] = {
+            {-1.0f, 8.0f, 7.0f, 6.0f, 7.0f, 6.0f, 6.0f, 11.0f, 13.0f, 4.0f, 6.0f, 7.0f, 11.0f, 7.0f, 11.0f, 9.0f, 6.0f, 7.0f, 6.0f, 6.0f, 6.0f, 6.0f, 6.0f, 6.0f, 5.0f, 6.0f, 10.0f, 10.0f, 5.0f, 6.0f, 6.0f, 7.0f, 5.0f, 3.0f, 4.0f, 4.0f, 4.0f, 3.0f, 3.0f, 4.0f, 4.0f, 5.0f, 5.0f, 4.0f, 3.0f, 3.0f, 4.0f, 4.0f, 5.0f, 3.0f, 4.0f},
+            {5.0f, 4.0f, 4.0f, 4.0f, 2.0f, 0.0f, 3.0f, 5.0f, 14.0f, 7.0f, 3.0f, 6.0f, 2.0f, 7.0f, 5.0f, 4.0f, 5.0f, 5.0f, 5.0f, 6.0f, 4.0f, 3.0f, 5.0f, 5.0f, 3.0f, 4.0f, 3.0f, 4.0f, 4.0f, 5.0f, 4.0f, 5.0f, 6.0f, 6.0f, 4.0f, 4.0f, 3.0f, 0.0f, 4.0f, 5.0f, 11.0f, 0.0f, 2.0f, 4.0f, 4.0f, 3.0f, 8.0f, 3.0f, 9.0f, 5.0f, 6.0f},
+            {3.0f, 3.0f, 3.0f, 3.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 5.0f, 3.0f, 6.0f, 2.0f, 3.0f, 4.0f, 3.0f, 3.0f, 4.0f, 3.0f, 4.0f, 4.0f, 3.0f, 3.0f, 5.0f, 5.0f, 4.0f, 5.0f, 5.0f, 5.0f, 5.0f, 4.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 3.0f, 4.0f, 5.0f, 4.0f, 4.0f, 0.0f, 2.0f, 3.0f, 4.0f, 3.0f, 3.0f, 3.0f, -1.0f, -1.0f, -1.0f},
+        };
+        constexpr float kHelpInkRight[3][51] = {
+            {-1.0f, 14.0f, 16.0f, 17.0f, 17.0f, 16.0f, 18.0f, 14.0f, 19.0f, 10.0f, 17.0f, 17.0f, 14.0f, 17.0f, 14.0f, 15.0f, 18.0f, 16.0f, 18.0f, 17.0f, 17.0f, 18.0f, 18.0f, 17.0f, 17.0f, 18.0f, 14.0f, 15.0f, 17.0f, 17.0f, 18.0f, 17.0f, 18.0f, 20.0f, 19.0f, 18.0f, 19.0f, 18.0f, 18.0f, 19.0f, 19.0f, 17.0f, 19.0f, 20.0f, 18.0f, 20.0f, 19.0f, 19.0f, 19.0f, 18.0f, 20.0f},
+            {18.0f, 18.0f, 20.0f, 20.0f, 20.0f, 20.0f, 19.0f, 19.0f, 20.0f, 15.0f, 9.0f, 17.0f, 20.0f, 15.0f, 19.0f, 18.0f, 18.0f, 19.0f, 18.0f, 18.0f, 18.0f, 19.0f, 18.0f, 16.0f, 20.0f, 18.0f, 20.0f, 20.0f, 18.0f, 19.0f, 18.0f, 19.0f, 17.0f, 19.0f, 20.0f, 20.0f, 20.0f, 20.0f, 19.0f, 17.0f, 20.0f, 13.0f, 12.0f, 19.0f, 20.0f, 20.0f, 14.0f, 17.0f, 14.0f, 18.0f, 16.0f},
+            {20.0f, 19.0f, 19.0f, 19.0f, 18.0f, 18.0f, 18.0f, 18.0f, 20.0f, 17.0f, 17.0f, 17.0f, 20.0f, 19.0f, 19.0f, 18.0f, 18.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 18.0f, 19.0f, 18.0f, 18.0f, 18.0f, 18.0f, 18.0f, 18.0f, 19.0f, 19.0f, 18.0f, 19.0f, 19.0f, 19.0f, 19.0f, 20.0f, 19.0f, 20.0f, 19.0f, 20.0f, 19.0f, 20.0f, 18.0f, -1.0f, -1.0f, -1.0f},
+        };
+        constexpr float kHelpInkFoot[3][51] = {
+            {-1.0f, 19.0f, 10.0f, 19.0f, 20.0f, 18.0f, 18.0f, 11.0f, 18.0f, 18.0f, 15.0f, 16.0f, 19.0f, 13.0f, 18.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 15.0f, 18.0f, 17.0f, 16.0f, 17.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 19.0f, 20.0f, 19.0f},
+            {18.52f, 18.52f, 18.52f, 18.52f, 18.52f, 18.52f, 18.52f, 18.52f, 20.52f, 20.52f, 20.52f, 8.52f, 20.52f, 7.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 20.52f, 17.52f, 17.52f, 20.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 20.52f, 20.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 17.52f, 20.52f, 17.52f, 20.52f, 20.52f, 20.52f, 12.52f, 18.52f, 17.52f, 19.52f, 18.52f, 12.52f, 17.52f, 18.52f},
+            {19.04f, 19.04f, 19.04f, 19.04f, 20.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 17.04f, 17.04f, 17.04f, 17.04f, 20.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 16.04f, 16.04f, 10.04f, -1.0f, -1.0f, -1.0f},
+        };
+
+        // A picture: kScale texels a game texel (the font pages'; about the screen's own at 1440 lines, the GPU's levels
+        // below it). The menus' capitals as high as their 17 white rows (the H, measured on the page), the help's as
+        // their 15. Forum as drawn with a thin black outline round it (0.65 of a game texel: its strokes are thin, a
+        // thicker one filled the gaps between letters); its shadow (the black page's draw) the letter itself, a quarter of
+        // a game texel fuller, its edge soft (spread over a game texel).
         constexpr float kScale = 4.0f;
-        constexpr float kCellBaseline = 18.0f, kCapHeight = 17.0f;
-        constexpr float kOutline = 2.6f, kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels (the shadow's edge spread over 4)
-        constexpr int kPad = 6;                          // picture texels round each letter (its distance field's reach)
+        constexpr float kCellBaseline = 18.0f;
+        constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
+        constexpr int kPad = 6;                             // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // Forum's own underline (its post table): 75 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -75.0f, kUnderlineThickness = 50.0f;
 
-        stbtt_fontinfo &font()
+        struct FaceInfo
         {
-            static stbtt_fontinfo info;
+            const uint8_t *data;
+            float capHeight; // game texels
+            float outline;   // picture texels
+            const Pair *pairs;
+            size_t pairCount;
+        };
+        const FaceInfo kFaces[] = {
+            {kForum, 17.0f, 2.6f, kForumPairs, std::size(kForumPairs)},
+            {kBiz, 15.0f, 0.0f, nullptr, 0u},
+        };
+
+        struct Loaded
+        {
+            stbtt_fontinfo info;
+            float scale = 1.0f; // font units to picture texels
+        };
+        Loaded &loaded(Face face)
+        {
+            static Loaded faces[2];
             static std::once_flag once;
-            std::call_once(once, [] { stbtt_InitFont(&info, kForum, stbtt_GetFontOffsetForIndex(kForum, 0)); });
-            return info;
+            std::call_once(once, []
+                           {
+                               for (int f = 0; f < 2; ++f)
+                               {
+                                   stbtt_InitFont(&faces[f].info, kFaces[f].data, stbtt_GetFontOffsetForIndex(kFaces[f].data, 0));
+                                   int x0, y0, x1, y1;
+                                   stbtt_GetCodepointBox(&faces[f].info, 'H', &x0, &y0, &x1, &y1);
+                                   faces[f].scale = kFaces[f].capHeight * kScale / static_cast<float>(y1 - y0);
+                               }
+                           });
+            return faces[static_cast<int>(face)];
         }
 
-        // The font's scale in the picture: the H as high as the game's 17 white rows.
-        float pictureScale()
+        // The space between two letters (font units): the font's own pair adjustments.
+        int pairAdjust(Face face, char32_t first, char32_t second)
         {
-            static const float scale = []
-            {
-                int x0, y0, x1, y1;
-                stbtt_GetCodepointBox(&font(), 'H', &x0, &y0, &x1, &y1);
-                return kCapHeight * kScale / static_cast<float>(y1 - y0);
-            }();
-            return scale;
-        }
-
-        // The space between two letters (font units): Forum's own pair adjustments (sc3_font_forum_pairs.h).
-        int pairAdjust(char32_t first, char32_t second)
-        {
-            const Pair *begin = std::begin(kForumPairs), *end = std::end(kForumPairs);
+            const FaceInfo &f = kFaces[static_cast<int>(face)];
+            const Pair *begin = f.pairs, *end = f.pairs + f.pairCount;
+            if (!begin)
+                return 0;
             const Pair *it = std::lower_bound(begin, end, std::make_pair(first, second), [](const Pair &p, const std::pair<char32_t, char32_t> &k)
                                               { return p.first != k.first ? p.first < k.first : p.second < k.second; });
             return it != end && it->first == first && it->second == second ? it->adjust : 0;
@@ -128,27 +172,29 @@ namespace sc3::fonts
             int width = 0, height = 0, x = 0, y = 0;
         };
         std::mutex g_fieldsMutex;
-        std::map<char32_t, Field> g_fields;
-        const Field &field(char32_t letter)
+        std::map<std::pair<int, char32_t>, Field> g_fields;
+        const Field &field(Face face, char32_t letter)
         {
+            const auto key = std::make_pair(static_cast<int>(face), letter);
             {
                 std::lock_guard<std::mutex> lock(g_fieldsMutex);
-                auto it = g_fields.find(letter);
+                auto it = g_fields.find(key);
                 if (it != g_fields.end())
                     return it->second;
             }
             Field f;
-            if (unsigned char *sdf = stbtt_GetCodepointSDF(&font(), pictureScale(), static_cast<int>(letter), kPad, static_cast<unsigned char>(kEdge),
+            Loaded &l = loaded(face);
+            if (unsigned char *sdf = stbtt_GetCodepointSDF(&l.info, l.scale, static_cast<int>(letter), kPad, static_cast<unsigned char>(kEdge),
                                                            kPerTexel, &f.width, &f.height, &f.x, &f.y))
             {
                 f.values.assign(sdf, sdf + static_cast<size_t>(f.width) * f.height);
                 stbtt_FreeSDF(sdf, nullptr);
             }
             std::lock_guard<std::mutex> lock(g_fieldsMutex);
-            return g_fields.emplace(letter, std::move(f)).first->second; // a map's elements stay where they are
+            return g_fields.emplace(key, std::move(f)).first->second; // a map's elements stay where they are
         }
 
-        // The menus' letters' fields made beforehand, in the background, once the option is on: a screen's lines are then
+        // The fonts' letters' fields made beforehand, in the background, once the option is on: a screen's lines are then
         // put together at once (each letter's field made in the draw took a tenth of a second, the screen hung).
         void warm()
         {
@@ -160,97 +206,117 @@ namespace sc3::fonts
                                                for (const char32_t *row : kMenuRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        if (*c != U'\1')
-                                                           field(*c);
+                                                           field(Face::Menu, *c);
+                                               for (const char32_t *row : kHelpRows)
+                                                   for (const char32_t *c = row; *c; ++c)
+                                                       field(Face::Help, *c);
                                            })
                                    .detach();
                            });
         }
 
-        Word make(const std::u32string &text, bool shadow, bool underline)
+        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline)
         {
-            stbtt_fontinfo &info = font();
-            const float scale = pictureScale();
+            Loaded &l = loaded(face);
+            const float scale = l.scale, outline = kFaces[static_cast<int>(face)].outline;
             int ascent, descent, gap;
-            stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
-            const int baseline = static_cast<int>(std::ceil(ascent * scale)) + kPad;
-            const int height = baseline + static_cast<int>(std::ceil(-descent * scale)) + kPad;
-            // The pen along the word (the advances and the font's pair adjustments): each letter's place on it.
-            std::vector<int> pens;
-            float pen = static_cast<float>(kPad);
-            for (size_t i = 0; i < text.size(); ++i)
+            stbtt_GetFontVMetrics(&l.info, &ascent, &descent, &gap);
+            const int above = static_cast<int>(std::ceil(ascent * scale)) + kPad, below = static_cast<int>(std::ceil(-descent * scale)) + kPad;
+            // Each line's pen: its first letter's ink (its outline's edge) at its offset from kPad, the advances and the
+            // font's pair adjustments after it.
+            struct Placed
             {
-                pens.push_back(static_cast<int>(std::lround(pen)));
-                int advance, bearing;
-                stbtt_GetCodepointHMetrics(&info, static_cast<int>(text[i]), &advance, &bearing);
-                if (i + 1 < text.size())
-                    advance += pairAdjust(text[i], text[i + 1]);
-                pen += advance * scale;
-            }
-            const int w = static_cast<int>(std::ceil(pen)) + kPad;
-            // The letters' distance fields, joined: the nearest letter's at each texel.
-            std::vector<uint8_t> joined(static_cast<size_t>(w) * height, 0);
-            for (size_t i = 0; i < text.size(); ++i)
+                std::vector<int> pens;
+                float end = 0.0f;
+            };
+            std::vector<Placed> placed(lines.size());
+            int width = 0, height = 0;
+            for (size_t n = 0; n < lines.size(); ++n)
             {
-                const Field &f = field(text[i]);
-                for (int y = 0; y < f.height; ++y)
-                    for (int x = 0; x < f.width; ++x)
-                    {
-                        const int xx = pens[i] + f.x + x, yy = baseline + f.y + y;
-                        if (xx >= 0 && xx < w && yy >= 0 && yy < height)
-                        {
-                            uint8_t &d = joined[static_cast<size_t>(yy) * w + xx];
-                            d = std::max(d, f.values[static_cast<size_t>(y) * f.width + x]);
-                        }
-                    }
-            }
-            // Underlined (the menus' chosen line): the font's own underline across the line (its first letter's origin to
-            // its last advance), joined to the letters' fields as one of them (the same outline, the same edges).
-            if (underline)
-            {
-                const float top = baseline - (kUnderlinePosition + kUnderlineThickness * 0.5f) * scale;
-                const float foot = baseline - (kUnderlinePosition - kUnderlineThickness * 0.5f) * scale;
-                const float left = static_cast<float>(kPad), right = pen;
-                for (int y = std::max(0, static_cast<int>(top) - kPad); y < std::min(height, static_cast<int>(foot) + kPad + 1); ++y)
-                    for (int x = std::max(0, static_cast<int>(left) - kPad); x < std::min(w, static_cast<int>(right) + kPad + 1); ++x)
-                    {
-                        const float cx = x + 0.5f, cy = y + 0.5f;
-                        const float dx = std::max(left - cx, cx - right), dy = std::max(top - cy, cy - foot);
-                        // Signed distance to the bar (inside positive): the nearest edge inside, the corner's distance outside.
-                        const float inside = dx <= 0.0f && dy <= 0.0f ? std::min(-dx, -dy)
-                                                                     : -std::sqrt(std::max(dx, 0.0f) * std::max(dx, 0.0f) + std::max(dy, 0.0f) * std::max(dy, 0.0f));
-                        const float value = std::clamp(kEdge + inside * kPerTexel, 0.0f, 255.0f);
-                        uint8_t &d = joined[static_cast<size_t>(y) * w + x];
-                        d = std::max(d, static_cast<uint8_t>(std::lround(value)));
-                    }
-            }
-            // White inside the letter, black out to the outline's edge (the shadow: black, the letter a little fuller),
-            // the edges smoothed over a texel.
-            auto texture = std::make_shared<bozo::render::Texture>();
-            texture->width = static_cast<uint32_t>(w), texture->height = static_cast<uint32_t>(height);
-            texture->rgba.resize(static_cast<size_t>(w) * height);
-            int inkLeft = w, inkRight = 0;
-            for (int y = 0; y < height; ++y)
-                for (int x = 0; x < w; ++x)
+                const std::u32string &text = lines[n].text;
+                float pen = static_cast<float>(kPad + lines[n].dx) + outline;
+                if (!text.empty())
                 {
-                    const size_t i = static_cast<size_t>(y) * w + x;
-                    const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
-                    const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
-                    const float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f)
-                                               : std::clamp(d + kOutline + 0.5f, 0.0f, 1.0f);
-                    const uint32_t grey = static_cast<uint32_t>(std::lround(16.0f + (255.0f - 16.0f) * white));
-                    const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
-                    texture->rgba[i] = (alpha << 24) | (grey << 16) | (grey << 8) | grey;
-                    if (alpha > 0u)
-                        inkLeft = std::min(inkLeft, x), inkRight = std::max(inkRight, x + 1);
+                    int x0, y0, x1, y1;
+                    stbtt_GetCodepointBitmapBox(&l.info, static_cast<int>(text[0]), scale, scale, &x0, &y0, &x1, &y1);
+                    if (x1 > x0)
+                        pen -= static_cast<float>(x0);
                 }
+                for (size_t i = 0; i < text.size(); ++i)
+                {
+                    placed[n].pens.push_back(static_cast<int>(std::lround(pen)));
+                    int advance, bearing;
+                    stbtt_GetCodepointHMetrics(&l.info, static_cast<int>(text[i]), &advance, &bearing);
+                    if (i + 1 < text.size())
+                        advance += pairAdjust(face, text[i], text[i + 1]);
+                    pen += advance * scale;
+                }
+                placed[n].end = pen;
+                width = std::max(width, static_cast<int>(std::ceil(pen)) + kPad);
+                height = std::max(height, above + lines[n].dy + below);
+            }
+            const int w = std::max(width, 1), h = std::max(height, 1);
+            // The letters' distance fields, joined: the nearest letter's at each texel.
+            std::vector<uint8_t> joined(static_cast<size_t>(w) * h, 0);
+            for (size_t n = 0; n < lines.size(); ++n)
+            {
+                const int baseline = above + lines[n].dy;
+                for (size_t i = 0; i < lines[n].text.size(); ++i)
+                {
+                    const Field &f = field(face, lines[n].text[i]);
+                    for (int y = 0; y < f.height; ++y)
+                        for (int x = 0; x < f.width; ++x)
+                        {
+                            const int xx = placed[n].pens[i] + f.x + x, yy = baseline + f.y + y;
+                            if (xx >= 0 && xx < w && yy >= 0 && yy < h)
+                            {
+                                uint8_t &d = joined[static_cast<size_t>(yy) * w + xx];
+                                d = std::max(d, f.values[static_cast<size_t>(y) * f.width + x]);
+                            }
+                        }
+                }
+                // Underlined (the menus' chosen line): the font's own underline across the line (its first letter's
+                // origin to its last advance), joined to the letters' fields as one of them (the same outline and edges).
+                if (underline && !placed[n].pens.empty())
+                {
+                    const float top = baseline - (kUnderlinePosition + kUnderlineThickness * 0.5f) * scale;
+                    const float foot = baseline - (kUnderlinePosition - kUnderlineThickness * 0.5f) * scale;
+                    const float left = static_cast<float>(placed[n].pens.front()), right = placed[n].end;
+                    for (int y = std::max(0, static_cast<int>(top) - kPad); y < std::min(h, static_cast<int>(foot) + kPad + 1); ++y)
+                        for (int x = std::max(0, static_cast<int>(left) - kPad); x < std::min(w, static_cast<int>(right) + kPad + 1); ++x)
+                        {
+                            const float cx = x + 0.5f, cy = y + 0.5f;
+                            const float dx = std::max(left - cx, cx - right), dy = std::max(top - cy, cy - foot);
+                            // Signed distance to the bar (inside positive): the nearest edge inside, the corner's outside.
+                            const float inside = dx <= 0.0f && dy <= 0.0f ? std::min(-dx, -dy)
+                                                                         : -std::sqrt(std::max(dx, 0.0f) * std::max(dx, 0.0f) + std::max(dy, 0.0f) * std::max(dy, 0.0f));
+                            const float value = std::clamp(kEdge + inside * kPerTexel, 0.0f, 255.0f);
+                            uint8_t &d = joined[static_cast<size_t>(y) * w + x];
+                            d = std::max(d, static_cast<uint8_t>(std::lround(value)));
+                        }
+                }
+            }
+            // White inside the letter, black out to the outline's edge (the shadow: black, the letter a little fuller,
+            // its edge soft), the edges smoothed over a texel.
+            auto texture = std::make_shared<bozo::render::Texture>();
+            texture->width = static_cast<uint32_t>(w), texture->height = static_cast<uint32_t>(h);
+            texture->rgba.resize(static_cast<size_t>(w) * h);
+            for (size_t i = 0; i < texture->rgba.size(); ++i)
+            {
+                const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
+                const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
+                const float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
+                const uint32_t grey = static_cast<uint32_t>(std::lround(16.0f + (255.0f - 16.0f) * white));
+                const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
+                texture->rgba[i] = (alpha << 24) | (grey << 16) | (grey << 8) | grey;
+            }
             static uint64_t serial = 0;
             texture->key = 0x5454460000000000ull | ++serial, texture->version = 1;
             Word word;
             word.texture = std::move(texture);
             word.scale = kScale;
-            word.baseline = static_cast<float>(baseline);
-            word.inkLeft = static_cast<float>(std::min(inkLeft, inkRight));
-            word.inkRight = static_cast<float>(inkRight);
+            word.baseline = static_cast<float>(above);
+            word.anchor = static_cast<float>(kPad);
             return word;
         }
     }
@@ -288,20 +354,33 @@ namespace sc3::fonts
     }
 
     float spaceGap() { return 3.0f; }
-
-    float capHeight() { return kCapHeight; }
     float cellBaseline() { return kCellBaseline; }
 
-    const Word *menuWord(const std::u32string &text, bool shadow, bool underline)
+    char32_t helpLetter(float u, float v, float &left, float &right, float &foot)
+    {
+        const int column = static_cast<int>(std::floor(u / 20.0f)), row = static_cast<int>(std::floor(v / kHelpPitch));
+        if (row < 0 || row > 2 || column < 0 || column > 50)
+            return 0;
+        const char32_t *letters = kHelpRows[row];
+        for (int i = 0; i <= column; ++i)
+            if (!letters[i])
+                return 0;
+        left = 20.0f * column + kHelpInkLeft[row][column];
+        right = 20.0f * column + kHelpInkRight[row][column];
+        foot = kHelpPitch * row + kHelpInkFoot[row][column];
+        return letters[column];
+    }
+
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline)
     {
         static std::mutex mutex;
-        static std::map<std::tuple<std::u32string, bool, bool>, Word> words;
+        static std::map<std::tuple<int, std::vector<Line>, bool, bool>, Word> pictures;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
-        const auto key = std::make_tuple(text, shadow, underline);
-        auto it = words.find(key);
-        if (it == words.end())
-            it = words.emplace(key, make(text, shadow, underline)).first;
+        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline);
+        auto it = pictures.find(key);
+        if (it == pictures.end())
+            it = pictures.emplace(key, make(face, lines, shadow, underline)).first;
         return &it->second;
     }
 }

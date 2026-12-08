@@ -3351,25 +3351,31 @@ namespace sc3::draw
             return false;
         }
 
-        // Modern fonts (test, sc3_fonts.cpp): a mode menu label or a book's line (one draw of the font page's sprites, a
-        // letter each, in front of the bands; its white letters or their black shadow, the same cells) drawn as its words in
-        // the TrueType font, one sprite on their picture: its capitals as high as the game's, its baseline on theirs, its
-        // first letter's ink where the game's first letter's ink starts (lists line up on their left as the game's).
-        // Each sprite's letter read back from its cell; inks 3 texels or more apart, a space between them. False (left to
-        // the game): a cell it does not know, or the option off.
+        // Modern fonts (test, sc3_fonts.cpp), the mode menu and its books: a line of the menus' font (one draw of its
+        // page's sprites, a letter each, in front of the bands: a label, a book's list; its white letters or their black
+        // shadow, the same cells) or of the help's (the help band's words, a book's description: a line or a paragraph a
+        // draw; each drawn five times, four in black round the white) drawn in the TrueType fonts, one sprite on their
+        // picture: their capitals as high as the game's, each line's baseline on the game's, its first letter's ink where
+        // the game's first letter's ink starts (lists and paragraphs line up on their left as the game's). Each sprite's
+        // letter read back from its cell. Spaces: the menus' font's inks 3 texels or more apart; the help's (each letter
+        // as wide) a gap of an advance or more. False (left to the game): a cell it does not know, or the option off.
         bool fontsLabel(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
-            constexpr uint64_t kFontShadow = 0x001340eff0000900ull; // the same page, black (the letters' shadow)
-            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture ||
-                (gs.texture->key != kFontPage && gs.texture->key != kFontShadow) ||
-                gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u || (count & 1u) != 0u ||
-                vertices[0].z < kLabelDepth)
+            constexpr uint64_t kFontShadow = 0x001340eff0000900ull; // the menus' page, black (the letters' shadow)
+            constexpr uint64_t kHelpFont = 0x000020dfb8000300ull;  // the help's page
+            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE ||
+                count < 2u || count > 512u || (count & 1u) != 0u)
                 return false;
+            const bool help = gs.texture->key == kHelpFont;
+            if (!help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth))
+                return false;
+            const fonts::Face face = help ? fonts::Face::Help : fonts::Face::Menu;
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             struct Cell
             {
-                float x0, x1, top, perX, perY, inkLeft, inkRight;
+                float x0, top, perX, perY, inkLeft, inkRight, baseline;
                 char32_t letter;
+                bool onBaseline;
             };
             std::vector<Cell> cells;
             for (uint32_t i = 0; i + 1u < count; i += 2u)
@@ -3379,68 +3385,156 @@ namespace sc3::draw
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
                 if (std::fabs(ub - ua) < 1.0f || std::fabs(vb - va) < 1.0f)
                     return false;
-                const char32_t letter = fonts::menuLetter(std::min(ua, ub), std::min(va, vb));
-                float inkLeft = 0.0f, inkRight = 0.0f;
-                if (!letter || !fonts::menuInk(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight))
-                    return false;
-                // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller at
-                // their top (wide2d), their foot is as the game put it.
-                const GsVertex &foot = a.y >= b.y ? a : b;
-                const float vFoot = std::max(va, vb), cellTop = 462.0f + 26.0f * std::round((std::min(va, vb) - 462.0f) / 26.0f);
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
-                // Its ink on the screen: the cell's columns from its left, mirrored if the sprite is.
-                const float x0 = std::min(a.x, b.x);
-                cells.push_back({x0, std::max(a.x, b.x), foot.y - (vFoot - cellTop) * perY, perX, perY, x0 + inkLeft * perX,
-                                 x0 + inkRight * perX, letter});
-            }
-            std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
-            std::u32string text;
-            for (size_t i = 0; i < cells.size(); ++i)
-            {
-                if (i > 0u)
+                const float x0 = std::min(a.x, b.x), uLeft = std::min(ua, ub), vTop = std::min(va, vb);
+                const GsVertex &foot = a.y >= b.y ? a : b;
+                const float vFoot = std::max(va, vb), yTop = foot.y - (vFoot - vTop) * perY;
+                Cell c{x0, yTop, perX, perY, x0, x0, 0.0f, 0, false};
+                if (help)
                 {
-                    if ((cells[i].inkLeft - cells[i - 1u].inkRight) / cells[i - 1u].perX >= fonts::spaceGap())
-                        text.push_back(U' ');
+                    float left = 0.0f, right = 0.0f, inkFoot = 0.0f;
+                    c.letter = fonts::helpLetter((ua + ub) * 0.5f, (va + vb) * 0.5f, left, right, inkFoot);
+                    if (!c.letter)
+                        return false;
+                    if (c.letter != U' ' && right > left)
+                    {
+                        c.inkLeft = x0 + (left - uLeft) * perX, c.inkRight = x0 + (right - uLeft) * perX;
+                        c.baseline = yTop + (inkFoot - vTop) * perY;
+                        const char32_t l = c.letter;
+                        c.onBaseline = ((l >= U'A' && l <= U'Z') || (l >= U'a' && l <= U'z') || (l >= U'0' && l <= U'9') || (l >= 0xC0u && l <= 0xFFu)) &&
+                                       std::u32string_view(U"gjpqyQçÇ").find(l) == std::u32string_view::npos;
+                    }
                 }
-                text.push_back(cells[i].letter);
+                else
+                {
+                    float inkLeft = 0.0f, inkRight = 0.0f;
+                    c.letter = fonts::menuLetter(uLeft, vTop);
+                    if (!c.letter || !fonts::menuInk(uLeft, vTop, inkLeft, inkRight))
+                        return false;
+                    // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller
+                    // at their top (wide2d), their foot is as the game put it.
+                    const float cellTop = 462.0f + 26.0f * std::round((vTop - 462.0f) / 26.0f);
+                    c.top = foot.y - (vFoot - cellTop) * perY;
+                    c.inkLeft = x0 + inkLeft * perX, c.inkRight = x0 + inkRight * perX;
+                    c.baseline = c.top + fonts::cellBaseline() * perY;
+                    c.onBaseline = true;
+                }
+                cells.push_back(c);
             }
-            const Cell &first = cells.front();
-            // Underlined when the game draws its underline under it (this frame or the last).
-            const bool shadow = gs.texture->key == kFontShadow;
-            FontsLine line{first.inkLeft, cells.back().inkRight, first.top + fonts::cellBaseline() * first.perY, first.perY, g_frames, text, shadow};
-            bool underlined = false;
-            prune(g_fontsBars);
-            for (const FontsBar &bar : g_fontsBars)
-                underlined = underlined || under(bar, line);
-            prune(g_fontsLines);
-            // The shadow (the chosen line's, black): the game's is 4 to 6 pixels right and 2 to 3 lower, at 44 %. With
-            // Forum's thin strokes (1.5 pixels) it stood apart, a second copy of the line beside it: put 1.5 right and
-            // 1.1 lower than its line (its letters drawn this frame or the last, the same text, within 10 and 8), a quarter
-            // black, its edge softened (sc3_fonts.cpp).
-            float start = first.inkLeft, baseline = line.baseline;
-            uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
-            if (shadow)
+            // Its lines (the help's paragraphs: tops within 8 of each other), top to bottom, each left to right.
+            std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.top < r.top; });
+            std::vector<std::vector<Cell>> rows;
+            for (const Cell &c : cells)
             {
-                const FontsLine *lit = nullptr;
-                for (const FontsLine &l : g_fontsLines)
-                    if (!l.shadow && l.text == text && std::fabs(first.inkLeft - l.x0) <= 10.0f && std::fabs(line.baseline - l.baseline) <= 8.0f &&
-                        (!lit || l.frame > lit->frame))
-                        lit = &l;
-                start = (lit ? lit->x0 : first.inkLeft - 4.0f) + 1.5f;
-                baseline = (lit ? lit->baseline : line.baseline - 3.0f) + 1.1f;
-                alpha = 0x20u;
+                if (rows.empty() || c.top - rows.back().front().top > 8.0f)
+                    rows.emplace_back();
+                rows.back().push_back(c);
             }
-            g_fontsLines.push_back(line);
-            const fonts::Word *word = fonts::menuWord(text, shadow, underlined);
-            if (!word || !word->texture)
+            struct Placed
+            {
+                std::u32string text;
+                float start = 0.0f, baseline = 0.0f, end = 0.0f;
+            };
+            std::vector<Placed> lines;
+            for (std::vector<Cell> &row : rows)
+            {
+                std::sort(row.begin(), row.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
+                // The help's advance: the nearest two letters' (every letter as wide).
+                float advance = 1e9f;
+                for (size_t i = 1; i < row.size(); ++i)
+                    if (row[i].x0 - row[i - 1u].x0 > 1.0f)
+                        advance = std::min(advance, row[i].x0 - row[i - 1u].x0);
+                Placed line;
+                std::vector<float> feet;
+                bool started = false;
+                for (size_t i = 0; i < row.size(); ++i)
+                {
+                    if (i > 0u)
+                    {
+                        if (help)
+                        {
+                            const int gaps = static_cast<int>(std::lround((row[i].x0 - row[i - 1u].x0) / advance)) - 1;
+                            for (int g = 0; g < gaps && g < 8; ++g)
+                                line.text.push_back(U' ');
+                        }
+                        else if ((row[i].inkLeft - row[i - 1u].inkRight) / row[i - 1u].perX >= fonts::spaceGap())
+                            line.text.push_back(U' ');
+                    }
+                    line.text.push_back(row[i].letter);
+                    if (row[i].letter != U' ')
+                    {
+                        if (!started)
+                            line.start = row[i].inkLeft, started = true;
+                        line.end = row[i].inkRight;
+                    }
+                    if (row[i].onBaseline)
+                        feet.push_back(row[i].baseline);
+                }
+                // Trailing and leading spaces left out (the line placed by its first letter's ink).
+                while (!line.text.empty() && line.text.back() == U' ')
+                    line.text.pop_back();
+                size_t lead = 0;
+                while (lead < line.text.size() && line.text[lead] == U' ')
+                    ++lead;
+                line.text.erase(0, lead);
+                if (line.text.empty() || !started)
+                    continue;
+                // Its baseline: the middle one of its letters' feet (those that stand on it).
+                if (feet.empty())
+                    feet.push_back(row.front().top + 15.0f * row.front().perY);
+                std::nth_element(feet.begin(), feet.begin() + feet.size() / 2, feet.end());
+                line.baseline = feet[feet.size() / 2];
+                lines.push_back(std::move(line));
+            }
+            if (lines.empty())
                 return false;
+            const Cell &first = cells.front();
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
-            const float sy = first.perY / word->scale, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
+            const float sy = first.perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f); // the pictures' scale (4)
+            // The leftmost line's start (a paragraph's lines start where the game's do), the first line's baseline.
+            float start = lines.front().start, baseline = lines.front().baseline;
+            for (const Placed &l : lines)
+                start = std::min(start, l.start);
+            uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
+            bool shadow = false, underlined = false;
+            if (!help)
+            {
+                // Underlined when the game draws its underline under it (this frame or the last).
+                shadow = gs.texture->key == kFontShadow;
+                FontsLine line{start, lines.front().end, baseline, first.perY, g_frames, lines.front().text, shadow};
+                prune(g_fontsBars);
+                for (const FontsBar &bar : g_fontsBars)
+                    underlined = underlined || under(bar, line);
+                prune(g_fontsLines);
+                // The shadow (the chosen line's, black): the game's is 4 to 6 pixels right and 2 to 3 lower, at 44 %.
+                // With Forum's thin strokes (1.5 pixels) it stood apart, a second copy of the line beside it: put 1.5
+                // right and 1.1 lower than its line (its letters drawn this frame or the last, the same text, within 10
+                // and 8), a quarter black, its edge softened (sc3_fonts.cpp).
+                if (shadow)
+                {
+                    const FontsLine *lit = nullptr;
+                    for (const FontsLine &l : g_fontsLines)
+                        if (!l.shadow && l.text == line.text && std::fabs(start - l.x0) <= 10.0f && std::fabs(baseline - l.baseline) <= 8.0f &&
+                            (!lit || l.frame > lit->frame))
+                            lit = &l;
+                    start = (lit ? lit->x0 : start - 4.0f) + 1.5f;
+                    baseline = (lit ? lit->baseline : baseline - 3.0f) + 1.1f;
+                    alpha = 0x20u;
+                }
+                g_fontsLines.push_back(line);
+            }
+            // Each line's place in the picture: its start from the leftmost line's, its baseline from the first's.
+            const float leftmost = lines.size() > 1u ? start : lines.front().start;
+            std::vector<fonts::Line> picture;
+            for (const Placed &l : lines)
+                picture.push_back({l.text, static_cast<int>(std::lround((l.start - leftmost) / sx)),
+                                   static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy))});
+            const fonts::Word *word = fonts::text(face, picture, shadow, underlined);
+            if (!word || !word->texture)
+                return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            // The shadow placed as its line's picture is (its softened edge reaches further left: by its line's ink).
-            const fonts::Word *litWord = shadow ? fonts::menuWord(text, false, underlined) : word;
-            const float left = start - litWord->inkLeft * sx, top = baseline - word->baseline * sy;
+            const float left = start - word->anchor * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             corner.rgba = (corner.rgba & 0x00FFFFFFu) | (alpha << 24);
