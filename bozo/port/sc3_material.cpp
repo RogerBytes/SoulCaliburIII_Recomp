@@ -3358,8 +3358,10 @@ namespace sc3::draw
         // round it; the infinite time's sign too (EB Garamond's ∞, larger). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
-            constexpr uint64_t kFontGold = 0x001340eff8000900ull;
-            if (!fonts::on() || !modernUi() || twoD::scene() != kFight || !gs.texture || gs.texture->key != kFontGold || gs.frameSource >= 0 ||
+            // Its figures gold, or red (the page's red palette: its last seconds, the 0 blinking gold and red).
+            constexpr uint64_t kFontGold = 0x001340eff8000900ull, kFontRed = 0x001340efe4000900ull;
+            if (!fonts::on() || !modernUi() || twoD::scene() != kFight || !gs.texture || (gs.texture->key != kFontGold && gs.texture->key != kFontRed) ||
+                gs.frameSource >= 0 ||
                 gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 8u || (count & 1u) != 0u)
                 return false;
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
@@ -3398,8 +3400,10 @@ namespace sc3::draw
             const float baseline = cellTop + (sign ? 50.3f : 45.6f) * perY;
             // A warmer gold than the names' (the comparison of 08/12, B): 196, 146, 52 at its top and foot, 252, 224, 150
             // in its middle.
+            // Red as the game's (232, 80, 78 on the screen): 190, 52, 48 at the top and the foot, 255, 120, 110 in the middle.
+            const bool red = gs.texture->key == kFontRed;
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
-                                                  0x3492C4u, 0x3492C4u, 0x96E0FCu);
+                                                  red ? 0x3034BEu : 0x3492C4u, red ? 0x3034BEu : 0x3492C4u, red ? 0x6E78FFu : 0x96E0FCu);
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);

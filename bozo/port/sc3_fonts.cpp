@@ -143,11 +143,11 @@ namespace sc3::fonts
         constexpr float kScale = 4.0f;
         constexpr float kCellBaseline = 18.0f, kCapsBaseline = 14.0f; // the H's white rows' end in their cells
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
-        constexpr int kPad = 20;                            // picture texels round each letter (its distance field's reach: the halo's)
-        // The EB Garamond faces' halo in place of an outline (a black outline round its letters looked drawn, a cartoon's):
-        // the letters' shape made 2.5 picture texels fuller and blurred (a Gaussian of 5), black, 0.85 at most: as if
-        // printed over a soft shadow (the comparison of 08/12, B).
-        constexpr float kHaloWidth = 2.5f, kHaloSoft = 5.0f, kHaloOpacity = 0.85f;
+        constexpr int kPad = 32;                            // picture texels round each letter (its distance field's reach: the halo's)
+        // The EB Garamond and Cinzel faces' halo in place of an outline (a black outline round its letters looked drawn, a
+        // cartoon's): the letters' shape made 3.75 picture texels fuller and blurred (a Gaussian of 8.75), black, fully
+        // at most: as if printed over a soft shadow (the comparisons of 08/12, B then D: darker and wider).
+        constexpr float kHaloWidth = 3.75f, kHaloSoft = 8.75f, kHaloOpacity = 1.0f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
