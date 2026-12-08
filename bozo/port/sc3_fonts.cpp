@@ -84,7 +84,7 @@ namespace sc3::fonts
         const char32_t *const kCapsRows[] = {
             U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcde",
             U"fghijklmnopqrstuvwxyz1234567890",
-            U"!?.,-:;'\"#()×+−/=<>_[]&%©®™\1\1\1~",
+            U"!?.,-:;'\"#()×+-/=<>_[]&%©®™\1\1\1~", // its long dash (a minus) the game's hyphen (MI-NA)
             U"\1\1\1\1ÇÀÈÌÒÙÉÂÊÎÔÛÄËÏÖÜÑŒß¡¿çàèìò",
             U"ùéíóúâêîôûäëïöüñœ\1\1\1·\1\1\1\1\1@’Ω°Á",
             U"ÚÓÍá\1\1",
@@ -174,10 +174,11 @@ namespace sc3::fonts
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
         // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
-            // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3).
-            {kGaramond, 17.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
+            // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
+            // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
+            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
             {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, 0.0f}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 11.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
+            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
         };
         constexpr int kFaceCount = 3;
 

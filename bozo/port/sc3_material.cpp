@@ -3461,6 +3461,10 @@ namespace sc3::draw
                     c.letter = fonts::capsLetter(uLeft, vTop, inkLeft, inkRight);
                     if (!c.letter)
                         return why("a cell not read");
+                    // Its figures each as wide as the others, in the middle of their cells (the 1 from column 4): their
+                    // inks taken as wide as an 0's (1 to 13), a narrow one's gaps taken for spaces (PAUSE J 1).
+                    if (c.letter >= U'0' && c.letter <= U'9')
+                        inkLeft = std::min(inkLeft, 1.0f), inkRight = std::max(inkRight, 13.0f);
                     const float cellTop = 696.0f + 20.0f * std::round((vTop - 696.0f) / 20.0f);
                     c.top = foot.y - (vFoot - cellTop) * perY;
                     c.inkLeft = x0 + inkLeft * perX, c.inkRight = x0 + inkRight * perX;
