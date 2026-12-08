@@ -141,7 +141,11 @@ namespace sc3::fonts
         constexpr float kScale = 4.0f;
         constexpr float kCellBaseline = 18.0f, kCapsBaseline = 14.0f; // the H's white rows' end in their cells
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
-        constexpr int kPad = 6;                             // picture texels round each letter (its distance field's reach)
+        constexpr int kPad = 20;                            // picture texels round each letter (its distance field's reach: the halo's)
+        // The EB Garamond faces' halo in place of an outline (a black outline round its letters looked drawn, a cartoon's):
+        // the letters' shape made 2.5 picture texels fuller and blurred (a Gaussian of 5), black, 0.85 at most: as if
+        // printed over a soft shadow (the comparison of 08/12, B).
+        constexpr float kHaloWidth = 2.5f, kHaloSoft = 5.0f, kHaloOpacity = 0.85f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -164,13 +168,14 @@ namespace sc3::fonts
             size_t pairCount;
             const Ligature *ligatures;
             size_t ligatureCount;
+            bool halo; // a soft dark halo round the letters in place of their outline
         };
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
         // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
-            {kGaramond, 17.0f, 2.6f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures)},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures)}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 11.0f, 2.6f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures)},
+            {kGaramond, 17.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 11.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true},
         };
         constexpr int kFaceCount = 3;
 
@@ -404,10 +409,19 @@ namespace sc3::fonts
             {
                 const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
-                const float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
-                // The letters' colour (white, or the names' gold: R low byte) over their black outline.
+                float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
+                float ink = white; // the letters' share of the colour, the rest black
+                if (info.halo && !shadow)
+                {
+                    // The letters' shape 2.5 fuller, blurred (a Gaussian of 5): its edge's share at each distance outside.
+                    const float out = std::max(0.0f, -d);
+                    const float under = kHaloOpacity * 0.5f * std::erfc((out - kHaloWidth) / (1.41421356f * kHaloSoft));
+                    cover = white + under * (1.0f - white);
+                    ink = cover > 0.0f ? white / cover : 0.0f;
+                }
+                // The letters' colour (white, or the names' gold: R low byte) over their black outline (or halo).
                 auto channel = [&](int shift)
-                { return static_cast<uint32_t>(std::lround(16.0f + (static_cast<float>((colour >> shift) & 0xFFu) - 16.0f) * white)); };
+                { return static_cast<uint32_t>(std::lround(16.0f + (static_cast<float>((colour >> shift) & 0xFFu) - 16.0f) * ink)); };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
                 texture->rgba[i] = (alpha << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
             }
