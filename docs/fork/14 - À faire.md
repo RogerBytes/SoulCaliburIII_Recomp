@@ -56,6 +56,7 @@ Améliorations possibles :
 
 Idée :
 - [ ] Polices de remplacement choisies (8 déc.) : menus (Solo, Combat VS, Options, livres…) → Forum ; aides et descriptions (Confirmer, Retour, textes du livre) → BIZ UDMincho Bold (polices libres Google Fonts). Titres non concernés.
+  - [ ] Essai du menu principal en TrueType (branche polices-ttf, F2 › Game › « Modern fonts (test) ») : à juger en jeu ; si validé, étendre aux autres menus puis aux aides (BIZ UD Mincho Bold).
 - [ ] Finir la Chronique de l'épée débloquerait le cheat « sauvegarde complète » (tout déverrouiller).
 
 ## Multijoueur (pour plus tard)

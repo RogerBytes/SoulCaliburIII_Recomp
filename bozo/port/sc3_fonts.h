@@ -1,0 +1,30 @@
+// Modern fonts (test): the mode menu's labels written with a TrueType font (sc3_fonts.cpp).
+#pragma once
+
+#include "bozo/render/texture.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace sc3::fonts
+{
+    // A word's picture: `scale` of its texels a font page texel; its baseline's row; its ink's first and last columns.
+    struct Word
+    {
+        std::shared_ptr<const bozo::render::Texture> texture;
+        float scale = 1.0f, baseline = 0.0f, inkLeft = 0.0f, inkRight = 0.0f;
+    };
+
+    // The Game tab's "Modern fonts (test)" (SC3_TTF_FONTS, sc3.ini's ttf_fonts), off by default.
+    bool on();
+    void setOn(bool enabled);
+    // The character in the font page's menu cell at texel (u, v) (its top-left corner), 0 if none or not a letter.
+    char32_t menuLetter(float u, float v);
+    // A letter's advance, its capitals' height and their foot's row in the game's cell, in font page texels.
+    float advance(char32_t letter);
+    float capHeight();
+    float cellBaseline();
+    // The word's picture (made once, kept).
+    const Word *menuWord(const std::u32string &text);
+}

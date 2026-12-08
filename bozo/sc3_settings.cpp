@@ -1,5 +1,6 @@
 #include "sc3_settings.h"
 
+#include "sc3_fonts.h"
 #include "sc3_port.h"
 
 #include "bozo/app/app.h"
@@ -33,6 +34,7 @@ namespace sc3::settings
             bool quickSaves = true;
             bool cheatsUsed = false;
             int movieVolume = 100; // percent
+            bool ttfFonts = false;
         };
         Saved g_saved;
         std::string g_status;
@@ -53,6 +55,7 @@ namespace sc3::settings
         constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
         constexpr const char *kCheat = "SC3_CHEAT";
         constexpr const char *kMovieVolume = "SC3_MOVIE_VOLUME";
+        constexpr const char *kTtfFonts = "SC3_TTF_FONTS";
 
         std::filesystem::path configPath()
         {
@@ -131,6 +134,8 @@ namespace sc3::settings
                     parseOnOff(value, g_saved.quickSaves);
                 else if (name == "movie_volume")
                     g_saved.movieVolume = std::clamp(std::atoi(value.c_str()), 0, 100);
+                else if (name == "ttf_fonts")
+                    parseOnOff(value, g_saved.ttfFonts);
                 else if (name == "cheats_used")
                     g_saved.cheatsUsed = value == "yes";
             }
@@ -172,6 +177,7 @@ namespace sc3::settings
                  << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
                  << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n"
                  << "movie_volume = " << g_saved.movieVolume << "\n"
+                 << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n"
                  << "cheats_used = " << (g_saved.cheatsUsed || options::cheatsUsed() ? "yes" : "no") << "\n";
             return static_cast<bool>(file);
         }
@@ -243,6 +249,9 @@ namespace sc3::settings
                 help("With the game's 16:9 setting, the fights' 3D zoomed in a little (1.1), the fighters brought back towards "
                      "the sides (applies at once).");
             }
+            option("Modern fonts (test)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
+                   "Modern interface: the mode menu's labels (Solo, VS Battle, Shop, Options) written with a TrueType font, "
+                   "Forum (applies at once). Off: the game's letters.");
             ImGui::SeparatorText("Controller");
             {
                 const char *names[] = {"Auto (the controller plugged in)", "PlayStation", "Xbox", "Nintendo Switch", "The game's own"};
@@ -353,6 +362,8 @@ namespace sc3::settings
             options::setQuickSaves(g_saved.quickSaves);
         if (!environment(kMovieVolume))
             options::setMovieVolume(g_saved.movieVolume);
+        if (!environment(kTtfFonts))
+            sc3::fonts::setOn(g_saved.ttfFonts);
         options::setCheatsUsed(g_saved.cheatsUsed);
         options::onCheatsUsed([] {
             g_saved.cheatsUsed = true;

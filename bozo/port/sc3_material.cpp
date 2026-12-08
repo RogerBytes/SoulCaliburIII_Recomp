@@ -1,6 +1,7 @@
 // A rewritten builder's GS draw in the Renderer's terms: the registers it computed become a Material, its sprites and lines
 // triangles.
 #include "sc3_draw.h"
+#include "sc3_fonts.h"
 #include "sc3_texture_dump.h"
 
 #include "bozo/render/texture_replace.h"
@@ -3301,6 +3302,82 @@ namespace sc3::draw
         }
     }
 
+    namespace
+    {
+        // Modern fonts (test, sc3_fonts.cpp): a mode menu label (one draw of the font page's sprites, a letter each, in
+        // front of the bands) drawn as its word in the TrueType font, one sprite on the word's picture: its capitals as
+        // high as the game's, its baseline on theirs, its ink's middle on the middle of their cells (where the 2D's rules
+        // put them). Each sprite's letter read back from its cell (its texels' corner); a gap wider than the font's own
+        // advance by a third of a capital is a space. False (left to the game): a cell it does not know, or the option off.
+        bool fontsLabel(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
+        {
+            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.texture->key != kFontPage ||
+                gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u || (count & 1u) != 0u ||
+                vertices[0].z < kLabelDepth)
+                return false;
+            const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+            struct Cell
+            {
+                float x0, x1, top, perX, perY;
+                char32_t letter;
+            };
+            std::vector<Cell> cells;
+            for (uint32_t i = 0; i + 1u < count; i += 2u)
+            {
+                const GsVertex &a = vertices[i], &b = vertices[i + 1u];
+                const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
+                const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
+                if (std::fabs(ub - ua) < 1.0f || std::fabs(vb - va) < 1.0f)
+                    return false;
+                const char32_t letter = fonts::menuLetter(std::min(ua, ub), std::min(va, vb));
+                if (!letter)
+                    return false;
+                // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller at
+                // their top (wide2d), their foot is as the game put it.
+                const GsVertex &foot = a.y >= b.y ? a : b;
+                const float vFoot = std::max(va, vb), cellTop = 462.0f + 26.0f * std::round((std::min(va, vb) - 462.0f) / 26.0f);
+                const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
+                cells.push_back({std::min(a.x, b.x), std::max(a.x, b.x), foot.y - (vFoot - cellTop) * perY, perX, perY, letter});
+            }
+            std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
+            std::u32string text;
+            for (size_t i = 0; i < cells.size(); ++i)
+            {
+                if (i > 0u)
+                {
+                    const float apart = (cells[i].x0 - cells[i - 1u].x0) / cells[i - 1u].perX;
+                    if (apart - fonts::advance(cells[i - 1u].letter) > fonts::capHeight() / 3.0f)
+                        text.push_back(U' ');
+                }
+                text.push_back(cells[i].letter);
+            }
+            const fonts::Word *word = fonts::menuWord(text);
+            if (!word || !word->texture)
+                return false;
+            const Cell &first = cells.front();
+            // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
+            // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
+            const float sy = first.perY / word->scale, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
+            const float middle = (cells.front().x0 + cells.back().x1) * 0.5f;
+            const float baseline = first.top + fonts::cellBaseline() * first.perY;
+            const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
+            const float left = middle - (word->inkLeft + word->inkRight) * 0.5f * sx, top = baseline - word->baseline * sy;
+            GsVertex corner = vertices[0];
+            corner.q = 1.0f;
+            out.assign(2u, corner);
+            out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
+            out[1].x = left + width * sx, out[1].y = top + height * sy;
+            // The picture's own size: its texels counted in a page of 1024 (the GS's largest), clamped at its edges,
+            // sampled smoothly (its levels, below).
+            gs.texture = word->texture;
+            gs.tex0.tw = gs.tex0.th = 10u;
+            out[1].s = width / 1024.0f, out[1].t = height / 1024.0f;
+            gs.clamp = 1u | (1u << 2);
+            gs.tex1 = (1u << 5) | (1u << 6);
+            return true;
+        }
+    }
+
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
     {
         if (material.dropped || cardHidden(material, vertices, count))
@@ -3900,8 +3977,23 @@ namespace sc3::draw
             vertices = waveRound.data();
         }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
+        static std::vector<GsVertex> fontsWord;
+        const bool fontsWordDrawn = fontsLabel(gs, vertices, count, fontsWord);
+        if (fontsWordDrawn)
+            vertices = fontsWord.data(), count = static_cast<uint32_t>(fontsWord.size());
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
+        // The TrueType word's picture (fontsLabel) drawn smaller than made: its levels, made by the GPU, chosen by the
+        // screen's own scale.
+        if (fontsWordDrawn)
+        {
+            batch.material.mipmap = {};
+            batch.material.mipmap.levels = 6u;
+            batch.material.mipmap.linearTexel = true;
+            batch.material.mipmap.linearLevels = true;
+            batch.material.mipmap.lod = bozo::render::Material::Mipmap::Lod::Screen;
+            batch.material.nearest = false;
+        }
         // Modern: the font's letters (one draw, all at one depth, each cell overlapping its neighbour's by a pixel or two):
         // drawn with ZTST GREATER, a letter failed against the one before it where their cells overlap (the O of CHOIX DU
         // MODE cut flat at its left by the H's cell). Equal depth passes (GEQUAL): drawn in order, as 2D is.
