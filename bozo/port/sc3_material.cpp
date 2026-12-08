@@ -4347,10 +4347,6 @@ namespace sc3::draw
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         if (fontsBar(gs, vertices, count))
             return;
-        // Modern fonts, a fight: the timer's semi-transparent plate (two halves meeting at the screen's middle, 00001eb3
-        // 2c001350, behind its figures): not drawn, the TrueType figures' halo in its place.
-        if (fonts::on() && modernUi() && twoD::scene() == kFight && gs.texture && gs.texture->key == 0x00001eb32c001350ull && gs.frameSource < 0)
-            return;
         // Modern fonts, a fight: the two thin blue bands the game draws behind each name (flat, 0x30 0x30 0xCC, 2 and 4
         // high, at the names' height): its wide letters hid them, they showed between EB Garamond's (a blue smear).
         if (fonts::on() && modernUi() && twoD::scene() == kFight && !gs.texture && gs.frameSource < 0 && count > 0u &&
@@ -4370,6 +4366,17 @@ namespace sc3::draw
             vertices = fontsWord.data(), count = static_cast<uint32_t>(fontsWord.size());
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
+        // Modern fonts, a fight: the timer's frame (two halves meeting at the screen's middle, 00001eb32c001350) keeps its
+        // silver ornament, not the dark semi-transparent plate it holds (its texels at alpha 0x58, the ornament's at 0x7D
+        // and above): an alpha test between the two, scaled by the draw's own alpha (the frame fading in).
+        if (fonts::on() && modernUi() && twoD::scene() == kFight && gs.texture && gs.texture->key == 0x00001eb32c001350ull &&
+            gs.frameSource < 0 && count > 0u && !batch.material.alphaTest)
+        {
+            const uint32_t drawAlpha = std::min(vertices[0].rgba >> 24, 0x80u);
+            batch.material.alphaTest = true;
+            batch.material.alphaFunc = bozo::render::Material::AlphaFunc::Greater;
+            batch.material.alphaRef = static_cast<uint8_t>(0x6A * drawAlpha / 0x80u);
+        }
         // The TrueType word's picture (fontsLabel) drawn smaller than made: its levels, made by the GPU, chosen by the
         // screen's own scale.
         if (fontsWordDrawn)
