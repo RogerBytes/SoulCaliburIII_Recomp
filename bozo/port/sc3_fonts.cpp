@@ -246,12 +246,12 @@ namespace sc3::fonts
             // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
             {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
-            // The help: BIZ UDPMincho Regular, its capitals 0.84 of the game's (12.6 of 15; 13.5 before: 7 % smaller, 08/12), the menus' soft halo round it in
+            // The help: BIZ UDPMincho Regular, its capitals 0.81 of the game's (12.15 of 15; 13.5 before: 10 % smaller, a trial, 08/12), the menus' soft halo round it in
             // place of its thin outline (the game's four black copies left out), a texel fuller (08/12, 2),
             // 0.028 em further apart (the space its fullness took, given back: no more air), its fi and fl ligatures left out (the i
             // joined to the f in Confirmer; 08/12). EB Garamond Medium tried (08/12): the
             // menus' own font, the help lost its own look.
-            {kBiz, 12.6f, 0.0f, nullptr, 0u, nullptr, 0u, &kTextHalo, false, U'H', 0.028f, 1.0f},
+            {kBiz, 12.15f, 0.0f, nullptr, 0u, nullptr, 0u, &kTextHalo, false, U'H', 0.028f, 1.0f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) as high as
             // the game's (their white 41.5 rows; 1.1 of them took the frame's height, their top at the screen's), fuller (9
