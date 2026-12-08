@@ -299,11 +299,12 @@ namespace sc3::fonts
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
             {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true},
-            // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5), its
+            // The titles: Della Respira, plain white for now (its metal started again from nothing on its new shape, 08/12),
+            // its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5), its
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, 0},
+            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, false, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, 0},
         };
         constexpr int kFaceCount = 6;
 
