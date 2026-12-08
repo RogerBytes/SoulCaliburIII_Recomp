@@ -3564,18 +3564,20 @@ namespace sc3::draw
                 out.clear();
                 return true;
             }
-            // Steel a touch blue (238, 244, 255; 246, 248, 252 before, too white: 08/12): near white on the slopes facing the
-            // light, half as light on the others (sc3_fonts.cpp).
+            // The game's titles' steel (its colours measured: sc3_fonts.cpp's kTitleRamp).
             const fonts::Word *word = fonts::text(fonts::Face::Title, {fonts::Line{text, 0, 0, 0}}, false, false, 0xFFFFFFu);
             if (!word || !word->texture)
                 return why("no picture");
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            const float left = (start + end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = baseline - word->baseline * sy;
+            // Lower than the font (squash), about its capitals' middle: its baseline raised by half what they lost.
+            const float squash = fonts::squash(fonts::Face::Title), syDrawn = sy * squash;
+            const float raised = baseline - fonts::capHeight(fonts::Face::Title) * (1.0f - squash) * 0.5f * cells.front().perY;
+            const float left = (start + end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = raised - word->baseline * syDrawn;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
-            out[1].x = left + width * sx, out[1].y = top + height * sy;
+            out[1].x = left + width * sx, out[1].y = top + height * syDrawn;
             gs.texture = word->texture;
             gs.tex0.tw = gs.tex0.th = 10u;
             out[1].s = width / 1024.0f, out[1].t = height / 1024.0f;

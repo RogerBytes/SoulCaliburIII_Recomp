@@ -212,6 +212,8 @@ namespace sc3::fonts
         // the comparison of 08/12, 5), fuller (7 picture texels round their edge; 5 before: the comparison of 08/12, 3), 0.09 em further apart (0.02 and
         // the font's own gaps, less the 14 texels its fullness took from them: the letters touched; 08/12, A).
         constexpr float kTitleNarrow = 0.8f;
+        // And 0.8 as high (the game's titles squat and wide: the comparison of 08/12, 20 %), about their capitals' middle.
+        constexpr float kTitleSquash = 0.8f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -231,7 +233,7 @@ namespace sc3::fonts
         {
             float at, r, g, b;
         };
-        constexpr RampStop kTitleRamp[] = {{0.00f, 72, 75, 77}, {0.30f, 88, 92, 94}, {0.50f, 137, 143, 143}, {0.68f, 182, 194, 195}, {0.84f, 217, 232, 235}, {1.00f, 240, 250, 252}};
+        constexpr RampStop kTitleRamp[] = {{0.00f, 72, 75, 77}, {0.28f, 88, 92, 94}, {0.46f, 137, 143, 143}, {0.62f, 182, 194, 195}, {0.78f, 217, 232, 235}, {0.92f, 238, 248, 250}, {1.00f, 250, 254, 255}};
         constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
         float rampChannel(float light, int shift)
         {
@@ -266,6 +268,7 @@ namespace sc3::fonts
             // Cut as a roof: its metal's light (1: as cut), and its top and foot darker than its middle by this much
             // (a gradient: the game's titles, lighter across their middle; 0: none, the middle a touch darker instead).
             float metal = 1.0f, ends = 0.0f;
+            float squash = 1.0f; // its pictures' height as drawn, of the font's (the titles' lower)
         };
         // The small capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
@@ -294,7 +297,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.09f, 7.0f, true, kTitleNarrow, 0.84f, 0.45f},
+            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.04f, 7.0f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash},
         };
         constexpr int kFaceCount = 6;
 
@@ -601,7 +604,7 @@ namespace sc3::fonts
                     const size_t x = i % static_cast<size_t>(w), y = i / static_cast<size_t>(w);
                     auto at = [&](size_t xx, size_t yy) { return static_cast<float>(joined[std::min(yy, static_cast<size_t>(h - 1)) * w + std::min(xx, static_cast<size_t>(w - 1))]); };
                     const float gx = (at(x + 2u, y) - at(x >= 2u ? x - 2u : 0u, y)) / (4.0f * kPerTexel) / info.across;
-                    const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel);
+                    const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel) / info.squash;
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
                     lit = info.ends > 0.0f ? std::clamp(std::pow(0.5f + 0.5f * facing, kRampFacing) *
@@ -729,6 +732,7 @@ namespace sc3::fonts
     float titleNarrow() { return kTitleNarrow; }
     float across(Face face) { return kFaces[static_cast<int>(face)].across; }
     float capHeight(Face face) { return kFaces[static_cast<int>(face)].capHeight; }
+    float squash(Face face) { return kFaces[static_cast<int>(face)].squash; }
 
     std::u32string sentenceCase(const std::u32string &text)
     {

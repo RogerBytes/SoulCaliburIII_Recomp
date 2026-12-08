@@ -64,6 +64,8 @@ namespace sc3::fonts
     float across(Face face);
     // A face's capitals' height, in the game's font page's texels.
     float capHeight(Face face);
+    // A face's pictures' height as drawn, of the font's (the titles' 0.8, the others' 1).
+    float squash(Face face);
     // The help's page: the character in the cell holding texel (u, v) (a sprite's middle), 0 if none; its ink's first and
     // last columns and its foot's row, in the page's texels.
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);
