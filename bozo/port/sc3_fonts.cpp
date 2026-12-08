@@ -190,9 +190,7 @@ namespace sc3::fonts
         constexpr int kPad = 40;                            // picture texels round each letter (its distance field's reach: the halo's)
         // The EB Garamond and Della Respira faces' halo in place of an outline (a black outline round its letters looked drawn, a
         // cartoon's): the letters' shape made fuller and blurred (a Gaussian), black, its blur's middle darker still: as
-        // if printed over a soft shadow. The menus', the books', the title's and the names': 3.75 fuller, 8.75, 1.0 (the
-        // comparisons of 08/12, B then D). The timer's (its figures and its ∞ only): 6 fuller, 10, 1.3 (full black near
-        // its figures: on its dark ground the other did not show).
+        // if printed over a soft shadow (the menus', the titles' and the timer's, below).
         struct Halo
         {
             float width, soft, opacity; // picture texels, picture texels, the blur's middle's darkness
@@ -201,12 +199,15 @@ namespace sc3::fonts
         // The menus' 0.65 dark (at full, it darkened the ground by two thirds at the letters' edge: a dark smudge round
         // them; 08/12), 0.6 as wide (2.25, 5.25: it reached 2.5 strokes from the letters, a cloud; about one now). The
         // timer's left as it is.
-        constexpr Halo kTextHalo{2.25f, 5.25f, 0.65f}, kTimerHalo{9.0f, 12.0f, 1.8f};
+        constexpr Halo kTextHalo{2.25f, 5.25f, 0.65f};
         // The titles': as the menus' on the screen (their picture's texels smaller there: 0.56 of a screen's pixel at 1440
         // lines, the menus' about 1).
         // 0.65 dark as the menus', moved 4 texels right and down (2 pixels at 1440 lines: the steel lit from the top
         // left stands above the band).
         constexpr Halo kTitleHalo{6.5f, 9.0f, 0.65f, 4, 4};
+        // The timer's: the titles' as it shows on the screen (its pictures' texels 0.6 as large there: 1.6 times as many),
+        // its strong one (9, 12, 1.8: a black block round its figures) left (08/12, the comparison's 4).
+        constexpr Halo kTimerHalo{10.5f, 14.5f, 0.65f, 6, 6};
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
         // the comparison of 08/12, 5), fuller (5 picture texels round their edge).
         constexpr float kTitleNarrow = 0.8f;
@@ -251,14 +252,14 @@ namespace sc3::fonts
             {kBiz, 13.5f, 0.0f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), &kTextHalo, false, U'H', 0.0f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) 1.1 of
-            // the game's (their white 41.5 rows: 45.65), fuller, cut as a roof as the titles, 1.25 as wide as the font (its
+            // the game's (their white 41.5 rows: 45.65), fuller (9 texels: the comparison's 4), cut as a roof as the titles, 1.25 as wide as the font (its
             // figures narrow in the frame). Its two figures 0.07 em further apart, each in a fixed cell (the left one did
             // not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kDellaRespira, 45.65f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 3.0f, true, 1.25f},
+            {kDellaRespira, 45.65f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 9.0f, true, 1.25f},
             // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
-            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 0.0f, true},
+            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true},
             // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
             {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.02f, 5.0f, true, kTitleNarrow},
