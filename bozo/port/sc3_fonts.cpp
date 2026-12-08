@@ -78,6 +78,35 @@ namespace sc3::fonts
             {20.0f, 18.5f, 17.75f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.0f, 20.25f, 20.0f, 20.0f, 18.5f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
         };
 
+        // The small capitals' letters (the title's APPUYEZ SUR LA TOUCHE START, its copyright line) in the menus' page,
+        // under its letters: 32 cells a row, 16 texels apart from x 2 (15 wide), rows 20 apart from y 696 (19 high).
+        // \1: an icon, a symbol (not read).
+        const char32_t *const kCapsRows[] = {
+            U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcde",
+            U"fghijklmnopqrstuvwxyz1234567890",
+            U"!?.,-:;'\"#()×+−/=<>_[]&%©®™\1\1\1~",
+            U"\1\1\1\1ÇÀÈÌÒÙÉÂÊÎÔÛÄËÏÖÜÑŒß¡¿çàèìò",
+            U"ùéíóúâêîôûäëïöüñœ\1\1\1·\1\1\1\1\1@’Ω°Á",
+            U"ÚÓÍá\1\1",
+        };
+        // Each small capitals cell's ink (its letter with its outline), its first and last columns (-1: empty).
+        constexpr float kCapsInkLeft[6][32] = {
+            {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, -1.0f},
+            {2.0f, 1.0f, 0.0f, 4.0f, 1.0f, 0.0f, 4.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 3.0f, 1.0f, 2.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 4.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, -1.0f},
+            {4.0f, 2.0f, 2.0f, 5.0f, 4.0f, 5.0f, 4.0f, 5.0f, 4.0f, 1.0f, 4.0f, 5.0f, 2.0f, 2.0f, 2.0f, 3.0f, 2.0f, 2.0f, 2.0f, 3.0f, 4.0f, 4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 1.0f, -1.0f},
+            {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 3.0f, 0.0f, 0.0f, 0.0f, 1.0f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 1.0f, 1.0f, 1.0f, 1.0f, 3.0f, 1.0f, -1.0f},
+            {0.0f, 1.0f, 4.0f, 1.0f, 0.0f, 1.0f, 1.0f, 2.0f, 1.0f, 0.0f, 1.0f, 1.0f, 2.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 5.0f, 5.0f, 3.0f, 0.0f, 0.0f, 0.0f, 1.0f, 5.0f, 0.0f, 1.0f, 0.0f, -1.0f},
+            {0.0f, 0.0f, 4.0f, 1.0f, 0.0f, 0.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+        constexpr float kCapsInkRight[6][32] = {
+            {14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 13.0f, 15.0f, 14.0f, 10.0f, 13.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 13.0f, 14.0f, 14.0f, 13.0f, 13.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 13.0f, 13.0f, 14.0f, 13.0f, 13.0f, 13.0f, -1.0f},
+            {12.0f, 14.0f, 13.0f, 11.0f, 10.0f, 14.0f, 11.0f, 14.0f, 14.0f, 13.0f, 13.0f, 13.0f, 13.0f, 12.0f, 11.0f, 13.0f, 12.0f, 14.0f, 13.0f, 13.0f, 12.0f, 12.0f, 14.0f, 14.0f, 14.0f, 13.0f, 14.0f, 13.0f, 14.0f, 13.0f, 13.0f, -1.0f},
+            {9.0f, 13.0f, 7.0f, 10.0f, 10.0f, 10.0f, 10.0f, 9.0f, 10.0f, 13.0f, 10.0f, 10.0f, 12.0f, 12.0f, 12.0f, 11.0f, 12.0f, 12.0f, 12.0f, 12.0f, 10.0f, 10.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 12.0f, 14.0f, 14.0f, 13.0f, -1.0f},
+            {14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 11.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 12.0f, 14.0f, 14.0f, 14.0f, 14.0f, 12.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 9.0f, 12.0f, 13.0f, 13.0f, 13.0f, 11.0f, 13.0f, -1.0f},
+            {13.0f, 13.0f, 11.0f, 13.0f, 13.0f, 13.0f, 13.0f, 12.0f, 13.0f, 13.0f, 13.0f, 13.0f, 12.0f, 13.0f, 13.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 10.0f, 11.0f, 10.0f, 14.0f, 14.0f, 14.0f, 14.0f, 9.0f, 14.0f, 8.0f, 14.0f, -1.0f},
+            {14.0f, 14.0f, 12.0f, 13.0f, 14.0f, 14.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+
         // The help's letters in their font page (000020df, 1024 x 512): 51 cells a row, 20 texels wide, rows 20.48 apart
         // (512 / 25) from the top. Its first three rows (the Latin letters; kana and kanji after them: not read).
         const char32_t *const kHelpRows[] = {
@@ -110,7 +139,7 @@ namespace sc3::fonts
         // a game texel: a thicker one filled the gaps between letters); the shadow (the black page's draw) the letter itself, a quarter of
         // a game texel fuller, its edge soft (spread over a game texel).
         constexpr float kScale = 4.0f;
-        constexpr float kCellBaseline = 18.0f;
+        constexpr float kCellBaseline = 18.0f, kCapsBaseline = 14.0f; // the H's white rows' end in their cells
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
         constexpr int kPad = 6;                             // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
@@ -136,11 +165,14 @@ namespace sc3::fonts
             const Ligature *ligatures;
             size_t ligatureCount;
         };
-        // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters.
+        // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
+        // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
             {kGaramond, 17.0f, 2.6f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures)},
             {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures)}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 11.0f, 2.6f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures)},
         };
+        constexpr int kFaceCount = 3;
 
         struct Loaded
         {
@@ -149,11 +181,11 @@ namespace sc3::fonts
         };
         Loaded &loaded(Face face)
         {
-            static Loaded faces[2];
+            static Loaded faces[kFaceCount];
             static std::once_flag once;
             std::call_once(once, []
                            {
-                               for (int f = 0; f < 2; ++f)
+                               for (int f = 0; f < kFaceCount; ++f)
                                {
                                    stbtt_InitFont(&faces[f].info, kFaces[f].data, stbtt_GetFontOffsetForIndex(kFaces[f].data, 0));
                                    int x0, y0, x1, y1;
@@ -226,6 +258,10 @@ namespace sc3::fonts
                                                    field(Face::Help, lig.glyph);
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
+                                               for (const char32_t *row : kCapsRows)
+                                                   for (const char32_t *c = row; *c; ++c)
+                                                       if (*c != U'\1')
+                                                           field(Face::Caps, stbtt_FindGlyphIndex(&loaded(Face::Caps).info, static_cast<int>(*c)));
                                            })
                                    .detach();
                            });
@@ -274,21 +310,41 @@ namespace sc3::fonts
                     lasts.push_back(text[i]);
                     glyphs.push_back(glyph);
                 }
-                float pen = static_cast<float>(kPad + lines[n].dx) + outline;
+                // The advances (and pair adjustments) between the glyphs; the ink from the first's left to the last's right.
+                std::vector<float> steps;
+                for (size_t i = 0; i + 1 < glyphs.size(); ++i)
+                {
+                    int advance, bearing;
+                    stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
+                    steps.push_back((advance + pairAdjust(face, lasts[i], firsts[i + 1])) * scale);
+                }
+                float inkStart = 0.0f, inkEnd = 0.0f;
                 if (!glyphs.empty())
                 {
                     int x0, y0, x1, y1;
                     stbtt_GetGlyphBitmapBox(&l.info, glyphs[0], scale, scale, &x0, &y0, &x1, &y1);
-                    if (x1 > x0)
-                        pen -= static_cast<float>(x0);
+                    inkStart = static_cast<float>(x0);
+                    float last = 0.0f;
+                    for (float step : steps)
+                        last += step;
+                    stbtt_GetGlyphBitmapBox(&l.info, glyphs.back(), scale, scale, &x0, &y0, &x1, &y1);
+                    inkEnd = last + static_cast<float>(x1);
                 }
+                // A width asked for (the small capitals: the game's line's): the same space added between every two glyphs.
+                float track = 0.0f;
+                if (lines[n].width > 0 && glyphs.size() > 1u)
+                    track = (static_cast<float>(lines[n].width) - 2.0f * outline - (inkEnd - inkStart)) / static_cast<float>(glyphs.size() - 1u);
+                float pen = static_cast<float>(kPad + lines[n].dx) + outline - inkStart;
                 for (size_t i = 0; i < glyphs.size(); ++i)
                 {
                     placed[n].pens.push_back(static_cast<int>(std::lround(pen)));
+                    if (i < steps.size())
+                        pen += steps[i] + track;
+                }
+                if (!glyphs.empty())
+                {
                     int advance, bearing;
-                    stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
-                    if (i + 1 < glyphs.size())
-                        advance += pairAdjust(face, lasts[i], firsts[i + 1]);
+                    stbtt_GetGlyphHMetrics(&l.info, glyphs.back(), &advance, &bearing);
                     pen += advance * scale;
                 }
                 placed[n].end = pen;
@@ -395,6 +451,24 @@ namespace sc3::fonts
 
     float spaceGap() { return 3.0f; }
     float cellBaseline() { return kCellBaseline; }
+
+    char32_t capsLetter(float u, float v, float &left, float &right)
+    {
+        const int row = static_cast<int>(std::lround((v - 696.0f) / 20.0f));
+        const int column = static_cast<int>(std::lround((u - 2.0f) / 16.0f));
+        if (row < 0 || row > 5 || column < 0 || column > 31 || std::fabs(u - (2.0f + 16.0f * column)) > 1.5f || std::fabs(v - (696.0f + 20.0f * row)) > 1.5f)
+            return 0;
+        const char32_t *letters = kCapsRows[row];
+        for (int i = 0; i <= column; ++i)
+            if (!letters[i])
+                return 0;
+        if (letters[column] == U'\1' || kCapsInkLeft[row][column] < 0.0f)
+            return 0;
+        left = kCapsInkLeft[row][column], right = kCapsInkRight[row][column];
+        return letters[column];
+    }
+
+    float capsBaseline() { return kCapsBaseline; }
 
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot)
     {

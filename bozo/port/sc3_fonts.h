@@ -17,13 +17,15 @@ namespace sc3::fonts
     {
         Menu,
         Help,
+        Caps, // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright): EB Garamond SemiBold
     };
     // A line of a picture: its text, its first letter's ink and its baseline from the first line's, in picture texels.
+    // Its ink's width (the outline's edges) if asked for (0: the font's own): the glyphs spaced out (or in) evenly.
     struct Line
     {
         std::u32string text;
-        int dx = 0, dy = 0;
-        bool operator<(const Line &o) const { return std::tie(text, dx, dy) < std::tie(o.text, o.dx, o.dy); }
+        int dx = 0, dy = 0, width = 0;
+        bool operator<(const Line &o) const { return std::tie(text, dx, dy, width) < std::tie(o.text, o.dx, o.dy, o.width); }
     };
     // A picture: `scale` of its texels a font page texel; the first line's baseline's row; where a line's ink starts.
     struct Word
@@ -42,6 +44,10 @@ namespace sc3::fonts
     bool menuInk(float u, float v, float &left, float &right);
     float spaceGap();
     float cellBaseline();
+    // The small capitals (the menus' page, rows from 696): the character in the cell at texel (u, v) (its top-left
+    // corner), 0 if none; its ink's first and last columns in the cell; the capitals' foot's row in the cell.
+    char32_t capsLetter(float u, float v, float &left, float &right);
+    float capsBaseline();
     // The help's page: the character in the cell holding texel (u, v) (a sprite's middle), 0 if none; its ink's first and
     // last columns and its foot's row, in the page's texels.
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);

@@ -3367,10 +3367,19 @@ namespace sc3::draw
             if (g_dumping && gs.texture && gs.texture->key == kHelpFont && fonts::on())
                 std::fprintf(stderr, "[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
                              static_cast<unsigned>(gs.prim.type), count, gs.frameSource);
-            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE ||
+            if (!fonts::on() || !modernUi() || (twoD::scene() != kModeMenu && twoD::scene() != kTitleScreen) || !gs.texture || gs.frameSource >= 0 ||
+                gs.prim.type != GS_PRIM_SPRITE ||
                 count < 2u || count > 512u || (count & 1u) != 0u)
                 return false;
             const bool help = gs.texture->key == kHelpFont;
+            // The menus' page's small capitals (its rows from 696): the title screen's lines.
+            bool caps = false;
+            if (!help && count >= 2u)
+            {
+                const float th0 = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+                const float q0 = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, q1 = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
+                caps = std::min(vertices[0].t / q0, vertices[1].t / q1) * th0 >= 694.0f;
+            }
             // Test (SC3_2D_DUMP, a relevé): why a font's draw is left to the game, or what was read.
             auto why = [&](const char *reason)
             {
@@ -3379,9 +3388,12 @@ namespace sc3::draw
                                  static_cast<unsigned long long>(gs.texture->key), reason);
                 return false;
             };
-            if (!help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth))
+            if (caps ? !(gs.texture->key == kFontPage && twoD::scene() == kTitleScreen)
+                     : !help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth && twoD::scene() == kModeMenu))
                 return false;
-            const fonts::Face face = help ? fonts::Face::Help : fonts::Face::Menu;
+            if (help && twoD::scene() != kModeMenu)
+                return false;
+            const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
             // The help's four black copies round its white letters (the game's outline: with BIZ UDMincho's strokes, a
             // thick black halo): not drawn, the font's own thin outline instead (sc3_fonts.cpp).
             if (help && (vertices[0].rgba & 0x00FFFFFFu) == 0u)
@@ -3433,6 +3445,18 @@ namespace sc3::draw
                         if ((l >= U'a' && l <= U'z') || (l >= 0xDFu && l <= 0xFFu))
                             c.baseline += 1.5f * perY;
                     }
+                }
+                else if (caps)
+                {
+                    float inkLeft = 0.0f, inkRight = 0.0f;
+                    c.letter = fonts::capsLetter(uLeft, vTop, inkLeft, inkRight);
+                    if (!c.letter)
+                        return why("a cell not read");
+                    const float cellTop = 696.0f + 20.0f * std::round((vTop - 696.0f) / 20.0f);
+                    c.top = foot.y - (vFoot - cellTop) * perY;
+                    c.inkLeft = x0 + inkLeft * perX, c.inkRight = x0 + inkRight * perX;
+                    c.baseline = c.top + fonts::capsBaseline() * perY;
+                    c.onBaseline = true;
                 }
                 else
                 {
@@ -3500,7 +3524,8 @@ namespace sc3::draw
                             for (int g = 0; g < gaps && g < 8; ++g)
                                 line.text.push_back(U' ');
                         }
-                        else if ((row[i].inkLeft - row[i - 1u].inkRight) / row[i - 1u].perX >= fonts::spaceGap())
+                        // The small capitals: inks 0 to 2 apart in a word, 7 to 15 with a space: from 4.
+                        else if ((row[i].inkLeft - row[i - 1u].inkRight) / row[i - 1u].perX >= (caps ? 4.0f : fonts::spaceGap()))
                             line.text.push_back(U' ');
                     }
                     line.text.push_back(row[i].letter);
@@ -3535,13 +3560,19 @@ namespace sc3::draw
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
             const float sy = first.perY / 4.0f, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f); // the pictures' scale (4)
+            // Folded to nothing by the 2D's rules (a line hidden: the title's after START): nothing drawn.
+            if (!(sy > 0.0f))
+            {
+                out.clear();
+                return true;
+            }
             // The leftmost line's start (a paragraph's lines start where the game's do), the first line's baseline.
             float start = lines.front().start, baseline = lines.front().baseline;
             for (const Placed &l : lines)
                 start = std::min(start, l.start);
             uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
             bool shadow = false, underlined = false;
-            if (!help)
+            if (!help && !caps)
             {
                 // Underlined when the game draws its underline under it (this frame or the last).
                 shadow = gs.texture->key == kFontShadow;
@@ -3570,9 +3601,12 @@ namespace sc3::draw
             // Each line's place in the picture: its start from the leftmost line's, its baseline from the first's.
             const float leftmost = lines.size() > 1u ? start : lines.front().start;
             std::vector<fonts::Line> picture;
+            // The small capitals keep the game's line's width (its letters spaced as the game spaced them: the title's
+            // APPUYEZ widely), the others the font's own.
             for (const Placed &l : lines)
                 picture.push_back({l.text, static_cast<int>(std::lround((l.start - leftmost) / sx)),
-                                   static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy))});
+                                   static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy)),
+                                   caps ? static_cast<int>(std::lround((l.end - l.start) / sx)) : 0});
             const fonts::Word *word = fonts::text(face, picture, shadow, underlined);
             if (!word || !word->texture)
                 return why("no picture");

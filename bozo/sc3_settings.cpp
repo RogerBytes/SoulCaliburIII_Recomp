@@ -251,7 +251,8 @@ namespace sc3::settings
             }
             option("Modern fonts (test)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
                    "Modern interface: on the mode menu and its books, the menus' letters written with EB Garamond SemiBold and the help's (the help "
-                   "band, the descriptions) with BIZ UDPMincho Regular (applies at once). Off: the game's letters.");
+                   "band, the descriptions) with BIZ UDPMincho Regular; on the title screen, its small capitals with EB Garamond SemiBold (applies "
+                   "at once). Off: the game's letters.");
             ImGui::SeparatorText("Controller");
             {
                 const char *names[] = {"Auto (the controller plugged in)", "PlayStation", "Xbox", "Nintendo Switch", "The game's own"};
