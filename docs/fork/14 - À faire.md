@@ -57,7 +57,8 @@ Améliorations possibles :
 Idée :
 - [ ] Polices de remplacement choisies (8 déc.) : menus (Solo, Combat VS, Options, livres…) → Forum ; aides et descriptions (Confirmer, Retour, textes du livre) → BIZ UDMincho Bold (polices libres Google Fonts). Titres non concernés.
   - [x] Police des menus (8 déc.) : EB Garamond SemiBold (remplace Forum, qui n'a pas de semi-gras), contour noir fin
-  - [ ] Police des aides (8 déc., soir) : BIZ UDPMincho Regular 90 % (verrouillée) avec le halo doux des menus au lieu du contour fin — à valider en jeu (EB Garamond Medium essayé, refusé)
+  - [x] Police des aides validée (8 déc., soir) : BIZ UDPMincho Regular 90 % avec le halo doux des menus au lieu du contour fin (EB Garamond Medium essayé, refusé)
+  - [ ] Base des polices validée (8 déc.) : reste les corrections de détail — texte de la barre d’aide pas centré, polices qui sautent, centrage des éléments du haut ; aide des combats, écran Options, accents des titres, autres écrans
   - [x] Menu mode de jeu et listes des livres (Solo…) en TrueType validés en jeu (8 déc.) : espacement GPOS de Forum, contour fin, soulignement natif de la police, ombre de la ligne choisie collée (1,5 / 1,1), 25 %, adoucie
   - [x] Style validé en jeu (8 déc.) : EB Garamond SemiBold (halo doux 0,65, 2,25 / 5,25) et titres Della Respira acier taillé en toit (halo 0,65, flou 9, décalé bas-droite) — restent les réglages de hauteur et de centrage écran par écran
   - [ ] Titres : lire les accents des gros caractères (sprites à part) — il faut une F12 sur un titre accentué
