@@ -266,18 +266,24 @@ namespace sc3::fonts
             const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
             return a + (b - a) * ty;
         }
-        float rampChannel(float light, int shift)
+        // The fight's titles' gold and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
+        // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
+        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 59, 39, 20}, {0.300f, 111, 85, 51}, {0.400f, 147, 109, 60}, {0.500f, 177, 127, 68}, {0.600f, 180, 129, 69}, {0.700f, 217, 171, 82}, {0.800f, 237, 209, 105}, {0.900f, 249, 240, 133}, {1.000f, 251, 247, 176}};
+        constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
+        float rampChannel(float light, int shift, uint32_t palette)
         {
+            const RampStop *ramp = palette == 1u ? kGoldRamp : palette == 2u ? kBlueRamp : kTitleRamp;
+            const size_t n = palette == 1u ? std::size(kGoldRamp) : palette == 2u ? std::size(kBlueRamp) : std::size(kTitleRamp);
             auto pick = [shift](const RampStop &s) { return shift == 16 ? s.b : shift == 8 ? s.g : s.r; }; // R low byte
-            if (light <= kTitleRamp[0].at)
-                return pick(kTitleRamp[0]);
-            for (size_t i = 1; i < std::size(kTitleRamp); ++i)
-                if (light <= kTitleRamp[i].at)
+            if (light <= ramp[0].at)
+                return pick(ramp[0]);
+            for (size_t i = 1; i < n; ++i)
+                if (light <= ramp[i].at)
                 {
-                    const float t = (light - kTitleRamp[i - 1].at) / (kTitleRamp[i].at - kTitleRamp[i - 1].at);
-                    return pick(kTitleRamp[i - 1]) + (pick(kTitleRamp[i]) - pick(kTitleRamp[i - 1])) * t;
+                    const float t = (light - ramp[i - 1].at) / (ramp[i].at - ramp[i - 1].at);
+                    return pick(ramp[i - 1]) + (pick(ramp[i]) - pick(ramp[i - 1])) * t;
                 }
-            return pick(kTitleRamp[std::size(kTitleRamp) - 1]);
+            return pick(ramp[n - 1]);
         }
 
         struct FaceInfo
@@ -686,7 +692,7 @@ namespace sc3::fonts
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
                 float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
                 float ink = white; // the letters' share of the colour, the rest black
-                if (info.halo && !shadow)
+                if (info.halo && !shadow && !(colour & kTitleBare))
                 {
                     // The letters' shape 2.5 fuller, blurred (a Gaussian of 5): its edge's share at each distance outside.
                     const Halo &halo = *info.halo;
@@ -781,7 +787,7 @@ namespace sc3::fonts
                     // The titles: their light (0 to 1) to the game's own title's colours (measured on its picture without
                     // the texture pack: kTitleRamp), then the colour asked for (white: as the game's; another, its tint).
                     if (info.ends > 0.0f && info.ridge)
-                        c = std::min(255.0f, rampChannel(lit, shift) * c / 255.0f);
+                        c = std::min(255.0f, rampChannel(lit, shift, (colour >> 24) & 0xFu) * c / 255.0f);
                     else
                         c = std::min(255.0f, c * lit);
                     return static_cast<uint32_t>(std::lround(16.0f + (c - 16.0f) * ink));

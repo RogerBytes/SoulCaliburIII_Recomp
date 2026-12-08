@@ -74,6 +74,10 @@ namespace sc3::fonts
     // colour: the letters' (R low byte), white by default; bottom: their colour at their capitals' foot (a gradient from
     // colour at their top; ~0: none).
     // middle: their colour half-way down (colour at the top and the foot; ~0: none).
+    // The titles' palettes (the colour's high byte; its low bytes still the tint): the steel's (the mode menu's), the fight's
+    // gold (PARFAIT, VICTOIRE) and blue (COMBAT 1, COMBATTRE!!), measured on the game's own; and bare: no soft halo (the
+    // game draws its own shadow of the picture, a black copy lower down).
+    constexpr uint32_t kTitleGold = 0x01000000u, kTitleBlue = 0x02000000u, kTitleBare = 0x10000000u;
     const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u,
                      uint32_t middle = ~0u);
     // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the

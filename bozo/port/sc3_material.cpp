@@ -3589,9 +3589,19 @@ namespace sc3::draw
         // does not know, more than one line, or the option off.
         bool fontsTitle(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
-            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.texture->key != kFontPage || gs.frameSource >= 0 ||
-                gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u || (count & 1u) != 0u)
+            // A fight's titles (COMBAT 1, COMBATTRE!!, PARFAIT, VICTOIRE: the same big letters, the page's gold or blue
+            // palette; 08/12): in their gold or blue (measured on the game's), without our halo (the game draws its own
+            // shadow: the same sprites in the page's black palette, lower down, which then take our letters' shape; its
+            // zoom, fade and blue echoes drawn by the game with our picture too).
+            constexpr uint64_t kFightGold = 0x001340eff8000900ull, kFightBlue = 0x001340efe0000900ull, kFightShadow = 0x001340eff0000900ull;
+            if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0)
                 return false;
+            const uint64_t page = gs.texture->key;
+            const bool fight = twoD::scene() == kFight && (page == kFightGold || page == kFightBlue || page == kFightShadow);
+            if ((!fight && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u ||
+                (count & 1u) != 0u)
+                return false;
+            const uint32_t colour = !fight ? 0xFFFFFFu : 0xFFFFFFu | fonts::kTitleBare | (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             // The first sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title.
             {
@@ -3649,8 +3659,8 @@ namespace sc3::draw
                 out.clear();
                 return true;
             }
-            // The game's titles' steel (its colours measured: sc3_fonts.cpp's kTitleRamp).
-            const fonts::Word *word = fonts::text(fonts::Face::Title, {fonts::Line{text, 0, 0, 0}}, false, false, 0xFFFFFFu);
+            // The game's titles' steel (its colours measured: sc3_fonts.cpp's kTitleRamp), or a fight's gold or blue.
+            const fonts::Word *word = fonts::text(fonts::Face::Title, {fonts::Line{text, 0, 0, 0}}, false, false, colour);
             if (!word || !word->texture)
                 return why("no picture");
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
