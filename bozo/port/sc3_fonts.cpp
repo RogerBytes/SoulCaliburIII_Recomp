@@ -235,7 +235,9 @@ namespace sc3::fonts
         {
             float at, r, g, b;
         };
-        constexpr RampStop kTitleRamp[] = {{0.00f, 72, 75, 77}, {0.28f, 88, 92, 94}, {0.46f, 137, 143, 143}, {0.62f, 182, 194, 195}, {0.78f, 217, 232, 235}, {0.92f, 238, 248, 250}, {1.00f, 250, 254, 255}};
+        // Measured on the screen, then made up for what the screen did to ours (08/12: its reds 4 to 9 % low, its lights 6 %
+        // dim, a cyan cast): its reds and its lights raised, its top a neutral near white.
+        constexpr RampStop kTitleRamp[] = {{0.00f, 79, 80, 81}, {0.28f, 96, 98, 99}, {0.46f, 143, 141, 140}, {0.62f, 195, 197, 196}, {0.78f, 232, 238, 238}, {0.92f, 246, 250, 250}, {1.00f, 253, 255, 255}};
         constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
         float rampChannel(float light, int shift)
         {
@@ -301,7 +303,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.25f, kTitleSquash, 1},
+            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, 0},
         };
         constexpr int kFaceCount = 6;
 
@@ -577,7 +579,7 @@ namespace sc3::fonts
             // lump at its rounded end, 08/12; the game's serifs are lit metal, flat).
             std::vector<float> depthOf, peakOf;
             float mainStroke = 1.0f;
-            if (info.ridge && info.metalStyle == 1)
+            if (info.ridge && info.ends > 0.0f)
             {
                 depthOf.resize(joined.size());
                 for (size_t k = 0; k < joined.size(); ++k)
@@ -668,6 +670,15 @@ namespace sc3::fonts
                         const float th = std::clamp((peakOf[i] / mainStroke - 0.45f) / 0.30f, 0.0f, 1.0f), thick = th * th * (3.0f - 2.0f * th);
                         v = thick * v + (1.0f - thick) * (0.68f + 0.18f * edge);
                         lit = std::clamp(v * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f);
+                    }
+                    else if (info.ends > 0.0f)
+                    {
+                        lit = std::clamp(std::pow(0.5f + 0.5f * facing, kRampFacing) *
+                                             (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f);
+                        // A thin part (a serif: its stroke under 0.75 of the main ones', all of it under 0.45): lit metal,
+                        // flat (its lit top and shaded foot made a dark lump at its rounded end, 08/12).
+                        const float th = std::clamp((peakOf[i] / mainStroke - 0.45f) / 0.30f, 0.0f, 1.0f), thick = th * th * (3.0f - 2.0f * th);
+                        lit = thick * lit + (1.0f - thick) * 0.72f;
                     }
                     else
                     lit = info.ends > 0.0f ? std::clamp(std::pow(0.5f + 0.5f * facing, kRampFacing) *
