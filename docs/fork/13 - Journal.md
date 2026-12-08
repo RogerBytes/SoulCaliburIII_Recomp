@@ -213,3 +213,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 08/12 | (ce commit) | Polices TrueType (test) : chrono — chaque chiffre centré sur son dessin dans sa case (et non sa chasse : 4, 6, 3… décalés d'1 à 2 pixels selon la paire) ; paire toujours symétrique, décalage ramené à 1,5 pixel (jonction des volutes à 1281,5, milieu d'écran 1280) |
 | 08/12 | (ce commit) | Polices TrueType (test) : chiffres du chrono plus écartés (0,07 → 0,15 em, de part et d'autre de l'axe ; aperçu 3) |
 | 08/12 | (ce commit) | Polices TrueType (test) : or du chrono un peu plus orangé (250, 192, 96 au lieu de 250, 205, 105 ; aperçu 3) |
+| 08/12 | (ce commit) | Polices TrueType (test) : titres 3D un peu plus gras (5 → 7 texels ; largeur inchangée ; aperçu 3) |
