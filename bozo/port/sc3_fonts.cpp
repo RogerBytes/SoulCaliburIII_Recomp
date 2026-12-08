@@ -267,12 +267,12 @@ namespace sc3::fonts
             const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
             return a + (b - a) * ty;
         }
-        // The fight's titles' gold and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
+        // The fight's titles' gold (a little redder: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
         // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
-        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 59, 39, 20}, {0.300f, 111, 85, 51}, {0.400f, 147, 109, 60}, {0.500f, 177, 127, 68}, {0.600f, 180, 129, 69}, {0.700f, 217, 171, 82}, {0.800f, 237, 209, 105}, {0.900f, 249, 240, 133}, {1.000f, 251, 247, 176}};
+        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 61, 35, 16}, {0.300f, 115, 77, 42}, {0.400f, 153, 99, 49}, {0.500f, 184, 116, 56}, {0.600f, 187, 117, 57}, {0.700f, 226, 156, 67}, {0.800f, 246, 190, 86}, {0.900f, 255, 218, 109}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
-        constexpr float kScratch = 0.175f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.25f, kGlint = 0.35f;
+        constexpr float kScratch = 0.13125f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.1875f, kGlint = 0.35f;
         // The fight's titles' black outline (kTitleOutlined), picture texels (a third of the first's: 08/12, C2).
         constexpr float kFightOutline = 3.5f;
         uint32_t wearHash(int i, int j, uint32_t seed)
@@ -314,8 +314,8 @@ namespace sc3::fonts
             const float r = static_cast<float>(h & 1023u) / 1023.0f;
             return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
         }
-        // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: scratches half as dark; the veins lighter, 0.25: 09/12).
-        constexpr float kMarble = 0.25f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
+        // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: scratches half as dark; the veins lighter, 0.25: 09/12; all three a quarter lighter, 09/12).
+        constexpr float kMarble = 0.1875f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
         float valueNoise(float x, float y, uint32_t seed)
         {
             const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
