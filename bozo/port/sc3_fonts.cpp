@@ -209,7 +209,8 @@ namespace sc3::fonts
         // comparison's 4; made 1.6 times as large, as large on the screen as the titles', a cloud round them).
         constexpr Halo kTimerHalo{6.5f, 9.0f, 0.65f, 4, 4};
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
-        // the comparison of 08/12, 5), fuller (7 picture texels round their edge; 5 before: the comparison of 08/12, 3).
+        // the comparison of 08/12, 5), fuller (7 picture texels round their edge; 5 before: the comparison of 08/12, 3), 0.09 em further apart (0.02 and
+        // the font's own gaps, less the 14 texels its fullness took from them: the letters touched; 08/12, A).
         constexpr float kTitleNarrow = 0.8f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
@@ -263,7 +264,7 @@ namespace sc3::fonts
             {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true},
             // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.02f, 7.0f, true, kTitleNarrow},
+            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.09f, 7.0f, true, kTitleNarrow},
         };
         constexpr int kFaceCount = 6;
 
