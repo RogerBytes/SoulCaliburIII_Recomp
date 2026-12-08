@@ -3395,8 +3395,10 @@ namespace sc3::draw
                 const GsVertex &a = vertices[i], &b = vertices[i + 1u];
                 const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
+                // A sprite without texels (the help's lines begin with one, 5 wide and 2 high, reading texel 0, 0:
+                // nothing drawn): left out.
                 if (std::fabs(ub - ua) < 1.0f || std::fabs(vb - va) < 1.0f)
-                    return why("a sprite without texels");
+                    continue;
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
                 const float x0 = std::min(a.x, b.x), uLeft = std::min(ua, ub), vTop = std::min(va, vb);
                 const GsVertex &foot = a.y >= b.y ? a : b;
@@ -3437,6 +3439,8 @@ namespace sc3::draw
                 }
                 cells.push_back(c);
             }
+            if (cells.empty())
+                return why("no letter");
             // Its lines (the help's paragraphs: tops within 8 of each other), top to bottom, each left to right.
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.top < r.top; });
             std::vector<std::vector<Cell>> rows;
