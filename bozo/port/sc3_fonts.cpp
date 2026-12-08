@@ -273,6 +273,7 @@ namespace sc3::fonts
             // (a gradient: the game's titles, lighter across their middle; 0: none, the middle a touch darker instead).
             float metal = 1.0f, ends = 0.0f;
             float squash = 1.0f; // its pictures' height as drawn, of the font's (the titles' lower)
+            bool squareBold = false; // its fullness with square corners (a serif's end kept square, not rounded)
             int metalStyle = 0;  // the titles' metal: 0 two flat slopes; 1 as the game's (a rounded lit edge, a lighter
                                  // shaded slope darkening to its edge, a softer ridge)
         };
@@ -304,7 +305,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, false, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, 0},
+            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, false, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, true, 0},
         };
         constexpr int kFaceCount = 6;
 
@@ -574,6 +575,43 @@ namespace sc3::fonts
             texture->width = static_cast<uint32_t>(w), texture->height = static_cast<uint32_t>(h);
             texture->rgba.resize(static_cast<size_t>(w) * h);
             const float capPixels = info.capHeight * kScale;
+            // Fuller with square corners (squareBold): the letters' field's largest value within a square of the fullness
+            // about each texel (the shape grown by a square: a serif's end stays square; grown round, a stretched title's
+            // serifs were lumps, 08/12).
+            std::vector<float> grown;
+            constexpr float kSquareShare = 0.7f; // 08/12, B
+            if (info.bold > 0.0f && info.squareBold)
+            {
+                const int r = static_cast<int>(std::lround(info.bold));
+                std::vector<float> raw(joined.size()), across(joined.size());
+                for (size_t k = 0; k < joined.size(); ++k)
+                    raw[k] = (static_cast<float>(joined[k]) - kEdge) / kPerTexel;
+                for (int y = 0; y < h; ++y)
+                    for (int x = 0; x < w; ++x)
+                    {
+                        float m = -1e9f;
+                        for (int k = std::max(0, x - r); k <= std::min(w - 1, x + r); ++k)
+                            m = std::max(m, raw[static_cast<size_t>(y) * w + k]);
+                        across[static_cast<size_t>(y) * w + x] = m;
+                    }
+                grown.resize(joined.size());
+                for (int x = 0; x < w; ++x)
+                    for (int y = 0; y < h; ++y)
+                    {
+                        float m = -1e9f;
+                        for (int k = std::max(0, y - r); k <= std::min(h - 1, y + r); ++k)
+                            m = std::max(m, across[static_cast<size_t>(k) * w + x]);
+                        grown[static_cast<size_t>(y) * w + x] = m;
+                    }
+            }
+            // Each texel's depth inside the letters' edge as made fuller (round, or square).
+            // Square grown and round grown, 0.7 and 0.3: a serif's end square, a bowl's inside round (grown square alone, an
+            // O's inside came out a diamond).
+            auto inside = [&](size_t k)
+            {
+                const float round = (static_cast<float>(joined[k]) - kEdge) / kPerTexel + info.bold;
+                return grown.empty() ? round : kSquareShare * grown[k] + (1.0f - kSquareShare) * round;
+            };
             // The titles' metal as the game's (metalStyle 1): each texel's depth in its stroke against its stroke's own
             // (the largest ball inside the letter that holds it: its depth at its ridge, 0 at its edge, 1 on its ridge), and
             // how thin that stroke is against the letters' main strokes (a serif's: its lit top and shaded foot made a dark
@@ -584,7 +622,7 @@ namespace sc3::fonts
             {
                 depthOf.resize(joined.size());
                 for (size_t k = 0; k < joined.size(); ++k)
-                    depthOf[k] = std::max(0.0f, (static_cast<float>(joined[k]) - kEdge) / kPerTexel + info.bold);
+                    depthOf[k] = std::max(0.0f, inside(k));
                 peakOf.assign(joined.size(), 0.0f);
                 std::vector<float> ridges;
                 for (int y = 1; y + 1 < h; ++y)
@@ -617,7 +655,7 @@ namespace sc3::fonts
             }
             for (size_t i = 0; i < texture->rgba.size(); ++i)
             {
-                const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel + info.bold; // texels inside the letter's edge
+                const float d = inside(i); // texels inside the letter's edge
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
                 float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
                 float ink = white; // the letters' share of the colour, the rest black
@@ -629,13 +667,13 @@ namespace sc3::fonts
                     if (halo.dx || halo.dy)
                     {
                         const int x = static_cast<int>(i % static_cast<size_t>(w)) - halo.dx, y = static_cast<int>(i / static_cast<size_t>(w)) - halo.dy;
-                        shifted = x >= 0 && y >= 0 ? (static_cast<float>(joined[static_cast<size_t>(y) * w + x]) - kEdge) / kPerTexel + info.bold : -1e3f;
+                        shifted = x >= 0 && y >= 0 ? inside(static_cast<size_t>(y) * w + x) : -1e3f;
                     }
                     const float out = std::max(0.0f, -shifted);
                     float under = std::min(1.0f, halo.opacity * 0.5f * std::erfc((out - halo.width) / (1.41421356f * halo.soft)));
                     // Faded out before the letters' fields end (kPad from their edge, the picture's side): a wide halo (the
                     // timer's) still 5 % dark there showed the picture's rectangle.
-                    under *= std::clamp((static_cast<float>(kPad) - 2.0f + (d - info.bold)) / 10.0f, 0.0f, 1.0f); // d - bold: the field's own distance
+                    under *= std::clamp((static_cast<float>(kPad) - 2.0f + (static_cast<float>(joined[i]) - kEdge) / kPerTexel) / 10.0f, 0.0f, 1.0f); // the field's own distance
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
                 }
