@@ -3388,7 +3388,8 @@ namespace sc3::draw
                                  static_cast<unsigned long long>(gs.texture->key), reason);
                 return false;
             };
-            if (caps ? !(gs.texture->key == kFontPage && twoD::scene() == kTitleScreen)
+            // A lone small capital (the title logo's ™, drawn with them): part of the logo, left to the game.
+            if (caps ? !(gs.texture->key == kFontPage && twoD::scene() == kTitleScreen && count > 2u)
                      : !help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth && twoD::scene() == kModeMenu))
                 return false;
             if (help && twoD::scene() != kModeMenu)

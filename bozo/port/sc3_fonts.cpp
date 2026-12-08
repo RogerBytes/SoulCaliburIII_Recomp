@@ -153,8 +153,8 @@ namespace sc3::fonts
             int glyph;
         };
         constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
-        constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 111}, {U'f', U'f', U'l', 112}, {U'f', U'f', 0, 110},
-                                                   {U'f', U'i', 0, 113},     {U'f', U'l', 0, 114}};
+        constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
+                                                   {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
         struct FaceInfo
         {
             const uint8_t *data;
