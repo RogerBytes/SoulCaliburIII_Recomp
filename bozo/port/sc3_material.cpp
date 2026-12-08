@@ -3355,7 +3355,7 @@ namespace sc3::draw
         // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
         // gold): drawn in Cinzel (650), 1.1 times as high about their middle, centred where the game's are, gold light in
         // its middle and deeper at its top and foot (a polished metal's; the comparison of 08/12, C), the soft halo
-        // round it. False (left to the game): a cell not a figure (the infinite time's sign), or the option off.
+        // round it; the infinite time's sign too (Cinzel's ∞). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
             constexpr uint64_t kFontGold = 0x001340eff8000900ull;
@@ -3379,7 +3379,8 @@ namespace sc3::draw
                 perY = std::fabs(b.y - a.y) / std::fabs(vb - va);
                 cellTop = foot.y - (std::max(va, vb) - std::min(va, vb)) * perY;
                 x0 = std::min(x0, std::min(a.x, b.x)), x1 = std::max(x1, std::max(a.x, b.x));
-                figures.push_back({std::min(a.x, b.x), figure});
+                if (figure != U'\uffff') // the infinite sign's right half (part of the cell before)
+                    figures.push_back({std::min(a.x, b.x), figure});
             }
             std::sort(figures.begin(), figures.end());
             std::u32string text;
@@ -3391,9 +3392,12 @@ namespace sc3::draw
                 out.clear();
                 return true;
             }
-            // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6.
-            const float baseline = cellTop + 45.6f * perY;
-            const fonts::Word *word = fonts::text(fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false, 0x3AA8C6u, 0x3AA8C6u, 0xA0F2FAu);
+            // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6. The
+            // infinite sign's middle on the game's (its row 24: Cinzel's ∞ 45.3 above its baseline at its size).
+            const bool sign = text == U"\u221e";
+            const float baseline = cellTop + (sign ? 69.3f : 45.6f) * perY;
+            const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
+                                                  0x3AA8C6u, 0x3AA8C6u, 0xA0F2FAu);
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);

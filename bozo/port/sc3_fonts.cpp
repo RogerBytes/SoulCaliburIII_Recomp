@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <map>
+#include <string_view>
 #include <mutex>
 #include <thread>
 #include <tuple>
@@ -229,8 +230,11 @@ namespace sc3::fonts
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
             // The fight's timer: Cinzel (650), its figures 1.1 of the game's (their white 41.5 rows: 45.65).
             {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, 0.0f},
+            // Its infinite sign (Cinzel's ∞ is small, 274 units high against the H's 700): 1.1 of the game's (its white
+            // 38 rows: 41.8), its H then 106.8.
+            {kCinzel, 106.8f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, 0.0f},
         };
-        constexpr int kFaceCount = 4;
+        constexpr int kFaceCount = 5;
 
         struct Loaded
         {
@@ -316,7 +320,8 @@ namespace sc3::fonts
                                                    field(Face::Help, lig.glyph);
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
-                                               for (char32_t c = U'0'; c <= U'9'; ++c)
+                                               field(Face::TimerSign, stbtt_FindGlyphIndex(&loaded(Face::TimerSign).info, 0x221E));
+                                               for (char32_t c : std::u32string_view(U"0123456789\u221e"))
                                                    field(Face::Timer, stbtt_FindGlyphIndex(&loaded(Face::Timer).info, static_cast<int>(c)));
                                                for (const char32_t *row : kCapsRows)
                                                    for (const char32_t *c = row; *c; ++c)
@@ -567,6 +572,11 @@ namespace sc3::fonts
             return U"4567890"[column];
         if (std::fabs(v - 93.0f) <= 1.5f && column >= 7 && column <= 9)
             return U"123"[column - 7];
+        // The infinite time's sign: in the row from 185, its two cells from x 401 (one sprite across them, or each).
+        if (std::fabs(v - 185.0f) <= 1.5f && column == 8)
+            return U'\u221e';
+        if (std::fabs(v - 185.0f) <= 1.5f && column == 9)
+            return U'\uffff'; // its right half: part of the one before
         return 0;
     }
 
