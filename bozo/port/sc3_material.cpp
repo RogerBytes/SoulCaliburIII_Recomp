@@ -4347,6 +4347,10 @@ namespace sc3::draw
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         if (fontsBar(gs, vertices, count))
             return;
+        // Modern fonts, a fight: the timer's semi-transparent plate (two halves meeting at the screen's middle, 00001eb3
+        // 2c001350, behind its figures): not drawn, the TrueType figures' halo in its place.
+        if (fonts::on() && modernUi() && twoD::scene() == kFight && gs.texture && gs.texture->key == 0x00001eb32c001350ull && gs.frameSource < 0)
+            return;
         // Modern fonts, a fight: the two thin blue bands the game draws behind each name (flat, 0x30 0x30 0xCC, 2 and 4
         // high, at the names' height): its wide letters hid them, they showed between EB Garamond's (a blue smear).
         if (fonts::on() && modernUi() && twoD::scene() == kFight && !gs.texture && gs.frameSource < 0 && count > 0u &&
