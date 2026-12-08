@@ -51,7 +51,7 @@ namespace sc3::fonts
         // rows 1 to 18 of its cell's 25 (17 high, its foot on row 18), its black outline a texel round it.
         constexpr float kScale = 8.0f;
         constexpr float kCellBaseline = 18.0f, kCapHeight = 17.0f;
-        constexpr float kBold = 6.0f, kOutline = 9.0f;  // picture texels: the stroke made fatter, then the outline round it
+        constexpr float kBold = 4.5f, kOutline = 9.0f;  // picture texels: the stroke made fatter, then the outline round it
         constexpr int kPad = 20;                         // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
 
