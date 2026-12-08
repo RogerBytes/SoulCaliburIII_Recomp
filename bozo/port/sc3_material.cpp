@@ -3551,7 +3551,7 @@ namespace sc3::draw
                     underlined = underlined || under(bar, line);
                 prune(g_fontsLines);
                 // The shadow (the chosen line's, black): the game's is 4 to 6 pixels right and 2 to 3 lower, at 44 %.
-                // With Forum's thin strokes (1.5 pixels) it stood apart, a second copy of the line beside it: put 1.5
+                // With the TrueType font's thinner strokes (1.5 pixels) it stood apart, a second copy of the line beside it: put 1.5
                 // right and 1.1 lower than its line (its letters drawn this frame or the last, the same text, within 10
                 // and 8), a quarter black, its edge softened (sc3_fonts.cpp).
                 if (shadow)

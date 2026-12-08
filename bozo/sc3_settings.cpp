@@ -250,7 +250,7 @@ namespace sc3::settings
                      "the sides (applies at once).");
             }
             option("Modern fonts (test)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
-                   "Modern interface: on the mode menu and its books, the menus' letters written with Forum and the help's (the help "
+                   "Modern interface: on the mode menu and its books, the menus' letters written with EB Garamond SemiBold and the help's (the help "
                    "band, the descriptions) with BIZ UDPMincho Regular (applies at once). Off: the game's letters.");
             ImGui::SeparatorText("Controller");
             {

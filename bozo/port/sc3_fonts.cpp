@@ -1,13 +1,13 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists) with Forum, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
-// sc3_font_forum.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
+// books' lists) with EB Garamond SemiBold, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
+// sc3_font_garamond.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
-// HarfBuzz applies them: sc3_font_forum_pairs.h), every letter at one size on its line's baseline, a thin black outline
+// HarfBuzz applies them: sc3_font_garamond_pairs.h), every letter at one size on its line's baseline, a thin black outline
 // round them (the game's own: drawn in its letters for the menus', four black copies round the help's, left out).
 #include "sc3_fonts.h"
-#include "sc3_font_forum_pairs.h"
+#include "sc3_font_garamond_pairs.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -27,7 +27,7 @@
 
 namespace sc3::fonts
 {
-    extern const uint8_t kForum[];
+    extern const uint8_t kGaramond[];
     extern const uint8_t kBiz[];
 
     namespace
@@ -106,24 +106,26 @@ namespace sc3::fonts
 
         // A picture: kScale texels a game texel (the font pages'; about the screen's own at 1440 lines, the GPU's levels
         // below it). The menus' capitals as high as their 17 white rows (the H, measured on the page), the help's as
-        // their 15. Forum as drawn with a thin black outline round it (0.65 of a game texel: its strokes are thin, a
-        // thicker one filled the gaps between letters); its shadow (the black page's draw) the letter itself, a quarter of
+        // their 15 (the help's font drawn at 0.9 of it). The fonts as drawn with a thin black outline round them (0.65 of
+        // a game texel: a thicker one filled the gaps between letters); the shadow (the black page's draw) the letter itself, a quarter of
         // a game texel fuller, its edge soft (spread over a game texel).
         constexpr float kScale = 4.0f;
         constexpr float kCellBaseline = 18.0f;
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
         constexpr int kPad = 6;                             // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
-        // Forum's own underline (its post table): 75 units under the baseline, 50 thick.
-        constexpr float kUnderlinePosition = -75.0f, kUnderlineThickness = 50.0f;
+        // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
+        constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
 
         // A ligature of the font's (its liga feature, as HarfBuzz applies it): two letters drawn as one glyph.
         struct Ligature
         {
-            char32_t first, second;
+            char32_t first, second, third; // third 0: of two letters
             int glyph;
         };
-        constexpr Ligature kBizLigatures[] = {{U'f', U'i', 328}, {U'f', U'l', 329}};
+        constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
+        constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 111}, {U'f', U'f', U'l', 112}, {U'f', U'f', 0, 110},
+                                                   {U'f', U'i', 0, 113},     {U'f', U'l', 0, 114}};
         struct FaceInfo
         {
             const uint8_t *data;
@@ -136,7 +138,7 @@ namespace sc3::fonts
         };
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters.
         const FaceInfo kFaces[] = {
-            {kForum, 17.0f, 2.6f, kForumPairs, std::size(kForumPairs), nullptr, 0u},
+            {kGaramond, 17.0f, 2.6f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures)},
             {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures)}, // its own thin outline (the game's four black copies left out)
         };
 
@@ -222,6 +224,8 @@ namespace sc3::fonts
                                                        field(Face::Help, stbtt_FindGlyphIndex(&loaded(Face::Help).info, static_cast<int>(*c)));
                                                for (const Ligature &lig : kBizLigatures)
                                                    field(Face::Help, lig.glyph);
+                                               for (const Ligature &lig : kGaramondLigatures)
+                                                   field(Face::Menu, lig.glyph);
                                            })
                                    .detach();
                            });
@@ -252,14 +256,19 @@ namespace sc3::fonts
                 std::vector<char32_t> firsts, lasts; // each glyph's letters (the pair adjustments go by them)
                 for (size_t i = 0; i < text.size(); ++i)
                 {
+                    // The longest first (ffi before ff).
                     int glyph = 0;
-                    if (i + 1 < text.size())
-                        for (size_t k = 0; k < info.ligatureCount; ++k)
-                            if (info.ligatures[k].first == text[i] && info.ligatures[k].second == text[i + 1])
-                                glyph = info.ligatures[k].glyph;
+                    size_t taken = 1;
+                    for (size_t k = 0; k < info.ligatureCount && !glyph; ++k)
+                    {
+                        const Ligature &lig = info.ligatures[k];
+                        const size_t length = lig.third ? 3u : 2u;
+                        if (i + length <= text.size() && text[i] == lig.first && text[i + 1] == lig.second && (!lig.third || text[i + 2] == lig.third))
+                            glyph = lig.glyph, taken = length;
+                    }
                     firsts.push_back(text[i]);
                     if (glyph)
-                        ++i;
+                        i += taken - 1;
                     else
                         glyph = stbtt_FindGlyphIndex(&l.info, static_cast<int>(text[i]));
                     lasts.push_back(text[i]);
