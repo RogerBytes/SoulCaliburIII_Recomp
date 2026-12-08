@@ -213,9 +213,9 @@ namespace sc3::fonts
         // the font's own gaps, less the 14 texels its fullness took from them: the letters touched; 08/12, A).
         constexpr float kTitleNarrow = 0.75f;
         // The titles' shape matched to the game's (the comparison of 08/12, A3 at 105 %): its strokes as thick, its
-        // letters 0.75 as wide, 1.10 as high (1.05 before, stretched downward: their top kept, 08/12), all 0.855 as large (capitals 32.9, strokes 8.55: its proportions kept; 0.9 before, 104 pixels
+        // letters 0.75 as wide, 1.085 as high (1.05 before, stretched downward: their top kept; 1.10 went a little past the game's foot, 08/12), all 0.855 as large (capitals 32.9, strokes 8.55: its proportions kept; 0.9 before, 104 pixels
         // high against the game's metal's 90, its black outline left out of it), 0.12 em apart, about the game's capitals' middle.
-        constexpr float kTitleSquash = 1.10f;
+        constexpr float kTitleSquash = 1.085f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
