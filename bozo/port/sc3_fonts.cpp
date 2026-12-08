@@ -205,9 +205,9 @@ namespace sc3::fonts
         // 0.65 dark as the menus', moved 4 texels right and down (2 pixels at 1440 lines: the steel lit from the top
         // left stands above the band).
         constexpr Halo kTitleHalo{6.5f, 9.0f, 0.65f, 4, 4};
-        // The timer's: the titles' as it shows on the screen (its pictures' texels 0.6 as large there: 1.6 times as many),
-        // its strong one (9, 12, 1.8: a black block round its figures) left (08/12, the comparison's 4).
-        constexpr Halo kTimerHalo{10.5f, 14.5f, 0.65f, 6, 6};
+        // The timer's: the titles' (its strong one, 9, 12, 1.8, a black block round its figures, left: 08/12, the
+        // comparison's 4; made 1.6 times as large, as large on the screen as the titles', a cloud round them).
+        constexpr Halo kTimerHalo{6.5f, 9.0f, 0.65f, 4, 4};
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
         // the comparison of 08/12, 5), fuller (5 picture texels round their edge).
         constexpr float kTitleNarrow = 0.8f;

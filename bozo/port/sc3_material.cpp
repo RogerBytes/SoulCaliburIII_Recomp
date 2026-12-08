@@ -3408,7 +3408,10 @@ namespace sc3::draw
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            const float left = (x0 + x1) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = baseline - word->baseline * sy;
+            // Centred on the frame's join at its foot (where its two lower scrolls meet, the right one over the left: the
+            // eye's middle), 4.75 of the figures' picture texels right of the game's (2 pixels at 1440 lines; 08/12).
+            const float nudge = 4.75f * sy * (twoD::screenWide() ? kGameNarrow : 1.0f) * fonts::across(fonts::Face::Timer);
+            const float left = (x0 + x1) * 0.5f + nudge - (word->anchor + word->inkWidth * 0.5f) * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             out.assign(2u, corner);
