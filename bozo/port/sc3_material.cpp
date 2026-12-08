@@ -3396,8 +3396,10 @@ namespace sc3::draw
             // infinite sign's middle on the game's (its row 24: Cinzel's ∞ 45.3 above its baseline at its size).
             const bool sign = text == U"\u221e";
             const float baseline = cellTop + (sign ? 69.3f : 45.6f) * perY;
+            // A warmer gold than the names' (the comparison of 08/12, B): 196, 146, 52 at its top and foot, 252, 224, 150
+            // in its middle.
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
-                                                  0x3AA8C6u, 0x3AA8C6u, 0xA0F2FAu);
+                                                  0x3492C4u, 0x3492C4u, 0x96E0FCu);
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
