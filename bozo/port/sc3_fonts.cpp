@@ -222,7 +222,6 @@ namespace sc3::fonts
             char32_t first, second, third; // third 0: of two letters
             int glyph;
         };
-        constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
         constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
                                                    {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
         struct FaceInfo
@@ -248,9 +247,11 @@ namespace sc3::fonts
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
             {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The help: BIZ UDPMincho Regular, its capitals 0.9 of the game's (13.5 of 15), the menus' soft halo round it in
-            // place of its thin outline (the game's four black copies left out), a texel fuller (08/12, 2). EB Garamond Medium tried (08/12): the
+            // place of its thin outline (the game's four black copies left out), a texel fuller (08/12, 2),
+            // 0.04 em further apart (the 0.028 its fullness took, and a little air), its fi and fl ligatures left out (the i
+            // joined to the f in Confirmer; 08/12). EB Garamond Medium tried (08/12): the
             // menus' own font, the help lost its own look.
-            {kBiz, 13.5f, 0.0f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), &kTextHalo, false, U'H', 0.0f, 1.0f},
+            {kBiz, 13.5f, 0.0f, nullptr, 0u, nullptr, 0u, &kTextHalo, false, U'H', 0.04f, 1.0f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) as high as
             // the game's (their white 41.5 rows; 1.1 of them took the frame's height, their top at the screen's), fuller (9
@@ -348,8 +349,6 @@ namespace sc3::fonts
                                                for (const char32_t *row : kHelpRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        field(Face::Help, stbtt_FindGlyphIndex(&loaded(Face::Help).info, static_cast<int>(*c)));
-                                               for (const Ligature &lig : kBizLigatures)
-                                                   field(Face::Help, lig.glyph);
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
                                                field(Face::TimerSign, stbtt_FindGlyphIndex(&loaded(Face::TimerSign).info, 0x221E));
