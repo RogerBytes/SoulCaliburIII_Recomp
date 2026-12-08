@@ -3310,6 +3310,8 @@ namespace sc3::draw
         {
             float x0, x1, baseline, perY;
             uint64_t frame;
+            std::u32string text;
+            bool shadow = false;
         };
         struct FontsBar
         {
@@ -3404,25 +3406,44 @@ namespace sc3::draw
             }
             const Cell &first = cells.front();
             // Underlined when the game draws its underline under it (this frame or the last).
-            const FontsLine line{first.inkLeft, cells.back().inkRight, first.top + fonts::cellBaseline() * first.perY, first.perY, g_frames};
+            const bool shadow = gs.texture->key == kFontShadow;
+            FontsLine line{first.inkLeft, cells.back().inkRight, first.top + fonts::cellBaseline() * first.perY, first.perY, g_frames, text, shadow};
             bool underlined = false;
             prune(g_fontsBars);
             for (const FontsBar &bar : g_fontsBars)
                 underlined = underlined || under(bar, line);
             prune(g_fontsLines);
+            // The shadow (the chosen line's, black): the game's is 4 to 6 pixels right and 2 to 3 lower, at 44 %. With
+            // Forum's thin strokes (1.5 pixels) it stood apart, a second copy of the line beside it: put 1.5 right and
+            // 1.1 lower than its line (its letters drawn this frame or the last, the same text, within 10 and 8), a quarter
+            // black, its edge softened (sc3_fonts.cpp).
+            float start = first.inkLeft, baseline = line.baseline;
+            uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
+            if (shadow)
+            {
+                const FontsLine *lit = nullptr;
+                for (const FontsLine &l : g_fontsLines)
+                    if (!l.shadow && l.text == text && std::fabs(first.inkLeft - l.x0) <= 10.0f && std::fabs(line.baseline - l.baseline) <= 8.0f &&
+                        (!lit || l.frame > lit->frame))
+                        lit = &l;
+                start = (lit ? lit->x0 : first.inkLeft - 4.0f) + 1.5f;
+                baseline = (lit ? lit->baseline : line.baseline - 3.0f) + 1.1f;
+                alpha = 0x20u;
+            }
             g_fontsLines.push_back(line);
-            const fonts::Word *word = fonts::menuWord(text, gs.texture->key == kFontShadow, underlined);
+            const fonts::Word *word = fonts::menuWord(text, shadow, underlined);
             if (!word || !word->texture)
                 return false;
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
             const float sy = first.perY / word->scale, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
-            const float start = first.inkLeft;
-            const float baseline = first.top + fonts::cellBaseline() * first.perY;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            const float left = start - word->inkLeft * sx, top = baseline - word->baseline * sy;
+            // The shadow placed as its line's picture is (its softened edge reaches further left: by its line's ink).
+            const fonts::Word *litWord = shadow ? fonts::menuWord(text, false, underlined) : word;
+            const float left = start - litWord->inkLeft * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
+            corner.rgba = (corner.rgba & 0x00FFFFFFu) | (alpha << 24);
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
             out[1].x = left + width * sx, out[1].y = top + height * sy;

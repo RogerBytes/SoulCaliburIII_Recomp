@@ -83,10 +83,10 @@ namespace sc3::fonts
         // levels below it). Measured on the page (the H): its white rows 1 to 18 of its cell's 25 (17 high, its foot on
         // row 18). The font as drawn (no bolder stroke); a thin black outline round it (0.65 of a game texel: Forum's
         // strokes are thin, a thicker one filled the gaps between letters); the shadow (the black page's draw) the letter
-        // itself, a quarter of a game texel fuller.
+        // itself, a quarter of a game texel fuller, its edge soft (spread over a game texel).
         constexpr float kScale = 4.0f;
         constexpr float kCellBaseline = 18.0f, kCapHeight = 17.0f;
-        constexpr float kOutline = 2.6f, kShadow = 1.0f; // picture texels
+        constexpr float kOutline = 2.6f, kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels (the shadow's edge spread over 4)
         constexpr int kPad = 6;                          // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // Forum's own underline (its post table): 75 units under the baseline, 50 thick.
@@ -235,7 +235,8 @@ namespace sc3::fonts
                     const size_t i = static_cast<size_t>(y) * w + x;
                     const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
                     const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
-                    const float cover = std::clamp(d + (shadow ? kShadow : kOutline) + 0.5f, 0.0f, 1.0f);
+                    const float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f)
+                                               : std::clamp(d + kOutline + 0.5f, 0.0f, 1.0f);
                     const uint32_t grey = static_cast<uint32_t>(std::lround(16.0f + (255.0f - 16.0f) * white));
                     const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
                     texture->rgba[i] = (alpha << 24) | (grey << 16) | (grey << 8) | grey;
