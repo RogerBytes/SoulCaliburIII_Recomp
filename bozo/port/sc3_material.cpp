@@ -3357,7 +3357,7 @@ namespace sc3::draw
                 }
                 text.push_back(cells[i].letter);
             }
-            const fonts::Word *word = fonts::menuWord(text);
+            const fonts::Word *word = fonts::menuWord(text, gs.texture->key == kFontShadow);
             if (!word || !word->texture)
                 return false;
             const Cell &first = cells.front();

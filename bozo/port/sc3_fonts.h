@@ -28,6 +28,6 @@ namespace sc3::fonts
     // Its capitals' height and their foot's row in the game's cell, in font page texels.
     float capHeight();
     float cellBaseline();
-    // The word's picture (made once, kept).
-    const Word *menuWord(const std::u32string &text);
+    // The word's picture (made once, kept): its white letters with their outline, or their shadow (black).
+    const Word *menuWord(const std::u32string &text, bool shadow);
 }
