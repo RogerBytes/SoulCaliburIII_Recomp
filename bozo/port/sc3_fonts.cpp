@@ -197,11 +197,16 @@ namespace sc3::fonts
         struct Halo
         {
             float width, soft, opacity; // picture texels, picture texels, the blur's middle's darkness
+            int dx = 0, dy = 0;         // picture texels it is moved by (right, down)
         };
-        constexpr Halo kTextHalo{3.75f, 8.75f, 1.0f}, kTimerHalo{9.0f, 12.0f, 1.8f};
+        // The menus' 0.65 dark (at full, it darkened the ground by two thirds at the letters' edge: a dark smudge round
+        // them; 08/12). The timer's left as it is.
+        constexpr Halo kTextHalo{3.75f, 8.75f, 0.65f}, kTimerHalo{9.0f, 12.0f, 1.8f};
         // The titles': as the menus' on the screen (their picture's texels smaller there: 0.56 of a screen's pixel at 1440
         // lines, the menus' about 1).
-        constexpr Halo kTitleHalo{6.5f, 14.0f, 1.0f};
+        // 0.65 dark as the menus', moved 4 texels right and down (2 pixels at 1440 lines: the steel lit from the top
+        // left stands above the band).
+        constexpr Halo kTitleHalo{6.5f, 14.0f, 0.65f, 4, 4};
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
         // the comparison of 08/12, 5), fuller (5 picture texels round their edge).
         constexpr float kTitleNarrow = 0.8f;
@@ -578,8 +583,14 @@ namespace sc3::fonts
                 if (info.halo && !shadow)
                 {
                     // The letters' shape 2.5 fuller, blurred (a Gaussian of 5): its edge's share at each distance outside.
-                    const float out = std::max(0.0f, -d);
                     const Halo &halo = *info.halo;
+                    float shifted = d;
+                    if (halo.dx || halo.dy)
+                    {
+                        const int x = static_cast<int>(i % static_cast<size_t>(w)) - halo.dx, y = static_cast<int>(i / static_cast<size_t>(w)) - halo.dy;
+                        shifted = x >= 0 && y >= 0 ? (static_cast<float>(joined[static_cast<size_t>(y) * w + x]) - kEdge) / kPerTexel + info.bold : -1e3f;
+                    }
+                    const float out = std::max(0.0f, -shifted);
                     const float under = std::min(1.0f, halo.opacity * 0.5f * std::erfc((out - halo.width) / (1.41421356f * halo.soft)));
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
