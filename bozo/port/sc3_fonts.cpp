@@ -218,6 +218,7 @@ namespace sc3::fonts
             const Ligature *ligatures;
             size_t ligatureCount;
             bool halo;           // a soft dark halo round the letters in place of their outline
+            char32_t reference;  // the letter capHeight measures (the H; the timer's figures: the 4, its font has no H)
             float letterSpacing; // added between two letters, in ems
         };
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
@@ -225,14 +226,14 @@ namespace sc3::fonts
         const FaceInfo kFaces[] = {
             // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
-            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, 0.0f}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
-            // The fight's timer: Cinzel (650), its figures 1.1 of the game's (their white 41.5 rows: 45.65).
-            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, 0.0f},
-            // Its infinite sign (Cinzel's ∞ is small, 274 units high against the H's 700): 1.1 of the game's (its white
-            // 38 rows: 41.8), its H then 106.8.
-            {kCinzel, 106.8f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, 0.0f},
+            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, U'H', 0.05f},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, U'H', 0.05f},
+            // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
+            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.0f},
+            // Its infinite sign (Cinzel's ∞ is small, 274 units high against its 4's 714): 1.1 of the game's (its white
+            // 38 rows: 41.8), its 4 then 108.9.
+            {kCinzel, 108.9f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.0f},
         };
         constexpr int kFaceCount = 5;
 
@@ -251,7 +252,7 @@ namespace sc3::fonts
                                {
                                    stbtt_InitFont(&faces[f].info, kFaces[f].data, stbtt_GetFontOffsetForIndex(kFaces[f].data, 0));
                                    int x0, y0, x1, y1;
-                                   stbtt_GetCodepointBox(&faces[f].info, 'H', &x0, &y0, &x1, &y1);
+                                   stbtt_GetCodepointBox(&faces[f].info, static_cast<int>(kFaces[f].reference), &x0, &y0, &x1, &y1);
                                    faces[f].scale = kFaces[f].capHeight * kScale / static_cast<float>(y1 - y0);
                                }
                            });
@@ -416,7 +417,16 @@ namespace sc3::fonts
                     pen += advance * scale;
                 }
                 placed[n].end = pen;
-                width = std::max(width, static_cast<int>(std::ceil(pen)) + kPad);
+                // The picture as wide as the line's advances, or its last glyph's ink if that reaches further (a sign wider
+                // than its advance: the timer's ∞).
+                float right = pen;
+                if (!glyphs.empty())
+                {
+                    int x0, y0, x1, y1;
+                    stbtt_GetGlyphBitmapBox(&l.info, glyphs.back(), scale, scale, &x0, &y0, &x1, &y1);
+                    right = std::max(right, static_cast<float>(placed[n].pens.back() + x1) + outline);
+                }
+                width = std::max(width, static_cast<int>(std::ceil(right)) + kPad);
                 height = std::max(height, above + lines[n].dy + below);
             }
             const int w = std::max(width, 1), h = std::max(height, 1);
