@@ -3822,12 +3822,12 @@ namespace sc3::draw
             // The help's capitals as high in the game's line as the game's (its band's, its box's middle): its font's
             // smaller (12.15 texels against the game's 15), on the game's baseline its capitals' middle stood 1.425 texels
             // low (5 pixels at 1440 lines in the help band): raised by half the difference. The mode menu's description box
-            // (its lines from x 114, 338 to 402 down): 1.2 more, the game's own lines low in it (4 pixels; 08/12).
+            // (its lines from x 114, 338 to 402 down; x 166 on the 16:9 screen, as placed): 1.2 more, the game's own lines low in it (4 pixels; 08/12).
             float raise = 0.0f;
             if (help)
             {
                 raise = (15.0f - fonts::capHeight(fonts::Face::Help)) * 0.5f;
-                if (scene == kModeMenu && start - kLeft < 130.0f && baseline - kTop > 330.0f && baseline - kTop < 405.0f)
+                if (scene == kModeMenu && start - kLeft < 200.0f && baseline - kTop > 330.0f && baseline - kTop < 405.0f)
                     raise += 1.2f;
             }
             const float top = baseline - raise * first.perY - word->baseline * sy;
@@ -4788,6 +4788,11 @@ namespace sc3::draw
                         const float fix = descShift(b.descDown) - b.descDown;
                         for (Vertex &v : b.vertices)
                             v.y += fix;
+                        // A description's lines moved when drawn (the block changed: its lines' count): told, to find a
+                        // jump of theirs (08/12).
+                        if (std::fabs(fix) > 0.25f)
+                            std::fprintf(stderr, "[sc3:desc] frame %llu: lines moved %.2f when drawn (applied %.2f)\n",
+                                         static_cast<unsigned long long>(g_frames), fix, b.descDown);
                         b.descText = false;
                     }
                     if (b.secondDepth)
