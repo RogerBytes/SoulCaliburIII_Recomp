@@ -153,7 +153,7 @@ namespace sc3::fonts
         {
             float width, soft, opacity; // picture texels, picture texels, the blur's middle's darkness
         };
-        constexpr Halo kTextHalo{3.75f, 8.75f, 1.0f}, kTimerHalo{6.0f, 10.0f, 1.3f};
+        constexpr Halo kTextHalo{3.75f, 8.75f, 1.0f}, kTimerHalo{9.0f, 12.0f, 1.8f};
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;

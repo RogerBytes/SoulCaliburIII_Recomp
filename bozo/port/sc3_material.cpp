@@ -4366,25 +4366,6 @@ namespace sc3::draw
             vertices = fontsWord.data(), count = static_cast<uint32_t>(fontsWord.size());
         toRenderer(gs, vertices, count, batch.material, batch.vertices);
         g_exactEdges = false;
-        // Modern fonts, a fight: the timer's frame (two halves meeting at the screen's middle, 00001eb32c001350) keeps its
-        // silver ornament, not the dark semi-transparent plate it holds (its texels at alpha 0x58, the ornament's at 0x7D
-        // and above): an alpha test between the two, scaled by the draw's own alpha (the frame fading in).
-        if (fonts::on() && modernUi() && twoD::scene() == kFight && gs.texture && gs.texture->key == 0x00001eb32c001350ull &&
-            gs.frameSource < 0 && count > 0u)
-        {
-            // The two halves only (46 wide), not the bars the game cuts from the same page. The game's own test (a low
-            // ref, its empty texels dropped) replaced: ours drops those too.
-            float x0 = vertices[0].x, x1 = x0;
-            for (uint32_t i = 1; i < count; ++i)
-                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x);
-            if (x1 - x0 >= 40.0f && x1 - x0 <= 52.0f)
-            {
-                const uint32_t drawAlpha = std::min(vertices[0].rgba >> 24, 0x80u);
-                batch.material.alphaTest = true;
-                batch.material.alphaFunc = bozo::render::Material::AlphaFunc::Greater;
-                batch.material.alphaRef = static_cast<uint8_t>(0x6A * drawAlpha / 0x80u);
-            }
-        }
         // The TrueType word's picture (fontsLabel) drawn smaller than made: its levels, made by the GPU, chosen by the
         // screen's own scale.
         if (fontsWordDrawn)
