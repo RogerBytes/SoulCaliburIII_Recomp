@@ -271,6 +271,8 @@ namespace sc3::fonts
             // (a gradient: the game's titles, lighter across their middle; 0: none, the middle a touch darker instead).
             float metal = 1.0f, ends = 0.0f;
             float squash = 1.0f; // its pictures' height as drawn, of the font's (the titles' lower)
+            int metalStyle = 0;  // the titles' metal: 0 two flat slopes; 1 as the game's (a rounded lit edge, a lighter
+                                 // shaded slope darkening to its edge, a softer ridge)
         };
         // The small capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
@@ -299,7 +301,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash},
+            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.25f, kTitleSquash, 1},
         };
         constexpr int kFaceCount = 6;
 
@@ -569,6 +571,47 @@ namespace sc3::fonts
             texture->width = static_cast<uint32_t>(w), texture->height = static_cast<uint32_t>(h);
             texture->rgba.resize(static_cast<size_t>(w) * h);
             const float capPixels = info.capHeight * kScale;
+            // The titles' metal as the game's (metalStyle 1): each texel's depth in its stroke against its stroke's own
+            // (the largest ball inside the letter that holds it: its depth at its ridge, 0 at its edge, 1 on its ridge), and
+            // how thin that stroke is against the letters' main strokes (a serif's: its lit top and shaded foot made a dark
+            // lump at its rounded end, 08/12; the game's serifs are lit metal, flat).
+            std::vector<float> depthOf, peakOf;
+            float mainStroke = 1.0f;
+            if (info.ridge && info.metalStyle == 1)
+            {
+                depthOf.resize(joined.size());
+                for (size_t k = 0; k < joined.size(); ++k)
+                    depthOf[k] = std::max(0.0f, (static_cast<float>(joined[k]) - kEdge) / kPerTexel + info.bold);
+                peakOf.assign(joined.size(), 0.0f);
+                std::vector<float> ridges;
+                for (int y = 1; y + 1 < h; ++y)
+                    for (int x = 1; x + 1 < w; ++x)
+                    {
+                        const float dq = depthOf[static_cast<size_t>(y) * w + x];
+                        if (dq < 1.5f)
+                            continue;
+                        bool top = true;
+                        for (int ny = -1; ny <= 1 && top; ++ny)
+                            for (int nx = -1; nx <= 1 && top; ++nx)
+                                top = depthOf[static_cast<size_t>(y + ny) * w + x + nx] <= dq;
+                        if (!top)
+                            continue;
+                        ridges.push_back(dq);
+                        const int r = static_cast<int>(std::ceil(dq));
+                        for (int yy = std::max(0, y - r); yy <= std::min(h - 1, y + r); ++yy)
+                            for (int xx = std::max(0, x - r); xx <= std::min(w - 1, x + r); ++xx)
+                                if ((xx - x) * (xx - x) + (yy - y) * (yy - y) <= dq * dq)
+                                {
+                                    float &pk = peakOf[static_cast<size_t>(yy) * w + xx];
+                                    pk = std::max(pk, dq);
+                                }
+                    }
+                if (!ridges.empty())
+                {
+                    std::sort(ridges.begin(), ridges.end());
+                    mainStroke = std::max(1.0f, ridges[ridges.size() * 9 / 10]);
+                }
+            }
             for (size_t i = 0; i < texture->rgba.size(); ++i)
             {
                 const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel + info.bold; // texels inside the letter's edge
@@ -609,6 +652,24 @@ namespace sc3::fonts
                     const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel) / info.squash;
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
+                    if (info.metalStyle == 1)
+                    {
+                        // As the game's: the lit slope dark at its edge, rounded up to near white past a third of the way
+                        // to the ridge; the shaded slope lighter (a third of the way up), darkening to its edge; the ridge
+                        // between them a little soft (the game's: 230 on its lit slope, 100 to 125 on the other, 55 to 78 at
+                        // its edges).
+                        const float t = peakOf[i] > 0.5f ? std::clamp(depthOf[i] / peakOf[i], 0.0f, 1.0f) : 0.0f;
+                        const float e = std::clamp(t / 0.30f, 0.0f, 1.0f), edge = e * e * (3.0f - 2.0f * e);
+                        const float sw = std::clamp(0.5f + 0.5f * std::clamp(facing * 2.5f, -1.0f, 1.0f), 0.0f, 1.0f);
+                        const float litSide = sw * sw * (3.0f - 2.0f * sw);
+                        float v = litSide * (0.12f + 0.74f * edge) + (1.0f - litSide) * (0.10f + 0.30f * std::pow(t, 0.8f));
+                        // A thin part (a serif: its stroke under 0.75 of the main ones', all of it under 0.45): lit metal,
+                        // flat, a little darker at its very edge.
+                        const float th = std::clamp((peakOf[i] / mainStroke - 0.45f) / 0.30f, 0.0f, 1.0f), thick = th * th * (3.0f - 2.0f * th);
+                        v = thick * v + (1.0f - thick) * (0.68f + 0.18f * edge);
+                        lit = std::clamp(v * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f);
+                    }
+                    else
                     lit = info.ends > 0.0f ? std::clamp(std::pow(0.5f + 0.5f * facing, kRampFacing) *
                                                             (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f)
                                            : (0.76f + 0.30f * facing) * (1.0f - 0.06f * std::sin(3.14159265f * along));
