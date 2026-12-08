@@ -3358,8 +3358,9 @@ namespace sc3::draw
         // round it; the infinite time's sign too (EB Garamond's ∞, larger). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
-            // Its figures gold, or red (the page's red palette: its last seconds, the 0 blinking gold and red).
-            constexpr uint64_t kFontGold = 0x001340eff8000900ull, kFontRed = 0x001340efe4000900ull;
+            // Its figures gold, or red (its last 9 seconds blink gold and red: the page's red palette, 001340efc8000900 in
+            // the relevé of 08/12; not the namco logo's e4).
+            constexpr uint64_t kFontGold = 0x001340eff8000900ull, kFontRed = 0x001340efc8000900ull;
             if (!fonts::on() || !modernUi() || twoD::scene() != kFight || !gs.texture || (gs.texture->key != kFontGold && gs.texture->key != kFontRed) ||
                 gs.frameSource >= 0 ||
                 gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 8u || (count & 1u) != 0u)
