@@ -3603,7 +3603,8 @@ namespace sc3::draw
                 return false;
             // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
             // screen's names, large: 08/12, D then C2).
-            const uint32_t colour = !fight ? 0xFFFFFFu
+            // The mode menu's worn and veined too, without the outline (its soft halo is its outline; 09/12).
+            const uint32_t colour = !fight ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble
                                            : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined |
                                                  (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));

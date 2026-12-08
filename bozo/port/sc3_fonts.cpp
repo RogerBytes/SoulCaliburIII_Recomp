@@ -31,6 +31,7 @@ namespace sc3::fonts
 {
     extern const uint8_t kGaramond[];
     extern const uint8_t kDellaRespira[];
+    extern const uint8_t kDellaRespiraTitle[]; // its '!' and '1' redrawn (the titles')
     extern const uint8_t kBiz[];
 
     namespace
@@ -313,8 +314,8 @@ namespace sc3::fonts
             const float r = static_cast<float>(h & 1023u) / 1023.0f;
             return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
         }
-        // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: marked veins, scratches half as dark).
-        constexpr float kMarble = 0.6f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
+        // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: scratches half as dark; the veins lighter, 0.25: 09/12).
+        constexpr float kMarble = 0.25f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
         float valueNoise(float x, float y, uint32_t seed)
         {
             const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
@@ -401,7 +402,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.12f, kTitleSquash, true, 2},
+            {kDellaRespiraTitle, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.12f, kTitleSquash, true, 2},
         };
         constexpr int kFaceCount = 6;
 
