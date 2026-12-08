@@ -440,8 +440,9 @@ namespace sc3::fonts
                 float pen = static_cast<float>(kPad + lines[n].dx) + outline - inkStart;
                 if (info.tabular)
                 {
-                    // Fixed cells: as wide as the widest figure's advance, each glyph's advance in its middle; the line's
-                    // ink taken as its cells (its place does not depend on its figures).
+                    // Fixed cells: as wide as the widest figure's advance, each glyph's ink in its middle (its advance in its
+                    // middle put the 4's, the 6's ink a pixel or two off it: the pair off the frame's middle, by its
+                    // figures; 08/12); the line's ink taken as its cells (its place does not depend on its figures).
                     float cell = 0.0f;
                     for (char32_t c = U'0'; c <= U'9'; ++c)
                     {
@@ -453,9 +454,9 @@ namespace sc3::fonts
                     pen = static_cast<float>(kPad + lines[n].dx);
                     for (size_t i = 0; i < glyphs.size(); ++i)
                     {
-                        int advance, bearing;
-                        stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
-                        placed[n].pens.push_back(static_cast<int>(std::lround(pen + (cell - advance * scale) * 0.5f)));
+                        int ix0, iy0, ix1, iy1;
+                        stbtt_GetGlyphBitmapBox(&l.info, glyphs[i], scale, scale, &ix0, &iy0, &ix1, &iy1);
+                        placed[n].pens.push_back(static_cast<int>(std::lround(pen + cell * 0.5f - (ix0 + ix1) * 0.5f)));
                         pen += cell + (i + 1 < glyphs.size() ? spacing : 0.0f);
                     }
                     if (n == 0u)
