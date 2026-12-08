@@ -23,6 +23,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace sc3::fonts
@@ -88,6 +89,8 @@ namespace sc3::fonts
         constexpr float kOutline = 2.6f, kShadow = 1.0f; // picture texels
         constexpr int kPad = 6;                          // picture texels round each letter (its distance field's reach)
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
+        // Forum's own underline (its post table): 75 units under the baseline, 50 thick.
+        constexpr float kUnderlinePosition = -75.0f, kUnderlineThickness = 50.0f;
 
         stbtt_fontinfo &font()
         {
@@ -163,7 +166,7 @@ namespace sc3::fonts
                            });
         }
 
-        Word make(const std::u32string &text, bool shadow)
+        Word make(const std::u32string &text, bool shadow, bool underline)
         {
             stbtt_fontinfo &info = font();
             const float scale = pictureScale();
@@ -198,6 +201,26 @@ namespace sc3::fonts
                             uint8_t &d = joined[static_cast<size_t>(yy) * w + xx];
                             d = std::max(d, f.values[static_cast<size_t>(y) * f.width + x]);
                         }
+                    }
+            }
+            // Underlined (the menus' chosen line): the font's own underline across the line (its first letter's origin to
+            // its last advance), joined to the letters' fields as one of them (the same outline, the same edges).
+            if (underline)
+            {
+                const float top = baseline - (kUnderlinePosition + kUnderlineThickness * 0.5f) * scale;
+                const float foot = baseline - (kUnderlinePosition - kUnderlineThickness * 0.5f) * scale;
+                const float left = static_cast<float>(kPad), right = pen;
+                for (int y = std::max(0, static_cast<int>(top) - kPad); y < std::min(height, static_cast<int>(foot) + kPad + 1); ++y)
+                    for (int x = std::max(0, static_cast<int>(left) - kPad); x < std::min(w, static_cast<int>(right) + kPad + 1); ++x)
+                    {
+                        const float cx = x + 0.5f, cy = y + 0.5f;
+                        const float dx = std::max(left - cx, cx - right), dy = std::max(top - cy, cy - foot);
+                        // Signed distance to the bar (inside positive): the nearest edge inside, the corner's distance outside.
+                        const float inside = dx <= 0.0f && dy <= 0.0f ? std::min(-dx, -dy)
+                                                                     : -std::sqrt(std::max(dx, 0.0f) * std::max(dx, 0.0f) + std::max(dy, 0.0f) * std::max(dy, 0.0f));
+                        const float value = std::clamp(kEdge + inside * kPerTexel, 0.0f, 255.0f);
+                        uint8_t &d = joined[static_cast<size_t>(y) * w + x];
+                        d = std::max(d, static_cast<uint8_t>(std::lround(value)));
                     }
             }
             // White inside the letter, black out to the outline's edge (the shadow: black, the letter a little fuller),
@@ -268,16 +291,16 @@ namespace sc3::fonts
     float capHeight() { return kCapHeight; }
     float cellBaseline() { return kCellBaseline; }
 
-    const Word *menuWord(const std::u32string &text, bool shadow)
+    const Word *menuWord(const std::u32string &text, bool shadow, bool underline)
     {
         static std::mutex mutex;
-        static std::map<std::pair<std::u32string, bool>, Word> words;
+        static std::map<std::tuple<std::u32string, bool, bool>, Word> words;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
-        const auto key = std::make_pair(text, shadow);
+        const auto key = std::make_tuple(text, shadow, underline);
         auto it = words.find(key);
         if (it == words.end())
-            it = words.emplace(key, make(text, shadow)).first;
+            it = words.emplace(key, make(text, shadow, underline)).first;
         return &it->second;
     }
 }

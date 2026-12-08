@@ -3304,6 +3304,51 @@ namespace sc3::draw
 
     namespace
     {
+        // Modern fonts: the lines drawn in the TrueType font and the menus' underlines (flat, untextured, 3 high at most,
+        // 60 to 500 wide) seen, this frame and the last, as placed (after the 2D's rules).
+        struct FontsLine
+        {
+            float x0, x1, baseline, perY;
+            uint64_t frame;
+        };
+        struct FontsBar
+        {
+            float x0, x1, y0;
+            uint64_t frame;
+        };
+        std::vector<FontsLine> g_fontsLines;
+        std::vector<FontsBar> g_fontsBars;
+        // An underline under a line (from its baseline to 12 of the font page's texels below it).
+        bool under(const FontsBar &bar, const FontsLine &line)
+        {
+            return bar.x0 < line.x1 && bar.x1 > line.x0 && bar.y0 >= line.baseline && bar.y0 <= line.baseline + 12.0f * line.perY;
+        }
+        template <class T> void prune(std::vector<T> &seen)
+        {
+            seen.erase(std::remove_if(seen.begin(), seen.end(), [](const T &t) { return t.frame + 1u < g_frames; }), seen.end());
+        }
+
+        // Modern fonts: a menu's underline (and its shadow) under a line drawn in the TrueType font is not drawn: the line
+        // is drawn underlined with the font's own underline instead (fontsLabel), one object with its letters (the
+        // game's bar, flat and without an outline, did not go with them).
+        bool fontsBar(const GsMaterial &gs, const GsVertex *vertices, uint32_t count)
+        {
+            if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || gs.texture || gs.frameSource >= 0 || count == 0u)
+                return false;
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (y1 - y0 > 3.0f || x1 - x0 < 60.0f || x1 - x0 > 500.0f)
+                return false;
+            prune(g_fontsBars);
+            g_fontsBars.push_back({x0, x1, y0, g_frames});
+            prune(g_fontsLines);
+            for (const FontsLine &line : g_fontsLines)
+                if (under(g_fontsBars.back(), line))
+                    return true;
+            return false;
+        }
+
         // Modern fonts (test, sc3_fonts.cpp): a mode menu label or a book's line (one draw of the font page's sprites, a
         // letter each, in front of the bands; its white letters or their black shadow, the same cells) drawn as its words in
         // the TrueType font, one sprite on their picture: its capitals as high as the game's, its baseline on theirs, its
@@ -3357,10 +3402,18 @@ namespace sc3::draw
                 }
                 text.push_back(cells[i].letter);
             }
-            const fonts::Word *word = fonts::menuWord(text, gs.texture->key == kFontShadow);
+            const Cell &first = cells.front();
+            // Underlined when the game draws its underline under it (this frame or the last).
+            const FontsLine line{first.inkLeft, cells.back().inkRight, first.top + fonts::cellBaseline() * first.perY, first.perY, g_frames};
+            bool underlined = false;
+            prune(g_fontsBars);
+            for (const FontsBar &bar : g_fontsBars)
+                underlined = underlined || under(bar, line);
+            prune(g_fontsLines);
+            g_fontsLines.push_back(line);
+            const fonts::Word *word = fonts::menuWord(text, gs.texture->key == kFontShadow, underlined);
             if (!word || !word->texture)
                 return false;
-            const Cell &first = cells.front();
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
             const float sy = first.perY / word->scale, sx = sy * (twoD::screenWide() ? kGameNarrow : 1.0f);
@@ -3983,6 +4036,8 @@ namespace sc3::draw
             vertices = waveRound.data();
         }
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
+        if (fontsBar(gs, vertices, count))
+            return;
         static std::vector<GsVertex> fontsWord;
         const bool fontsWordDrawn = fontsLabel(gs, vertices, count, fontsWord);
         if (fontsWordDrawn)
