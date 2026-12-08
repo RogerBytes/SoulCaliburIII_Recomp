@@ -218,3 +218,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 08/12 | (ce commit) | Polices TrueType (test) : police 3D des titres plus espacée (0,02 → 0,09 em : rend l'espace mangé par le gras ; aperçu A) |
 | 08/12 | (ce commit) | Polices TrueType (test) : police de texte (BIZ UDPMincho) très légèrement plus épaisse (+1 texel ; aperçu 2) |
 | 08/12 | (ce commit) | Polices TrueType (test) : police de texte espacée de 0,04 em (rend l'espace mangé par l'épaississement, et un peu d'air) ; ses ligatures fi / fl retirées (le i collé au f de Confirmer) |
+| 08/12 | (ce commit) | Polices TrueType (test) : police de texte — espace rendu seulement (0,028 em, sans air en plus) |
