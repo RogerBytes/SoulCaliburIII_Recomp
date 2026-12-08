@@ -143,11 +143,12 @@ namespace sc3::fonts
         constexpr float kScale = 4.0f;
         constexpr float kCellBaseline = 18.0f, kCapsBaseline = 14.0f; // the H's white rows' end in their cells
         constexpr float kShadow = 1.0f, kShadowSoft = 4.0f; // picture texels
-        constexpr int kPad = 32;                            // picture texels round each letter (its distance field's reach: the halo's)
+        constexpr int kPad = 40;                            // picture texels round each letter (its distance field's reach: the halo's)
         // The EB Garamond and Cinzel faces' halo in place of an outline (a black outline round its letters looked drawn, a
-        // cartoon's): the letters' shape made 3.75 picture texels fuller and blurred (a Gaussian of 8.75), black, fully
-        // at most: as if printed over a soft shadow (the comparisons of 08/12, B then D: darker and wider).
-        constexpr float kHaloWidth = 3.75f, kHaloSoft = 8.75f, kHaloOpacity = 1.0f;
+        // cartoon's): the letters' shape made 6 picture texels fuller and blurred (a Gaussian of 10), black, its blur's
+        // middle 1.3 times as dark (full black near the letters): as if printed over a soft shadow (the comparisons of
+        // 08/12, B then D; then stronger still: it did not show on the timer's dark ground).
+        constexpr float kHaloWidth = 6.0f, kHaloSoft = 10.0f, kHaloOpacity = 1.3f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -513,7 +514,7 @@ namespace sc3::fonts
                 {
                     // The letters' shape 2.5 fuller, blurred (a Gaussian of 5): its edge's share at each distance outside.
                     const float out = std::max(0.0f, -d);
-                    const float under = kHaloOpacity * 0.5f * std::erfc((out - kHaloWidth) / (1.41421356f * kHaloSoft));
+                    const float under = std::min(1.0f, kHaloOpacity * 0.5f * std::erfc((out - kHaloWidth) / (1.41421356f * kHaloSoft)));
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
                 }
