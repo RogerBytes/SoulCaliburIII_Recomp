@@ -3252,7 +3252,8 @@ namespace sc3::draw
             }
             // The font's letters (sprites, two corners each): each one's place and texels, to see a letter's cell (one
             // cut at a side: its texels against its neighbours').
-            if (material.texture && (material.texture->key >> 32) == 0x001340efull && material.prim.type == GS_PRIM_SPRITE && count <= 128u)
+            if (material.texture && ((material.texture->key >> 32) == 0x001340efull || (material.texture->key >> 32) == 0x000020dfull) &&
+                material.prim.type == GS_PRIM_SPRITE && count <= 512u)
             {
                 const float tw = static_cast<float>(1u << std::min(material.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(material.tex0.th, 10u));
                 for (uint32_t i = 0; i + 1u < count; i += 2u)
@@ -3363,10 +3364,21 @@ namespace sc3::draw
         {
             constexpr uint64_t kFontShadow = 0x001340eff0000900ull; // the menus' page, black (the letters' shadow)
             constexpr uint64_t kHelpFont = 0x000020dfb8000300ull;  // the help's page
+            if (g_dumping && gs.texture && gs.texture->key == kHelpFont && fonts::on())
+                std::fprintf(stderr, "[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
+                             static_cast<unsigned>(gs.prim.type), count, gs.frameSource);
             if (!fonts::on() || !modernUi() || twoD::scene() != kModeMenu || !gs.texture || gs.frameSource >= 0 || gs.prim.type != GS_PRIM_SPRITE ||
                 count < 2u || count > 512u || (count & 1u) != 0u)
                 return false;
             const bool help = gs.texture->key == kHelpFont;
+            // Test (SC3_2D_DUMP, a relevé): why a font's draw is left to the game, or what was read.
+            auto why = [&](const char *reason)
+            {
+                if (g_dumping)
+                    std::fprintf(stderr, "[sc3:fonts] %s draw of %u, tex %016llx: %s\n", help ? "help" : "menu", count,
+                                 static_cast<unsigned long long>(gs.texture->key), reason);
+                return false;
+            };
             if (!help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth))
                 return false;
             const fonts::Face face = help ? fonts::Face::Help : fonts::Face::Menu;
@@ -3384,7 +3396,7 @@ namespace sc3::draw
                 const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
                 if (std::fabs(ub - ua) < 1.0f || std::fabs(vb - va) < 1.0f)
-                    return false;
+                    return why("a sprite without texels");
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
                 const float x0 = std::min(a.x, b.x), uLeft = std::min(ua, ub), vTop = std::min(va, vb);
                 const GsVertex &foot = a.y >= b.y ? a : b;
@@ -3395,7 +3407,11 @@ namespace sc3::draw
                     float left = 0.0f, right = 0.0f, inkFoot = 0.0f;
                     c.letter = fonts::helpLetter((ua + ub) * 0.5f, (va + vb) * 0.5f, left, right, inkFoot);
                     if (!c.letter)
-                        return false;
+                    {
+                        if (g_dumping)
+                            std::fprintf(stderr, "[sc3:fonts] help: no letter at texels %.1f..%.1f, %.1f..%.1f\n", ua, ub, va, vb);
+                        return why("a cell not read");
+                    }
                     if (c.letter != U' ' && right > left)
                     {
                         c.inkLeft = x0 + (left - uLeft) * perX, c.inkRight = x0 + (right - uLeft) * perX;
@@ -3410,7 +3426,7 @@ namespace sc3::draw
                     float inkLeft = 0.0f, inkRight = 0.0f;
                     c.letter = fonts::menuLetter(uLeft, vTop);
                     if (!c.letter || !fonts::menuInk(uLeft, vTop, inkLeft, inkRight))
-                        return false;
+                        return why("a cell not read");
                     // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller
                     // at their top (wide2d), their foot is as the game put it.
                     const float cellTop = 462.0f + 26.0f * std::round((vTop - 462.0f) / 26.0f);
@@ -3487,7 +3503,7 @@ namespace sc3::draw
                 lines.push_back(std::move(line));
             }
             if (lines.empty())
-                return false;
+                return why("no line");
             const Cell &first = cells.front();
             // At the font's own shape on the screen (the 16:9 picture's square: kGameNarrow across for one down), not
             // the game's letters' (drawn narrower still by the 2D's rules, to fit their wide letters in their bands).
@@ -3532,7 +3548,23 @@ namespace sc3::draw
                                    static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy))});
             const fonts::Word *word = fonts::text(face, picture, shadow, underlined);
             if (!word || !word->texture)
-                return false;
+                return why("no picture");
+            if (g_dumping)
+                for (const fonts::Line &l : picture)
+                {
+                    std::string utf8;
+                    for (char32_t c : l.text)
+                    {
+                        if (c < 0x80)
+                            utf8 += static_cast<char>(c);
+                        else if (c < 0x800)
+                            utf8 += static_cast<char>(0xC0 | (c >> 6)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
+                        else
+                            utf8 += static_cast<char>(0xE0 | (c >> 12)), utf8 += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
+                    }
+                    std::fprintf(stderr, "[sc3:fonts] %s: \"%s\" at %d,%d, picture %ux%u\n", help ? "help" : "menu", utf8.c_str(), l.dx, l.dy,
+                                 word->texture->width, word->texture->height);
+                }
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
             const float left = start - word->anchor * sx, top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
