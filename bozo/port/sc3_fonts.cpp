@@ -224,6 +224,29 @@ namespace sc3::fonts
         };
         constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
                                                    {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
+        // The game's titles' steel (CHOIX DU MODE, measured on the game's picture without the texture pack, 08/12): its
+        // light, dark to lit, to colours. The reference for the 3D font's colours: another colour of the game's titles
+        // (gold, red), measured the same way, would be another ramp; a tint asked for scales this one.
+        struct RampStop
+        {
+            float at, r, g, b;
+        };
+        constexpr RampStop kTitleRamp[] = {{0.00f, 72, 75, 77}, {0.30f, 88, 92, 94}, {0.50f, 137, 143, 143}, {0.68f, 182, 194, 195}, {0.84f, 217, 232, 235}, {1.00f, 240, 250, 252}};
+        constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
+        float rampChannel(float light, int shift)
+        {
+            auto pick = [shift](const RampStop &s) { return shift == 16 ? s.b : shift == 8 ? s.g : s.r; }; // R low byte
+            if (light <= kTitleRamp[0].at)
+                return pick(kTitleRamp[0]);
+            for (size_t i = 1; i < std::size(kTitleRamp); ++i)
+                if (light <= kTitleRamp[i].at)
+                {
+                    const float t = (light - kTitleRamp[i - 1].at) / (kTitleRamp[i].at - kTitleRamp[i - 1].at);
+                    return pick(kTitleRamp[i - 1]) + (pick(kTitleRamp[i]) - pick(kTitleRamp[i - 1])) * t;
+                }
+            return pick(kTitleRamp[std::size(kTitleRamp) - 1]);
+        }
+
         struct FaceInfo
         {
             const uint8_t *data;
@@ -581,7 +604,8 @@ namespace sc3::fonts
                     const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel);
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
-                    lit = info.ends > 0.0f ? (0.76f + 0.30f * facing) * info.metal * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), 1.6f))
+                    lit = info.ends > 0.0f ? std::clamp(std::pow(0.5f + 0.5f * facing, kRampFacing) *
+                                                            (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f)
                                            : (0.76f + 0.30f * facing) * (1.0f - 0.06f * std::sin(3.14159265f * along));
                 }
                 // A middle colour (the timer's): colour at the top and the foot, middle half-way (a polished metal's light).
@@ -591,7 +615,12 @@ namespace sc3::fonts
                     float c = top + (foot - top) * along;
                     if (middle != ~0u)
                         c = top + (static_cast<float>((middle >> shift) & 0xFFu) - top) * (1.0f - std::fabs(2.0f * along - 1.0f));
-                    c = std::min(255.0f, c * lit);
+                    // The titles: their light (0 to 1) to the game's own title's colours (measured on its picture without
+                    // the texture pack: kTitleRamp), then the colour asked for (white: as the game's; another, its tint).
+                    if (info.ends > 0.0f && info.ridge)
+                        c = std::min(255.0f, rampChannel(lit, shift) * c / 255.0f);
+                    else
+                        c = std::min(255.0f, c * lit);
                     return static_cast<uint32_t>(std::lround(16.0f + (c - 16.0f) * ink));
                 };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
