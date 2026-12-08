@@ -254,9 +254,9 @@ namespace sc3::fonts
             // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) as high as
             // the game's (their white 41.5 rows; 1.1 of them took the frame's height, their top at the screen's), fuller (9
             // texels: the comparison's 4), cut as a roof as the titles, 1.375 as wide as the font (as wide on the screen as
-            // at 1.1 high and 1.25: its figures narrow in the frame). Its two figures 0.07 em further apart, each in a fixed cell (the left one did
+            // at 1.1 high and 1.25: its figures narrow in the frame). Its two figures 0.15 em further apart (0.07 before: the frame's oval wide round them; 08/12, 3), each in a fixed cell (the left one did
             // not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kDellaRespira, 41.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 9.0f, true, 1.375f},
+            {kDellaRespira, 41.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.15f, 9.0f, true, 1.375f},
             // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
