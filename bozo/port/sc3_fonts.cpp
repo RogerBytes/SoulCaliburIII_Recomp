@@ -235,10 +235,39 @@ namespace sc3::fonts
         {
             float at, r, g, b;
         };
-        // Measured on the screen, then made up for what the screen did to ours (08/12: its reds 4 to 9 % low, its lights 6 %
-        // dim, a cyan cast): its reds and its lights raised, its top a neutral near white.
-        constexpr RampStop kTitleRamp[] = {{0.00f, 79, 80, 81}, {0.28f, 96, 98, 99}, {0.46f, 143, 141, 140}, {0.62f, 195, 197, 196}, {0.78f, 232, 238, 238}, {0.92f, 246, 250, 250}, {1.00f, 253, 255, 255}};
+        // The game's title's colours at each light of ours, as many of its texels as of ours below each (its picture on
+        // the screen, its metal's colours in order, against our light's): the game's filter taken out of them (our white
+        // shows 229, 245, 248 on the screen: its colours divided by that, 08/12). Neutral greys (its cyan the filter's).
+        constexpr RampStop kTitleRamp[] = {{0.00f, 45, 45, 46}, {0.396f, 53, 56, 60}, {0.424f, 75, 72, 69}, {0.447f, 93, 89, 85}, {0.471f, 111, 107, 105},
+                                           {0.82f, 143, 139, 136}, {0.882f, 215, 214, 213}, {0.918f, 247, 246, 247}, {0.945f, 254, 253, 253}, {1.00f, 255, 255, 255}};
         constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
+        // The titles' metal's light (metalStyle 2): its lit and shaded slopes, its dark rim's depth (picture texels).
+        constexpr float kLitFace = 0.92f, kShadeFace = 0.46f, kRimDepth = 5.0f;
+        // Its light from the left, a little above (kLightX, kLightY: 5 degrees up; the game's titles, 08/12), its
+        // faces' grain (brushed metal: streaks along, kGrain each way) and its top and foot's darkening share.
+        constexpr float kLightX = 0.996f, kLightY = 0.087f, kGrain = 0.01f;
+        // The light's size: a face fully lit from kLightFrom of facing it, shaded below kLightTo (a smaller light: a
+        // narrower span, the faces a little turned from it, a bar's top, less lit).
+        constexpr float kLightFrom = 0.45f, kLightTo = 0.0f;
+        // Its brush's streaks: their length and thickness (picture texels), their two sizes' share.
+        constexpr float kBrushLong = 220.0f, kBrushThin = 0.018f, kBrushA = 0.6f; // the finest (08/12, 6)
+        // A value noise (0 to 1), smooth between the corners of a grid of cells (cx by cy texels).
+        float grainAt(float x, float y, float cx, float cy, uint32_t seed)
+        {
+            auto hash = [seed](int i, int j)
+            {
+                uint32_t hsh = static_cast<uint32_t>(i) * 374761393u + static_cast<uint32_t>(j) * 668265263u + seed * 2246822519u;
+                hsh = (hsh ^ (hsh >> 13)) * 1274126177u;
+                return static_cast<float>((hsh ^ (hsh >> 16)) & 0xFFFFu) / 65535.0f;
+            };
+            const float fx = x / cx, fy = y / cy;
+            const int ix = static_cast<int>(std::floor(fx)), iy = static_cast<int>(std::floor(fy));
+            float tx = fx - ix, ty = fy - iy;
+            tx = tx * tx * (3.0f - 2.0f * tx), ty = ty * ty * (3.0f - 2.0f * ty);
+            const float a = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * tx;
+            const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
+            return a + (b - a) * ty;
+        }
         float rampChannel(float light, int shift)
         {
             auto pick = [shift](const RampStop &s) { return shift == 16 ? s.b : shift == 8 ? s.g : s.r; }; // R low byte
@@ -305,7 +334,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, false, kTitleNarrow, 0.84f, 0.45f, kTitleSquash, true, 0},
+            {kDellaRespira, 32.9f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 8.55f, true, kTitleNarrow, 0.84f, 0.12f, kTitleSquash, true, 2},
         };
         constexpr int kFaceCount = 6;
 
@@ -693,7 +722,26 @@ namespace sc3::fonts
                     const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel) / info.squash;
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
-                    if (info.metalStyle == 1)
+                    if (info.metalStyle == 2)
+                    {
+                        // Light only (0 to 1; its colours after, kTitleRamp): the slope facing the top left lit (kLitFace),
+                        // the other shaded (kShadeFace), the ridge between them sharp; a thin dark rim at the letter's very
+                        // edge (the game's: its strokes' edges 45 to 80 against 230 and 110 on their faces); the top and
+                        // the foot a little darker than the middle (08/12, its metal started again).
+                        const float rim = std::clamp(depthOf[i] / kRimDepth, 0.0f, 1.0f);
+                        // Its facing to a light from the left, a little above (the gradient's own, before the shaped facing).
+                        const float glen = std::max(std::sqrt(gx * gx + gy * gy), 0.35f);
+                        const float face = std::clamp((kLightX * gx + kLightY * gy) / glen, -1.0f, 1.0f);
+                        const float sl = std::clamp((face - kLightTo) / (kLightFrom - kLightTo), 0.0f, 1.0f), sw = sl * sl * (3.0f - 2.0f * sl);
+                        float v = kShadeFace + (kLitFace - kShadeFace) * sw;
+                        v *= 0.55f + 0.45f * std::min(1.0f, rim * 1.5f);
+                        // Brushed: streaks along (long across, short down), two sizes.
+                        const float px = static_cast<float>(i % static_cast<size_t>(w)), py = static_cast<float>(i / static_cast<size_t>(w));
+                        const float grain = kBrushA * grainAt(px, py, kBrushLong, kBrushThin, 1u) + (1.0f - kBrushA) * grainAt(px, py, kBrushLong * 0.3f, kBrushThin * 0.7f, 2u) - 0.5f;
+                        v *= 1.0f + 2.0f * kGrain * grain;
+                        lit = std::clamp(v * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), kRampEnds)), 0.0f, 1.0f);
+                    }
+                    else if (info.metalStyle == 1)
                     {
                         // As the game's: the lit slope dark at its edge, rounded up to near white past a third of the way
                         // to the ridge; the shaded slope lighter (a third of the way up), darkening to its edge; the ridge
