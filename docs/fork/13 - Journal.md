@@ -221,3 +221,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 08/12 | (ce commit) | Polices TrueType (test) : police de texte — espace rendu seulement (0,028 em, sans air en plus) |
 | 08/12 | (ce commit) | Polices TrueType (test) : police de texte 7 % plus petite (capitales 12,6 au lieu de 13,5 ; essai, aperçu 3) |
 | 08/12 | (ce commit) | Polices TrueType (test) : police de texte 10 % plus petite (capitales 12,15 ; essai) |
+| 08/12 | (ce commit) | Polices TrueType (test) : police de texte — ligne de base prise du haut des sprites de la ligne (+17,5 texels, toujours pareil : les lignes d'un paragraphe étaient espacées de 64 puis 62 px, le texte sautait) ; capitales remontées de la moitié de l'écart de taille avec le jeu (1,425 texel : centrées dans la barre d'aide) ; encadré du menu des modes +1,2 texel |

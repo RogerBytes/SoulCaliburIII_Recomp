@@ -3608,14 +3608,14 @@ namespace sc3::draw
                     if (c.letter != U' ' && right > left)
                     {
                         c.inkLeft = x0 + (left - uLeft) * perX, c.inkRight = x0 + (right - uLeft) * perX;
-                        c.baseline = yTop + (inkFoot - vTop) * perY;
-                        const char32_t l = c.letter;
-                        c.onBaseline = ((l >= U'A' && l <= U'Z') || (l >= U'a' && l <= U'z') || (l >= U'0' && l <= U'9') || (l >= 0xC0u && l <= 0xFFu)) &&
-                                       std::u32string_view(U"gjpqyQçÇ").find(l) == std::u32string_view::npos;
-                        // The page's small letters stand 1 to 2 texels above its capitals' feet (17.5 / 17 against 18.5
-                        // / 19): the line's baseline taken at the capitals' (the small letters' put a line 1.5 high).
-                        if ((l >= U'a' && l <= U'z') || (l >= 0xDFu && l <= 0xFFu))
-                            c.baseline += 1.5f * perY;
+                        // The line's baseline from its sprites' top (the game draws a line's sprites at one height, its
+                        // lines 20 apart): its capitals' foot 17.5 texels below it (the H's, row 0: 19, its sprite from 1.5).
+                        // Taken from each letter's own foot in the page (rows 20.48 apart, its sprites 20: half a texel off
+                        // and more, by its row), a paragraph's lines came out 64 then 62 pixels apart, a line moved with
+                        // its letters (08/12).
+                        c.baseline = yTop + 17.5f * perY;
+                        c.onBaseline = true;
+                        (void)inkFoot;
                     }
                 }
                 else if (caps)
@@ -3819,7 +3819,18 @@ namespace sc3::draw
             const float left = pause      ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
                                : rightSide ? lines.front().end - (word->anchor + word->inkWidth) * sx
                                            : start - word->anchor * sx;
-            const float top = baseline - word->baseline * sy;
+            // The help's capitals as high in the game's line as the game's (its band's, its box's middle): its font's
+            // smaller (12.15 texels against the game's 15), on the game's baseline its capitals' middle stood 1.425 texels
+            // low (5 pixels at 1440 lines in the help band): raised by half the difference. The mode menu's description box
+            // (its lines from x 114, 338 to 402 down): 1.2 more, the game's own lines low in it (4 pixels; 08/12).
+            float raise = 0.0f;
+            if (help)
+            {
+                raise = (15.0f - fonts::capHeight(fonts::Face::Help)) * 0.5f;
+                if (scene == kModeMenu && start - kLeft < 130.0f && baseline - kTop > 330.0f && baseline - kTop < 405.0f)
+                    raise += 1.2f;
+            }
+            const float top = baseline - raise * first.perY - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             corner.rgba = (corner.rgba & 0x00FFFFFFu) | (alpha << 24);

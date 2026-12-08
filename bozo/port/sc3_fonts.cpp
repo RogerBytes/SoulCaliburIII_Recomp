@@ -692,6 +692,7 @@ namespace sc3::fonts
     float titleBaseline() { return 42.5f; }
     float titleNarrow() { return kTitleNarrow; }
     float across(Face face) { return kFaces[static_cast<int>(face)].across; }
+    float capHeight(Face face) { return kFaces[static_cast<int>(face)].capHeight; }
 
     std::u32string sentenceCase(const std::u32string &text)
     {
