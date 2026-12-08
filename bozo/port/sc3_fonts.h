@@ -19,7 +19,7 @@ namespace sc3::fonts
         Help,
         Caps,  // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright, a fight's names and PAUSE J1)
         Timer,     // a fight's timer (the titles' big figures): Cinzel
-        TimerSign, // its infinite sign: Cinzel's ∞, made as large as the game's
+        TimerSign, // its infinite sign: EB Garamond's ∞, larger than the game's
     };
     // A line of a picture: its text, its first letter's ink and its baseline from the first line's, in picture texels.
     // Its ink's width (the outline's edges) if asked for (0: the font's own): the glyphs spaced out (or in) evenly.

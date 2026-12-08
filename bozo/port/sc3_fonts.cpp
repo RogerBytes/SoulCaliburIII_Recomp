@@ -218,6 +218,7 @@ namespace sc3::fonts
             const Ligature *ligatures;
             size_t ligatureCount;
             bool halo;           // a soft dark halo round the letters in place of their outline
+            bool tabular;        // each letter in a cell as wide as the widest figure's, in its middle (the timer's)
             char32_t reference;  // the letter capHeight measures (the H; the timer's figures: the 4, its font has no H)
             float letterSpacing; // added between two letters, in ems
         };
@@ -226,15 +227,16 @@ namespace sc3::fonts
         const FaceInfo kFaces[] = {
             // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
-            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, U'H', 0.05f},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, U'H', 0.05f},
+            {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, false, U'H', 0.05f},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, false, U'H', 0.05f},
             // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
-            // Its two figures 0.07 em further apart (it had room across: wider set, not stretched).
-            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.07f},
-            // Its infinite sign (Cinzel's ∞ is small, 274 units high against its 4's 714): 1.1 of the game's (its white
-            // 38 rows: 41.8), its 4 then 108.9.
-            {kCinzel, 108.9f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, U'4', 0.0f},
+            // Its two figures 0.07 em further apart (it had room across: wider set, not stretched), each in a fixed cell
+            // (the left one did not stay where it was when the right one changed: a 1 is narrower than an 8).
+            {kCinzel, 45.65f, 0.0f, kCinzelPairs, std::size(kCinzelPairs), nullptr, 0u, true, true, U'4', 0.07f},
+            // Its infinite sign: EB Garamond's ∞ (Cinzel's, of an even stroke, looked plain), 91 texels across (1.43 of
+            // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
+            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, true, false, U'H', 0.0f},
         };
         constexpr int kFaceCount = 5;
 
@@ -323,7 +325,7 @@ namespace sc3::fonts
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
                                                field(Face::TimerSign, stbtt_FindGlyphIndex(&loaded(Face::TimerSign).info, 0x221E));
-                                               for (char32_t c : std::u32string_view(U"0123456789\u221e"))
+                                               for (char32_t c : std::u32string_view(U"0123456789"))
                                                    field(Face::Timer, stbtt_FindGlyphIndex(&loaded(Face::Timer).info, static_cast<int>(c)));
                                                for (const char32_t *row : kCapsRows)
                                                    for (const char32_t *c = row; *c; ++c)
@@ -405,13 +407,37 @@ namespace sc3::fonts
                 if (n == 0u)
                     inkWidth = inkEnd - inkStart + 2.0f * outline + track * static_cast<float>(glyphs.size() > 1u ? glyphs.size() - 1u : 0u);
                 float pen = static_cast<float>(kPad + lines[n].dx) + outline - inkStart;
-                for (size_t i = 0; i < glyphs.size(); ++i)
+                if (info.tabular)
                 {
-                    placed[n].pens.push_back(static_cast<int>(std::lround(pen)));
-                    if (i < steps.size())
-                        pen += steps[i] + track;
+                    // Fixed cells: as wide as the widest figure's advance, each glyph's advance in its middle; the line's
+                    // ink taken as its cells (its place does not depend on its figures).
+                    float cell = 0.0f;
+                    for (char32_t c = U'0'; c <= U'9'; ++c)
+                    {
+                        int advance, bearing;
+                        stbtt_GetCodepointHMetrics(&l.info, static_cast<int>(c), &advance, &bearing);
+                        cell = std::max(cell, advance * scale);
+                    }
+                    const float spacing = info.letterSpacing * scale / stbtt_ScaleForMappingEmToPixels(&l.info, 1.0f);
+                    pen = static_cast<float>(kPad + lines[n].dx);
+                    for (size_t i = 0; i < glyphs.size(); ++i)
+                    {
+                        int advance, bearing;
+                        stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
+                        placed[n].pens.push_back(static_cast<int>(std::lround(pen + (cell - advance * scale) * 0.5f)));
+                        pen += cell + (i + 1 < glyphs.size() ? spacing : 0.0f);
+                    }
+                    if (n == 0u)
+                        inkWidth = pen - static_cast<float>(kPad + lines[n].dx);
                 }
-                if (!glyphs.empty())
+                else
+                    for (size_t i = 0; i < glyphs.size(); ++i)
+                    {
+                        placed[n].pens.push_back(static_cast<int>(std::lround(pen)));
+                        if (i < steps.size())
+                            pen += steps[i] + track;
+                    }
+                if (!glyphs.empty() && !info.tabular)
                 {
                     int advance, bearing;
                     stbtt_GetGlyphHMetrics(&l.info, glyphs.back(), &advance, &bearing);

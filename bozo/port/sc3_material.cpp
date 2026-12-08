@@ -3355,7 +3355,7 @@ namespace sc3::draw
         // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
         // gold): drawn in Cinzel (650), 1.1 times as high about their middle, centred where the game's are, gold light in
         // its middle and deeper at its top and foot (a polished metal's; the comparison of 08/12, C), the soft halo
-        // round it; the infinite time's sign too (Cinzel's ∞). False (left to the game): another cell, or the option off.
+        // round it; the infinite time's sign too (EB Garamond's ∞, larger). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
             constexpr uint64_t kFontGold = 0x001340eff8000900ull;
@@ -3393,9 +3393,9 @@ namespace sc3::draw
                 return true;
             }
             // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6. The
-            // infinite sign's middle on the game's (its row 24: Cinzel's ∞ 45.3 above its baseline at its size).
+            // infinite sign's middle on the game's (its row 24: EB Garamond's ∞ 26.3 above its baseline at its size).
             const bool sign = text == U"\u221e";
-            const float baseline = cellTop + (sign ? 69.3f : 45.6f) * perY;
+            const float baseline = cellTop + (sign ? 50.3f : 45.6f) * perY;
             // A warmer gold than the names' (the comparison of 08/12, B): 196, 146, 52 at its top and foot, 252, 224, 150
             // in its middle.
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
