@@ -1,6 +1,6 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists) with Forum, the help's (the help band, the books' descriptions) with BIZ UDMincho Bold (both embedded:
+// books' lists) with Forum, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
 // sc3_font_forum.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
@@ -117,6 +117,13 @@ namespace sc3::fonts
         // Forum's own underline (its post table): 75 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -75.0f, kUnderlineThickness = 50.0f;
 
+        // A ligature of the font's (its liga feature, as HarfBuzz applies it): two letters drawn as one glyph.
+        struct Ligature
+        {
+            char32_t first, second;
+            int glyph;
+        };
+        constexpr Ligature kBizLigatures[] = {{U'f', U'i', 328}, {U'f', U'l', 329}};
         struct FaceInfo
         {
             const uint8_t *data;
@@ -124,10 +131,13 @@ namespace sc3::fonts
             float outline;   // picture texels
             const Pair *pairs;
             size_t pairCount;
+            const Ligature *ligatures;
+            size_t ligatureCount;
         };
+        // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters.
         const FaceInfo kFaces[] = {
-            {kForum, 17.0f, 2.6f, kForumPairs, std::size(kForumPairs)},
-            {kBiz, 15.0f, 2.6f, nullptr, 0u}, // its own thin outline (the game's four black copies left out)
+            {kForum, 17.0f, 2.6f, kForumPairs, std::size(kForumPairs), nullptr, 0u},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures)}, // its own thin outline (the game's four black copies left out)
         };
 
         struct Loaded
@@ -171,10 +181,11 @@ namespace sc3::fonts
             int width = 0, height = 0, x = 0, y = 0;
         };
         std::mutex g_fieldsMutex;
-        std::map<std::pair<int, char32_t>, Field> g_fields;
-        const Field &field(Face face, char32_t letter)
+        std::map<std::pair<int, int>, Field> g_fields;
+        // By the font's glyph (a letter's, or a ligature's).
+        const Field &field(Face face, int glyph)
         {
-            const auto key = std::make_pair(static_cast<int>(face), letter);
+            const auto key = std::make_pair(static_cast<int>(face), glyph);
             {
                 std::lock_guard<std::mutex> lock(g_fieldsMutex);
                 auto it = g_fields.find(key);
@@ -183,8 +194,8 @@ namespace sc3::fonts
             }
             Field f;
             Loaded &l = loaded(face);
-            if (unsigned char *sdf = stbtt_GetCodepointSDF(&l.info, l.scale, static_cast<int>(letter), kPad, static_cast<unsigned char>(kEdge),
-                                                           kPerTexel, &f.width, &f.height, &f.x, &f.y))
+            if (unsigned char *sdf = stbtt_GetGlyphSDF(&l.info, l.scale, glyph, kPad, static_cast<unsigned char>(kEdge), kPerTexel, &f.width,
+                                                       &f.height, &f.x, &f.y))
             {
                 f.values.assign(sdf, sdf + static_cast<size_t>(f.width) * f.height);
                 stbtt_FreeSDF(sdf, nullptr);
@@ -205,10 +216,12 @@ namespace sc3::fonts
                                                for (const char32_t *row : kMenuRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        if (*c != U'\1')
-                                                           field(Face::Menu, *c);
+                                                           field(Face::Menu, stbtt_FindGlyphIndex(&loaded(Face::Menu).info, static_cast<int>(*c)));
                                                for (const char32_t *row : kHelpRows)
                                                    for (const char32_t *c = row; *c; ++c)
-                                                       field(Face::Help, *c);
+                                                       field(Face::Help, stbtt_FindGlyphIndex(&loaded(Face::Help).info, static_cast<int>(*c)));
+                                               for (const Ligature &lig : kBizLigatures)
+                                                   field(Face::Help, lig.glyph);
                                            })
                                    .detach();
                            });
@@ -225,29 +238,48 @@ namespace sc3::fonts
             // font's pair adjustments after it.
             struct Placed
             {
-                std::vector<int> pens;
+                std::vector<int> glyphs, pens;
                 float end = 0.0f;
             };
+            const FaceInfo &info = kFaces[static_cast<int>(face)];
             std::vector<Placed> placed(lines.size());
             int width = 0, height = 0;
             for (size_t n = 0; n < lines.size(); ++n)
             {
                 const std::u32string &text = lines[n].text;
+                // Its glyphs: a letter each, two as one where the font has a ligature for them.
+                std::vector<int> &glyphs = placed[n].glyphs;
+                std::vector<char32_t> firsts, lasts; // each glyph's letters (the pair adjustments go by them)
+                for (size_t i = 0; i < text.size(); ++i)
+                {
+                    int glyph = 0;
+                    if (i + 1 < text.size())
+                        for (size_t k = 0; k < info.ligatureCount; ++k)
+                            if (info.ligatures[k].first == text[i] && info.ligatures[k].second == text[i + 1])
+                                glyph = info.ligatures[k].glyph;
+                    firsts.push_back(text[i]);
+                    if (glyph)
+                        ++i;
+                    else
+                        glyph = stbtt_FindGlyphIndex(&l.info, static_cast<int>(text[i]));
+                    lasts.push_back(text[i]);
+                    glyphs.push_back(glyph);
+                }
                 float pen = static_cast<float>(kPad + lines[n].dx) + outline;
-                if (!text.empty())
+                if (!glyphs.empty())
                 {
                     int x0, y0, x1, y1;
-                    stbtt_GetCodepointBitmapBox(&l.info, static_cast<int>(text[0]), scale, scale, &x0, &y0, &x1, &y1);
+                    stbtt_GetGlyphBitmapBox(&l.info, glyphs[0], scale, scale, &x0, &y0, &x1, &y1);
                     if (x1 > x0)
                         pen -= static_cast<float>(x0);
                 }
-                for (size_t i = 0; i < text.size(); ++i)
+                for (size_t i = 0; i < glyphs.size(); ++i)
                 {
                     placed[n].pens.push_back(static_cast<int>(std::lround(pen)));
                     int advance, bearing;
-                    stbtt_GetCodepointHMetrics(&l.info, static_cast<int>(text[i]), &advance, &bearing);
-                    if (i + 1 < text.size())
-                        advance += pairAdjust(face, text[i], text[i + 1]);
+                    stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
+                    if (i + 1 < glyphs.size())
+                        advance += pairAdjust(face, lasts[i], firsts[i + 1]);
                     pen += advance * scale;
                 }
                 placed[n].end = pen;
@@ -260,9 +292,9 @@ namespace sc3::fonts
             for (size_t n = 0; n < lines.size(); ++n)
             {
                 const int baseline = above + lines[n].dy;
-                for (size_t i = 0; i < lines[n].text.size(); ++i)
+                for (size_t i = 0; i < placed[n].glyphs.size(); ++i)
                 {
-                    const Field &f = field(face, lines[n].text[i]);
+                    const Field &f = field(face, placed[n].glyphs[i]);
                     for (int y = 0; y < f.height; ++y)
                         for (int x = 0; x < f.width; ++x)
                         {

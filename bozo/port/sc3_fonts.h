@@ -12,7 +12,7 @@
 namespace sc3::fonts
 {
     // The game's two fonts: the menus' (labels, the books' lists: Forum) and the help's (the help band, the books'
-    // descriptions: BIZ UDMincho Bold).
+    // descriptions: BIZ UDPMincho Regular).
     enum class Face
     {
         Menu,

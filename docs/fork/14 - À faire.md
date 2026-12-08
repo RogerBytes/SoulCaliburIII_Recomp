@@ -58,7 +58,7 @@ Idée :
 - [ ] Polices de remplacement choisies (8 déc.) : menus (Solo, Combat VS, Options, livres…) → Forum ; aides et descriptions (Confirmer, Retour, textes du livre) → BIZ UDMincho Bold (polices libres Google Fonts). Titres non concernés.
   - [x] Police des menus validée (8 déc.) : Forum tel que dessiné, sans faux gras, contour noir — choix verrouillé
   - [x] Menu mode de jeu et listes des livres (Solo…) en TrueType validés en jeu (8 déc.) : espacement GPOS de Forum, contour fin, soulignement natif de la police, ombre de la ligne choisie collée (1,5 / 1,1), 25 %, adoucie
-  - [ ] Étendre aux autres écrans un par un (à vérifier à chaque fois), puis aux aides (BIZ UD Mincho Bold)
+  - [ ] Étendre aux autres écrans un par un (à vérifier à chaque fois), puis aux aides (BIZ UDPMincho Regular)
 - [ ] Finir la Chronique de l'épée débloquerait le cheat « sauvegarde complète » (tout déverrouiller).
 
 ## Multijoueur (pour plus tard)
