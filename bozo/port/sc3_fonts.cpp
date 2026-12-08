@@ -251,11 +251,12 @@ namespace sc3::fonts
             // menus' own font, the help lost its own look.
             {kBiz, 13.5f, 0.0f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), &kTextHalo, false, U'H', 0.0f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
-            // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) 1.1 of
-            // the game's (their white 41.5 rows: 45.65), fuller (9 texels: the comparison's 4), cut as a roof as the titles, 1.25 as wide as the font (its
-            // figures narrow in the frame). Its two figures 0.07 em further apart, each in a fixed cell (the left one did
+            // The fight's timer: Della Respira (Cinzel before: the comparison of 08/12, 2c), its figures (its 4) as high as
+            // the game's (their white 41.5 rows; 1.1 of them took the frame's height, their top at the screen's), fuller (9
+            // texels: the comparison's 4), cut as a roof as the titles, 1.375 as wide as the font (as wide on the screen as
+            // at 1.1 high and 1.25: its figures narrow in the frame). Its two figures 0.07 em further apart, each in a fixed cell (the left one did
             // not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kDellaRespira, 45.65f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 9.0f, true, 1.25f},
+            {kDellaRespira, 41.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.07f, 9.0f, true, 1.375f},
             // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
@@ -550,7 +551,10 @@ namespace sc3::fonts
                         shifted = x >= 0 && y >= 0 ? (static_cast<float>(joined[static_cast<size_t>(y) * w + x]) - kEdge) / kPerTexel + info.bold : -1e3f;
                     }
                     const float out = std::max(0.0f, -shifted);
-                    const float under = std::min(1.0f, halo.opacity * 0.5f * std::erfc((out - halo.width) / (1.41421356f * halo.soft)));
+                    float under = std::min(1.0f, halo.opacity * 0.5f * std::erfc((out - halo.width) / (1.41421356f * halo.soft)));
+                    // Faded out before the letters' fields end (kPad from their edge, the picture's side): a wide halo (the
+                    // timer's) still 5 % dark there showed the picture's rectangle.
+                    under *= std::clamp((static_cast<float>(kPad) - 2.0f + (d - info.bold)) / 10.0f, 0.0f, 1.0f); // d - bold: the field's own distance
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
                 }

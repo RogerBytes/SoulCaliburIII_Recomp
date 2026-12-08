@@ -3353,7 +3353,7 @@ namespace sc3::draw
         }
 
         // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
-        // gold): drawn in Della Respira, 1.1 times as high about their middle, 1.25 as wide, centred where the game's are,
+        // gold): drawn in Della Respira, as high as theirs on their foot, 1.375 as wide, centred where the game's are,
         // chiselled gold as the titles' steel (the comparison of 08/12, 2c), its strong halo round it; the infinite
         // time's sign too (EB Garamond's ∞, larger, chiselled). False (left to the game): another cell, or the option off.
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
@@ -3396,9 +3396,10 @@ namespace sc3::draw
                 out.clear();
                 return true;
             }
-            // Their white rows 2 to 43.5 of the cell's 46: 1.1 times as high about their middle, their foot at 45.6. The
+            // Their white rows 2 to 43.5 of the cell's 46: as high, their foot at 43.5 (1.1 times as high about their
+            // middle, 45.6, reached the screen's top). The
             // infinite sign's middle on the game's (its row 24: EB Garamond's ∞ 26.3 above its baseline at its size).
-            const float baseline = cellTop + (sign ? 50.3f : 45.6f) * perY;
+            const float baseline = cellTop + (sign ? 50.3f : 43.5f) * perY;
             // Gold (250, 205, 105: its slopes lit near 255, 215, 110, the others half as light; the comparison of 08/12, 2c),
             // or red as the game's (240, 80, 72).
             const bool red = gs.texture->key == kFontRed;
