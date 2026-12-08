@@ -59,6 +59,7 @@ Idée :
   - [x] Police des menus (8 déc.) : EB Garamond SemiBold (remplace Forum, qui n'a pas de semi-gras), contour noir fin
   - [x] Police des aides validée (8 déc., soir) : BIZ UDPMincho Regular 90 % avec le halo doux des menus au lieu du contour fin (EB Garamond Medium essayé, refusé)
   - [x] Police 3D verrouillée (8 déc.) : Della Respira acier légèrement bleuté (238, 244, 255), 80 % de large, gras 7, espacement 0,09 em, taillée en toit, ombre douce décalée — ne plus toucher à la police ; seulement placement, couleurs, effets et ombres plus tard
+  - [x] Police de texte verrouillée (8 déc.) : BIZ UDPMincho Regular, capitales 12,15 (−10 %, pas plus gros), +1 texel d'épaisseur, espace rendu 0,028 em (pas d'air en plus), sans ligatures fi/fl, ombre douce des menus
   - [x] Chrono verrouillé (8 déc.) : Della Respira taillée or un peu orangé (250, 192, 96), 3x plus gras, 1,375 de large, hauteur du jeu, chiffres centrés sur leur dessin, écart 0,15 em, centré sur la jonction des volutes (+1,5 px), ombre des titres — ne plus y toucher
   - [ ] Base des polices validée (8 déc.) : reste les corrections de détail — texte de la barre d’aide pas centré, polices qui sautent, centrage des éléments du haut ; aide des combats, écran Options, accents des titres, autres écrans
   - [x] Menu mode de jeu et listes des livres (Solo…) en TrueType validés en jeu (8 déc.) : espacement GPOS de Forum, contour fin, soulignement natif de la police, ombre de la ligne choisie collée (1,5 / 1,1), 25 %, adoucie
