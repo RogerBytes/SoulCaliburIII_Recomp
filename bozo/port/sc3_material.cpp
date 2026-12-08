@@ -13,6 +13,7 @@
 #include <string>
 
 #include <algorithm>
+#include <deque>
 #include <cmath>
 #include <map>
 #include <tuple>
@@ -752,6 +753,56 @@ namespace sc3::draw
     // in the texture pack, were 10 % taller than wide.
     constexpr float kHudFlatter = 0.911f, kHudTimerTop = 2.0f;
 
+    namespace
+    {
+        // The black box (F12, Modern): the last few seconds' jumps (a draw placed elsewhere than the frame before, the
+        // game's place the same), told when F12 is pressed (blackBox): a jump the screenshot missed (one frame) still
+        // found. Modern only (Standard is the game's own placing: nothing of ours to jump).
+        struct Jump
+        {
+            uint64_t frame;
+            uint32_t scene;
+            uint64_t texture;
+            float gx0, gx1, gy0, gy1;  // the game's place
+            float dx0, dx1, dy0, dy1;  // its move from the frame before
+            int ruleFrom, ruleTo;
+        };
+        std::deque<Jump> g_jumps;
+
+        // F12: the jumps of the last 3 seconds ([sc3:sursaut]), a frame's together (its draws' count, its moves), each
+        // draw that moved and came back (within 10 frames, about as much the other way) told as such.
+        void blackBox()
+        {
+            const uint64_t from = g_frames > 180u ? g_frames - 180u : 0u;
+            size_t told = 0;
+            std::fprintf(stderr, "[sc3:sursaut] F12 at frame %llu: the last 3 s (Modern)\n", static_cast<unsigned long long>(g_frames));
+            for (size_t i = 0; i < g_jumps.size(); ++i)
+            {
+                const Jump &j = g_jumps[i];
+                if (j.frame < from)
+                    continue;
+                // Back: the same draw (its game place) moving the other way soon after.
+                bool back = false;
+                for (size_t k = i + 1; k < g_jumps.size() && !back; ++k)
+                {
+                    const Jump &n = g_jumps[k];
+                    back = n.frame <= j.frame + 10u && n.texture == j.texture && std::fabs(n.gx0 - j.gx0) < 1.0f && std::fabs(n.gy0 - j.gy0) < 1.0f &&
+                           std::fabs(n.dy0 + j.dy0) < 2.0f && std::fabs(n.dx0 + j.dx0) < 2.0f;
+                }
+                if (told < 80u)
+                    std::fprintf(stderr, "[sc3:sursaut]   frame %llu (-%.2f s, scene 0x%x)%s tex %016llx game x %.0f..%.0f y %.0f..%.0f moved x %+.1f y %+.1f (rule %d -> %d)\n",
+                                 static_cast<unsigned long long>(j.frame), static_cast<double>(g_frames - j.frame) / 60.0, j.scene,
+                                 back ? " MOVED AND CAME BACK" : "", static_cast<unsigned long long>(j.texture), j.gx0, j.gx1, j.gy0, j.gy1,
+                                 (j.dx0 + j.dx1) * 0.5f, (j.dy0 + j.dy1) * 0.5f, j.ruleFrom, j.ruleTo);
+                ++told;
+            }
+            if (!told)
+                std::fprintf(stderr, "[sc3:sursaut]   none\n");
+            else if (told > 80u)
+                std::fprintf(stderr, "[sc3:sursaut]   ... %zu in all\n", told);
+        }
+    }
+
     void wide2d(GsVertex *vertices, size_t count, bool textured, uint64_t texture)
     {
         float r0 = count ? vertices[0].y : 0.0f, r1 = r0, rx = count ? vertices[0].x : 0.0f;
@@ -778,7 +829,7 @@ namespace sc3::draw
                 int rule;
             };
             static std::map<std::tuple<uint64_t, int, int, int, int>, Placed> placed;
-            if (g_frames <= sceneFrom + 300u)
+            if (g_frames <= sceneFrom + 300u || modernUi())
             {
                 float f0 = vertices[0].y, f1 = f0, e0 = vertices[0].x, e1 = e0;
                 for (size_t i = 1; i < count; ++i)
@@ -789,11 +840,23 @@ namespace sc3::draw
                 if (it != placed.end() && it->second.frame + 1u == g_frames &&
                     (std::fabs(it->second.x0 - e0) >= 1.5f || std::fabs(it->second.x1 - e1) >= 1.5f || std::fabs(it->second.y0 - f0) >= 1.5f ||
                      std::fabs(it->second.y1 - f1) >= 1.5f))
+                {
+                    if (modernUi())
+                    {
+                        g_jumps.push_back({g_frames, lastScene, texture, gx0 - kLeft, gx1 - kLeft, r0 - kTop, r1 - kTop, e0 - it->second.x0,
+                                           e1 - it->second.x1, f0 - it->second.y0, f1 - it->second.y1, it->second.rule, g_ruleLine});
+                        while (!g_jumps.empty() && g_jumps.front().frame + 600u < g_frames)
+                            g_jumps.pop_front();
+                        if (g_jumps.size() > 4000u)
+                            g_jumps.pop_front();
+                    }
+                    if (g_frames <= sceneFrom + 300u)
                     std::fprintf(stderr, "[sc3:jump] frame %llu (scene 0x%x, %llu in) tex %016llx game x %.0f..%.0f y %.0f..%.0f: x %.0f..%.0f y %.0f..%.0f (rule %d) -> x %.0f..%.0f y %.0f..%.0f (rule %d)\n",
                                  static_cast<unsigned long long>(g_frames), lastScene, static_cast<unsigned long long>(g_frames - sceneFrom),
                                  static_cast<unsigned long long>(texture), gx0 - kLeft, gx1 - kLeft, r0 - kTop, r1 - kTop, it->second.x0 - kLeft,
                                  it->second.x1 - kLeft, it->second.y0 - kTop, it->second.y1 - kTop, it->second.rule, e0 - kLeft, e1 - kLeft, f0 - kTop,
                                  f1 - kTop, g_ruleLine);
+                }
                 placed[id] = {g_frames, e0, e1, f0, f1, g_ruleLine};
                 if (placed.size() > 20000u)
                     placed.clear();
@@ -1906,7 +1969,12 @@ namespace sc3::draw
             // the band: hidden for good, the row came out empty).
             const bool helpTexture = (texture >> 32) == 0x000020dfull || texture == kButtonsPage ||
                                      ((texture >> 32) == 0x001340efull && scene != kCreation);
-            if (modernUi() && helpTexture && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
+            // Not the mode menu's description lines (in its box, its third line just above the band: hidden 3 frames, the
+            // block was centred on its two lines, then jumped up when the third showed: the jump of Options, 08/12).
+            const Help &descBox = g_descBoxBefore.y1 > g_descBoxBefore.y0 ? g_descBoxBefore : g_descBoxNow;
+            const bool inDescBox = scene == kModeMenu && descBox.y1 > descBox.y0 && x0 >= g_descBoxX0 && x1 <= g_descBoxX1 &&
+                                   y0 >= descBox.y0 + 10.0f && y1 <= descBox.y1 - 2.0f;
+            if (modernUi() && helpTexture && !inDescBox && (scene != kFight || (zBack >= kListDepth && zFront < kPauseDepthEnd)) && !listFrame && !fullWidth && textured && y0 < help.y0 - 6.0f &&
                 y0 >= help.y0 - 30.0f && y0 - kTop >= 370.0f && x1 - x0 < 600.0f && y1 - y0 <= 26.0f)
             {
                 // Only for a few frames (the band's new line, until the band grows): words that stay there (Solo's
@@ -3184,6 +3252,7 @@ namespace sc3::draw
         const bool key = twoD::dump2d() && dumpKeyDown();
         if (key && !keyBefore)
         {
+            blackBox();
             tag = "F10";
             g_dumping = true;
             dumpMore = 1;
