@@ -3601,7 +3601,11 @@ namespace sc3::draw
             if ((!fight && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u ||
                 (count & 1u) != 0u)
                 return false;
-            const uint32_t colour = !fight ? 0xFFFFFFu : 0xFFFFFFu | fonts::kTitleBare | (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
+            // Theirs worn (scratches, pits, a glint) and outlined in black, as the game's (the versus screen's names, large:
+            // 08/12, D).
+            const uint32_t colour = !fight ? 0xFFFFFFu
+                                           : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleOutlined |
+                                                 (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             // The first sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title.
             {
@@ -3670,12 +3674,22 @@ namespace sc3::draw
             // its baseline; checked against the game's, 08/12), stretched downward from it.
             const float cap = fonts::capHeight(fonts::Face::Title);
             const float raised = baseline - (38.5f + cap * 1.05f) * 0.5f * cells.front().perY + cap * squash * cells.front().perY;
-            const float left = (start + end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = raised - word->baseline * syDrawn;
+            float left = (start + end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx, top = raised - word->baseline * syDrawn;
+            // A fight's titles wider (the game's letters: 650 pixels for SIEGFRIED against our 410) and a little larger, about
+            // their ink's middle and their capitals' (08/12, D).
+            float drawnX = sx, drawnY = syDrawn;
+            if (fight)
+            {
+                constexpr float kFightWider = 1.33f, kFightLarger = 1.1f;
+                const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
+                drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
+                left = midX + (left - midX) * kFightWider * kFightLarger, top = midY + (top - midY) * kFightLarger;
+            }
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
-            out[1].x = left + width * sx, out[1].y = top + height * syDrawn;
+            out[1].x = left + width * drawnX, out[1].y = top + height * drawnY;
             gs.texture = word->texture;
             gs.tex0.tw = gs.tex0.th = 10u;
             out[1].s = width / 1024.0f, out[1].t = height / 1024.0f;

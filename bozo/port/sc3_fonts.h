@@ -78,6 +78,9 @@ namespace sc3::fonts
     // gold (PARFAIT, VICTOIRE) and blue (COMBAT 1, COMBATTRE!!), measured on the game's own; and bare: no soft halo (the
     // game draws its own shadow of the picture, a black copy lower down).
     constexpr uint32_t kTitleGold = 0x01000000u, kTitleBlue = 0x02000000u, kTitleBare = 0x10000000u;
+    // Worn: scratches and pits on the metal, a bright glint on its lit faces (the fight's and versus screen's); outlined:
+    // a thick black outline round the letters (theirs).
+    constexpr uint32_t kTitleWorn = 0x20000000u, kTitleOutlined = 0x40000000u;
     const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u,
                      uint32_t middle = ~0u);
     // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the

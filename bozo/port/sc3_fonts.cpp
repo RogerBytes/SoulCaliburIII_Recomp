@@ -270,6 +270,49 @@ namespace sc3::fonts
         // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
         constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 59, 39, 20}, {0.300f, 111, 85, 51}, {0.400f, 147, 109, 60}, {0.500f, 177, 127, 68}, {0.600f, 180, 129, 69}, {0.700f, 217, 171, 82}, {0.800f, 237, 209, 105}, {0.900f, 249, 240, 133}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
+        // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
+        constexpr float kScratch = 0.35f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.25f, kGlint = 0.35f;
+        // The fight's titles' black outline (kTitleOutlined), picture texels.
+        constexpr float kFightOutline = 10.0f;
+        uint32_t wearHash(int i, int j, uint32_t seed)
+        {
+            uint32_t h = static_cast<uint32_t>(i) * 374761393u + static_cast<uint32_t>(j) * 668265263u + seed * 2246822519u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return h ^ (h >> 16);
+        }
+        // Scratches: a few short straight marks in each cell (any direction), dark along them, fading at their ends; 0 to 1.
+        float scratchAt(float x, float y)
+        {
+            const float cell = kScratchLong * 0.8f;
+            const int cx = static_cast<int>(std::floor(x / cell)), cy = static_cast<int>(std::floor(y / cell));
+            float mark = 0.0f;
+            for (int j = cy - 1; j <= cy + 1; ++j)
+                for (int i = cx - 1; i <= cx + 1; ++i)
+                    for (uint32_t k = 0; k < 2u; ++k)
+                    {
+                        const uint32_t h = wearHash(i, j, 7u + k);
+                        if ((h & 3u) == 0u)
+                            continue; // a cell a quarter of the time without
+                        const float ox = (static_cast<float>((h >> 2) & 255u) / 255.0f + static_cast<float>(i)) * cell;
+                        const float oy = (static_cast<float>((h >> 10) & 255u) / 255.0f + static_cast<float>(j)) * cell;
+                        const float angle = static_cast<float>((h >> 18) & 255u) / 255.0f * 3.14159265f;
+                        const float len = kScratchLong * (0.4f + 0.6f * static_cast<float>((h >> 26) & 63u) / 63.0f);
+                        const float dx = x - ox, dy = y - oy, ca = std::cos(angle), sa = std::sin(angle);
+                        const float along = dx * ca + dy * sa, across = -dx * sa + dy * ca;
+                        if (std::fabs(along) > len * 0.5f)
+                            continue;
+                        const float fade = 1.0f - std::pow(std::fabs(along) / (len * 0.5f), 2.0f);
+                        mark = std::max(mark, fade * std::exp(-(across * across) / (kScratchWide * kScratchWide)));
+                    }
+            return mark;
+        }
+        // Pits: small dark specks (a fine noise's darkest).
+        float pitAt(float x, float y)
+        {
+            const uint32_t h = wearHash(static_cast<int>(std::floor(x / 2.5f)), static_cast<int>(std::floor(y / 2.5f)), 31u);
+            const float r = static_cast<float>(h & 1023u) / 1023.0f;
+            return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
+        }
         float rampChannel(float light, int shift, uint32_t palette)
         {
             const RampStop *ramp = palette == 1u ? kGoldRamp : palette == 2u ? kBlueRamp : kTitleRamp;
@@ -690,7 +733,8 @@ namespace sc3::fonts
             {
                 const float d = inside(i); // texels inside the letter's edge
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
-                float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
+                float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f)
+                                     : std::clamp(d + ((colour & kTitleOutlined) ? kFightOutline : outline) + 0.5f, 0.0f, 1.0f);
                 float ink = white; // the letters' share of the colour, the rest black
                 if (info.halo && !shadow && !(colour & kTitleBare))
                 {
@@ -743,6 +787,12 @@ namespace sc3::fonts
                         const float px = static_cast<float>(i % static_cast<size_t>(w)), py = static_cast<float>(i / static_cast<size_t>(w));
                         const float grain = kBrushA * grainAt(px, py, kBrushLong, kBrushThin, 1u) + (1.0f - kBrushA) * grainAt(px, py, kBrushLong * 0.3f, kBrushThin * 0.7f, 2u) - 0.5f;
                         v *= 1.0f + 2.0f * kGrain * grain;
+                        // Worn: a glint along the lit faces' top (their light from the key near full), scratches and pits.
+                        if (colour & kTitleWorn)
+                        {
+                            v += kGlint * std::pow(key, 6.0f);
+                            v *= 1.0f - kScratch * scratchAt(px, py) - kPits * pitAt(px, py);
+                        }
                         const float band = along < kBandAt ? (kBandAt - along) / kBandAt : (along - kBandAt) / (1.0f - kBandAt);
                         lit = std::clamp(v * (1.0f - kBandDrop * std::pow(band, kRampEnds)), 0.0f, 1.0f);
                     }
