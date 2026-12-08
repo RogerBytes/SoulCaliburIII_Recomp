@@ -80,3 +80,10 @@ Idée :
 
 - [ ] Fond rouge et bleu des Chroniques (derrière les camps, au début d'un combat) : manquant, à rechercher avec
   `[sc3:missing]`.
+
+## Pour plus tard : outils réutilisables pour d'autres jeux (idée, rien d'urgent)
+
+Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un autre jeu PS2, deux mécanismes peuvent être sortis de SC3 et rendus génériques (BozoEngine ou un module commun) :
+
+- [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
+- [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
