@@ -1,6 +1,6 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
+// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the titles' big letters with Della Respira, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
 // sc3_font_garamond.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
@@ -8,6 +8,7 @@
 // round them (the game's own: drawn in its letters for the menus', four black copies round the help's, left out).
 #include "sc3_fonts.h"
 #include "sc3_font_garamond_pairs.h"
+#include "sc3_font_dellarespira_pairs.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -31,6 +32,7 @@ namespace sc3::fonts
     extern const uint8_t kGaramond[];
     extern const uint8_t kCinzel[];
     extern const uint8_t kBiz[];
+    extern const uint8_t kDellaRespira[];
 
     namespace
     {
@@ -135,6 +137,49 @@ namespace sc3::fonts
             {19.04f, 19.04f, 19.04f, 19.04f, 20.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 19.04f, 17.04f, 17.04f, 17.04f, 17.04f, 20.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 17.04f, 16.04f, 16.04f, 10.04f, -1.0f, -1.0f, -1.0f},
         };
 
+        // The titles' big letters in the menus' page (CHOIX DU MODE, a book's Solo): 10 cells a row, 50 texels apart from
+        // x 1, rows 46 apart from y 1 (the timer's figures among them). \1: a sign, a picture (the sword, the note, END,
+        // the ∞: not read). Their accents, drawn apart (small sprites over a letter), not read yet: such a title is left
+        // to the game.
+        const char32_t *const kTitleRows[] = {
+            U"ABCDEFGHIJ",
+            U"KLMNOPQRST",
+            U"UVWXYZ&123",
+            U"4567890!?.",
+            U",-:;'\1\1\1\1\1",
+            U"abcdefghij",
+            U"klmnopqrst",
+            U"uvwxyzÇ\1ç\1",
+            U"\1\1\1\1\1Œœß¡¿",
+            U"ı·\1\1\1\1\1\1\1\1",
+        };
+        // Each cell's ink (its letter with its outline), its first and last columns in the cell, measured on the page
+        // (-1: empty).
+        constexpr float kTitleInkLeft[10][10] = {
+            {2.00f, 5.00f, 2.50f, 2.25f, 4.25f, 6.75f, 1.25f, 2.00f, 14.75f, 4.50f},
+            {2.75f, 6.25f, 1.00f, 3.00f, 1.00f, 7.50f, 1.50f, 3.25f, 5.50f, 4.00f},
+            {1.75f, 2.00f, 1.00f, 2.75f, 2.00f, 4.50f, 1.25f, 14.00f, 4.50f, 3.00f},
+            {4.75f, 6.00f, 6.00f, 9.00f, 5.75f, 6.25f, 6.00f, 17.75f, 11.00f, 20.25f},
+            {17.50f, 9.00f, 19.25f, 15.75f, 16.00f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+            {8.75f, 6.25f, 7.50f, 6.25f, 7.50f, 13.75f, 5.75f, 5.25f, 16.50f, 10.25f},
+            {5.00f, 16.00f, 1.00f, 5.25f, 6.25f, 5.50f, 5.75f, 13.75f, 9.50f, 12.75f},
+            {5.00f, 5.50f, 1.25f, 6.75f, 7.75f, 9.00f, 2.50f, -1.0f, 8.00f, -1.0f},
+            {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.50f, 2.00f, 9.25f, 16.75f, 10.75f},
+            {16.00f, 19.50f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+        constexpr float kTitleInkRight[10][10] = {
+            {47.00f, 46.25f, 47.25f, 47.75f, 45.25f, 44.00f, 47.00f, 47.00f, 34.00f, 38.25f},
+            {47.00f, 44.50f, 48.25f, 47.00f, 48.25f, 44.25f, 49.00f, 46.00f, 45.00f, 44.50f},
+            {45.00f, 47.00f, 48.00f, 48.25f, 47.75f, 44.25f, 48.75f, 37.00f, 45.00f, 42.25f},
+            {43.75f, 44.50f, 43.50f, 42.75f, 44.25f, 44.25f, 43.50f, 32.00f, 40.25f, 32.25f},
+            {35.75f, 41.00f, 31.50f, 34.00f, 34.50f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+            {44.50f, 44.50f, 42.25f, 43.75f, 43.00f, 40.25f, 43.50f, 42.00f, 33.00f, 38.75f},
+            {44.00f, 34.00f, 47.00f, 43.00f, 44.25f, 44.50f, 44.75f, 40.25f, 41.75f, 38.75f},
+            {43.25f, 44.25f, 48.00f, 44.50f, 45.25f, 41.25f, 46.75f, -1.0f, 42.75f, -1.0f},
+            {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 48.25f, 48.00f, 43.25f, 31.25f, 40.25f},
+            {33.00f, 31.25f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f},
+        };
+
         // A picture: kScale texels a game texel (the font pages'; about the screen's own at 1440 lines, the GPU's levels
         // below it). The menus' capitals as high as their 17 white rows (the H, measured on the page), the help's as
         // their 15 (the help's font drawn at 0.9 of it). The fonts as drawn with a thin black outline round them (0.65 of
@@ -154,6 +199,12 @@ namespace sc3::fonts
             float width, soft, opacity; // picture texels, picture texels, the blur's middle's darkness
         };
         constexpr Halo kTextHalo{3.75f, 8.75f, 1.0f}, kTimerHalo{9.0f, 12.0f, 1.8f};
+        // The titles': as the menus' on the screen (their picture's texels smaller there: 0.56 of a screen's pixel at 1440
+        // lines, the menus' about 1).
+        constexpr Halo kTitleHalo{6.5f, 14.0f, 1.0f};
+        // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
+        // the comparison of 08/12, 5), fuller (5 picture texels round their edge).
+        constexpr float kTitleNarrow = 0.8f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -227,6 +278,8 @@ namespace sc3::fonts
             bool tabular;        // each letter in a cell as wide as the widest figure's, in its middle (the timer's)
             char32_t reference;  // the letter capHeight measures (the H; the timer's figures: the 4, its font has no H)
             float letterSpacing; // added between two letters, in ems
+            float bold = 0.0f;   // picture texels added round the letters' edge (fuller)
+            bool ridge = false;  // cut as a roof (the titles': chiselled metal, lit from the top left)
         };
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
         // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
@@ -243,8 +296,11 @@ namespace sc3::fonts
             // Its infinite sign: EB Garamond's ∞ (Cinzel's, of an even stroke, looked plain), 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
             {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f},
+            // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5),
+            // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
+            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.02f, 5.0f, true},
         };
-        constexpr int kFaceCount = 5;
+        constexpr int kFaceCount = 6;
 
         struct Loaded
         {
@@ -333,6 +389,10 @@ namespace sc3::fonts
                                                field(Face::TimerSign, stbtt_FindGlyphIndex(&loaded(Face::TimerSign).info, 0x221E));
                                                for (char32_t c : std::u32string_view(U"0123456789"))
                                                    field(Face::Timer, stbtt_FindGlyphIndex(&loaded(Face::Timer).info, static_cast<int>(c)));
+                                               for (const char32_t *row : kTitleRows)
+                                                   for (const char32_t *c = row; *c; ++c)
+                                                       if (*c != U'\1')
+                                                           field(Face::Title, stbtt_FindGlyphIndex(&loaded(Face::Title).info, static_cast<int>(*c)));
                                                for (const char32_t *row : kCapsRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        if (*c != U'\1')
@@ -511,7 +571,7 @@ namespace sc3::fonts
             const float capPixels = info.capHeight * kScale;
             for (size_t i = 0; i < texture->rgba.size(); ++i)
             {
-                const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
+                const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel + info.bold; // texels inside the letter's edge
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
                 float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
                 float ink = white; // the letters' share of the colour, the rest black
@@ -528,6 +588,20 @@ namespace sc3::fonts
                 // their foot) over their black outline (or halo).
                 const float row = static_cast<float>(i / static_cast<size_t>(w)), capTop = static_cast<float>(above) - capPixels;
                 const float along = std::clamp((row - capTop) / capPixels, 0.0f, 1.0f);
+                // Cut as a roof (the titles'): each slope from the letter's edge to its middle lit by its side's facing,
+                // the light from the top left (the game's: the slopes facing it near white, the others half as light, a
+                // sharp ridge between): the distance's rise across 4 texels (its slope's facing; across as drawn, 0.8 as wide).
+                float lit = 1.0f;
+                if (info.ridge && d > -1.0f)
+                {
+                    const size_t x = i % static_cast<size_t>(w), y = i / static_cast<size_t>(w);
+                    auto at = [&](size_t xx, size_t yy) { return static_cast<float>(joined[std::min(yy, static_cast<size_t>(h - 1)) * w + std::min(xx, static_cast<size_t>(w - 1))]); };
+                    const float gx = (at(x + 2u, y) - at(x >= 2u ? x - 2u : 0u, y)) / (4.0f * kPerTexel) / kTitleNarrow;
+                    const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel);
+                    float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
+                    facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
+                    lit = (0.76f + 0.30f * facing) * (1.0f - 0.06f * std::sin(3.14159265f * along));
+                }
                 // A middle colour (the timer's): colour at the top and the foot, middle half-way (a polished metal's light).
                 auto channel = [&](int shift)
                 {
@@ -535,6 +609,7 @@ namespace sc3::fonts
                     float c = top + (foot - top) * along;
                     if (middle != ~0u)
                         c = top + (static_cast<float>((middle >> shift) & 0xFFu) - top) * (1.0f - std::fabs(2.0f * along - 1.0f));
+                    c = std::min(255.0f, c * lit);
                     return static_cast<uint32_t>(std::lround(16.0f + (c - 16.0f) * ink));
                 };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
@@ -623,6 +698,24 @@ namespace sc3::fonts
             return U'\uffff'; // its right half: part of the one before
         return 0;
     }
+
+    char32_t titleLetter(float u, float v, float &left, float &right)
+    {
+        const int row = static_cast<int>(std::lround((v - 1.0f) / 46.0f)), column = static_cast<int>(std::lround((u - 1.0f) / 50.0f));
+        if (row < 0 || row > 9 || column < 0 || column > 9 || std::fabs(u - (1.0f + 50.0f * column)) > 1.5f || std::fabs(v - (1.0f + 46.0f * row)) > 1.5f)
+            return 0;
+        const char32_t *letters = kTitleRows[row];
+        for (int i = 0; i <= column; ++i)
+            if (!letters[i])
+                return 0;
+        if (letters[column] == U'\1' || kTitleInkLeft[row][column] < 0.0f)
+            return 0;
+        left = kTitleInkLeft[row][column], right = kTitleInkRight[row][column];
+        return letters[column];
+    }
+
+    float titleBaseline() { return 42.5f; }
+    float titleNarrow() { return kTitleNarrow; }
 
     std::u32string sentenceCase(const std::u32string &text)
     {

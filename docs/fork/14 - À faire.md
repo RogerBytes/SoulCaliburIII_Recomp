@@ -59,6 +59,7 @@ Idée :
   - [x] Police des menus (8 déc.) : EB Garamond SemiBold (remplace Forum, qui n'a pas de semi-gras), contour noir fin
   - [x] Police des aides verrouillée (8 déc.) : BIZ UDPMincho Regular, capitales à 90 % de celles du jeu — taille et graisse à ne plus changer
   - [x] Menu mode de jeu et listes des livres (Solo…) en TrueType validés en jeu (8 déc.) : espacement GPOS de Forum, contour fin, soulignement natif de la police, ombre de la ligne choisie collée (1,5 / 1,1), 25 %, adoucie
+  - [ ] Titres (8 déc.) : Della Respira acier taillé en toit (variante 2 validée en aperçu) ; à vérifier en jeu ; lire les accents des gros caractères (sprites à part) — il faut une F12 sur un titre accentué
   - [ ] Étendre aux autres écrans un par un (à vérifier à chaque fois), puis aux aides (BIZ UDPMincho Regular)
 - [ ] Finir la Chronique de l'épée débloquerait le cheat « sauvegarde complète » (tout déverrouiller).
 
