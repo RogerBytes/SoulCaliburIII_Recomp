@@ -238,13 +238,13 @@ namespace sc3::fonts
         // The game's title's colours at each light of ours, as many of its texels as of ours below each (its picture on
         // the screen, its metal's colours in order, against our light's): the game's filter taken out of them (our white
         // shows 229, 245, 248 on the screen: its colours divided by that, 08/12). Neutral greys (its cyan the filter's).
-        constexpr RampStop kTitleRamp[] = {{0.00f, 0, 0, 0}, {1.00f, 255, 255, 255}}; // neutral: the game tints it blue-grey itself (08/12)
+        constexpr RampStop kTitleRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 39, 45, 50}, {0.300f, 65, 71, 78}, {0.400f, 91, 97, 104}, {0.500f, 105, 111, 116}, {0.600f, 121, 124, 128}, {0.700f, 168, 169, 171}, {0.800f, 229, 229, 229}, {0.900f, 249, 249, 249}, {1.000f, 255, 255, 255}}; // the original's share of each grey, its darks a little blue (08/12, K3; the game tints it blue-grey itself)
         constexpr float kRampFacing = 1.0f, kRampEnds = 1.6f;
         // The titles' metal's light (metalStyle 2), on its bevel's faces (their normal from the field's slope): an ambient
         // share, a key light from the left (5 degrees up, 20 above the letters' plane) and a soft fill toward us, raised
-        // (08/12, S2: key 0.3, fill 0.5); the dark rim's depth (picture texels); the faces' grain (brushed metal).
-        constexpr float kAmbient = 0.3f, kKey = 0.3f, kFill = 0.5f, kRimDepth = 5.0f, kGrain = 0.01f;
-        constexpr float kKeyX = -0.9359f, kKeyY = -0.0818f, kKeyZ = 0.3420f, kFillX = -0.4379f, kFillY = -0.4779f, kFillZ = 0.7615f;
+        // (08/12, T1: key 0.25, fill 0.45, the fill 22 degrees from us); the dark rim's depth (picture texels); the faces' grain (brushed metal).
+        constexpr float kAmbient = 0.3f, kKey = 0.25f, kFill = 0.45f, kRimDepth = 5.0f, kGrain = 0.01f;
+        constexpr float kKeyX = -0.9359f, kKeyY = -0.0818f, kKeyZ = 0.3420f, kFillX = -0.3295f, kFillY = -0.4703f, kFillZ = 0.8187f;
         // The letter's height's darkening: none at kBandAt of it from its top, kBandDrop at its top and foot.
         constexpr float kBandAt = 0.3f, kBandDrop = 0.2f;
         // Its brush's streaks: their length and thickness (picture texels), their two sizes' share.
