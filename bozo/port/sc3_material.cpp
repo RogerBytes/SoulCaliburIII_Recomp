@@ -3495,8 +3495,9 @@ namespace sc3::draw
                 out.clear();
                 return true;
             }
-            // Steel: near white on the slopes facing the light, half as light on the others (sc3_fonts.cpp).
-            const fonts::Word *word = fonts::text(fonts::Face::Title, {fonts::Line{text, 0, 0, 0}}, false, false, 0xFCF8F6u);
+            // Steel a touch blue (238, 244, 255; 246, 248, 252 before, too white: 08/12): near white on the slopes facing the
+            // light, half as light on the others (sc3_fonts.cpp).
+            const fonts::Word *word = fonts::text(fonts::Face::Title, {fonts::Line{text, 0, 0, 0}}, false, false, 0xFFF4EEu);
             if (!word || !word->texture)
                 return why("no picture");
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
