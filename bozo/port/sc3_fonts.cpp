@@ -211,9 +211,10 @@ namespace sc3::fonts
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
         // the comparison of 08/12, 5), fuller (7 picture texels round their edge; 5 before: the comparison of 08/12, 3), 0.09 em further apart (0.02 and
         // the font's own gaps, less the 14 texels its fullness took from them: the letters touched; 08/12, A).
-        constexpr float kTitleNarrow = 0.8f;
-        // And 0.8 as high (the game's titles squat and wide: the comparison of 08/12, 20 %), about their capitals' middle.
-        constexpr float kTitleSquash = 0.8f;
+        constexpr float kTitleNarrow = 0.75f;
+        // The titles' shape matched to the game's (the comparison of 08/12, A3 at 105 %): its strokes as thick, its
+        // letters 0.75 as wide, 1.05 as high, all 0.9 as large (capitals 34.65), 0.12 em apart, about the game's capitals' middle.
+        constexpr float kTitleSquash = 1.05f;
         constexpr float kEdge = 180.0f, kPerTexel = kEdge / kPad;
         // EB Garamond's own underline (its post table): 100 units under the baseline, 50 thick.
         constexpr float kUnderlinePosition = -100.0f, kUnderlineThickness = 50.0f;
@@ -297,7 +298,7 @@ namespace sc3::fonts
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
             // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.04f, 7.0f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash},
+            {kDellaRespira, 34.65f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.12f, 9.0f, true, kTitleNarrow, 0.84f, 0.45f, kTitleSquash},
         };
         constexpr int kFaceCount = 6;
 
