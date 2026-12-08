@@ -216,3 +216,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 08/12 | (ce commit) | Polices TrueType (test) : titres 3D un peu plus gras (5 → 7 texels ; largeur inchangée ; aperçu 3) |
 | 08/12 | (ce commit) | Polices TrueType (test) : acier des titres 3D très légèrement bleuté (238, 244, 255 au lieu de 246, 248, 252 : trop blanc) |
 | 08/12 | (ce commit) | Polices TrueType (test) : police 3D des titres plus espacée (0,02 → 0,09 em : rend l'espace mangé par le gras ; aperçu A) |
+| 08/12 | (ce commit) | Polices TrueType (test) : police de texte (BIZ UDPMincho) très légèrement plus épaisse (+1 texel ; aperçu 2) |
