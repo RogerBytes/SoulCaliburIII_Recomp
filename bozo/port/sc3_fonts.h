@@ -53,8 +53,9 @@ namespace sc3::fonts
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);
     // The lines' picture (made once, kept): white letters (with the face's outline), or their shadow (black); underlined
     // with the font's own underline or not.
-    // colour: the letters' (R low byte), white by default.
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu);
+    // colour: the letters' (R low byte), white by default; bottom: their colour at their capitals' foot (a gradient from
+    // colour at their top; ~0: none).
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u);
     // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the
     // game's sigils, VS, CPU, kept).
     std::u32string sentenceCase(const std::u32string &text);

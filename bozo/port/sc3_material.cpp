@@ -3615,14 +3615,16 @@ namespace sc3::draw
             for (const Placed &l : lines)
                 picture.push_back({l.text, static_cast<int>(std::lround((l.start - leftmost) / sx)),
                                    static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy)),
-                                   caps ? static_cast<int>(std::lround((l.end - l.start) / sx)) : 0});
+                                   caps && scene == kTitleScreen ? static_cast<int>(std::lround((l.end - l.start) / sx)) : 0});
             // The pause menu's lines as sentences (the game's capitals: JEU RAPIDE, Jeu rapide), as the menus' are;
             // the names in their gold (measured on the game's: 222, 210, 92 on the screen).
             if (pause)
                 for (fonts::Line &l : picture)
                     l.text = fonts::sentenceCase(l.text);
-            const uint32_t colour = caps && page == kFontGold ? 0x5DD5E0u : 0xFFFFFFu;
-            const fonts::Word *word = fonts::text(face, picture, shadow, underlined, colour);
+            // The names' gold: the game's (224, 213, 93 on the screen) lighter at their top (244, 234, 130), deeper at their
+            // foot (198, 168, 58).
+            const bool gold = caps && page == kFontGold;
+            const fonts::Word *word = fonts::text(face, picture, shadow, underlined, gold ? 0x82EAF4u : 0xFFFFFFu, gold ? 0x3AA8C6u : ~0u);
             if (!word || !word->texture)
                 return why("no picture");
             if (g_dumping)
@@ -3646,8 +3648,12 @@ namespace sc3::draw
             // outline, where theirs start.
             // The pause menu's lines (centred in their box by the game, shorter as sentences): on the game's line's
             // middle.
-            const float left = pause ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
-                                     : start - (word->anchor + (help ? 2.6f : 0.0f)) * sx;
+            // A fight's small capitals (the names: their letters spaced as the font's, longer than the game's): on the
+            // game's line's side, the left one's start, the right one's end (player 2's, right of the screen's middle).
+            const bool rightSide = caps && scene == kFight && (lines.front().start + lines.front().end) * 0.5f > kCentreX;
+            const float left = pause      ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
+                               : rightSide ? lines.front().end - (word->anchor + word->inkWidth) * sx
+                                           : start - (word->anchor + (help ? 2.6f : 0.0f)) * sx;
             const float top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
@@ -4267,6 +4273,17 @@ namespace sc3::draw
         g_exactEdges = modernUi() && material.texture && material.texture->key == kButtonsPage;
         if (fontsBar(gs, vertices, count))
             return;
+        // Modern fonts, a fight: the two thin blue bands the game draws behind each name (flat, 0x30 0x30 0xCC, 2 and 4
+        // high, at the names' height): its wide letters hid them, they showed between EB Garamond's (a blue smear).
+        if (fonts::on() && modernUi() && twoD::scene() == kFight && !gs.texture && gs.frameSource < 0 && count > 0u &&
+            (vertices[0].rgba & 0x00FFFFFFu) == 0x00CC3030u)
+        {
+            float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
+            for (uint32_t i = 1; i < count; ++i)
+                x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
+            if (y1 - y0 <= 8.0f && x1 - x0 <= 200.0f && y0 - kTop < 100.0f)
+                return;
+        }
         static std::vector<GsVertex> fontsWord;
         const bool fontsWordDrawn = fontsLabel(gs, vertices, count, fontsWord);
         if (fontsWordDrawn && fontsWord.empty())

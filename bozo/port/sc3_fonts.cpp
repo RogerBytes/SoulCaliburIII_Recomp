@@ -168,14 +168,16 @@ namespace sc3::fonts
             size_t pairCount;
             const Ligature *ligatures;
             size_t ligatureCount;
-            bool halo; // a soft dark halo round the letters in place of their outline
+            bool halo;           // a soft dark halo round the letters in place of their outline
+            float letterSpacing; // added between two letters, in ems
         };
         // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
         // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
-            {kGaramond, 17.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false}, // its own thin outline (the game's four black copies left out)
-            {kGaramond, 11.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true},
+            // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3).
+            {kGaramond, 17.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
+            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), false, 0.0f}, // its own thin outline (the game's four black copies left out)
+            {kGaramond, 11.0f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), true, 0.05f},
         };
         constexpr int kFaceCount = 3;
 
@@ -272,7 +274,7 @@ namespace sc3::fonts
                            });
         }
 
-        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour)
+        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom)
         {
             Loaded &l = loaded(face);
             const float scale = l.scale, outline = kFaces[static_cast<int>(face)].outline;
@@ -322,7 +324,7 @@ namespace sc3::fonts
                 {
                     int advance, bearing;
                     stbtt_GetGlyphHMetrics(&l.info, glyphs[i], &advance, &bearing);
-                    steps.push_back((advance + pairAdjust(face, lasts[i], firsts[i + 1])) * scale);
+                    steps.push_back((advance + pairAdjust(face, lasts[i], firsts[i + 1])) * scale + info.letterSpacing * scale / stbtt_ScaleForMappingEmToPixels(&l.info, 1.0f));
                 }
                 float inkStart = 0.0f, inkEnd = 0.0f;
                 if (!glyphs.empty())
@@ -405,6 +407,7 @@ namespace sc3::fonts
             auto texture = std::make_shared<bozo::render::Texture>();
             texture->width = static_cast<uint32_t>(w), texture->height = static_cast<uint32_t>(h);
             texture->rgba.resize(static_cast<size_t>(w) * h);
+            const float capPixels = info.capHeight * kScale;
             for (size_t i = 0; i < texture->rgba.size(); ++i)
             {
                 const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
@@ -419,9 +422,15 @@ namespace sc3::fonts
                     cover = white + under * (1.0f - white);
                     ink = cover > 0.0f ? white / cover : 0.0f;
                 }
-                // The letters' colour (white, or the names' gold: R low byte) over their black outline (or halo).
+                // The letters' colour (white, or the names' gold: R low byte; from colour at their capitals' top to bottom at
+                // their foot) over their black outline (or halo).
+                const float row = static_cast<float>(i / static_cast<size_t>(w)), capTop = static_cast<float>(above) - capPixels;
+                const float along = std::clamp((row - capTop) / capPixels, 0.0f, 1.0f);
                 auto channel = [&](int shift)
-                { return static_cast<uint32_t>(std::lround(16.0f + (static_cast<float>((colour >> shift) & 0xFFu) - 16.0f) * ink)); };
+                {
+                    const float top = static_cast<float>((colour >> shift) & 0xFFu), foot = static_cast<float>((bottom >> shift) & 0xFFu);
+                    return static_cast<uint32_t>(std::lround(16.0f + (top + (foot - top) * along - 16.0f) * ink));
+                };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
                 texture->rgba[i] = (alpha << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
             }
@@ -545,16 +554,18 @@ namespace sc3::fonts
         return letters[column];
     }
 
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour)
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom)
     {
         static std::mutex mutex;
-        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t>, Word> pictures;
+        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t>, Word> pictures;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
-        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour);
+        if (bottom == ~0u)
+            bottom = colour;
+        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom);
         auto it = pictures.find(key);
         if (it == pictures.end())
-            it = pictures.emplace(key, make(face, lines, shadow, underline, colour)).first;
+            it = pictures.emplace(key, make(face, lines, shadow, underline, colour, bottom)).first;
         return &it->second;
     }
 }
