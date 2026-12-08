@@ -1,7 +1,7 @@
 // Modern fonts (test, the Game tab's "Modern fonts (test)", off by default; SC3_TTF_FONTS=1): on the mode menu and its
 // books (Solo...), the game's two fonts written with TrueType fonts in place of their letters: the menus' (labels, the
-// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the titles' big letters with Della Respira, the help's (the help band, the books' descriptions) with BIZ UDPMincho Regular (both embedded:
-// sc3_font_garamond.cpp, sc3_font_biz.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
+// books' lists, the title screen's and a fight's lines) with EB Garamond SemiBold, a fight's timer with Cinzel, the titles' big letters with Della Respira, the help's (the help band, the books' descriptions) with EB Garamond Medium (embedded:
+// sc3_font_garamond.cpp, sc3_font_garamond_medium.cpp, sc3_font_cinzel.cpp, sc3_font_dellarespira.cpp). The game draws a line as one draw of sprites, a letter each, from its font's
 // page; the port reads each sprite's cell back to its character (sc3_material.cpp's fontsLabel), then draws the line (or
 // the paragraph) at once from a picture made here once: the font's own advances and pair adjustments (GPOS, as
 // HarfBuzz applies them: sc3_font_garamond_pairs.h), every letter at one size on its line's baseline, a thin black outline
@@ -9,6 +9,7 @@
 #include "sc3_fonts.h"
 #include "sc3_font_garamond_pairs.h"
 #include "sc3_font_dellarespira_pairs.h"
+#include "sc3_font_garamond_medium_pairs.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -31,8 +32,8 @@ namespace sc3::fonts
 {
     extern const uint8_t kGaramond[];
     extern const uint8_t kCinzel[];
-    extern const uint8_t kBiz[];
     extern const uint8_t kDellaRespira[];
+    extern const uint8_t kGaramondMedium[];
 
     namespace
     {
@@ -221,7 +222,8 @@ namespace sc3::fonts
             char32_t first, second, third; // third 0: of two letters
             int glyph;
         };
-        constexpr Ligature kBizLigatures[] = {{U'f', U'i', 0, 328}, {U'f', U'l', 0, 329}};
+        constexpr Ligature kGaramondMediumLigatures[] = {{U'f', U'f', U'i', 105}, {U'f', U'f', U'l', 106}, {U'f', U'f', 0, 104},
+                                                         {U'f', U'i', 0, 107},     {U'f', U'l', 0, 108}};
         constexpr Ligature kGaramondLigatures[] = {{U'f', U'f', U'i', 113}, {U'f', U'f', U'l', 114}, {U'f', U'f', 0, 112},
                                                    {U'f', U'i', 0, 115},     {U'f', U'l', 0, 116}};
         // Cinzel's spacing between two figures (its GPOS pair adjustments, as HarfBuzz applies them).
@@ -287,13 +289,16 @@ namespace sc3::fonts
             float bold = 0.0f;   // picture texels added round the letters' edge (fuller)
             bool ridge = false;  // cut as a roof (the titles': chiselled metal, lit from the top left)
         };
-        // The help's capitals 0.9 of the game's (13.5 of 15): BIZ UDPMincho a little smaller than its letters. The small
-        // capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
+        // The small capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
             // EB Garamond's letters 0.05 em further apart than the font's own (they touched: KILIK; the comparison of 08/12, 3),
             // its capitals 0.9 of the game's (15.3 of 17, 9.9 of 11: wider and airier than its letters, it took more room).
             {kGaramond, 15.3f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
-            {kBiz, 13.5f, 2.6f, nullptr, 0u, kBizLigatures, std::size(kBizLigatures), nullptr, false, U'H', 0.0f}, // its own thin outline (the game's four black copies left out)
+            // The help: EB Garamond Medium (BIZ UDPMincho before, with a thin outline: its Latin letters a Times' beside the
+            // menus' Garamond; the comparison of 08/12, 3), the menus' family a weight lighter, its capitals 0.95 of the
+            // game's (14.25 of 15), the menus' soft halo round it (the game's four black copies left out).
+            {kGaramondMedium, 14.25f, 0.0f, kGaramondMediumPairs, std::size(kGaramondMediumPairs), kGaramondMediumLigatures,
+             std::size(kGaramondMediumLigatures), &kTextHalo, false, U'H', 0.02f},
             {kGaramond, 9.9f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), kGaramondLigatures, std::size(kGaramondLigatures), &kTextHalo, false, U'H', 0.05f},
             // The fight's timer: Cinzel (650), its figures (its 4) 1.1 of the game's (their white 41.5 rows: 45.65).
             // Its two figures 0.07 em further apart (it had room across: wider set, not stretched), each in a fixed cell
@@ -388,7 +393,7 @@ namespace sc3::fonts
                                                for (const char32_t *row : kHelpRows)
                                                    for (const char32_t *c = row; *c; ++c)
                                                        field(Face::Help, stbtt_FindGlyphIndex(&loaded(Face::Help).info, static_cast<int>(*c)));
-                                               for (const Ligature &lig : kBizLigatures)
+                                               for (const Ligature &lig : kGaramondMediumLigatures)
                                                    field(Face::Help, lig.glyph);
                                                for (const Ligature &lig : kGaramondLigatures)
                                                    field(Face::Menu, lig.glyph);
@@ -792,10 +797,16 @@ namespace sc3::fonts
         std::lock_guard<std::mutex> lock(mutex);
         if (bottom == ~0u)
             bottom = colour;
-        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom, middle);
+        // The help's apostrophe (its page's is straight, ') as Garamond's typographic one (’): its straight one, a
+        // typewriter's, stood out in its words.
+        std::vector<Line> typed = lines;
+        if (face == Face::Help)
+            for (Line &l : typed)
+                std::replace(l.text.begin(), l.text.end(), U'\'', U'\u2019');
+        const auto key = std::make_tuple(static_cast<int>(face), typed, shadow, underline, colour, bottom, middle);
         auto it = pictures.find(key);
         if (it == pictures.end())
-            it = pictures.emplace(key, make(face, lines, shadow, underline, colour, bottom, middle)).first;
+            it = pictures.emplace(key, make(face, typed, shadow, underline, colour, bottom, middle)).first;
         return &it->second;
     }
 }

@@ -3805,8 +3805,6 @@ namespace sc3::draw
                                  word->texture->width, word->texture->height);
                 }
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
-            // The help's game letters have no outline (it is drawn round them): its picture's letters, not their
-            // outline, where theirs start.
             // The pause menu's lines (centred in their box by the game, shorter as sentences): on the game's line's
             // middle.
             // A fight's small capitals (the names: their letters spaced as the font's, longer than the game's): on the
@@ -3814,7 +3812,7 @@ namespace sc3::draw
             const bool rightSide = caps && scene == kFight && (lines.front().start + lines.front().end) * 0.5f > kCentreX;
             const float left = pause      ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
                                : rightSide ? lines.front().end - (word->anchor + word->inkWidth) * sx
-                                           : start - (word->anchor + (help ? 2.6f : 0.0f)) * sx;
+                                           : start - word->anchor * sx;
             const float top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
