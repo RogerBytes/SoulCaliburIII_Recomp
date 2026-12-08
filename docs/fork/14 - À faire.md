@@ -58,7 +58,7 @@ Idée :
 - [ ] Polices de remplacement choisies (8 déc.) : menus (Solo, Combat VS, Options, livres…) → Forum ; aides et descriptions (Confirmer, Retour, textes du livre) → BIZ UDMincho Bold (polices libres Google Fonts). Titres non concernés.
   - [x] Police des menus (8 déc.) : EB Garamond SemiBold (remplace Forum, qui n'a pas de semi-gras), contour noir fin
   - [x] Police des aides validée (8 déc., soir) : BIZ UDPMincho Regular 90 % avec le halo doux des menus au lieu du contour fin (EB Garamond Medium essayé, refusé)
-  - [x] Chrono verrouillé (8 déc.) : Della Respira taillée or, 3x plus gras, 1,375 de large, hauteur du jeu, chiffres centrés sur leur dessin, écart 0,15 em, centré sur la jonction des volutes (+1,5 px), ombre des titres — ne plus y toucher
+  - [x] Chrono verrouillé (8 déc.) : Della Respira taillée or un peu orangé (250, 192, 96), 3x plus gras, 1,375 de large, hauteur du jeu, chiffres centrés sur leur dessin, écart 0,15 em, centré sur la jonction des volutes (+1,5 px), ombre des titres — ne plus y toucher
   - [ ] Base des polices validée (8 déc.) : reste les corrections de détail — texte de la barre d’aide pas centré, polices qui sautent, centrage des éléments du haut ; aide des combats, écran Options, accents des titres, autres écrans
   - [x] Menu mode de jeu et listes des livres (Solo…) en TrueType validés en jeu (8 déc.) : espacement GPOS de Forum, contour fin, soulignement natif de la police, ombre de la ligne choisie collée (1,5 / 1,1), 25 %, adoucie
   - [x] Style validé en jeu (8 déc.) : EB Garamond SemiBold (halo doux 0,65, 2,25 / 5,25) et titres Della Respira acier taillé en toit (halo 0,65, flou 9, décalé bas-droite) — restent les réglages de hauteur et de centrage écran par écran
