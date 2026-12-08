@@ -200,13 +200,14 @@ namespace sc3::fonts
             int dx = 0, dy = 0;         // picture texels it is moved by (right, down)
         };
         // The menus' 0.65 dark (at full, it darkened the ground by two thirds at the letters' edge: a dark smudge round
-        // them; 08/12). The timer's left as it is.
-        constexpr Halo kTextHalo{3.75f, 8.75f, 0.65f}, kTimerHalo{9.0f, 12.0f, 1.8f};
+        // them; 08/12), 0.6 as wide (2.25, 5.25: it reached 2.5 strokes from the letters, a cloud; about one now). The
+        // timer's left as it is.
+        constexpr Halo kTextHalo{2.25f, 5.25f, 0.65f}, kTimerHalo{9.0f, 12.0f, 1.8f};
         // The titles': as the menus' on the screen (their picture's texels smaller there: 0.56 of a screen's pixel at 1440
         // lines, the menus' about 1).
         // 0.65 dark as the menus', moved 4 texels right and down (2 pixels at 1440 lines: the steel lit from the top
         // left stands above the band).
-        constexpr Halo kTitleHalo{6.5f, 14.0f, 0.65f, 4, 4};
+        constexpr Halo kTitleHalo{6.5f, 9.0f, 0.65f, 4, 4};
         // The titles drawn 0.8 as wide as the font (Della Respira's capitals wide and round beside the game's narrow ones:
         // the comparison of 08/12, 5), fuller (5 picture texels round their edge).
         constexpr float kTitleNarrow = 0.8f;
