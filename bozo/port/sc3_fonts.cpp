@@ -240,6 +240,9 @@ namespace sc3::fonts
             float bold = 0.0f;   // picture texels added round the letters' edge (fuller)
             bool ridge = false;  // cut as a roof (the titles': chiselled metal, lit from the top left)
             float across = 1.0f; // its pictures' width as drawn, of the font's (the titles' narrower, the timer's wider)
+            // Cut as a roof: its metal's light (1: as cut), and its top and foot darker than its middle by this much
+            // (a gradient: the game's titles, lighter across their middle; 0: none, the middle a touch darker instead).
+            float metal = 1.0f, ends = 0.0f;
         };
         // The small capitals' (their H's white rows 3 to 14: 11) with EB Garamond too.
         const FaceInfo kFaces[] = {
@@ -264,9 +267,11 @@ namespace sc3::fonts
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
             {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true},
-            // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5),
+            // The titles: Della Respira, its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5), its
+            // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
+            // 08/12, 4),
             // fuller, cut as a roof (the comparison of 08/12, the ridge's 2).
-            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.09f, 7.0f, true, kTitleNarrow},
+            {kDellaRespira, 38.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTitleHalo, false, U'H', 0.09f, 7.0f, true, kTitleNarrow, 0.84f, 0.45f},
         };
         constexpr int kFaceCount = 6;
 
@@ -576,7 +581,8 @@ namespace sc3::fonts
                     const float gy = (at(x, y + 2u) - at(x, y >= 2u ? y - 2u : 0u)) / (4.0f * kPerTexel);
                     float facing = std::clamp((0.6f * gx + 0.8f * gy) / std::max(std::sqrt(gx * gx + gy * gy), 0.35f), -1.0f, 1.0f);
                     facing = std::copysign(std::pow(std::fabs(facing), 0.6f), facing);
-                    lit = (0.76f + 0.30f * facing) * (1.0f - 0.06f * std::sin(3.14159265f * along));
+                    lit = info.ends > 0.0f ? (0.76f + 0.30f * facing) * info.metal * (1.0f - info.ends * std::pow(std::fabs(2.0f * along - 1.0f), 1.6f))
+                                           : (0.76f + 0.30f * facing) * (1.0f - 0.06f * std::sin(3.14159265f * along));
                 }
                 // A middle colour (the timer's): colour at the top and the foot, middle half-way (a polished metal's light).
                 auto channel = [&](int shift)
