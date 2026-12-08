@@ -17,7 +17,7 @@ namespace sc3::fonts
     {
         Menu,
         Help,
-        Caps, // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright): EB Garamond SemiBold
+        Caps, // the small capitals (the title's APPUYEZ SUR LA TOUCHE START and copyright, a fight's names and PAUSE J1)
     };
     // A line of a picture: its text, its first letter's ink and its baseline from the first line's, in picture texels.
     // Its ink's width (the outline's edges) if asked for (0: the font's own): the glyphs spaced out (or in) evenly.
@@ -31,7 +31,7 @@ namespace sc3::fonts
     struct Word
     {
         std::shared_ptr<const bozo::render::Texture> texture;
-        float scale = 1.0f, baseline = 0.0f, anchor = 0.0f;
+        float scale = 1.0f, baseline = 0.0f, anchor = 0.0f, inkWidth = 0.0f; // inkWidth: the first line's, its outline's edges
     };
 
     // The Game tab's "Modern fonts (test)" (SC3_TTF_FONTS, sc3.ini's ttf_fonts), off by default.
@@ -53,5 +53,9 @@ namespace sc3::fonts
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot);
     // The lines' picture (made once, kept): white letters (with the face's outline), or their shadow (black); underlined
     // with the font's own underline or not.
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline);
+    // colour: the letters' (R low byte), white by default.
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu);
+    // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the
+    // game's sigils, VS, CPU, kept).
+    std::u32string sentenceCase(const std::u32string &text);
 }

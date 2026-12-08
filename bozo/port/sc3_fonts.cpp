@@ -267,7 +267,7 @@ namespace sc3::fonts
                            });
         }
 
-        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline)
+        Word make(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour)
         {
             Loaded &l = loaded(face);
             const float scale = l.scale, outline = kFaces[static_cast<int>(face)].outline;
@@ -284,6 +284,7 @@ namespace sc3::fonts
             const FaceInfo &info = kFaces[static_cast<int>(face)];
             std::vector<Placed> placed(lines.size());
             int width = 0, height = 0;
+            float inkWidth = 0.0f; // the first line's (its outline's edges)
             for (size_t n = 0; n < lines.size(); ++n)
             {
                 const std::u32string &text = lines[n].text;
@@ -334,6 +335,8 @@ namespace sc3::fonts
                 float track = 0.0f;
                 if (lines[n].width > 0 && glyphs.size() > 1u)
                     track = (static_cast<float>(lines[n].width) - 2.0f * outline - (inkEnd - inkStart)) / static_cast<float>(glyphs.size() - 1u);
+                if (n == 0u)
+                    inkWidth = inkEnd - inkStart + 2.0f * outline + track * static_cast<float>(glyphs.size() > 1u ? glyphs.size() - 1u : 0u);
                 float pen = static_cast<float>(kPad + lines[n].dx) + outline - inkStart;
                 for (size_t i = 0; i < glyphs.size(); ++i)
                 {
@@ -402,9 +405,11 @@ namespace sc3::fonts
                 const float d = (static_cast<float>(joined[i]) - kEdge) / kPerTexel; // texels inside the letter's edge
                 const float white = shadow ? 0.0f : std::clamp(d + 0.5f, 0.0f, 1.0f);
                 const float cover = shadow ? std::clamp((d + kShadow) / kShadowSoft + 0.5f, 0.0f, 1.0f) : std::clamp(d + outline + 0.5f, 0.0f, 1.0f);
-                const uint32_t grey = static_cast<uint32_t>(std::lround(16.0f + (255.0f - 16.0f) * white));
+                // The letters' colour (white, or the names' gold: R low byte) over their black outline.
+                auto channel = [&](int shift)
+                { return static_cast<uint32_t>(std::lround(16.0f + (static_cast<float>((colour >> shift) & 0xFFu) - 16.0f) * white)); };
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
-                texture->rgba[i] = (alpha << 24) | (grey << 16) | (grey << 8) | grey;
+                texture->rgba[i] = (alpha << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
             }
             static uint64_t serial = 0;
             texture->key = 0x5454460000000000ull | ++serial, texture->version = 1;
@@ -413,6 +418,7 @@ namespace sc3::fonts
             word.scale = kScale;
             word.baseline = static_cast<float>(above);
             word.anchor = static_cast<float>(kPad);
+            word.inkWidth = inkWidth;
             return word;
         }
     }
@@ -470,6 +476,46 @@ namespace sc3::fonts
 
     float capsBaseline() { return kCapsBaseline; }
 
+    std::u32string sentenceCase(const std::u32string &text)
+    {
+        // Words kept in capitals (a sigil the game writes as such), besides those with a digit (J1).
+        static const std::u32string kKept[] = {U"VS", U"CPU"};
+        std::u32string out = text;
+        bool first = true;
+        size_t i = 0;
+        while (i < out.size())
+        {
+            size_t end = i;
+            while (end < out.size() && out[end] != U' ')
+                ++end;
+            const std::u32string word = out.substr(i, end - i);
+            bool keep = std::find(std::begin(kKept), std::end(kKept), word) != std::end(kKept);
+            for (char32_t c : word)
+                keep = keep || (c >= U'0' && c <= U'9');
+            for (size_t k = i; k < end && !keep; ++k)
+            {
+                char32_t &c = out[k];
+                const bool letter = (c >= U'A' && c <= U'Z') || (c >= 0xC0u && c <= 0xDEu && c != 0xD7u) || c == 0x152u;
+                if (first && letter)
+                {
+                    first = false; // the line's first letter stays a capital
+                    continue;
+                }
+                if (c >= U'A' && c <= U'Z')
+                    c += 32u;
+                else if (c >= 0xC0u && c <= 0xDEu && c != 0xD7u)
+                    c += 32u;
+                else if (c == 0x152u)
+                    c = 0x153u;
+                first = first && !letter;
+            }
+            if (keep)
+                first = false;
+            i = end + 1u;
+        }
+        return out;
+    }
+
     char32_t helpLetter(float u, float v, float &left, float &right, float &foot)
     {
         const int column = static_cast<int>(std::floor(u / 20.0f)), row = static_cast<int>(std::floor(v / kHelpPitch));
@@ -485,16 +531,16 @@ namespace sc3::fonts
         return letters[column];
     }
 
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline)
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour)
     {
         static std::mutex mutex;
-        static std::map<std::tuple<int, std::vector<Line>, bool, bool>, Word> pictures;
+        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t>, Word> pictures;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
-        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline);
+        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour);
         auto it = pictures.find(key);
         if (it == pictures.end())
-            it = pictures.emplace(key, make(face, lines, shadow, underline)).first;
+            it = pictures.emplace(key, make(face, lines, shadow, underline, colour)).first;
         return &it->second;
     }
 }

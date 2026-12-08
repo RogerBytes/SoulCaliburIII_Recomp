@@ -3367,7 +3367,8 @@ namespace sc3::draw
             if (g_dumping && gs.texture && gs.texture->key == kHelpFont && fonts::on())
                 std::fprintf(stderr, "[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
                              static_cast<unsigned>(gs.prim.type), count, gs.frameSource);
-            if (!fonts::on() || !modernUi() || (twoD::scene() != kModeMenu && twoD::scene() != kTitleScreen) || !gs.texture || gs.frameSource >= 0 ||
+            const uint32_t scene = twoD::scene();
+            if (!fonts::on() || !modernUi() || (scene != kModeMenu && scene != kTitleScreen && scene != kFight) || !gs.texture || gs.frameSource >= 0 ||
                 gs.prim.type != GS_PRIM_SPRITE ||
                 count < 2u || count > 512u || (count & 1u) != 0u)
                 return false;
@@ -3388,11 +3389,18 @@ namespace sc3::draw
                                  static_cast<unsigned long long>(gs.texture->key), reason);
                 return false;
             };
-            // A lone small capital (the title logo's ™, drawn with them): part of the logo, left to the game.
-            if (caps ? !(gs.texture->key == kFontPage && twoD::scene() == kTitleScreen && count > 2u)
-                     : !help && !((gs.texture->key == kFontPage || gs.texture->key == kFontShadow) && vertices[0].z >= kLabelDepth && twoD::scene() == kModeMenu))
-                return false;
-            if (help && twoD::scene() != kModeMenu)
+            // Where each is written in the TrueType fonts: the small capitals on the title screen (a lone one, the logo's
+            // ™, left to the game: part of the logo) and in a fight (PAUSE J1; the names, in the page's gold palette);
+            // the menus' letters on the mode menu and its books (in front of their bands) and in a fight's pause menu
+            // (its box's lines, 16.10 to 16.15 M: the move list's, from 16.15 M, left to the game); the help's on the
+            // mode menu and its books.
+            constexpr uint64_t kFontGold = 0x001340eff8000900ull; // the menus' page, gold (a fight's names, its timer)
+            const uint64_t page = gs.texture->key;
+            const uint32_t z = vertices[0].z;
+            const bool pause = !caps && !help && scene == kFight && page == kFontPage && z >= 16100000u && z < kListDepth;
+            if (caps ? !(count > 2u && ((scene == kTitleScreen && page == kFontPage) || (scene == kFight && (page == kFontPage || page == kFontGold))))
+                     : help ? scene != kModeMenu
+                            : !pause && !((page == kFontPage || page == kFontShadow) && z >= kLabelDepth && scene == kModeMenu))
                 return false;
             const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
             // The help's four black copies round its white letters (the game's outline: with BIZ UDMincho's strokes, a
@@ -3608,7 +3616,13 @@ namespace sc3::draw
                 picture.push_back({l.text, static_cast<int>(std::lround((l.start - leftmost) / sx)),
                                    static_cast<int>(std::lround((l.baseline - lines.front().baseline) / sy)),
                                    caps ? static_cast<int>(std::lround((l.end - l.start) / sx)) : 0});
-            const fonts::Word *word = fonts::text(face, picture, shadow, underlined);
+            // The pause menu's lines as sentences (the game's capitals: JEU RAPIDE, Jeu rapide), as the menus' are;
+            // the names in their gold (measured on the game's: 222, 210, 92 on the screen).
+            if (pause)
+                for (fonts::Line &l : picture)
+                    l.text = fonts::sentenceCase(l.text);
+            const uint32_t colour = caps && page == kFontGold ? 0x5DD5E0u : 0xFFFFFFu;
+            const fonts::Word *word = fonts::text(face, picture, shadow, underlined, colour);
             if (!word || !word->texture)
                 return why("no picture");
             if (g_dumping)
@@ -3630,7 +3644,11 @@ namespace sc3::draw
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
             // The help's game letters have no outline (it is drawn round them): its picture's letters, not their
             // outline, where theirs start.
-            const float left = start - (word->anchor + (help ? 2.6f : 0.0f)) * sx, top = baseline - word->baseline * sy;
+            // The pause menu's lines (centred in their box by the game, shorter as sentences): on the game's line's
+            // middle.
+            const float left = pause ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
+                                     : start - (word->anchor + (help ? 2.6f : 0.0f)) * sx;
+            const float top = baseline - word->baseline * sy;
             GsVertex corner = vertices[0];
             corner.q = 1.0f;
             corner.rgba = (corner.rgba & 0x00FFFFFFu) | (alpha << 24);
