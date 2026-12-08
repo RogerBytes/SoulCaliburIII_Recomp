@@ -18,6 +18,7 @@
 #include <map>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace sc3::draw
 {
@@ -769,6 +770,86 @@ namespace sc3::draw
         };
         std::deque<Jump> g_jumps;
 
+        // The black box's animations (F12, [sc3:anim]): each 2D draw of the last 3 seconds as the game placed it (before our
+        // rules), its texture and its texture's rectangle (one picture of an atlas: one title, one letter), its place, its
+        // colour and alpha; told for each picture whose size, place or alpha changed (a title zooming in, fading out): its
+        // frames, only those that changed. Kept in both modes (only written down: nothing drawn differently).
+        struct Drawn
+        {
+            uint64_t frame;
+            uint32_t scene;
+            uint64_t texture;
+            int16_t s0, t0, s1, t1;    // its texture's rectangle (as the game gives it: texels, or ST)
+            float x0, x1, y0, y1;      // the game's place (screen pixels)
+            uint32_t rgba;             // its first corner's colour (0x80 is 1.0)
+        };
+        std::deque<Drawn> g_drawn;
+        void recordDrawn(const GsVertex *vertices, size_t count, uint64_t texture, float x0, float x1, float y0, float y1)
+        {
+            if (!count || texture == 0u)
+                return;
+            float s0 = vertices[0].s / vertices[0].q, s1 = s0, t0 = vertices[0].t / vertices[0].q, t1 = t0;
+            for (size_t i = 1; i < count; ++i)
+            {
+                const float s = vertices[i].s / vertices[i].q, t = vertices[i].t / vertices[i].q;
+                s0 = std::min(s0, s), s1 = std::max(s1, s), t0 = std::min(t0, t), t1 = std::max(t1, t);
+            }
+            auto texel = [](float v) { return static_cast<int16_t>(std::clamp(std::lround(v), -32000l, 32000l)); };
+            g_drawn.push_back({g_frames, twoD::scene(), texture, texel(s0), texel(t0), texel(s1), texel(t1), x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop,
+                               vertices[0].rgba});
+            while (!g_drawn.empty() && g_drawn.front().frame + 200u < g_frames)
+                g_drawn.pop_front();
+            if (g_drawn.size() > 200000u)
+                g_drawn.pop_front();
+        }
+        void blackBoxAnims()
+        {
+            const uint64_t from = g_frames > 180u ? g_frames - 180u : 0u;
+            using Id = std::tuple<uint64_t, int, int, int, int>;
+            std::map<Id, std::vector<const Drawn *>> byPicture;
+            for (const Drawn &d : g_drawn)
+                if (d.frame >= from)
+                    byPicture[Id{d.texture, d.s0, d.t0, d.s1, d.t1}].push_back(&d);
+            // Animated: its size, place or alpha not the same over the 3 s. The largest first (a title before a letter).
+            std::vector<std::pair<float, const std::vector<const Drawn *> *>> animated;
+            for (const auto &[id, list] : byPicture)
+            {
+                bool moved = false;
+                for (const Drawn *d : list)
+                    moved = moved || std::fabs(d->x0 - list[0]->x0) >= 1.0f || std::fabs(d->x1 - list[0]->x1) >= 1.0f || std::fabs(d->y0 - list[0]->y0) >= 1.0f ||
+                            std::fabs(d->y1 - list[0]->y1) >= 1.0f || (d->rgba >> 24) != (list[0]->rgba >> 24);
+                if (!moved)
+                    continue;
+                float area = 0.0f;
+                for (const Drawn *d : list)
+                    area = std::max(area, (d->x1 - d->x0) * (d->y1 - d->y0));
+                animated.push_back({area, &list});
+            }
+            std::sort(animated.begin(), animated.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+            std::fprintf(stderr, "[sc3:anim] F12 at frame %llu: the last 3 s, %zu pictures animated (size, place or alpha)\n",
+                         static_cast<unsigned long long>(g_frames), animated.size());
+            size_t lines = 0;
+            for (size_t k = 0; k < animated.size() && k < 24u && lines < 3000u; ++k)
+            {
+                const auto &list = *animated[k].second;
+                const Drawn &f = *list.front();
+                std::fprintf(stderr, "[sc3:anim] picture %zu: tex %016llx uv %d,%d..%d,%d, %zu draws, scene 0x%x\n", k + 1,
+                             static_cast<unsigned long long>(f.texture), f.s0, f.t0, f.s1, f.t1, list.size(), f.scene);
+                const Drawn *last = nullptr;
+                for (const Drawn *d : list)
+                {
+                    if (last && std::fabs(d->x0 - last->x0) < 0.5f && std::fabs(d->x1 - last->x1) < 0.5f && std::fabs(d->y0 - last->y0) < 0.5f &&
+                        std::fabs(d->y1 - last->y1) < 0.5f && d->rgba == last->rgba)
+                        continue;
+                    std::fprintf(stderr, "[sc3:anim]   -%.2f s (frame %llu): x %.1f..%.1f y %.1f..%.1f (%.1f x %.1f) rgba %08x\n",
+                                 static_cast<double>(g_frames - d->frame) / 60.0, static_cast<unsigned long long>(d->frame), d->x0, d->x1, d->y0, d->y1,
+                                 d->x1 - d->x0, d->y1 - d->y0, d->rgba);
+                    last = d;
+                    ++lines;
+                }
+            }
+        }
+
         // F12: the jumps of the last 3 seconds ([sc3:sursaut]), a frame's together (its draws' count, its moves), each
         // draw that moved and came back (within 10 frames, about as much the other way) told as such.
         void blackBox()
@@ -812,6 +893,7 @@ namespace sc3::draw
         float gx0 = count ? vertices[0].x : 0.0f, gx1 = gx0;
         for (size_t i = 1; i < count; ++i)
             gx0 = std::min(gx0, vertices[i].x), gx1 = std::max(gx1, vertices[i].x);
+        recordDrawn(vertices, count, texture, gx0, gx1, r0, r1);
         wideRules(vertices, count, textured, texture);
         fourThree(vertices, count, textured, texture, gx0, gx1, r0, r1);
         // Jumps (SC3_2D_DUMP): in a screen's first 5 s, a draw the game placed as on the frame before (its texture, its
@@ -3253,6 +3335,7 @@ namespace sc3::draw
         if (key && !keyBefore)
         {
             blackBox();
+            blackBoxAnims();
             tag = "F10";
             g_dumping = true;
             dumpMore = 1;
