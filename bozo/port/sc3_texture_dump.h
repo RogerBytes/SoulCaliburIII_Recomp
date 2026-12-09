@@ -37,8 +37,12 @@ namespace sc3::texture_dump
     // (BozoEngine's texture replacements: not upscaled) written once in erreur.txt ([sc3:nohd], with the screen it was
     // first used on) and as <identity>.png in <folder>/<kind>, ready for the upscaler.
     void checkHd(const bozo::render::Texture &texture, const char *kind);
-    // SC3_DETECT is set: the draws left out for want of their page are written too ([sc3:missing]).
+    // SC3_DETECT is set (or the Debug tab's texture detection): the draws left out for want of their page are written too
+    // ([sc3:missing]).
     bool detecting();
+    // The Debug tab of F2, while the game runs: the detectors on (their images in `folder`, its earlier ones read the first
+    // time) or off. Textures decoded before it is on are not checked until the game decodes them again.
+    void setDetecting(bool on, const std::string &folder);
     // A page or texture noted missing ([sc3:missing], once each), for the counts below.
     void noteMissing(bool threeD);
     // This session's detection so far (the Detection tab of F2): textures with no HD (2D, 3D, cut-out parts) and

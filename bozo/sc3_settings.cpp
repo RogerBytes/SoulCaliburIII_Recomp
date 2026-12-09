@@ -5,6 +5,7 @@
 #include "sc3_texture_dump.h"
 
 #include "bozo/app/app.h"
+#include "bozo/app/live_debug.h"
 #include "bozo/app/settings_tabs.h"
 
 #include <imgui.h>
@@ -40,21 +41,14 @@ namespace sc3::settings
         Saved g_saved;
         std::string g_status;
 
-        // The Debug tab (debug.ini): taken at the next launch, the variables being read once when the game starts.
+        // The Debug tab (debug.ini): applied at once while the game runs, and at the next launch.
         struct Debug
         {
             bool measures = false; // Banc.bat's measures
             bool detect = false;   // Detection.bat's detectors
         };
-        Debug g_debug;         // as saved (the next launch's)
-        Debug g_debugSession;  // this session's (debug.ini's at launch, or a launcher's variables)
+        Debug g_debug;
         std::string g_debugStatus;
-        // Banc.bat's measures: the frames, where their time goes, the fights' slow frames, the sound queue, the screens
-        // and the loads between them, the reactivity.
-        constexpr const char *kMeasureVariables[][2] = {{"PS2X_FRAME_STATS", "1"}, {"SC3_TRACE_SCENE", "1"},
-                                                         {"SC3_FIGHT_TRACE", "1"},  {"SC3_AUDIO_STATS", "1"},
-                                                         {"SC3_SLOW_FRAME_MS", "18"}, {"BOZO_LATENCY", "1"}};
-        constexpr const char *kDetect = "SC3_DETECT";
 
         constexpr const char *kNoDeflicker = "SC3_NO_DEFLICKER";
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
@@ -228,8 +222,8 @@ namespace sc3::settings
             if (!path.empty())
             {
                 std::ofstream file(path, std::ios::trunc);
-                file << "# Soulcalibur III's debug settings: the Debug tab of the settings window (F2) writes this file. Taken at the\n"
-                        "# next launch. measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
+                file << "# Soulcalibur III's debug settings: the Debug tab of the settings window (F2) writes this file (applied at once,\n"
+                        "# and at each launch). measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
                         "# slow frames, the sound queue, the screens and their loads, the reactivity) or off. detect: on (Detection.bat's\n"
                         "# detectors: the pages not found and the textures with no HD replacement, written in sans_hd beside the game;\n"
                         "# they slow the game) or off. A launcher's variables of the same settings win over this file.\n"
@@ -238,19 +232,22 @@ namespace sc3::settings
                      << "detect = " << (g_debug.detect ? "on" : "off") << "\n";
                 written = static_cast<bool>(file);
             }
-            g_debugStatus = written ? "saved to " + path.string() + " (at the next launch)" : "could not write " + path.string();
+            g_debugStatus = written ? "saved to " + path.string() : "could not write " + path.string();
         }
 
-        void setVariable(const char *name, const std::string &value)
+        // The measures on or off at once: the engine's (the frames, the reactivity, the sound queue) and the port's (the
+        // screens, the fights, the slow frames, where the time goes).
+        void applyMeasures(bool on)
         {
-            if (environment(name))
-                return; // a launcher's
-#if defined(_WIN32)
-            _putenv_s(name, value.c_str());
-#else
-            setenv(name, value.c_str(), 0);
-#endif
+            const int value = on ? 1 : 0;
+            bozo::app::debug::frameStats.store(value);
+            bozo::app::debug::latency.store(value);
+            bozo::app::debug::audioStats.store(value);
+            bozo::app::debug::measures.store(value);
+            std::fprintf(stderr, "[sc3:debug] measures %s\n", on ? "on" : "off");
         }
+
+        std::string detectFolder() { return (bozo::app::executableDirectory() / "sans_hd").string(); }
 
         void saved()
         {
@@ -390,31 +387,40 @@ namespace sc3::settings
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
 
-        // The Debug tab: the measures and the texture detection (at the next launch, debug.ini), this session's detection
-        // counts live, and where the logs are.
+        // The Debug tab: the measures and the texture detection (at once, kept in debug.ini), the detection's counts live,
+        // and where the logs are.
         void drawDebug()
         {
-            ImGui::SeparatorText("At the next launch");
-            if (ImGui::Checkbox("Measures (as Banc.bat)", &g_debug.measures))
+            ImGui::SeparatorText("Measures and detection");
+            // On: the tab's, or a launcher's (Banc.bat's variables) until the tab says otherwise.
+            static const bool launcher = environment("PS2X_FRAME_STATS") != nullptr;
+            bool measures = bozo::app::debug::on(bozo::app::debug::frameStats, launcher);
+            if (ImGui::Checkbox("Measures (as Banc.bat)", &measures))
+            {
+                applyMeasures(measures);
+                g_debug.measures = measures;
                 saveDebug();
+            }
             help("In the log, every 2 s: the frames (smoothness), where their time goes, the fights' slow frames, the sound "
-                 "queue, the screens and the loads between them, the reactivity. Light: the game plays as ever.");
-            if (ImGui::Checkbox("Texture detection (as Detection.bat)", &g_debug.detect))
+                 "queue, the screens and the loads between them, the reactivity. Light: the game plays as ever. Applies at "
+                 "once; off, they cost nothing.");
+            bool detect = sc3::texture_dump::detecting();
+            if (ImGui::Checkbox("Texture detection (as Detection.bat)", &detect))
+            {
+                sc3::texture_dump::setDetecting(detect, detectFolder());
+                g_debug.detect = detect;
                 saveDebug();
+            }
             help("The pages the port does not find and the textures shown with no HD replacement, in the log and as images in "
-                 "the sans_hd folder beside the game. Slows the game: not with the measures.");
+                 "the sans_hd folder beside the game. Applies at once (the textures already on screen: when the game loads them "
+                 "again). Slows the game: not with the measures.");
             if (!g_debugStatus.empty())
                 ImGui::TextDisabled("%s", g_debugStatus.c_str());
-
-            ImGui::SeparatorText("This session");
-            ImGui::Text("Measures: %s", g_debugSession.measures ? "on" : "off");
-            if (!sc3::texture_dump::detecting())
-                ImGui::Text("Texture detection: off");
-            else
+            if (sc3::texture_dump::detecting())
             {
                 const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
                 const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
-                ImGui::Text("Texture detection: on");
+                ImGui::SeparatorText("Detection, this session");
                 ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0],
                                    c.missing[1]);
                 ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)",
@@ -469,17 +475,11 @@ namespace sc3::settings
     void applyDebug()
     {
         loadDebug();
+        // debug.ini's choices at the launch; a launcher's own variables (Banc.bat, Detection.bat) when it says off.
         if (g_debug.measures)
-            for (const auto &variable : kMeasureVariables)
-                setVariable(variable[0], variable[1]);
+            applyMeasures(true);
         if (g_debug.detect)
-            setVariable(kDetect, (bozo::app::executableDirectory() / "sans_hd").string());
-        const char *frames = environment("PS2X_FRAME_STATS");
-        g_debugSession.measures = frames && *frames == '1';
-        g_debugSession.detect = environment(kDetect) != nullptr;
-        if (g_debug.measures || g_debug.detect)
-            std::fprintf(stderr, "[sc3:debug] debug.ini: measures %s, texture detection %s\n", g_debug.measures ? "on" : "off",
-                         g_debug.detect ? "on" : "off");
+            sc3::texture_dump::setDetecting(true, detectFolder());
     }
 
     void install()

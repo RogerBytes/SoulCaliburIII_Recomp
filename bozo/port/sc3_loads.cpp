@@ -1,5 +1,6 @@
 // What the game loads, told to the subsystems that find their data by where it was read from (ROOT.OLK's leaves): its first
 // index request (0x150418: ROOT.OLK's sector), each sceCdRead, each memcpy of a model.
+#include "bozo/app/live_debug.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
@@ -222,8 +223,9 @@ namespace sc3::loads
         std::chrono::steady_clock::time_point g_frameStart;
         bool on()
         {
+            // SC3_AUDIO_STATS, or the Debug tab's measures (F2, while the game runs).
             static const bool yes = [] { const char *v = std::getenv("SC3_AUDIO_STATS"); return v && *v && *v != '0'; }();
-            return yes;
+            return bozo::app::debug::on(bozo::app::debug::measures, yes);
         }
     }
 
@@ -272,10 +274,12 @@ namespace sc3::loads
         {
             const double total = std::chrono::duration<double, std::milli>(now - g_frameStart).count();
             // Frames at least this long written (SC3_SLOW_FRAME_MS, default 25 ms).
-            static const double slow = [] {
+            // (The Debug tab's measures: 18 ms, Banc.bat's.)
+            static const double fromEnvironment = [] {
                 const char *v = std::getenv("SC3_SLOW_FRAME_MS");
-                return v && *v ? std::strtod(v, nullptr) : 25.0;
+                return v && *v ? std::strtod(v, nullptr) : 0.0;
             }();
+            const double slow = fromEnvironment > 0.0 ? fromEnvironment : bozo::app::debug::measures.load(std::memory_order_relaxed) > 0 ? 18.0 : 25.0;
             if (total >= slow)
             {
                 double port = 0.0;

@@ -5,8 +5,7 @@
 namespace sc3::settings
 {
     void install();
-    // The Debug tab's choices (debug.ini in the user folder): the measures (Banc.bat's) and the texture detection
-    // (Detection.bat's), given to the game as their environment variables. At the start of main, after setIdentity and
-    // before anything reads them; a variable already set (a launcher's) is left as it is.
+    // The Debug tab's choices saved in debug.ini (the user folder): the measures (Banc.bat's) and the texture detection
+    // (Detection.bat's) turned on at the launch (the tab turns them on and off while the game runs). After setIdentity.
     void applyDebug();
 }

@@ -1,6 +1,7 @@
 // A frame on BozoEngine with no GS: the kick 0x10F098 in C++ (the draws go to the renderer, the state the GS handler
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
+#include "bozo/app/live_debug.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
 
@@ -211,7 +212,9 @@ namespace sc3::frame
 
         void traceScene(const uint8_t *rdram)
         {
-            static const bool on = std::getenv("SC3_TRACE_SCENE") != nullptr;
+            // SC3_TRACE_SCENE, or the Debug tab's measures (F2, while the game runs).
+            static const bool fromEnvironment = std::getenv("SC3_TRACE_SCENE") != nullptr;
+            const bool on = bozo::app::debug::on(bozo::app::debug::measures, fromEnvironment);
             static const std::vector<uint32_t> clocks = [] {
                 std::vector<uint32_t> list;
                 if (const char *text = std::getenv("SC3_TRACE_CLOCKS"))
@@ -318,10 +321,12 @@ namespace sc3::frame
 
         void fightFrame(const uint8_t *rdram, std::chrono::steady_clock::time_point workEnd, double field)
         {
-            static const bool on = [] {
+            // SC3_FIGHT_TRACE=1, or the Debug tab's measures (F2, while the game runs).
+            static const bool fromEnvironment = [] {
                 const char *v = std::getenv("SC3_FIGHT_TRACE");
                 return v && *v == '1';
             }();
+            const bool on = bozo::app::debug::on(bozo::app::debug::measures, fromEnvironment);
             static uint32_t timerAddress = 0;
             static bool timer16 = false;
             static const bool timerKnown = [] {
@@ -334,7 +339,15 @@ namespace sc3::frame
                 return timerAddress != 0u;
             }();
             if (!on)
+            {
+                // Turned off during a fight (the Debug tab): its trace stopped, nothing kept.
+                if (g_fight.active)
+                {
+                    bozo::audio::trace::stop();
+                    g_fight.active = false;
+                }
                 return;
+            }
             FightTrace &f = g_fight;
             const bool fight = get<uint32_t>(rdram, addr::Scene) == 0x8u;
             if (fight && !f.active)

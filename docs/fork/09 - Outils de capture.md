@@ -95,15 +95,15 @@ cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python 
 
 ### L'onglet Debug de F2 (09/12, remplace l'onglet Detection)
 
-Sans lanceur spécial, depuis `Launch.bat` ou Lutris : deux cases, prises **au lancement suivant** (enregistrées dans
-`debug.ini`, dossier utilisateur) :
+Sans lanceur spécial, depuis `Launch.bat` ou Lutris : deux cases, **actives tout de suite** (sans relancer) et gardées
+pour les lancements suivants (`debug.ini`, dossier utilisateur). Décochées, elles ne coûtent rien (un drapeau testé) :
 - **Measures (as Banc.bat)** : les mesures du banc dans le journal (`PS2X_FRAME_STATS`, `SC3_TRACE_SCENE`,
   `SC3_FIGHT_TRACE`, `SC3_AUDIO_STATS`, `SC3_SLOW_FRAME_MS=18`, `BOZO_LATENCY`). Légères.
 - **Texture detection (as Detection.bat)** : les détecteurs (`SC3_DETECT`, images dans `sans_hd` à côté du jeu). Ralentit
-  le jeu : jamais avec les mesures.
+  le jeu : jamais avec les mesures. Les textures déjà à l'écran quand on la coche ne sont vues qu'au prochain chargement.
 
-L'onglet montre aussi ce qui est actif cette session, les compteurs de la détection en direct (rouge : il y en a ; vert :
+L'onglet montre aussi les compteurs de la détection en direct (rouge : il y en a ; vert :
 aucune), et le dossier des journaux (bouton pour copier son chemin). Le journal de la session est
 `logs/SoulCaliburIII_Recomp.log` (les deux d'avant : `.1.log`, `.2.log`), quel que soit le lanceur. Un lanceur qui pose
-lui-même ces variables (Banc.bat, Detection.bat…) garde la main. Restent en .bat ce qui enchaîne des lancements tout seul :
+lui-même ces variables (Banc.bat, Detection.bat…) les allume au lancement ; l'onglet peut ensuite les couper. Restent en .bat ce qui enchaîne des lancements tout seul :
 le banc, le déterminisme, l'enregistrement d'un match.

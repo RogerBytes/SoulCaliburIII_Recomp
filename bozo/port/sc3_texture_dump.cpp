@@ -412,12 +412,24 @@ namespace sc3::texture_dump
             std::string listed; // the replacement folder `replaced` was listed from
             uint64_t found[3] = {0, 0, 0};
 
+            std::atomic<bool> active{false};
+
             Detector()
             {
                 const char *env = std::getenv("SC3_DETECT");
-                if (!env || !*env)
+                if (env && *env)
+                    start(env);
+            }
+
+            // Its folder and its writer, once (the Debug tab may turn it off and on again: the same folder kept).
+            void start(const std::string &where)
+            {
+                if (!folder.empty())
+                {
+                    active.store(true, std::memory_order_release);
                     return;
-                folder = env;
+                }
+                folder = where;
                 std::error_code error;
                 // The textures earlier sessions found (their images already in the folder): not written again, so each
                 // journal lists only what its session found new.
@@ -441,6 +453,7 @@ namespace sc3::texture_dump
                 // Its writer at a low priority: the PNGs never take a core from the game's threads (the micro-freezes
                 // of Detection.bat).
                 std::thread([this] { bozo::render::lowerWorkerPriority(); run(); }).detach();
+                active.store(true, std::memory_order_release);
             }
 
             // The texture pack folder's <identity>.png and .dds, listed again when the folder changes.
@@ -491,7 +504,20 @@ namespace sc3::texture_dump
         }
     }
 
-    bool detecting() { return !detector().folder.empty(); }
+    bool detecting() { return detector().active.load(std::memory_order_acquire); }
+
+    void setDetecting(bool on, const std::string &folder)
+    {
+        Detector &d = detector();
+        if (!on)
+        {
+            d.active.store(false, std::memory_order_release);
+            std::fprintf(stderr, "[sc3:detect] off (the Debug tab)\n");
+            return;
+        }
+        std::lock_guard<std::mutex> lock(d.mutex);
+        d.start(folder);
+    }
 
     namespace
     {
@@ -517,7 +543,7 @@ namespace sc3::texture_dump
     void checkHd(const bozo::render::Texture &texture, const char *kind)
     {
         Detector &d = detector();
-        if (d.folder.empty() || t_exporting || !texture.asset || texture.width == 0u || texture.height == 0u ||
+        if (!d.active.load(std::memory_order_acquire) || t_exporting || !texture.asset || texture.width == 0u || texture.height == 0u ||
             texture.rgba.size() != static_cast<size_t>(texture.width) * texture.height)
             return;
         const uint64_t identity = bozo::render::textureIdentity(texture);
