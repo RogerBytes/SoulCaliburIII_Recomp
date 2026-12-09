@@ -3678,23 +3678,23 @@ namespace sc3::draw
             if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0)
                 return false;
             const uint64_t page = gs.texture->key;
-            const bool fight = twoD::scene() == kFight && (page == kFightGold || page == kFightBlue || page == kFightShadow);
-            // The character selection's name (ZASALAMEL: the same big letters, the page's dc palette, gold; 09/12): gold, our
-            // soft halo round it (not the game's shadow: its own copy drawn dark a pixel lower right, left out).
-            // Its title in the page's dc palette (grey, zooming in), its name in the f8 (gold) with two black copies (f0).
-            constexpr uint64_t kSelectGold = 0x001340efdc000900ull; // (named before it was found to be the title's, grey)
-            const bool select = twoD::scene() == kCharacterSelect && (page == kSelectGold || page == kFightGold || page == kFightShadow);
-            if ((!fight && !select && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u ||
-                count > 128u || (count & 1u) != 0u)
+            // Every screen's big letters (09/12, from the relevé: the tournaments', the chronicle's, the missions', the
+            // glossary's, the credits'): the page in any palette. Two styles: a fight's animated titles (a fight, the
+            // chronicle's fights: gold f8, blue e0, their game's shadow f0 kept, taking our letters' shape, outlined) and
+            // every other title, still (our soft halo, the game's dark copies left out). Their palette: f8 gold, e0 blue,
+            // the others steel (the game's own tint on top: its vertices' colour).
+            // (The character selection's title, CHOIX D'UN PERSONNAGE, is the dc palette: grey; its names f8, gold.)
+            constexpr uint64_t kSelectGold = 0x001340efdc000900ull;
+            const uint32_t scene = twoD::scene();
+            const bool big = (page >> 32) == 0x001340efull;
+            const bool fight = big && page != kFontPage && (scene == kFight || scene == 0x2Cu || scene == 0x10u);
+            const bool select = big && !fight;
+            (void)kSelectGold;
+            if (!big || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u || (count & 1u) != 0u)
                 return false;
-            // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
-            // screen's names, large: 08/12, D then C2).
-            // The mode menu's worn and veined too, without the outline (its soft halo is its outline; 09/12).
-            // The selection's title (CHOIX D'UN PERSONNAGE, the page's dc palette: grey) in the steel; its names (f8) gold.
-            const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | (page == kSelectGold ? 0u : fonts::kTitleGold)
-                                  : !fight ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble
-                                           : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined |
-                                                 (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
+            const uint32_t palette = page == kFightGold || page == kFightShadow ? fonts::kTitleGold : page == kFightBlue ? fonts::kTitleBlue : 0u;
+            const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | palette
+                                           : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined | palette;
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             // The first sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title.
             {
@@ -3786,7 +3786,7 @@ namespace sc3::draw
                 const float kFightWider = (cells.front().perX / cells.front().perY) / (kMenuAspect * (twoD::screenWide() ? 0.75f : 1.0f));
                 if (g_dumping)
                     std::fprintf(stderr, "[sc3:fonts] title %s: game's width %.3f of the menu's\n", fight ? "fight" : select ? "select" : "menu", kFightWider);
-                const float kFightLarger = fight ? 1.1f : 1.0f;
+                const float kFightLarger = fight && scene == kFight ? 1.1f : 1.0f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
                 drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
                 left = midX + (left - midX) * kFightWider * kFightLarger, top = midY + (top - midY) * kFightLarger;
