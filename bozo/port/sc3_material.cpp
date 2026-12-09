@@ -3693,12 +3693,12 @@ namespace sc3::draw
             // A fight's titles wider (the game's letters: 650 pixels for SIEGFRIED against our 410) and a little larger, about
             // their ink's middle and their capitals' (08/12, D).
             float drawnX = sx, drawnY = syDrawn;
-            if (fight || select)
             {
-                // The character selection's name not larger (10 % above the game's as the fight's: 827 by 100 pixels against
-                // its 744 by 91, 09/12).
+                // Every title 1.33 as wide (the rule everywhere: the mode menu's too, 09/12; the character selection's name
+                // then as wide as the game's); a fight's titles also 1.1 as large (the selection's not: 827 by 100 pixels
+                // against the game's 744 by 91, 09/12).
                 constexpr float kFightWider = 1.33f;
-                const float kFightLarger = select ? 1.0f : 1.1f;
+                const float kFightLarger = fight ? 1.1f : 1.0f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
                 drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
                 left = midX + (left - midX) * kFightWider * kFightLarger, top = midY + (top - midY) * kFightLarger;

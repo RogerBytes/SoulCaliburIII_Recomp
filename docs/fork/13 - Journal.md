@@ -255,3 +255,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — marbre, rayures et piqûres encore un quart plus transparents |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — marbre, rayures et piqûres encore 15 % plus transparents |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — reflets plus larges et reflets les plus forts tirés vers le blanc, pour toutes les palettes (calcul commun : or crème, bleu pâle, gris blanc ; aperçu B) ; chrono inchangé |
+| 09/12 | (ce commit) | Polices TrueType (test) : police 3D — l'étirement en largeur (×1,33) devient la règle partout, CHOIX DU MODE et les titres du menu compris (même largeur et même espacement qu'à la sélection des personnages) |
