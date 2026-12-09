@@ -130,6 +130,29 @@ Méthode : une fois l'upscale fini, `Banc.bat` (15 min seul, les démonstrations
 la carte graphique occupée fausse les mesures) ; Claude analyse les mesures et optimise ensuite. Règle : aucune
 optimisation ne doit baisser la qualité graphique.
 
+### Viser directement le rollback (09/12)
+
+But : un netplay avec rollback, chaque optimisation choisie pour ça dès le départ. Règle absolue : rien ne change
+le gameplay (le combat calculé exactement comme sur PS2 — c'est aussi ce que le rollback exige) ni les graphismes
+(captures comparées avant / après chaque optimisation : une image qui change, l'optimisation refusée).
+
+Les trois conditions, dans l'ordre :
+1. **Rejouer des images sans les dessiner, très vite** : savoir ce que coûte la logique pure du combat (sur les
+   ~6 ms du code du jeu par image, mesure `[sc3:costloop]` en place), puis la rendre la plus rapide possible.
+2. **Sauvegarder et recharger l'état en une fraction de milliseconde** : les sauvegardes d'état existent (F5) mais
+   sont trop lentes (32 Mo de mémoire PS2) ; ne garder que ce qui change.
+3. **Les deux PC calculent exactement la même chose** (le moteur a un mode déterministe) : le prouver sur de longues
+   parties.
+
+Estimation (09/12) : netplay avec délai d'entrée ~80 % ; rollback léger (2-3 images) ~60 % ; rollback complet
+(7 images et plus) ~40 %, selon les trois points ci-dessus. Plan : le netplay avec délai d'abord (solide), le
+rollback ajouté par-dessus à mesure que l'optimisation libère du temps ; chaque gain vérifié par `Banc.bat`.
+
+Ce qui joue pour nous : GGPO (la bibliothèque de référence du rollback, 2006) en open source depuis 2019 ; Slippi
+(le rollback ajouté à Super Smash Bros. Melee, un jeu GameCube jamais prévu pour ça) comme modèle proche ; des
+processeurs bien plus rapides qu'il y a dix ans ; un portage en code natif, bien plus rapide qu'un émulateur pour
+rejouer des images.
+
 Limitations connues du projet d'origine (README, « Known limits ») : aucune ne freine le jeu. À garder en tête :
 - le son n'a jamais été testé sur un vrai appareil (les craquements des crédits) ;
 - une douzaine de programmes de dessin 3D non traduits : jamais utilisés dans les journaux (un morceau qui en
