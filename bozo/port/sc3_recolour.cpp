@@ -39,26 +39,35 @@ namespace sc3::recolour
         constexpr size_t kBudget = size_t(768) << 20; // recoloured copies kept (least recently used dropped first)
         constexpr unsigned kWorkers = 2u;
 
-        std::mutex g_mutex;
-        std::unordered_map<const Texture *, Info> g_infos;
-        std::unordered_map<const Texture *, Result> g_results;
-        std::unordered_map<uint64_t, bool> g_hasPng; // a base's <identity>.png in the folder
-        size_t g_bytes = 0;
-        uint64_t g_clock = 0, g_made = 0;
-        unsigned g_running = 0;
+        // Never destroyed: a worker may still be finishing when the program exits.
+        struct Globals
+        {
+            std::mutex mutex;
+            std::unordered_map<const Texture *, Info> infos;
+            std::unordered_map<const Texture *, Result> results;
+            std::unordered_map<uint64_t, bool> hasPng; // a base's <identity>.png in the folder
+            size_t bytes = 0;
+            uint64_t clock = 0, made = 0;
+            unsigned running = 0;
+        };
+        Globals &globals()
+        {
+            static Globals *g = new Globals();
+            return *g;
+        }
 
         void trim()
         {
-            while (g_bytes > kBudget)
+            while (globals().bytes > kBudget)
             {
-                auto oldest = g_results.end();
-                for (auto it = g_results.begin(); it != g_results.end(); ++it)
-                    if (it->second.copy && (oldest == g_results.end() || it->second.used < oldest->second.used))
+                auto oldest = globals().results.end();
+                for (auto it = globals().results.begin(); it != globals().results.end(); ++it)
+                    if (it->second.copy && (oldest == globals().results.end() || it->second.used < oldest->second.used))
                         oldest = it;
-                if (oldest == g_results.end())
+                if (oldest == globals().results.end())
                     break;
-                g_bytes -= oldest->second.bytes;
-                g_results.erase(oldest);
+                globals().bytes -= oldest->second.bytes;
+                globals().results.erase(oldest);
             }
         }
 
@@ -177,18 +186,18 @@ namespace sc3::recolour
         std::shared_ptr<const Texture> derived(const std::shared_ptr<const Texture> &source, bool &loading)
         {
             loading = false;
-            std::unique_lock<std::mutex> lock(g_mutex);
-            const auto info = g_infos.find(source.get());
-            if (info == g_infos.end() || info->second.source.lock() != source)
+            std::unique_lock<std::mutex> lock(globals().mutex);
+            const auto info = globals().infos.find(source.get());
+            if (info == globals().infos.end() || info->second.source.lock() != source)
                 return nullptr;
-            Result &r = g_results[source.get()];
+            Result &r = globals().results[source.get()];
             if (r.source.lock() != source)
             {
-                g_bytes -= r.bytes;
+                globals().bytes -= r.bytes;
                 r = Result{};
                 r.source = source;
             }
-            r.used = ++g_clock;
+            r.used = ++globals().clock;
             if (r.copy)
                 return r.copy;
             if (r.none)
@@ -203,11 +212,11 @@ namespace sc3::recolour
             char name[24];
             std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
             const std::string path = (std::filesystem::path(folder) / name).string();
-            auto has = g_hasPng.find(identity);
-            if (has == g_hasPng.end())
+            auto has = globals().hasPng.find(identity);
+            if (has == globals().hasPng.end())
             {
                 std::error_code ec;
-                has = g_hasPng.emplace(identity, !folder.empty() && std::filesystem::exists(path, ec)).first;
+                has = globals().hasPng.emplace(identity, !folder.empty() && std::filesystem::exists(path, ec)).first;
             }
             if (!has->second)
             {
@@ -215,26 +224,26 @@ namespace sc3::recolour
                 return nullptr;
             }
             loading = true;
-            if (g_running >= kWorkers)
+            if (globals().running >= kWorkers)
                 return nullptr; // asked again at a later present
             r.busy = true;
-            ++g_running;
+            ++globals().running;
             Info job = info->second;
             std::thread([path, job, source]
                         {
                             bozo::render::lowerWorkerPriority();
                             TexturePtr copy = make(path, job, source);
-                            std::lock_guard<std::mutex> hold(g_mutex);
-                            --g_running;
-                            Result &r = g_results[source.get()];
+                            std::lock_guard<std::mutex> hold(globals().mutex);
+                            --globals().running;
+                            Result &r = globals().results[source.get()];
                             if (r.source.lock() != source)
                                 return;
                             r.busy = false;
                             r.copy = copy;
                             r.none = !copy;
                             r.bytes = copy ? bozo::render::textureBytes(*copy) : 0u;
-                            g_bytes += r.bytes;
-                            if (copy && ++g_made <= 20u)
+                            globals().bytes += r.bytes;
+                            if (copy && ++globals().made <= 20u)
                                 std::fprintf(stderr, "[sc3:recolour] %016llx: its HD texture recoloured (%ux%u)\n",
                                              static_cast<unsigned long long>(bozo::render::textureIdentity(*job.base)), copy->width, copy->height);
                             trim();
@@ -248,11 +257,11 @@ namespace sc3::recolour
     {
         if (!recoloured || !base || recoloured->width != base->width || recoloured->height != base->height || entries == 0u)
             return;
-        std::lock_guard<std::mutex> lock(g_mutex);
-        if (g_infos.size() > 20000u)
-            for (auto it = g_infos.begin(); it != g_infos.end();)
-                it = it->second.source.expired() ? g_infos.erase(it) : std::next(it);
-        Info &info = g_infos[recoloured.get()];
+        std::lock_guard<std::mutex> lock(globals().mutex);
+        if (globals().infos.size() > 20000u)
+            for (auto it = globals().infos.begin(); it != globals().infos.end();)
+                it = it->second.source.expired() ? globals().infos.erase(it) : std::next(it);
+        Info &info = globals().infos[recoloured.get()];
         info.source = recoloured;
         info.base = base;
         info.from.assign(from, from + entries);
