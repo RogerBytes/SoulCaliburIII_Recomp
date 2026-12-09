@@ -273,9 +273,9 @@ namespace sc3::fonts
             const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
             return a + (b - a) * ty;
         }
-        // The fight's titles' gold (a little redder, half as much again: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
+        // The fight's titles' gold (a little redder, half as much again; a touch more coloured, 12 %: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
         // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
-        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 60, 37, 18}, {0.300f, 113, 81, 46}, {0.400f, 150, 104, 55}, {0.500f, 181, 121, 62}, {0.600f, 184, 123, 63}, {0.700f, 221, 163, 75}, {0.800f, 242, 200, 96}, {0.900f, 254, 229, 121}, {1.000f, 251, 247, 176}};
+        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 63, 37, 16}, {0.300f, 117, 81, 42}, {0.400f, 156, 104, 49}, {0.500f, 188, 121, 55}, {0.600f, 191, 123, 56}, {0.700f, 229, 164, 66}, {0.800f, 250, 202, 86}, {0.900f, 255, 232, 111}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
         constexpr float kScratch = 0.0836719f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.0597656f, kGlint = 0.35f;

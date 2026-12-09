@@ -16,6 +16,7 @@
 #include <deque>
 #include <cmath>
 #include <map>
+#include <set>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -3485,6 +3486,57 @@ namespace sc3::draw
             seen.erase(std::remove_if(seen.begin(), seen.end(), [](const T &t) { return t.frame + 1u < g_frames; }), seen.end());
         }
 
+        // The fonts' relevé ([sc3:releve], in both modes): each text the game draws from its font pages (the titles' big
+        // letters, the menus', the small capitals, the help's), once each (its screen, font, palette, colour and text),
+        // and whether ours replaced it or why not: every screen's fonts found by just playing.
+        const char *g_fontsWhy = nullptr;
+        void fontsReleve(const GsMaterial &gs, const GsVertex *vertices, uint32_t count, bool replaced)
+        {
+            if (!gs.texture || gs.prim.type != GS_PRIM_SPRITE || count < 2u || (count & 1u) != 0u)
+                return;
+            const uint64_t key = gs.texture->key;
+            const bool big = (key >> 32) == 0x001340efull, help = (key >> 32) == 0x000020dfull;
+            if (!big && !help)
+                return;
+            const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+            const float q0 = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, q1 = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
+            const float v0 = std::min(vertices[0].t / q0, vertices[1].t / q1) * th, cellH = std::fabs(vertices[1].t / q1 - vertices[0].t / q0) * th;
+            const char *font = help ? "texte" : cellH >= 40.0f && v0 < 462.0f ? "3D" : v0 >= 694.0f ? "petites capitales" : "menus";
+            std::string text;
+            if (std::string(font) == "3D")
+            {
+                std::vector<std::pair<float, char32_t>> letters;
+                for (uint32_t i = 0; i + 1u < count; i += 2u)
+                {
+                    const GsVertex &a = vertices[i], &b = vertices[i + 1u];
+                    const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
+                    float l = 0.0f, r = 0.0f;
+                    const char32_t c = fonts::titleLetter(std::min(a.s / qa, b.s / qb) * tw, std::min(a.t / qa, b.t / qb) * th, l, r);
+                    letters.push_back({std::min(a.x, b.x), c ? c : U'?'});
+                }
+                std::sort(letters.begin(), letters.end());
+                for (const auto &l : letters)
+                {
+                    const char32_t c = l.second;
+                    if (c < 0x80u)
+                        text.push_back(static_cast<char>(c));
+                    else if (c < 0x800u)
+                        text.push_back(static_cast<char>(0xC0u | (c >> 6))), text.push_back(static_cast<char>(0x80u | (c & 0x3Fu)));
+                    else
+                        text.push_back('?');
+                }
+            }
+            else
+                text = std::to_string(count / 2u) + " lettres";
+            static std::set<std::string> told;
+            char line[512];
+            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx couleur %06x : \"%s\" %s%s", twoD::scene(), font,
+                          static_cast<unsigned long long>(key), vertices[0].rgba & 0x00FFFFFFu, text.c_str(),
+                          replaced ? "remplacé" : "PAS remplacé", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
+            if (told.size() < 4000u && told.insert(line).second)
+                std::fprintf(stderr, "[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
+        }
+
         // Modern fonts: a menu's underline (and its shadow) under a line drawn in the TrueType font is not drawn: the line
         // is drawn underlined with the font's own underline instead (fontsLabel), one object with its letters (the
         // game's bar, flat and without an outline, did not go with them).
@@ -3631,6 +3683,7 @@ namespace sc3::draw
             }
             auto why = [&](const char *reason)
             {
+                g_fontsWhy = reason;
                 if (g_dumping)
                     std::fprintf(stderr, "[sc3:fonts] title draw of %u: %s\n", count, reason);
                 return false;
@@ -3753,6 +3806,7 @@ namespace sc3::draw
             // Test (SC3_2D_DUMP, a relevé): why a font's draw is left to the game, or what was read.
             auto why = [&](const char *reason)
             {
+                g_fontsWhy = reason;
                 if (g_dumping)
                     std::fprintf(stderr, "[sc3:fonts] %s draw of %u, tex %016llx: %s\n", help ? "help" : "menu", count,
                                  static_cast<unsigned long long>(gs.texture->key), reason);
@@ -4667,9 +4721,11 @@ namespace sc3::draw
                 return;
         }
         static std::vector<GsVertex> fontsWord;
+        g_fontsWhy = nullptr; // why a font's draw was left to the game (the relevé)
         const bool fontsTimerDrawn = fontsTimer(gs, vertices, count, fontsWord);
         const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
         const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
+        fontsReleve(gs, vertices, count, fontsWordDrawn);
         if (fontsWordDrawn && fontsWord.empty())
             return;
         if (fontsWordDrawn)
