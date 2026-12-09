@@ -428,9 +428,11 @@ namespace sc3::fonts
                                for (int f = 0; f < kFaceCount; ++f)
                                {
                                    stbtt_InitFont(&faces[f].info, kFaces[f].data, stbtt_GetFontOffsetForIndex(kFaces[f].data, 0));
-                                   int x0, y0, x1, y1;
-                                   stbtt_GetCodepointBox(&faces[f].info, static_cast<int>(kFaces[f].reference), &x0, &y0, &x1, &y1);
-                                   faces[f].scale = kFaces[f].capHeight * kScale / static_cast<float>(y1 - y0);
+                                   int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+                                   // (A font without its reference letter: its box left at 0, the scale left at 1, no division
+                                   // by a height read from nothing.)
+                                   if (stbtt_GetCodepointBox(&faces[f].info, static_cast<int>(kFaces[f].reference), &x0, &y0, &x1, &y1) && y1 > y0)
+                                       faces[f].scale = kFaces[f].capHeight * kScale / static_cast<float>(y1 - y0);
                                }
                            });
             return faces[static_cast<int>(face)];
