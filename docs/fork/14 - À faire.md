@@ -176,6 +176,13 @@ référence), puis la ligne ajoutée au bloc (`git apply --reverse --check patch
 2>/dev/null || git apply patches/bozoengine-scratchpad.patch`), un `Banc.bat` avec. Elle touche `ops_mem.h`, que tout
 le code traduit du jeu inclut : cette compilation-là recompile tout le code du jeu (plus longue).
 
+Le grand levier du moteur (09/12, lu dans le code traduit) : chaque registre du processeur de la PS2 vit dans la
+mémoire (`ctx`), relu et réécrit à chaque instruction (`BZ_D(n)`, `BZ_F(n)`) ; le compilateur ne peut pas les garder
+dans les registres du PC (il ne sait pas que la mémoire du jeu ne les recouvre pas). Les garder dans des variables
+locales le temps d'un bloc rendrait le code du jeu (les ~6 ms) nettement plus rapide : un gros travail dans le
+traducteur du moteur (`recompiler/src/emitter.cpp`), à n'entreprendre qu'avec les chiffres du banc, et à vérifier par
+la preuve du déterminisme (les mêmes empreintes avant et après). Les appels entre fonctions, eux, sont déjà directs.
+
 Le son (09/12, relu dans le moteur, `app/audio_device.cpp`) : une file de 64 ms devant la carte son ; quand le jeu
 pousse trop d'un coup (après une saccade : un chargement), ce qui dépasse 64 ms est jeté — un claquement ; quand il
 pousse trop peu, la carte son tombe à sec — un craquement. `Banc.bat` relève les deux (`[audio] queue … underruns …
