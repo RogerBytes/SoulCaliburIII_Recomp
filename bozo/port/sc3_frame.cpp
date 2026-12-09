@@ -806,7 +806,7 @@ namespace sc3::frame
         // The Chronicle's map with the cheats (Triche.bat): its units' and fortresses' table (0x5380D0..0x539800) every 6
         // frames, appended to chronique_ram/<launch>/units.bin (the frame's number, then the 0x1730 bytes; 30 minutes of
         // map at most): to find each unit's side and its walking speed (a cheat for the player's units alone).
-        void chronicleUnits(const uint8_t *rdram)
+        [[maybe_unused]] void chronicleUnits(const uint8_t *rdram) // (off: the units' speed left aside, 09/12)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kFrom = 0x5380D0u, kTo = 0x539800u, kMost = 18000u;
             static uint32_t written = 0u, last = 0u;
@@ -845,7 +845,6 @@ namespace sc3::frame
             cheatUnits(rdram);
             if (!options::cheats())
                 return;
-            chronicleUnits(rdram);
             // Versus (player 2's controller pressed on this screen): no cheats till the screen changes.
             static uint32_t versusScene = ~0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
