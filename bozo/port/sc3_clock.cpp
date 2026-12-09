@@ -43,7 +43,7 @@ namespace sc3::clock
             bozo::port::accountCycles(runtime, ctx, cycles);
             // Not under the start-up loading screen: the screens it hides (the memory card's check) go as fast as the PC
             // goes, the Namco logo sooner (they were held to their real time, 6 s, the frames' pacing off or not).
-            if (!g_anchored || !bozo::port::realTime(runtime) || loading::active())
+            if (!g_anchored || !bozo::port::realTime(runtime) || loading::active() || options::mapFastNow())
                 return;
             const uint64_t ahead = bozo::port::now(runtime) - g_anchorCycle;
             const auto due = g_anchorTime + std::chrono::nanoseconds(ahead * 1000000000ull / bozo::port::kEeClockHz);
