@@ -261,3 +261,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Polices TrueType (test) : chrono — mêmes effets que la police 3D (deux lumières, bande, contraste, reflets, marbre, rayures), or des titres ; rouge des dernières secondes : palette rouge faite d'après le rouge du jeu (à caler sur une F12) (aperçu 1) |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D (titres et chrono) — marbre, rayures et piqûres encore 15 % plus transparents |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D (titres et chrono) — marbre, rayures et piqûres encore 15 % plus transparents |
+| 09/12 | (ce commit) | Polices TrueType (test) : sélection des personnages — CHOIX D'UN PERSONNAGE (palette dc, grise) en acier, plus en or ; le relevé note la couleur du jeu (moyenne de la lettre dans sa propre page) et relève aussi les textes remplacés (il lisait notre image à leur place) |

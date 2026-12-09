@@ -3528,10 +3528,39 @@ namespace sc3::draw
             }
             else
                 text = std::to_string(count / 2u) + " lettres";
+            // The game's own colour (its first letter's cell in its page, the opaque texels' mean, the brighter half): the
+            // palette to give it, found without a screenshot.
+            int mr = -1, mg = -1, mb = -1;
+            {
+                const auto &tex = *gs.texture;
+                const float qa = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, qb = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
+                const int u0 = static_cast<int>(std::min(vertices[0].s / qa, vertices[1].s / qb) * static_cast<float>(tex.width));
+                const int u1 = static_cast<int>(std::max(vertices[0].s / qa, vertices[1].s / qb) * static_cast<float>(tex.width));
+                const int t0 = static_cast<int>(std::min(vertices[0].t / qa, vertices[1].t / qb) * static_cast<float>(tex.height));
+                const int t1 = static_cast<int>(std::max(vertices[0].t / qa, vertices[1].t / qb) * static_cast<float>(tex.height));
+                std::vector<uint32_t> px;
+                if (tex.rgba.size() == static_cast<size_t>(tex.width) * tex.height)
+                    for (int y = std::max(0, t0); y < std::min(static_cast<int>(tex.height), t1); ++y)
+                        for (int x = std::max(0, u0); x < std::min(static_cast<int>(tex.width), u1); ++x)
+                        {
+                            const uint32_t c = tex.rgba[static_cast<size_t>(y) * tex.width + x];
+                            if ((c >> 24) > 200u)
+                                px.push_back(c);
+                        }
+                if (!px.empty())
+                {
+                    auto lum = [](uint32_t c) { return (c & 0xFFu) + ((c >> 8) & 0xFFu) + ((c >> 16) & 0xFFu); };
+                    std::sort(px.begin(), px.end(), [&](uint32_t a, uint32_t b) { return lum(a) < lum(b); });
+                    long r = 0, g = 0, b = 0, n = 0;
+                    for (size_t k = px.size() / 2; k < px.size(); ++k, ++n)
+                        r += px[k] & 0xFFu, g += (px[k] >> 8) & 0xFFu, b += (px[k] >> 16) & 0xFFu;
+                    mr = static_cast<int>(r / n), mg = static_cast<int>(g / n), mb = static_cast<int>(b / n);
+                }
+            }
             static std::set<std::string> told;
             char line[512];
-            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx couleur %06x : \"%s\" %s%s", twoD::scene(), font,
-                          static_cast<unsigned long long>(key), vertices[0].rgba & 0x00FFFFFFu, text.c_str(),
+            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx couleur %06x (du jeu %d,%d,%d) : \"%s\" %s%s", twoD::scene(), font,
+                          static_cast<unsigned long long>(key), vertices[0].rgba & 0x00FFFFFFu, mr, mg, mb, text.c_str(),
                           replaced ? "remplacé" : "PAS remplacé", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
             if (told.size() < 4000u && told.insert(line).second)
                 std::fprintf(stderr, "[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
@@ -3652,8 +3681,8 @@ namespace sc3::draw
             const bool fight = twoD::scene() == kFight && (page == kFightGold || page == kFightBlue || page == kFightShadow);
             // The character selection's name (ZASALAMEL: the same big letters, the page's dc palette, gold; 09/12): gold, our
             // soft halo round it (not the game's shadow: its own copy drawn dark a pixel lower right, left out).
-            // Its zoom in the page's dc palette, its name then still in the f8 (gold) with two black copies (f0) lower right.
-            constexpr uint64_t kSelectGold = 0x001340efdc000900ull;
+            // Its title in the page's dc palette (grey, zooming in), its name in the f8 (gold) with two black copies (f0).
+            constexpr uint64_t kSelectGold = 0x001340efdc000900ull; // (named before it was found to be the title's, grey)
             const bool select = twoD::scene() == kCharacterSelect && (page == kSelectGold || page == kFightGold || page == kFightShadow);
             if ((!fight && !select && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u ||
                 count > 128u || (count & 1u) != 0u)
@@ -3661,7 +3690,8 @@ namespace sc3::draw
             // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
             // screen's names, large: 08/12, D then C2).
             // The mode menu's worn and veined too, without the outline (its soft halo is its outline; 09/12).
-            const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleGold
+            // The selection's title (CHOIX D'UN PERSONNAGE, the page's dc palette: grey) in the steel; its names (f8) gold.
+            const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | (page == kSelectGold ? 0u : fonts::kTitleGold)
                                   : !fight ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble
                                            : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined |
                                                  (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
@@ -4722,10 +4752,11 @@ namespace sc3::draw
         }
         static std::vector<GsVertex> fontsWord;
         g_fontsWhy = nullptr; // why a font's draw was left to the game (the relevé)
+        const GsMaterial asGame = gs; // the game's own (its page, its palette), before ours takes its place
         const bool fontsTimerDrawn = fontsTimer(gs, vertices, count, fontsWord);
         const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
         const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
-        fontsReleve(gs, vertices, count, fontsWordDrawn);
+        fontsReleve(asGame, vertices, count, fontsWordDrawn);
         if (fontsWordDrawn && fontsWord.empty())
             return;
         if (fontsWordDrawn)
