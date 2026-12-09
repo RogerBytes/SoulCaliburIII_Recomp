@@ -169,6 +169,13 @@ Ce qui joue pour nous : GGPO (la bibliothèque de référence du rollback, 2006)
 processeurs bien plus rapides qu'il y a dix ans ; un portage en code natif, bien plus rapide qu'un émulateur pour
 rejouer des images.
 
+Prête, pas encore dans le bloc de compilation (09/12) : `patches/bozoengine-scratchpad.patch` — les accès du code du
+jeu à la mémoire rapide de la PS2 (le scratchpad, 16 Ko à 0x70000000) faits sur place comme ceux de la RAM, au lieu de
+deux appels de fonction par accès (mêmes octets ; testé hors du jeu). À mesurer en A/B : un `Banc.bat` sans (la
+référence), puis la ligne ajoutée au bloc (`git apply --reverse --check patches/bozoengine-scratchpad.patch
+2>/dev/null || git apply patches/bozoengine-scratchpad.patch`), un `Banc.bat` avec. Elle touche `ops_mem.h`, que tout
+le code traduit du jeu inclut : cette compilation-là recompile tout le code du jeu (plus longue).
+
 Le son (09/12, relu dans le moteur, `app/audio_device.cpp`) : une file de 64 ms devant la carte son ; quand le jeu
 pousse trop d'un coup (après une saccade : un chargement), ce qui dépasse 64 ms est jeté — un claquement ; quand il
 pousse trop peu, la carte son tombe à sec — un craquement. `Banc.bat` relève les deux (`[audio] queue … underruns …

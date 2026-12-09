@@ -328,3 +328,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Test de non-régression : `Robot.bat` en mode déterministe, une capture toutes les 15 s (`robot_captures\derniere`, le passage d'avant dans `precedente`), `outils/sc3_regression.py` les compare (`regression.txt`, `regression.png`) |
 | 09/12 | (ce commit) | Preuve du déterminisme : `Determinisme.bat` (le robot deux fois, 5 min, empreintes de l'état toutes les 60 images) ; moteur `bozoengine-determinism.patch` (`BOZO_STATE_HASH`) |
 | 09/12 | (ce commit) | Onglet Detection de F2 : les pages et textures manquantes et les textures sans HD de la session, en direct (avec un lanceur de détection) |
+| 09/12 | (prête) | Moteur, `bozoengine-scratchpad.patch` (pas encore dans le bloc) : le scratchpad lu et écrit sur place par le code traduit du jeu (il passait par deux appels de fonction à chaque accès) ; à mesurer en A/B avec `Banc.bat` |
