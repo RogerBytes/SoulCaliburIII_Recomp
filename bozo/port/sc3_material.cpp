@@ -3920,8 +3920,11 @@ namespace sc3::draw
             if (caps ? !(count > 2u && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
                             : scene == kFight ? !pause
-                                              : !(known && page != kFontGold && (scene != kModeMenu || z >= kLabelDepth)))
+                                              : !(known && page != kFontGold))
+            {
+                g_fontsWhy = !known ? "palette not known (its colour)" : "left to the game on this screen";
                 return false;
+            }
             const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
             // The help's four black copies round its white letters (the game's outline: with BIZ UDMincho's strokes, a
             // thick black halo): not drawn, the font's own thin outline instead (sc3_fonts.cpp).
