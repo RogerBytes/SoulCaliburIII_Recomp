@@ -78,7 +78,10 @@ le risque est dans ce que le moteur met à la place de la console (horloge réel
 (09/12 : dans le lanceur fenêtré, c'est le « temps réel » qui compte : aperçus vidéo, horloge du son et fil de
 surveillance du son suivent le PC. Pour les tests, `PS2X_DETERMINISTIC=1` le coupe. Pour le netplay, il faudra un
 jeu en temps réel dont ce que le jeu voit ne dépend pas de l'horloge du PC : le son joué au rythme du PC sans toucher
-à l'état du jeu ; les films hors des combats) et dans la traduction (calculs à
+à l'état du jeu ; les films hors des combats. Et rien de ce que la carte graphique dessine ne doit revenir au jeu :
+l'éclat du soleil lisait la profondeur de l'image affichée — différente selon le moment et les réglages graphiques
+de chaque joueur ; coupé en mode déterministe, le soleil compté visible. Plus tard, si besoin, un test de
+visibilité calculé par le portage sur les positions des personnages, le même chez les deux joueurs) et dans la traduction (calculs à
 virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinisme.bat` vérifie
 les deux.
 

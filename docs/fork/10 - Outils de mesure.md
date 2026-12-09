@@ -95,6 +95,13 @@ coupe le temps réel. Le jeu tourne alors sur sa seule horloge, sans freinage (p
 le permet), lectures du disque à la durée de la console ; le son peut dériver, sans importance pour un test.
 Un état sans empreinte (un film en cours) n'est pas noté : les images 300-600 manquent, c'est normal.
 
+Deuxième passage (09/12, temps réel coupé) : identiques jusqu'à 9 720 (le menu des modes réglé), séparés à 9 780,
+pendant la démo de combat de l'écran titre. `Ecart.bat` (la mémoire aux deux images) : 15 octets différents sur
+33 millions, des nombres à virgule à 0x88CDDD et 0x89BB14, et quelques compteurs du moteur. Cause : l'éclat du soleil
+(0x163650 lit la profondeur autour du soleil ; le portage la donnait depuis l'image affichée par le PC juste avant,
+qui dépend du moment et des réglages graphiques). Corrigé (`sc3_offscreen.cpp`) : en mode déterministe, la mesure ne
+lit plus la carte graphique (le soleil compté visible).
+
 `BOZO_STATE_DUMP=<image>[,<image>…]` (`bozoengine-state-dump.patch`) : l'état du jeu à ces images écrit tel quel dans
 `state_<image>.bin` (dossier du jeu), pour comparer deux passages octet par octet là où leurs empreintes se séparent
 (un état qu'on ne peut pas sauver est retenté aux images suivantes).

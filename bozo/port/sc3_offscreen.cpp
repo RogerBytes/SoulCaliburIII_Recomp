@@ -192,7 +192,17 @@ namespace sc3::offscreen
             // 16:9 width in it, as the sky's has (brought in three quarters, the block sat off the sun, on what stands before
             // it, and the flare showed in front of the monuments).
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
-            renderer.wantDepth();
+            // PS2X_DETERMINISTIC=1 (the robot, the proofs, later the netplay): the block read as nothing drawn (the sun
+            // shows), never from the GPU. The depth read back is the frame the PC presented last or the one before, at the
+            // PC's resolution and anti-aliasing: two runs with the same pad script parted on the flare's strength (a few
+            // floats at 0x88CDDD and 0x89BB14, the title's demo fight, frame 9780, 09/12), and two players with other
+            // settings would. A character before the sun no longer dims its flare in this mode.
+            static const bool deterministic = [] {
+                const char *e = std::getenv("PS2X_DETERMINISTIC");
+                return e && *e == '1';
+            }();
+            if (!deterministic)
+                renderer.wantDepth();
             uint32_t zMin = ~0u, zMax = 0u, rawSeen = 0u, seen = 0u;
             float sunZ = 0.0f, slack = 0.0f;
             std::memcpy(&sunZ, rdram + dest + 0x120u, 4);
@@ -201,7 +211,8 @@ namespace sc3::offscreen
                 for (uint32_t i = 0; i < w; ++i)
                 {
                     uint32_t z = 0;
-                    renderer.depthAt(kOffsetX + static_cast<float>(x + static_cast<int32_t>(i)), kOffsetY + static_cast<float>(y + static_cast<int32_t>(j)), z);
+                    if (!deterministic)
+                        renderer.depthAt(kOffsetX + static_cast<float>(x + static_cast<int32_t>(i)), kOffsetY + static_cast<float>(y + static_cast<int32_t>(j)), z);
                     z &= 0xFFFFFFu;
                     zMin = std::min(zMin, z), zMax = std::max(zMax, z);
                     rawSeen += static_cast<float>(z) - sunZ < sunZ * slack ? 1u : 0u;
