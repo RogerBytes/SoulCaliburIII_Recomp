@@ -8,5 +8,7 @@ set SC3_TRACE_SCENE=1
 for %%P in (1 2) do (
   if exist "%~dp0robot_cartes" rmdir /s /q "%~dp0robot_cartes"
   xcopy /e /i /q /y "%APPDATA%\SoulCaliburIII_Recomp\resurrected-arcade-edition" "%~dp0robot_cartes" >nul
-  "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0robot_cartes" --pad-script "%~dp0enregistrement.txt" --quit-after 7060 2> "%~dp0combat_%%P.txt"
+  if exist "%~dp0combat_captures_%%P" rmdir /s /q "%~dp0combat_captures_%%P"
+  mkdir "%~dp0combat_captures_%%P"
+  "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0robot_cartes" --pad-script "%~dp0enregistrement.txt" --capture-dir "%~dp0combat_captures_%%P" --capture-frames 600,1200,1800,2400,3000,3600,4200,4800,5400,6000,6600,6900,7050 --quit-after 7060 2> "%~dp0combat_%%P.txt"
 )

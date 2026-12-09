@@ -193,6 +193,15 @@ seuls appuis, identique à chaque empreinte), et l'enregistreur existe (`SC3_PAD
   l'analyser, l'archiver (tournois).
 - **Spectateurs et direct** : les appuis des deux joueurs envoyés aux spectateurs avec quelques secondes de délai ;
   chacun recalcule le match chez lui (fluide, dans sa propre résolution), sans vidéo à transmettre.
+- **Un spectateur tiers sans ralentir les joueurs** (idée de Harry) :
+  - les joueurs n'envoient au spectateur que leurs appuis **confirmés** (ceux que le rollback ne corrigera plus),
+    à part, hors du chemin critique : quelques octets par image, sans attente ; rien ne change pour leur partie ;
+  - le spectateur joue avec quelques secondes de retard, donc sans rollback (il n'a que des appuis sûrs) : image
+    fluide, dans sa résolution et ses réglages ;
+  - un spectateur peut relayer les appuis à d'autres (ou un petit relais en ligne) : les joueurs n'envoient qu'une
+    fois, quel que soit le nombre de spectateurs ;
+  - le commentateur d'un tournoi est un spectateur comme un autre, qui filme son propre écran (OBS) pour le direct ;
+  - le fichier de replay est la même chose : les appuis gardés.
 - À ajouter à l'enregistreur : les deux joueurs, la carte netplay et les personnages créés, la carte d'identité du
   jeu (même version pour rejouer), l'image de départ du match (rejouer depuis une sauvegarde d'état plutôt que
   depuis l'allumage).

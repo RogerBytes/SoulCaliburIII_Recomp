@@ -113,7 +113,10 @@ Troisième passage (09/12, soleil corrigé) : **identiques du début à la fin**
 
 **Résultat (09/12)** : la partie de Harry (menus, Versus contre l'ordinateur, combat) rejouée par
 `DeterminismeCombat.bat` est identique à sa partie à chaque empreinte (107 sur 107, jusqu'à l'image 6 540), et les
-deux rejeux entre eux (108 sur 108) : **SC3 est déterministe sur le portage, combat et IA compris.** Trois pièges
+deux rejeux entre eux (108 sur 108) : **SC3 est déterministe sur le portage, combat et IA compris.** Puis sur toute
+la durée (rejeu réglé jusqu'au Alt+F4 de Harry, image 7 060) : partie et rejeux identiques, 116 empreintes sur 116 ;
+captures du rejeu (`combat_captures_1`) : le dernier round fini sur une sortie de ring, l'animation de victoire
+commencée là où Harry a fermé. Pour voir un replay jusqu'à l'écran de victoire, attendre 5 à 10 s avant de fermer. Trois pièges
 corrigés en route : la manette lue une fois par image, le jeu ne recevant que ce que le script redonnera (sticks et
 pressions), l'éclat du soleil sans la carte graphique.
 
