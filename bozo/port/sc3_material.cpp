@@ -3652,6 +3652,37 @@ namespace sc3::draw
             return true;
         }
 
+        // With the detectors (Detection.bat) or a relevé: each line our fonts draw, where the game drew it and where we
+        // draw it, once per screen, text and place ([sc3:place]): the game's ink from x0 to x1 on its baseline (its
+        // capitals' height when known), ours the same, and the gaps. What has moved, screen by screen, without captures.
+        void placeNote(const char *face, const std::u32string &text, float gx0, float gx1, float gBase, float gCap, float ox0, float ox1,
+                       float oBase, float oCap)
+        {
+            if (!texture_dump::detecting() && !g_dumping)
+                return;
+            static std::set<std::tuple<uint32_t, std::u32string, int, int>> told;
+            if (told.size() >= 6000u || !told.insert({twoD::scene(), text, static_cast<int>(std::lround(gx0 / 4.0f)), static_cast<int>(std::lround(gBase / 4.0f))}).second)
+                return;
+            std::string utf8;
+            for (char32_t c : text)
+            {
+                if (c < 0x80)
+                    utf8 += static_cast<char>(c);
+                else if (c < 0x800)
+                    utf8 += static_cast<char>(0xC0 | (c >> 6)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
+                else if (c < 0x10000)
+                    utf8 += static_cast<char>(0xE0 | (c >> 12)), utf8 += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
+                else
+                    utf8 += static_cast<char>(0xF0 | (c >> 18)), utf8 += static_cast<char>(0x80 | ((c >> 12) & 0x3F)),
+                        utf8 += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
+            }
+            std::fprintf(stderr,
+                         "[sc3:place] scene 0x%x %s \"%s\": game x %.1f..%.1f base %.1f cap %.1f | ours x %.1f..%.1f base %.1f cap %.1f | "
+                         "left %+.1f right %+.1f middle %+.1f base %+.1f cap %+.1f\n",
+                         twoD::scene(), face, utf8.c_str(), gx0 - kLeft, gx1 - kLeft, gBase - kTop, gCap, ox0 - kLeft, ox1 - kLeft, oBase - kTop, oCap,
+                         ox0 - gx0, ox1 - gx1, (ox0 + ox1 - gx0 - gx1) * 0.5f, oBase - gBase, gCap > 0.0f ? oCap - gCap : 0.0f);
+        }
+
         // Modern fonts (test, sc3_fonts.cpp), the mode menu and its books: a title (the big letters of the menus' page,
         // white: CHOIX DU MODE, a book's Solo; one draw of its sprites, a letter each, 46 texels high) drawn in Della
         // Respira (narrower, fuller, chiselled steel, the soft halo round it), its capitals as high as the game's, on the
@@ -3845,6 +3876,9 @@ namespace sc3::draw
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
             out[1].x = left + width * drawnX, out[1].y = top + height * drawnY;
+            placeNote("titre", text, start, end, baseline, 38.5f * cells.front().perY, left + word->anchor * drawnX,
+                      left + (word->anchor + word->inkWidth) * drawnX, top + word->baseline * drawnY,
+                      cap * squash * cells.front().perY * (drawnY / syDrawn));
             gs.texture = word->texture;
             gs.tex0.tw = gs.tex0.th = 10u;
             out[1].s = width / 1024.0f, out[1].t = height / 1024.0f;
@@ -4260,6 +4294,10 @@ namespace sc3::draw
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
             out[1].x = left + width * sx, out[1].y = top + height * sy;
+            if (!shadow)
+                placeNote(help ? "texte" : caps ? "petites capitales" : "menus", lines.front().text, lines.front().start, lines.front().end,
+                          lines.front().baseline, help ? 15.0f * first.perY : 0.0f, left + word->anchor * sx, left + (word->anchor + word->inkWidth) * sx,
+                          top + word->baseline * sy, fonts::capHeight(face) * first.perY);
             // The picture's own size: its texels counted in a page of 1024 (the GS's largest), clamped at its edges,
             // sampled smoothly (its levels, below).
             gs.texture = word->texture;
