@@ -26,6 +26,7 @@ git apply --reverse --check patches/bozoengine-speed.patch 2>/dev/null || git ap
 git apply --reverse --check patches/bozoengine-reverb.patch 2>/dev/null || git apply patches/bozoengine-reverb.patch
 git apply --reverse --check patches/bozoengine-state-reference.patch 2>/dev/null || git apply patches/bozoengine-state-reference.patch
 git apply --reverse --check patches/bozoengine-live-debug.patch 2>/dev/null || git apply patches/bozoengine-live-debug.patch
+git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null || git apply patches/bozoengine-upscale-pack.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -50,6 +51,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-state-dump.patch` | Test du déterminisme : `BOZO_STATE_DUMP=<image>`, l'état du jeu écrit tel quel à cette image (comparer deux passages octet par octet). Après `bozoengine-determinism.patch` |
 | `bozoengine-state-reference.patch` | Test du déterminisme sur un autre PC : `BOZO_STATE_REFERENCE=<fichier>`, chaque empreinte du passage comparée à celles d'une partie de référence ; à la fin, une ligne `[state] reference: OK …` ou l'image où ils se séparent (le jeu fait le verdict lui-même : rien d'autre à installer, Windows comme Wine). Après `bozoengine-state-dump.patch` |
 | `bozoengine-live-debug.patch` | L'onglet Debug de F2 en direct : la mesure de réactivité (`[latency]`) suit `bozo/app/live_debug.h` (dans le calque `fight-trace`, avec `frame_pacer.h` et `audio_device.cpp` pour `[frame]` et `[audio]`). Après `bozoengine-state-reference.patch` |
+| `bozoengine-upscale-pack.patch` | Onglet Video : « Texture upscaling » coupé et grisé quand un pack de textures est actif, si le portage le demande (`ui::setUpscaleOffWithTexturePack`, SC3 : oui, son pack a tout en HD). Après `bozoengine-live-debug.patch` |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |

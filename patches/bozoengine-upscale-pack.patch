@@ -1,0 +1,69 @@
+diff --git a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
+index 1f82bac..2d3cac7 100644
+--- a/BozoEngine/runtime/app/panel.cpp
++++ b/BozoEngine/runtime/app/panel.cpp
+@@ -597,10 +597,24 @@ namespace bozo::app
+         for (int i = 0; i < IM_ARRAYSIZE(kUpscales); ++i)
+             if (edited.textureUpscale.factor == kUpscales[i])
+                 upscaleIndex = i;
++        // The port's texture pack has every texture in HD (ui::setUpscaleOffWithTexturePack): off and greyed out while a
++        // pack is on.
++        const bool upscaleLocked = ui::upscaleOffWithTexturePack() && !video::texturePackFolder(edited.texturePack).empty();
++        if (upscaleLocked)
++        {
++            if (edited.textureUpscale.on())
++                edited.textureUpscale.factor = 1, upscaleIndex = 0;
++            if (video::current().textureUpscale.on())
++                video::requestApply();
++        }
++        ImGui::BeginDisabled(upscaleLocked);
+         ImGui::SetNextItemWidth(240.0f * unit);
+         if (ImGui::Combo("Texture upscaling", &upscaleIndex, kUpscaleNames, IM_ARRAYSIZE(kUpscaleNames)))
+             edited.textureUpscale.factor = kUpscales[upscaleIndex];
++        ImGui::EndDisabled();
+         envNote("PS2X_TEXTURE_UPSCALE");
++        if (upscaleLocked)
++            ImGui::TextDisabled("Off while the texture pack is on: it has the textures in HD.");
+         static const char *kFilterNames[] = {"Edge-directed (sharp edges)", "Smooth (bicubic)"};
+         int filterIndex = edited.textureUpscale.filter == render::UpscaleFilter::Smooth ? 1 : 0;
+         ImGui::BeginDisabled(!edited.textureUpscale.on());
+diff --git a/BozoEngine/runtime/app/settings_tabs.cpp b/BozoEngine/runtime/app/settings_tabs.cpp
+index cd36f95..6f9fa77 100644
+--- a/BozoEngine/runtime/app/settings_tabs.cpp
++++ b/BozoEngine/runtime/app/settings_tabs.cpp
+@@ -48,4 +48,21 @@ namespace bozo::app::ui
+         std::lock_guard<std::mutex> lock(g_mutex);
+         return g_videoOptions;
+     }
++
++    namespace
++    {
++        bool g_upscaleOffWithPack = false;
++    }
++
++    void setUpscaleOffWithTexturePack(bool on)
++    {
++        std::lock_guard<std::mutex> lock(g_mutex);
++        g_upscaleOffWithPack = on;
++    }
++
++    bool upscaleOffWithTexturePack()
++    {
++        std::lock_guard<std::mutex> lock(g_mutex);
++        return g_upscaleOffWithPack;
++    }
+ }
+diff --git a/BozoEngine/runtime/include/bozo/app/settings_tabs.h b/BozoEngine/runtime/include/bozo/app/settings_tabs.h
+index 68a67b8..c8d9af3 100644
+--- a/BozoEngine/runtime/include/bozo/app/settings_tabs.h
++++ b/BozoEngine/runtime/include/bozo/app/settings_tabs.h
+@@ -29,4 +29,9 @@ namespace bozo::app::ui
+     // registration replaces the first; none: nothing drawn.
+     void registerVideoOptions(std::function<void()> draw);
+     std::function<void()> videoOptions();
++
++    // A port whose texture pack has every texture in HD: the textures' upscaling off and greyed out in the Video tab
++    // while a texture pack is on (it would only make slow copies of what the pack lacks). Off by default.
++    void setUpscaleOffWithTexturePack(bool on);
++    bool upscaleOffWithTexturePack();
+ }

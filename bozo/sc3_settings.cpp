@@ -6,7 +6,6 @@
 
 #include "bozo/app/app.h"
 #include "bozo/app/live_debug.h"
-#include "bozo/app/video_settings.h"
 #include "bozo/app/settings_tabs.h"
 
 #include <imgui.h>
@@ -594,20 +593,11 @@ namespace sc3::settings
         bozo::app::ui::registerTab("Game", &draw);
         bozo::app::ui::registerTab("Cheats", &drawCheats);
         bozo::app::ui::registerTab("Debug", &drawDebug);
+        // The texture pack has every texture in HD: the Video tab's texture upscaling off and greyed out while it is on
+        // (bozoengine-upscale-pack.patch; at the launch too: sc3_window.cpp).
+        bozo::app::ui::setUpscaleOffWithTexturePack(true);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {
-            // A texture pack on: the textures' upscaling kept off (it would only copy what the pack lacks, slowly).
-            {
-                bozo::app::video::Settings &v = bozo::app::video::edited();
-                if (!bozo::app::video::texturePackFolder(v.texturePack).empty())
-                {
-                    if (v.textureUpscale.on())
-                        v.textureUpscale.factor = 1;
-                    if (bozo::app::video::current().textureUpscale.on())
-                        bozo::app::video::requestApply();
-                    ImGui::TextDisabled("Texture upscaling: off while a texture pack is on (the pack has the textures in HD).");
-                }
-            }
             option("HD movies", kMoviePack, &options::moviePack, &options::setMoviePack, &Saved::moviePack,
                    "The upscaled movies of the movie_pack folder, in place of the disc's (from the next movie). Off: the "
                    "disc's.");
