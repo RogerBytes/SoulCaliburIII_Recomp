@@ -185,6 +185,20 @@ différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à 
 
 ---
 
+## Replays et spectateurs (09/12, après le netplay)
+
+Le déterminisme est prouvé (09/12 : une partie de Harry, menus et combat contre l'ordinateur, rejouée depuis ses
+seuls appuis, identique à chaque empreinte), et l'enregistreur existe (`SC3_PAD_RECORD`, `Enregistrer.bat`). D'où :
+- **Replays** : un match entier tient dans les appuis (environ 5 Ko) ; rejoué à l'identique pour le revoir,
+  l'analyser, l'archiver (tournois).
+- **Spectateurs et direct** : les appuis des deux joueurs envoyés aux spectateurs avec quelques secondes de délai ;
+  chacun recalcule le match chez lui (fluide, dans sa propre résolution), sans vidéo à transmettre.
+- À ajouter à l'enregistreur : les deux joueurs, la carte netplay et les personnages créés, la carte d'identité du
+  jeu (même version pour rejouer), l'image de départ du match (rejouer depuis une sauvegarde d'état plutôt que
+  depuis l'allumage).
+
+---
+
 ## Communauté et présence Discord (09/12, pour plus tard)
 
 - **Pour échanger** : Discord, là où sont déjà les joueurs de Soul Calibur (serveur Legacy Calibur, Zephix,

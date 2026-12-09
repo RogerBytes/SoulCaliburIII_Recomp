@@ -111,6 +111,13 @@ Troisième passage (09/12, soleil corrigé) : **identiques du début à la fin**
 
 ## Enregistrer un parcours : `Enregistrer.bat` (09/12)
 
+**Résultat (09/12)** : la partie de Harry (menus, Versus contre l'ordinateur, combat) rejouée par
+`DeterminismeCombat.bat` est identique à sa partie à chaque empreinte (107 sur 107, jusqu'à l'image 6 540), et les
+deux rejeux entre eux (108 sur 108) : **SC3 est déterministe sur le portage, combat et IA compris.** Trois pièges
+corrigés en route : la manette lue une fois par image, le jeu ne recevant que ce que le script redonnera (sticks et
+pressions), l'éclat du soleil sans la carte graphique.
+
+
 Harry joue le parcours lui-même (le chemin jusqu'à un Versus contre l'ordinateur, puis le combat), à vitesse normale
 mais en mode déterministe (`PS2X_DETERMINISTIC=1`, `SC3_PACED=1` : freiné à l'écran malgré tout), sur une copie
 neuve de la carte du robot. Ses boutons (croix directionnelle et boutons, pas les sticks) sont notés image par image
