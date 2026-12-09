@@ -252,7 +252,10 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
    effacé (à faire avant l'upscale du 2D) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03"/textures && mkdir -p variantes_2d && while read id; do [ -f "2d/$id.png" ] && mv "2d/$id.png" variantes_2d/; done < variantes_2d.txt
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03"/textures && mkdir -p variantes_2d && python3 -c "import os; ids = set(l.strip() for l in open('variantes_2d.txt')); n = 0
+   for f in os.listdir('2d'):
+       if f[:-4] in ids: os.rename('2d/' + f, 'variantes_2d/' + f); n += 1
+   print(n, 'variantes rangées')"
    ```
 
 4. Upscaler (seules celles qui n'ont pas encore de HD sont faites ; le 3D seul passe par un dossier temporaire qui
