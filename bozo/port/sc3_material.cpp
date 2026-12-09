@@ -3490,6 +3490,10 @@ namespace sc3::draw
         // letters, the menus', the small capitals, the help's), once each (its screen, font, palette, colour and text),
         // and whether ours replaced it or why not: every screen's fonts found by just playing.
         const char *g_fontsWhy = nullptr;
+        // A line's icons our fonts lack (♪ before a music's name, ○ △ ☆ ★ ♀ ♂): its letters ours, its icons' sprites (their
+        // vertices' places in the draw) drawn by the game after it (09/12: ♪CONFRONTATION, its green letters left to the game).
+        std::vector<uint32_t> g_fontsIcons;
+        bool g_fontsIconsOnly = false;
         void fontsReleve(const GsMaterial &gs, const GsVertex *vertices, uint32_t count, bool replaced)
         {
             if (!gs.texture || gs.prim.type != GS_PRIM_SPRITE || count < 2u || (count & 1u) != 0u)
@@ -3888,6 +3892,8 @@ namespace sc3::draw
                                  static_cast<unsigned long long>(gs.texture->key), reason);
                 return false;
             };
+            if (g_fontsIconsOnly)
+                return why("an icon in a line (its letters ours, the icon the game's)");
             // Where each is written in the TrueType fonts: the small capitals on the title screen (a lone one, the logo's
             // ™, left to the game: part of the logo) and in a fight (PAUSE J1; the names, in the page's gold palette);
             // the menus' letters on the mode menu and its books (in front of their bands) and in a fight's pause menu
@@ -3916,7 +3922,7 @@ namespace sc3::draw
             };
             const uint32_t tint = tintOf(page);
             const bool known = page == kFontPage || page == kFontShadow || page == kFontGold || tint != 0u;
-            if (caps ? !((count > 2u || scene != kTitleScreen) && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
+            if (caps ? !((count > 2u || scene != kTitleScreen) && known && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
                             : scene == kFight ? !(pause || known) // a fight's: all (its move list too: A B K…, 09/12)
                                               : !known)
@@ -3987,6 +3993,12 @@ namespace sc3::draw
                         static char where[96];
                         std::snprintf(where, sizeof(where), vTop >= 810.0f ? "an icon (a move's button: u %.0f v %.0f)" : "a cell not read: u %.0f v %.0f", uLeft, vTop);
                         return why(where);
+                    }
+                    // An icon our font lacks: left to the game (drawn after the line), the line's letters ours.
+                    if (c.letter == U'○' || c.letter == U'△' || c.letter == U'☆' || c.letter == U'★' || c.letter == U'♀' || c.letter == U'♂' || c.letter == U'♪')
+                    {
+                        g_fontsIcons.push_back(i), g_fontsIcons.push_back(i + 1u);
+                        continue;
                     }
                     // Its figures each as wide as the others, in the middle of their cells (the 1 from column 4): their
                     // inks taken as wide as an 0's (1 to 13), a narrow one's gaps taken for spaces (PAUSE J 1).
@@ -4116,7 +4128,9 @@ namespace sc3::draw
                 start = std::min(start, l.start);
             uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
             bool shadow = false, underlined = false;
-            if (!help && !caps)
+            // The small capitals' black copies too (09/12: a line's on the loading screens, the game's own left under ours),
+            // outside a fight: as the menus', our soft shadow.
+            if (!help)
             {
                 // Underlined when the game draws its underline under it (this frame or the last).
                 shadow = gs.texture->key == kFontShadow;
@@ -4238,7 +4252,26 @@ namespace sc3::draw
         }
     }
 
+    static void drawKeyedOne(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count);
+
     void drawKeyed(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
+    {
+        g_fontsIcons.clear();
+        drawKeyedOne(key, material, vertices, count);
+        if (g_fontsIcons.empty())
+            return;
+        // The line's icons, the game's own sprites, over our line.
+        std::vector<GsVertex> icons;
+        for (uint32_t i : g_fontsIcons)
+            if (i < count)
+                icons.push_back(vertices[i]);
+        g_fontsIcons.clear();
+        g_fontsIconsOnly = true;
+        drawKeyedOne(key, material, icons.data(), static_cast<uint32_t>(icons.size()));
+        g_fontsIconsOnly = false;
+    }
+
+    static void drawKeyedOne(uint64_t key, const GsMaterial &material, const GsVertex *vertices, uint32_t count)
     {
         if (material.dropped || cardHidden(material, vertices, count))
         {
@@ -4873,6 +4906,8 @@ namespace sc3::draw
         const bool fontsTimerDrawn = fontsTimer(gs, vertices, count, fontsWord);
         const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
         const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
+        if (!fontsWordDrawn)
+            g_fontsIcons.clear(); // the whole line the game's (its icons with it)
         fontsReleve(asGame, vertices, count, fontsWordDrawn);
         fontsWatch.reached = true;
         if (fontsWordDrawn && fontsWord.empty())
