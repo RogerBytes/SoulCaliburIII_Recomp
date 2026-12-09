@@ -211,11 +211,25 @@ namespace
                 std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", path);
             return file_ != nullptr;
         }
+        // Player 1's state is taken once a frame, at the frame's first read, and every read of that frame sees it: the game
+        // reads the pad several times a frame, and a press the PC's device brought between two of them was seen by the
+        // later ones only, while the script holds it from the frame's first read (the robot's run went one frame
+        // apart at the character select, 09/12).
         void read(uint32_t frame, int player, bozo::libs::PadInputState &out) override
         {
-            inner_->read(frame, player, out);
             if (player != 0 || !file_)
+            {
+                inner_->read(frame, player, out);
                 return;
+            }
+            if (frame == last_ && sampled_)
+            {
+                out = latched_;
+                return;
+            }
+            inner_->read(frame, player, latched_);
+            sampled_ = true;
+            out = latched_;
             last_ = frame;
             const uint16_t now = out.buttons;
             for (int bit = 0; bit < 16; ++bit)
@@ -266,7 +280,8 @@ namespace
         uint16_t held_ = 0;
         uint32_t since_[16] = {};
         uint32_t last_ = 0;
-        bool any_ = false;
+        bool any_ = false, sampled_ = false;
+        bozo::libs::PadInputState latched_{};
     };
 }
 
