@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Added
+- RecompLauncher: when it starts SC3 Launcher and the game is ready, the game starts at once and the launcher's window
+  never shows; that launcher never checks for or installs updates, since RecompLauncher installs them.
+  `recomplauncher.json` has `exit_codes`, so RecompLauncher explains a game that stopped on an error, missing game
+  files or no OpenGL 3.3 in plain words, and a normal quit is not reported as a crash.
+
 ## [0.3.1] - 2026-12-09
 
 ### Fixed
