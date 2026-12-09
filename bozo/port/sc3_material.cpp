@@ -3756,8 +3756,9 @@ namespace sc3::draw
             }
             if (cells.empty())
                 return why("no letter");
+            // One line: its letters' baselines within a third of a cell (a g's or a p's sprite reaching lower: Magasin).
             for (const Cell &c : cells)
-                if (std::fabs(c.baseline - cells.front().baseline) > 4.0f)
+                if (std::fabs(c.baseline - cells.front().baseline) > 15.0f * c.perY)
                     return why("more than one line");
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
             // Each accent on the letter under its middle (the nearest): the letter and its mark as one (É, è, î from ı...).
@@ -3911,7 +3912,7 @@ namespace sc3::draw
             const bool known = page == kFontPage || page == kFontShadow || page == kFontGold || tint != 0u;
             if (caps ? !((count > 2u || scene != kTitleScreen) && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
-                            : scene == kFight ? !(pause || (known && z < kListDepth)) // a fight's: all but its move list
+                            : scene == kFight ? !(pause || known) // a fight's: all (its move list too: A B K…, 09/12)
                                               : !known)
             {
                 if (!g_fontsWhy)
@@ -3978,7 +3979,7 @@ namespace sc3::draw
                     if (!c.letter)
                     {
                         static char where[96];
-                        std::snprintf(where, sizeof(where), "a cell not read: u %.0f v %.0f", uLeft, vTop);
+                        std::snprintf(where, sizeof(where), vTop >= 810.0f ? "an icon (a move's button: u %.0f v %.0f)" : "a cell not read: u %.0f v %.0f", uLeft, vTop);
                         return why(where);
                     }
                     // Its figures each as wide as the others, in the middle of their cells (the 1 from column 4): their
