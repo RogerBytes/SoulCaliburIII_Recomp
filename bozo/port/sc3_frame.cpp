@@ -17,6 +17,9 @@
 #include <cstring>
 #include <vector>
 #include <algorithm>
+#include <filesystem>
+#include <memory>
+#include <thread>
 
 namespace sc3::draw
 {
@@ -589,10 +592,42 @@ namespace sc3::frame
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
         // at its most (it can't lose), the right's at 1.0 (one blow fells him).
+        // The Chronicle's map (scene 0x2C) with the cheats (Triche.bat): the game's memory written every 2 seconds
+        // (chronique_ram/ram_<frame>.bin, 32 MB each, the first 45), to find where it keeps its fortresses' durability and
+        // its units' health (the cheats to come: fortresses at 0, enemies falling at a touch). Written in the background.
+        void chronicleMemory(const uint8_t *rdram)
+        {
+            constexpr uint32_t kChronicleMap = 0x2Cu, kEvery = 120u, kMost = 45u, kSize = 0x2000000u;
+            static uint32_t written = 0u, last = 0u;
+            if (written >= kMost || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
+                return;
+            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+            if (last != 0u && frame - last < kEvery)
+                return;
+            last = frame;
+            ++written;
+            auto copy = std::make_shared<std::vector<uint8_t>>(rdram, rdram + kSize);
+            std::fprintf(stderr, "[sc3:ram] chronicle map, frame %u: chronique_ram/ram_%u.bin (%u of %u)\n", frame, frame, written, kMost);
+            std::thread([copy, frame]
+                        {
+                            std::error_code error;
+                            std::filesystem::create_directories("chronique_ram", error);
+                            char name[64];
+                            std::snprintf(name, sizeof(name), "chronique_ram/ram_%u.bin", frame);
+                            if (std::FILE *out = std::fopen(name, "wb"))
+                            {
+                                std::fwrite(copy->data(), 1, copy->size(), out);
+                                std::fclose(out);
+                            }
+                        })
+                .detach();
+        }
+
         void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
             if (!options::cheats())
                 return;
+            chronicleMemory(rdram);
             // Versus (player 2's controller pressed on this screen): no cheats till the screen changes.
             static uint32_t versusScene = ~0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
