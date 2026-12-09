@@ -634,10 +634,13 @@ namespace sc3::frame
             constexpr uint32_t kChronicleMap = 0x2Cu, kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
             // The player's side: its number changes from one chronicle to another (1 then 7: the player's colour, 09/12):
             // taken at each map's start as the side holding the fewest fortresses (the player starts with a few, the
-            // enemy holds the rest), kept through the map's fights; taken again at the next map (scene 0x29 between).
+            // enemy holds the rest), kept through the map's fights and events; taken again at the next map.
             static uint32_t playerSide = 0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
-            if (scene != kChronicleMap && scene != 0x8u && scene != 0x25u)
+            // Taken again only at a new map (0x29: the chronicle's screens between its maps) or out of the mode (the title,
+            // the mode menu): a scene in the middle of a map (0x11, an event: 09/12) kept it (counted again then, the
+            // player held the most fortresses: the sides swapped).
+            if (scene == 0x29u || scene == 0x6u || scene == 0x7u)
                 playerSide = 0u;
             if (!(options::cheatForts() || options::cheatOwnForts()) || scene != kChronicleMap)
                 return;
