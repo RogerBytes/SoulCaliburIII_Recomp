@@ -3600,16 +3600,12 @@ namespace sc3::draw
             const bool fight = twoD::scene() == kFight && (page == kFightGold || page == kFightBlue || page == kFightShadow);
             // The character selection's name (ZASALAMEL: the same big letters, the page's dc palette, gold; 09/12): gold, our
             // soft halo round it (not the game's shadow: its own copy drawn dark a pixel lower right, left out).
+            // Its zoom in the page's dc palette, its name then still in the f8 (gold) with two black copies (f0) lower right.
             constexpr uint64_t kSelectGold = 0x001340efdc000900ull;
-            const bool select = twoD::scene() == kCharacterSelect && page == kSelectGold;
+            const bool select = twoD::scene() == kCharacterSelect && (page == kSelectGold || page == kFightGold || page == kFightShadow);
             if ((!fight && !select && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u ||
                 count > 128u || (count & 1u) != 0u)
                 return false;
-            if (select && (vertices[0].rgba & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 8) & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 16) & 0xFFu) <= 0x20u)
-            {
-                out.clear(); // the game's dark copy (its shadow): not drawn
-                return true;
-            }
             // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
             // screen's names, large: 08/12, D then C2).
             // The mode menu's worn and veined too, without the outline (its soft halo is its outline; 09/12).
@@ -3624,6 +3620,14 @@ namespace sc3::draw
                 const float va = vertices[0].t / q0 * th, vb = vertices[1].t / q1 * th;
                 if (std::fabs(vb - va) < 40.0f || std::max(va, vb) > 462.0f)
                     return false;
+            }
+            // The character selection's name's dark copies (its shadow; the small letters' shadows, COSTUME 1's, left to
+            // the game above): not drawn.
+            if (select && (page == kFightShadow ||
+                           ((vertices[0].rgba & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 8) & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 16) & 0xFFu) <= 0x20u)))
+            {
+                out.clear();
+                return true;
             }
             auto why = [&](const char *reason)
             {
