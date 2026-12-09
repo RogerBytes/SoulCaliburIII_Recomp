@@ -250,6 +250,7 @@ namespace sc3::fonts
         // its sides' light and its middle's).
         constexpr float kRight = 0.30f, kRightX = 0.80f, kRightY = -0.45f, kRightZ = 0.40f;
         constexpr float kContrast = 2.0f, kContrastLift = 1.26f;
+        constexpr float kHighlights = 0.5f, kToWhite = 0.3f; // wider highlights, the brightest toward white (all palettes)
         constexpr float kBandMiddle = 0.5f, kBandTilt = 0.03f, kBandWide = 0.26f, kBandLow = 0.82f, kBandRise = 0.2f;
         // The letter's height's darkening: none at kBandAt of it from its top, kBandDrop at its top and foot.
         constexpr float kBandAt = 0.3f, kBandDrop = 0.2f;
@@ -834,6 +835,11 @@ namespace sc3::fonts
                         lit = std::clamp(v * (1.0f - kBandDrop * std::pow(band, kRampEnds)), 0.0f, 1.0f);
                         // Its middle tones darker, its brightest kept (more contrast: the game's deep gold; 09/12, C).
                         lit = std::clamp(std::pow(lit, kContrast) * kContrastLift, 0.0f, 1.0f);
+                        // Its highlights wider (the game's broad pale faces: 09/12, B).
+                        {
+                            const float hs = std::clamp((lit - 0.55f) / 0.35f, 0.0f, 1.0f);
+                            lit = std::min(1.0f, lit + kHighlights * hs * hs * (3.0f - 2.0f * hs) * (1.0f - lit));
+                        }
                     }
                     else if (info.metalStyle == 1)
                     {
@@ -876,7 +882,12 @@ namespace sc3::fonts
                     // The titles: their light (0 to 1) to the game's own title's colours (measured on its picture without
                     // the texture pack: kTitleRamp), then the colour asked for (white: as the game's; another, its tint).
                     if (info.ends > 0.0f && info.ridge)
-                        c = std::min(255.0f, rampChannel(lit, shift, (colour >> 24) & 0xFu) * c / 255.0f);
+                    {
+                        // Every palette's brightest toward white (a strong highlight on metal: the gold's cream, the blue's
+                        // pale, the steel's white; 09/12, B).
+                        const float hw = std::clamp((lit - 0.75f) / 0.25f, 0.0f, 1.0f), ramp = rampChannel(lit, shift, (colour >> 24) & 0xFu);
+                        c = std::min(255.0f, (ramp + (255.0f - ramp) * kToWhite * hw * hw) * c / 255.0f);
+                    }
                     else
                         c = std::min(255.0f, c * lit);
                     return static_cast<uint32_t>(std::lround(16.0f + (c - 16.0f) * ink));
