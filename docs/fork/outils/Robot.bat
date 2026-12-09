@@ -12,4 +12,6 @@ xcopy /e /i /q /y "%APPDATA%\SoulCaliburIII_Recomp\resurrected-arcade-edition" "
 set SC3_TEXTURE_CACHE_GB=2
 set SC3_DETECT=%~dp0sans_hd
 set SC3_TRACE_SCENE=1
+rem Les sursauts (une image ou un texte qui saute puis revient, [sc3:jump]) et le releve des dessins
+set SC3_2D_DUMP=1
 "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0robot_cartes" --pad-script "%~dp0robot_menus.txt" %* 2> "%~dp0erreur.txt"
