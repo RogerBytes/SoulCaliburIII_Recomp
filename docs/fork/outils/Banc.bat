@@ -15,6 +15,8 @@ set SC3_AUDIO_STATS=1
 set SC3_SLOW_FRAME_MS=18
 set PS2X_FRAME_STATS=1
 set BOZO_LATENCY=1
+rem Sans les films de l ecran titre (un coup sur deux la cinematique, un coup sur deux une demo) : que des demos de combat
+set SC3_NO_MOVIES=1
 set PASSAGE=0
 :passage
 set /a PASSAGE+=1
