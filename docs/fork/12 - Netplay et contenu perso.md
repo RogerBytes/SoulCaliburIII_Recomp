@@ -92,6 +92,13 @@ Intel ; la VM Windows de Harry ne compte pas, elle utilise son processeur) :
 5. Vérifie en même temps si deux compilations faites sur deux PC donnent le même jeu (sinon : compilation
    reproductible ou carte d'identité, plus bas).
 
+Variante plus simple, et meilleure pour commencer (idée de Harry, 09/12) : **le même exécutable des deux côtés**.
+Harry envoie son dossier de jeu compilé (sans `disc.iso` ni le pack HD : environ 4 Go, surtout `packs/`) à quelqu'un
+qui possède le jeu (Zephix) ; celui-ci y met sa propre ISO de la même version (`disc.iso`, même empreinte SHA-256)
+et lance `DeterminismeCombat.bat`. Seule différence alors : le PC (le processeur) — une divergence vient de là, pas
+de la compilation. En privé seulement (l'exécutable et les packs contiennent le jeu traduit), jamais en public. La
+question « deux compilations donnent-elles le même jeu » se teste ensuite à part (procédure ci-dessus).
+
 D'où vient le déterminisme (09/12) : le jeu lui-même l'est très probablement (un combat ne dépend que des appuis) ;
 le risque est dans ce que le moteur met à la place de la console (horloge réelle, fils, durée des chargements :
 `PS2X_DETERMINISTIC=1` les remplace par une horloge virtuelle image par image)
