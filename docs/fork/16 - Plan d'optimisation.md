@@ -54,6 +54,25 @@ bloc, appels système, fonctions du portage qui lisent `ctx`).
   d'origine si besoin.
 - À proposer ensuite aux auteurs de BozoEngine (« 01 », « À remonter ») : il sert à tous les jeux du moteur.
 
+### Le rollback : les pistes, toutes cumulables (09/12)
+
+Le rollback rejoue N images en une seule quand un appui arrive en retard : N × la logique du combat doit tenir dans la
+marge de l'image (16,7 ms moins l'image normale ; environ 2 ms aujourd'hui en combat). Les pistes, dans l'ordre où
+les faire (chacune mesurée et vérifiée comme les autres) :
+
+1. **Ne rien dessiner pendant les images rejouées** (le plus simple, gros gain) : pendant un rollback, les fonctions
+   de dessin du jeu et les crochets 3D et 2D du portage coupés (le portage sait déjà les intercepter) ; il ne reste que
+   la logique. Aucune décompilation : seulement repérer les fonctions de dessin.
+2. **Les registres** (étape 3 ci-dessus) : la logique elle-même plus rapide.
+3. **Dessiner sur un autre cœur** : la conversion 3D (6 à 9 ms) sortie du cœur du jeu, l'image d'avant dessinée
+   pendant que le jeu calcule la suivante ; le cœur du jeu garde presque toutes ses 16,7 ms.
+4. **Des sauvegardes d'état qui ne copient que ce qui a changé** (le 4e passage du banc dit combien change).
+5. **En dernier recours seulement** : décompiler la logique du combat.
+
+**Le délai.** Le rollback seul est le meilleur ressenti tant que la connexion est bonne : c'est le réglage par
+défaut visé (0 image de délai). Sur une connexion lointaine, 1 à 2 images de délai évitent les rollbacks trop longs
+(personnages qui « sautent ») : une option, éventuellement automatique selon le ping, jamais imposée.
+
 ### 4. Ensuite, selon les chiffres
 
 - **La conversion 3D sur plusieurs cœurs** (6 à 9 ms par image en combat ; gain estimé 4 à 6 ms), dans le rendu du
@@ -72,4 +91,5 @@ bloc, appels système, fonctions du portage qui lisent `ctx`).
 | 1. Référence | à lancer |
 | 2. Scratchpad | patch prêt, à mesurer |
 | 3. Registres | à faire, priorité juste après les bancs |
+| Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
