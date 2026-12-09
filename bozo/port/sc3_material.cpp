@@ -3734,7 +3734,7 @@ namespace sc3::draw
                     const int column = static_cast<int>(std::floor((std::min(ua, ub) + std::max(ua, ub)) * 0.5f / 50.0f));
                     const float top = std::min(va, vb), foot = std::max(va, vb);
                     static const char32_t kMarks[] = {0x308, 0x303, 0x302, 0x300, 0x301};
-                    if (std::fabs(vb - va) < 40.0f && top >= 8.0f * 46.0f - 4.0f && top <= 8.0f * 46.0f + 12.0f && column >= 0 && column < 5)
+                    if (top >= 8.0f * 46.0f - 4.0f && top <= 8.0f * 46.0f + 12.0f && column >= 0 && column < 5) // its whole cell drawn (46 high: RÉSULTAT, 09/12)
                     {
                         accents.push_back({(a.x + b.x) * 0.5f, kMarks[column]});
                         continue;
@@ -3917,6 +3917,7 @@ namespace sc3::draw
                 case 0x001340efd4000900ull: return 0xD8C38Bu;
                 case 0x001340efe0000900ull: return 0xD4B6B0u;
                 case 0x001340efc8000900ull: return 0x4548D1u;
+                case 0x001340efe8000900ull: return 0xD7FFFFu; // pale yellow (the chronicle's Évaluation)
                 default: return 0u;
                 }
             };
