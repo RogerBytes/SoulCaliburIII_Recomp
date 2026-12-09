@@ -329,3 +329,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Preuve du déterminisme : `Determinisme.bat` (le robot deux fois, 5 min, empreintes de l'état toutes les 60 images) ; moteur `bozoengine-determinism.patch` (`BOZO_STATE_HASH`) |
 | 09/12 | (ce commit) | Onglet Detection de F2 : les pages et textures manquantes et les textures sans HD de la session, en direct (avec un lanceur de détection) |
 | 09/12 | (prête) | Moteur, `bozoengine-scratchpad.patch` (pas encore dans le bloc) : le scratchpad lu et écrit sur place par le code traduit du jeu (il passait par deux appels de fonction à chaque accès) ; à mesurer en A/B avec `Banc.bat` |
+| 09/12 | (doc) | « 16 - Plan d'optimisation » : l'ordre (référence, scratchpad en A/B, registres en priorité, le reste selon les chiffres), les commandes, les vérifications (banc, non-régression, déterminisme), l'état |

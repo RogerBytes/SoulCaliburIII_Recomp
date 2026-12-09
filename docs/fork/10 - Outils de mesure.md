@@ -1,6 +1,6 @@
 # Soulcalibur III (portage) : outils de mesure (fluidité, optimisation)
 
-Les outils qui mesurent où part le temps de chaque image, pour trouver ce qui ralentit le jeu. À compléter au fur et à
+Le plan des étapes : « 16 - Plan d'optimisation ». Les outils qui mesurent où part le temps de chaque image, pour trouver ce qui ralentit le jeu. À compléter au fur et à
 mesure.
 
 Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout jeu construit dessus. Les `SC3_…` sont

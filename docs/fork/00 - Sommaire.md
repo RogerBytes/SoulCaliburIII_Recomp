@@ -22,6 +22,7 @@ dans les branches de PR vers le projet principal (TheBozos/SoulCaliburIII_Recomp
 | 12 - Netplay et contenu perso | Le plan d'action (netplay, persos/armes/arènes perso) ; 12b : sa version courte en anglais |
 | 13 - Journal | Le suivi daté des changements |
 | 14 - À faire | Les prochaines missions, dans l'ordre (dont l'optimisation et le rollback) |
+| 16 - Plan d'optimisation | L'ordre des étapes de l'optimisation (référence, scratchpad, registres…), comment les lancer et les vérifier |
 | 15 - Textures repêchées et recolorées | Comment le portage trouve une texture absente du pack, recolore une HD, et ce qu'il note |
 | `outils/` | Copies des scripts et lanceurs (upscale, polices, DDS, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Banc.bat`) |
 

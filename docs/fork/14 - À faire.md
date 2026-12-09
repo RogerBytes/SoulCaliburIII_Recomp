@@ -139,6 +139,8 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 
 ## Optimisation (09/12)
 
+**Le plan, dans l'ordre, avec ses commandes et ses vérifications : « 16 - Plan d'optimisation ».**
+
 Quatre axes :
 
 - [ ] **Réactivité** : le temps entre l'appui sur un bouton et l'image à l'écran (mesure à ajouter : un parcours au script de manette).
