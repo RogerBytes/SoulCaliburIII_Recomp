@@ -290,3 +290,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Triche : la carte de la Chronique quatre fois plus vite remise (tout le jeu sur la carte, ennemis compris : validé ainsi) ; le relevé des unités gardé |
 | 09/12 | (ce commit) | Triche : la carte de la Chronique huit fois plus vite (quatre avant) |
 | 09/12 | (ce commit) | Triche : carte de la Chronique accélérée — une image sur huit dessinée, les autres sautées comme le jeu saute une image hors budget (le PC n’en faisait qu’environ 70 par seconde en les dessinant toutes : le cheval n’allait guère plus vite) |
+| 09/12 | (ce commit) | Triche : la carte accélérée retirée — même en ne dessinant qu’une image sur huit, le PC ne fait qu’environ 90 images par seconde sur la carte (le calcul du jeu lui-même) : à peine 1,5 fois plus vite, et saccadé. À reprendre autrement : la vitesse des seules unités du joueur, et passer les dialogues et animations |

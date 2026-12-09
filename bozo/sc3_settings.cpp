@@ -336,11 +336,6 @@ namespace sc3::settings
                     options::setCheatOwnForts(own);
                 help("Chronicles of the Sword's map: your fortresses' durability kept at its most (applies at once, off again at each "
                      "launch; on with Triche.bat).");
-                bool mapFast = options::cheatMapFast();
-                if (ImGui::Checkbox("Chronicle: the map eight times as fast", &mapFast))
-                    options::setCheatMapFast(mapFast);
-                help("Chronicles of the Sword's map runs eight times as fast (walking, the enemies, the sieges, its dialogues); the "
-                     "fights at their own speed (applies at once, off again at each launch; on with Triche.bat).");
                 bool ownUnits = options::cheatOwnUnits();
                 if (ImGui::Checkbox("Chronicle: my units lose no health", &ownUnits))
                     options::setCheatOwnUnits(ownUnits);

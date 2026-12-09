@@ -60,12 +60,6 @@ namespace sc3::options
             return setting && *setting != '\0' && *setting != '0';
         }();
         // The Chronicle's enemy fortresses at a blow (SC3_CHEAT too, or the Cheats tab's).
-        std::atomic<bool> g_cheatMapFast = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
-        std::atomic<bool> g_mapFastNow{false};
         std::atomic<bool> g_cheatOwnUnits = []
         {
             const char *setting = std::getenv("SC3_CHEAT");
@@ -98,10 +92,6 @@ namespace sc3::options
     void setMovieVolume(int percent) { g_movieVolume.store(std::clamp(percent, 0, 100), std::memory_order_relaxed); }
     bool cheats() { return g_cheats.load(std::memory_order_relaxed); }
     void setCheats(bool on) { g_cheats.store(on, std::memory_order_relaxed); }
-    bool cheatMapFast() { return g_cheatMapFast.load(std::memory_order_relaxed); }
-    void setCheatMapFast(bool on) { g_cheatMapFast.store(on, std::memory_order_relaxed); }
-    bool mapFastNow() { return g_mapFastNow.load(std::memory_order_relaxed); }
-    void setMapFastNow(bool on) { g_mapFastNow.store(on, std::memory_order_relaxed); }
     bool cheatOwnUnits() { return g_cheatOwnUnits.load(std::memory_order_relaxed); }
     void setCheatOwnUnits(bool on) { g_cheatOwnUnits.store(on, std::memory_order_relaxed); }
     bool cheatEnemyUnits() { return g_cheatEnemyUnits.load(std::memory_order_relaxed); }
