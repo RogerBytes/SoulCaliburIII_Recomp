@@ -260,3 +260,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Relevé des polices `[sc3:releve]` (erreur.txt, toujours actif) : chaque texte dessiné depuis les pages de police du jeu (police 3D, menus, petites capitales, texte), une fois chacun — écran, police, palette, couleur, texte lu (3D), remplacé ou non et pourquoi ; or des titres un peu plus coloré (+12 %) |
 | 09/12 | (ce commit) | Polices TrueType (test) : chrono — mêmes effets que la police 3D (deux lumières, bande, contraste, reflets, marbre, rayures), or des titres ; rouge des dernières secondes : palette rouge faite d'après le rouge du jeu (à caler sur une F12) (aperçu 1) |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D (titres et chrono) — marbre, rayures et piqûres encore 15 % plus transparents |
+| 09/12 | (ce commit) | Polices TrueType (test) : police 3D (titres et chrono) — marbre, rayures et piqûres encore 15 % plus transparents |
