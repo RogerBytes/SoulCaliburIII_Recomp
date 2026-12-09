@@ -32,6 +32,35 @@ sauvegardes d'état (`[state] bench` : temps, taille, ce qui change d'une image 
 
 ### 2. Le scratchpad (le premier A/B)
 
+**Essai du 09/12 au soir : plus rapide, mais le jeu ne rejoue plus le match enregistré.**
+- Mesuré en combats joués (6 combats, Measures, même réglages) : calcul 15,7 → **14,7 ms** par image (code du jeu
+  6,6 → 6,3 ; hooks 3D 7,3 → 6,8), 58,0 → 58,7 images/s, manques de son 13,8 → **6,8** toutes les 2 s, images en
+  retard 4,8 → 3,9 toutes les 2 s.
+- `DeterminismeCombat.bat` (le match de Harry rejoué deux fois) : les deux rejeux identiques entre eux (116 empreintes
+  sur 116), mais **différents de l'enregistrement dès la première empreinte (image 60)**. Les écrans s'enchaînent aux
+  mêmes images jusqu'au combat (1 039), puis le combat diverge : à 7 050, Siegfried au sol, 33 s au chrono, au lieu de
+  la sortie de ring et du début de l'animation de victoire de l'enregistrement.
+- **Pas encore prouvé que c'est le scratchpad** : d'autres changements du jour (films d'aperçu, polices, mesures,
+  `Timed`, recherche du chrono) sont dans le même build. Prochain pas : le build sans scratchpad (bloc de 02 tel
+  quel), `DeterminismeCombat.bat` ; s'il retombe sur la sortie de ring, c'est le scratchpad.
+
+**Si c'est le scratchpad, comment le réparer** (dans l'ordre, du moins cher au plus cher) :
+1. **L'empreinte de l'image 60** : elle diffère dès la première, bien avant le combat. Soit l'empreinte compte
+   désormais la mémoire autrement (le patch met la RAM et le scratchpad d'un seul tenant : si l'empreinte ou la
+   sauvegarde d'état couvre aussi le scratchpad, ou plus de RAM, elle change sans que le jeu change), soit le jeu
+   diffère déjà au démarrage. Lire comment `BOZO_STATE_HASH` parcourt la mémoire avec et sans le patch.
+2. **Comparer l'état octet par octet** (`BOZO_STATE_DUMP`, `Ecart.bat` refait dans `debug/banc`) entre un rejeu avec
+   et un rejeu sans le patch, aux premières images où les combats divergent (bissection : 1 040, 2 000, 4 000…), en
+   ignorant le scratchpad lui-même : la première adresse qui diffère dit quelle donnée du jeu est touchée.
+3. **Les cas limites du patch** : un accès du jeu qui chevauche la fin du scratchpad, un accès non aligné, une adresse
+   écrite par le DMA (le moteur copie vers le scratchpad hors du code du jeu : la vue « sur place » doit voir les mêmes
+   octets), les écritures 128 bits (`sq`/`lq`) et les adresses calculées (0x70000000 + décalage) que l'analyse du
+   recompilateur ne voit pas comme scratchpad. Le test d'instructions (`tests/instr/run_main.cpp`, adapté pour le patch)
+   et ASan peuvent rejouer un cas précis une fois trouvé.
+4. Une fois corrigé : refaire le rejeu (identique à l'enregistrement, empreintes comprises si l'empreinte n'a pas
+   changé de format), puis les combats avec Measures.
+
+
 `patches/bozoengine-scratchpad.patch` : les accès du code du jeu à la mémoire rapide de la PS2 faits sur place.
 
 1. Ajouter au bloc de compilation, après la ligne de `bozoengine-speed.patch` :
@@ -160,7 +189,7 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 | Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
 | Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
 | 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
-| 2. Scratchpad | patch prêt, à mesurer |
+| 2. Scratchpad | essayé le 09/12 : −1 ms par image, deux fois moins de manques de son, mais le match enregistré ne se rejoue plus (le combat diverge). Retiré du bloc ; à vérifier sans lui, puis à réparer (voir l'étape 2) |
 | 2 bis. Cache des appels indirects | patch prêt et testé (09/12), à mesurer après le scratchpad |
 | 3. Registres | à faire, priorité juste après les bancs |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |

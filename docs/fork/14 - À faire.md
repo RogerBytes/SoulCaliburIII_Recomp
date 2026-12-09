@@ -341,3 +341,35 @@ journaux).
 
 **Idée (Harry, 09/12)** : une méthodologie de portage tirée de celui-ci (les outils à mettre en place dès le premier
 jour, dans quel ordre, les pièges), à écrire par Harry dans ses documents, pour Way of the Samurai 2 et les suivants.
+
+## Où on en est à la fin du 09/12 (pour reprendre)
+
+**À faire en premier, dans l'ordre :**
+1. **Lutris lance `Banc.bat` au lieu de `Launch.bat`** (les parties du soir sont dans `debug/banc`) : remettre
+   `Launch.bat` dans Lutris (Configurer, Options du jeu, Exécutable).
+2. **Le build sans scratchpad** (le bloc de 02 tel quel, avec la ligne qui retire le scratchpad déjà appliqué :
+   `git apply --reverse patches/bozoengine-scratchpad.patch` s'il l'est), puis `DeterminismeCombat.bat` : le rejeu
+   doit retomber sur la sortie de ring de l'enregistrement (capture `debug/banc/combat_captures_1/frame_007050.png`)
+   et sur ses empreintes.
+   - Oui : le scratchpad est en cause, le réparer (16, étape 2, « comment le réparer »).
+   - Non : un autre changement du 09/12 casse le déterminisme : les retirer un à un (films d'aperçu :
+     `sc3_movies.cpp` ; polices en arrière-plan : `sc3_fonts.cpp` ; mesures et `Timed` : `sc3_loads.cpp`,
+     `sc3_frame.cpp` ; `live_debug.h`) et rejouer à chaque fois. Le plus suspect alors : les mesures allumées (la
+     case Measures dans `debug.ini`) pendant le rejeu, à couper pour le test.
+3. Vérifier le menu des modes curseur tenu (films d'aperçu corrigés, pas vérifié en jeu).
+
+**Ce qui est mesuré et sûr (09/12)** :
+- En combat joué : 15 à 18 ms de calcul par image pour 16,7 (hooks 3D 7-8,5 ms, code du jeu 6-7,5). Sous 14 ms,
+  aucun manque de son ; au-dessus, des petits trous. Le banc (démos) est plus léger : mesurer dans des combats joués.
+- La moitié des « pics » du banc venait de la mesure elle-même (recherche du chrono), corrigée.
+
+**Ce qui pourrait marcher ensuite, pour gagner du temps en combat** :
+- le scratchpad réparé (−1 ms, mesuré) ;
+- le cache des appels indirects (prêt, à essayer après le scratchpad, une nouveauté à la fois, toujours suivie de
+  `DeterminismeCombat.bat`) ;
+- la 3D sur plusieurs cœurs (2 à 3,5 ms, étude dans 16) : une séance dédiée, vérifiée au robot ;
+- les registres (étape 3 du plan 16, le gros levier pour le code du jeu) ;
+- en attendant : une file son plus tolérante (10, « Pistes ouvertes »).
+
+**Règle tirée du soir** : toute optimisation passe par `DeterminismeCombat.bat` avant d'être gardée (le rejeu du
+match enregistré doit retomber sur la même fin), en plus des mesures. C'est elle qui a attrapé le scratchpad.
