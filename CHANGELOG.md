@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 - RecompLauncher: when it starts SC3 Launcher and the game is ready, the game starts at once and the launcher's window
   never shows; that launcher never checks for or installs updates, since RecompLauncher installs them.
