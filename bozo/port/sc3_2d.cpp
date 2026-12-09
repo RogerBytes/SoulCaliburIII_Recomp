@@ -402,14 +402,25 @@ namespace sc3
                     }
                     if (texels >= records->size())
                         continue;
+                    // Its own palette, then each other CLUT the block names (the game draws the page with one of those
+                    // where its TEX0's CBP is another: the character select's portraits, a gauge's colours, a font's).
+                    std::vector<uint64_t> palettes{palette};
+                    for (const auto &[reg, value] : block.writes)
+                        if (reg == kClutReg && std::find(palettes.begin(), palettes.end(), value & 0xFFFFFFFFu) == palettes.end())
+                            palettes.push_back(value & 0xFFFFFFFFu);
                     const packs::TextureRecord &t = (*records)[texels];
-                    bozo::render::Texture image;
-                    uint32_t colours[256] = {};
-                    if (palette < records->size())
-                        std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
-                    texture_dump::write(image);
-                    ++pages;
+                    for (const uint64_t p : palettes)
+                    {
+                        if (p != palette && !packs::psmIndexed(t.psm))
+                            break;
+                        bozo::render::Texture image;
+                        uint32_t colours[256] = {};
+                        if (p < records->size())
+                            std::memcpy(colours, (*records)[p].texels.data(), std::min<size_t>(sizeof(colours), (*records)[p].texels.size()));
+                        packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                        texture_dump::write(image);
+                        ++pages;
+                    }
                 }
             }
             std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));

@@ -231,3 +231,28 @@ textures manquantes sont traitées).
   images du jeu.
 - Avec l'ISO, la branche `rae-support`, `sc3_upscale.py`, `sc3_polices.py` et les deux modèles, le pack se refait à
   l'identique.
+
+
+## Compléter le pack (R-AE 0.3, 09/12)
+
+Le pack HD avait été fait sur R-AE 0.2 : les personnages et costumes nouveaux de la 0.3 (les bonus), les portraits
+de la sélection, les autres couleurs des jauges et des polices, les textures 3D relevées manquantes n'y étaient pas.
+Les textures recolorées par le jeu (créateur de personnage, sélection, armées des Chroniques) n'ont plus besoin
+d'être upscalées une par une : le portage recolore la HD de leurs premières couleurs (`sc3_recolour.cpp`).
+
+1. Compiler, copier `sc3.exe` et `packs\sc3_textures.pack` / `.keys` (pack 3D refait) dans `SC3 RAE 03`.
+2. Lancer `Export.bat` et le laisser à l'écran titre jusqu'à `export of the 2D pack done` et `export of the 3D
+   texture pack done` dans `erreur.txt` : seules les textures nouvelles sont écrites dans `textures`.
+3. Upscaler (seules celles qui n'ont pas encore de HD sont faites) :
+
+   ```bash
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth
+   ```
+
+4. Les convertir en DDS (seules les nouvelles) :
+
+   ```bash
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_dds.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack
+   ```
+
+5. Une partie avec `Detection.bat` : ce qui manque encore arrive dans `sans_hd`.

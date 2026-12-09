@@ -306,3 +306,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Triches : toutes éteintes à chaque lancement, Triche.bat compris (à cocher dans F2) |
 | 09/12 | (ce commit) | Textures repêchées en RAM : relues toutes les 5 s au lieu de 0,5 s (moins de travail) ; la ligne `[sc3:textures] … read from the game's uploads` reste écrite sans Détection.bat |
 | 09/12 | (ce commit) | Pack 3D : `scripts/sc3_texture_extra.txt`, les 23 textures relevées manquantes (`[sc3:missing] 3d`, tous les personnages et costumes affichés), cherchées dans chaque liste qui écrit leur page — le pack refait à la compilation |
+| 09/12 | (ce commit) | Export 2D (Export.bat) : chaque page aussi dans chacune des autres palettes (CLUT) que son bloc nomme — les portraits de la sélection, les couleurs des jauges, des polices, que l'export n'écrivait pas (dessinés par le jeu avec une autre CLUT que celle de la page) |
