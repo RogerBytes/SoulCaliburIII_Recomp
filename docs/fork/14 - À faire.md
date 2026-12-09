@@ -96,6 +96,11 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
 - [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
 
+## Netplay : prochaine vérification avant de le concevoir (09/12)
+
+Le déterminisme sur **deux PC différents** (procédure dans « 12 », « Où on en est ») : trouver quelqu'un qui possède
+le jeu, de préférence avec un processeur d'une autre marque. Avant de concevoir le netplay.
+
 ## Les autres jeux sur BozoEngine (discussion du 09/12)
 
 - **Ce qui sert aux autres jeux** : tout ce qui est dans le moteur (réactivité, vitesse, son, outils), une fois

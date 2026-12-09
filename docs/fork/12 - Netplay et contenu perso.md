@@ -72,6 +72,26 @@ Avant tout le reste, mesurer :
 
 Si la réponse est non, le reste attend : c'est la fondation.
 
+### Où on en est (09/12) et la prochaine vérification : deux PC différents, avant de concevoir le netplay
+
+Prouvé sur le PC de Harry : une partie jouée (menus, Versus contre l'ordinateur, combat) rejouée depuis ses seuls
+appuis donne la même partie, à chaque empreinte (116/116, « 10 - Outils de mesure »). **Pas encore prouvé : sur un
+autre PC.** À vérifier avant de concevoir le netplay, parce que la réponse change sa conception (une compilation
+imposée et identique pour tous, des calculs à virgule à surveiller selon le processeur…).
+
+La procédure (n'importe qui qui possède le jeu, de préférence avec un processeur d'une autre marque : AMD contre
+Intel ; la VM Windows de Harry ne compte pas, elle utilise son processeur) :
+1. Même version des deux côtés : le même commit du fork, compilé depuis la même ISO (vérifier l'empreinte SHA-256
+   du fichier ISO des deux côtés).
+2. Harry lui envoie `enregistrement.txt` (sa partie, 5 Ko), la carte mémoire de départ du test (le dossier
+   `resurrected-arcade-edition` de sa carte) et `DeterminismeCombat.bat` (régler `--quit-after` sur la partie).
+3. Il lance `DeterminismeCombat.bat` sans rien jouer et renvoie `combat_1.txt`.
+4. Comparer ses empreintes `[state] hash` à celles de `enregistrement_journal.txt` : identiques → prouvé sur deux
+   PC ; sinon la première image différente, puis `BOZO_STATE_DUMP` à cette image des deux côtés pour voir quels
+   octets diffèrent (`Ecart.bat`).
+5. Vérifie en même temps si deux compilations faites sur deux PC donnent le même jeu (sinon : compilation
+   reproductible ou carte d'identité, plus bas).
+
 D'où vient le déterminisme (09/12) : le jeu lui-même l'est très probablement (un combat ne dépend que des appuis) ;
 le risque est dans ce que le moteur met à la place de la console (horloge réelle, fils, durée des chargements :
 `PS2X_DETERMINISTIC=1` les remplace par une horloge virtuelle image par image)
