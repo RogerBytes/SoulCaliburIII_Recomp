@@ -11,13 +11,17 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 3. [ ] **Textures 3D sans version HD** (`[sc3:nohd] 3d`, écrit, à tester) : la même chose pour les textures 3D (décors, personnages, effets) affichées
    sans remplacement dans le pack HD.
 
-## Triche (pour plus tard)
+## Triche
 
-- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option : case « Cheats » dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12).
-- [x] La rendre détectable : `cheats_used = yes` dans sc3.ini dès qu'elle a agi (pour de bon), affiché dans F2 ; sans effet quand la manette du joueur 2 joue (versus) (07/12).
-- [ ] Onglet Cheats : une option « Tout déverrouiller » (personnages, armes, costumes, arènes, modes, bonus) ; trouver où le jeu garde ces déverrouillages ; marque aussi `cheats_used`.
+- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12) ; sa case renommée « Fights: I can't lose, the opponent falls at a blow » (09/12).
+- [x] Combats : un coup reçu par le combattant de gauche met celui de droite KO, un ring out de la gauche devient celui de la droite (09/12, vérifié en jeu) : la sortie d'un combattant à son adresse + 0x37CC (0 en jeu, 1 KO, 3 ring out).
+- [x] Chronique de l'Épée, sur la carte (09/12, vérifié en jeu) : forteresses ennemies au premier coup, les miennes imprenables (table à 0x539394, 0x4C chacune : solidité +8, maximum +0xC, camp +0x28 ; le camp du joueur change d'une chronique à l'autre : pris à l'arrivée sur la carte, le camp qui tient le moins de forteresses) ; mes unités sans perte de vie (*(0x537E80) + 0x131B0, 0x18 chacune), les ennemies au premier coup (*(0x537E80) + 0x135A0, 8 par personnage).
+- [x] Retiré : la marque permanente `cheats_used` (sc3.ini) (09/12). Règle retenue pour le multi : personne n'est refusé, les triches se coupent d'elles-mêmes pendant une partie en ligne (cases grisées), et reviennent en solo.
+- [x] Abandonné (09/12, trop long pour ce qu'il apporte) : la carte de la chronique accélérée (le PC plafonne à environ 90 images par seconde sur la carte : à peine 1,5 fois plus vite, saccadé), la vitesse des seules unités du joueur, passer les dialogues et les animations de la carte.
+- [ ] Onglet Cheats : une option « Tout déverrouiller » (personnages, armes, costumes, arènes, modes, bonus) ; trouver où le jeu garde ces déverrouillages.
+- [ ] **Récompense de fin de la Chronique de l'Épée** (idée du 09/12) : la finir débloque Night Terror, Abyss et Inferno (les personnages ajoutés par R-AE, sans récompense de base). **À demander d'abord à l'auteur de R-AE (Zephix)** : est-ce une bonne chose dans le portage ? Même recherche que « Tout déverrouiller » (où le jeu garde les déblocages).
+- [ ] Le netplay, quand il existera : couper toutes les triches d'office pendant une partie en ligne ; vérifier à la connexion que les deux joueurs ont la même version et le même jeu ; comparer régulièrement un résumé de l'état du combat (une mémoire modifiée chez l'un désynchronise le match, qui s'arrête).
 - [ ] La branche `feature/cheats` d'Arzaroth (le projet principal, d01f00e) fait déjà « pas d'IA », vie infinie et KO en un coup par les combattants (`addr::Fighters` + i × taille, vie à +0x37E4, pleine à +0x37E0) : nos adresses (0x4BB724, 0x4D8EA4) sont les mêmes. Aligner notre triche sur la leur avant toute PR.
-- [ ] Le netplay, quand il existera, devra couper la triche d'office et lire `options::cheatsUsed()` pour refuser la partie.
 - [ ] Versus local plus solide : repérer le mode Versus dans la mémoire du jeu (aujourd'hui : la triche s'arrête quand la manette 2 appuie sur un bouton). Règle : triche seulement en mode 1 joueur, jamais en versus local ni en netplay.
 
 ## Relevé pendant la collecte (07/12)
