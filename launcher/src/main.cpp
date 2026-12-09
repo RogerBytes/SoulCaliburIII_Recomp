@@ -2282,13 +2282,14 @@ int main(int argc, char **argv)
     app.init(release);
     app.managed = plat::getEnv("RECOMPLAUNCHER") == "1";
     // RecompLauncher's Play: a game that is ready starts at once, without this window.
-    if (app.managed && selftestIso.empty() && app.built() && !app.codeChanged())
+    const bool testing = !selftestIso.empty() || !shots.empty() || screensOnly || rebuildTest || errorDemo || updateNow;
+    if (app.managed && !testing && app.built() && !app.codeChanged() && !app.cfg.buildPending)
     {
         std::string error;
         if (!app.startGame(error))
         {
             plat::messageBox("SC3 Launcher", error);
-            return 1;
+            return 4;
         }
         while (app.game.running())
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
