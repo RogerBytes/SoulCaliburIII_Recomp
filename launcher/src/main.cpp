@@ -378,6 +378,8 @@ struct App
     // The game.
     plat::Process game;
     bool gameRunning = false, hidden = false;
+    // Started by RecompLauncher (RECOMPLAUNCHER=1): it installs the updates, so this launcher never does.
+    bool managed = false;
     std::set<std::string> crashesBefore;
     std::string crashReport;
     long gameExit = 0;
@@ -519,7 +521,7 @@ struct App
 
     void startUpdate(const std::string &tag, const std::string &version)
     {
-        if (updating() || building || gameRunning || checking || tag.empty() || version.empty())
+        if (managed || updating() || building || gameRunning || checking || tag.empty() || version.empty())
             return;
         std::error_code ec;
         fs::create_directories(plat::path(updateDir()), ec);
@@ -1496,6 +1498,9 @@ static void drawSettings(App &app, float inner)
         app.cfg.motion = !app.cfg.motion;
         app.saveConfig();
     }
+    (void)inner;
+    if (app.managed)
+        return;
     gap(6);
     std::snprintf(id, sizeof(id), "%s##updates", app.cfg.updateCheck ? L("Check for updates at start: on", "Vérifier les mises à jour au démarrage : oui")
                                                                      : L("Check for updates at start: off", "Vérifier les mises à jour au démarrage : non"));
@@ -1507,7 +1512,6 @@ static void drawSettings(App &app, float inner)
     ui::text(L("It only asks GitHub for the latest version number; nothing is downloaded or sent.",
                "Il demande seulement à GitHub le numéro de la dernière version ; rien n'est téléchargé ni envoyé."),
              15, ui::color::inkFaint);
-    (void)inner;
 }
 
 static void drawMaintenance(App &app, float inner)
@@ -1552,6 +1556,12 @@ static void drawMaintenance(App &app, float inner)
     bool byHand = false;
     const UpdateCheck::State st = app.updates.get(&version, &page, &error, &byHand);
     std::string status = std::string(L("This is version ", "Version installée : ")) + kVersion + ".";
+    if (app.managed)
+    {
+        status += L(" RecompLauncher installs the updates.", " RecompLauncher installe les mises à jour.");
+        row(L("Updates", "Mises à jour"), status.c_str(), false);
+        return;
+    }
     if (st == UpdateCheck::State::Running)
         status += L(" Checking\xE2\x80\xA6", " Vérification\xE2\x80\xA6");
     else if (st == UpdateCheck::State::Available)
@@ -2270,6 +2280,20 @@ int main(int argc, char **argv)
 
     App app;
     app.init(release);
+    app.managed = plat::getEnv("RECOMPLAUNCHER") == "1";
+    // RecompLauncher's Play: a game that is ready starts at once, without this window.
+    if (app.managed && selftestIso.empty() && app.built() && !app.codeChanged())
+    {
+        std::string error;
+        if (!app.startGame(error))
+        {
+            plat::messageBox("SC3 Launcher", error);
+            return 1;
+        }
+        while (app.game.running())
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        return static_cast<int>(app.game.exitCode());
+    }
 
     std::string error;
     if (!win::open("SC3 Launcher", 1120, 760, uiScale, error))
@@ -2287,7 +2311,7 @@ int main(int argc, char **argv)
     if (!downloadPrefix.empty())
         app.downloadPrefix = downloadPrefix;
     app.restartArgs = args;
-    if (app.cfg.updateCheck && (std::strcmp(kVersion, "dev") != 0 || !updateUrl.empty()))
+    if (!app.managed && app.cfg.updateCheck && (std::strcmp(kVersion, "dev") != 0 || !updateUrl.empty()))
         app.updates.start(app.updateUrl, false);
 
     Selftest test;
