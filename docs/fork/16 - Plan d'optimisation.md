@@ -136,7 +136,7 @@ Plus faisable qu'estimé d'abord, mais toujours en dernier recours :
 | Vérifications du moteur sous sanitizers (ASan/UBSan, TSan) : 58 tests sur 58 | faites (09/12) : un vrai bug (réverbération), un test à adapter (scratchpad) |
 | Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
 | Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
-| 1. Référence | banc lancé le 09/12 au soir (sans films de l'écran titre, journaux dans `debug/banc`), à analyser |
+| 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
 | 2. Scratchpad | patch prêt, à mesurer |
 | 2 bis. Cache des appels indirects | patch prêt et testé (09/12), à mesurer après le scratchpad |
 | 3. Registres | à faire, priorité juste après les bancs |

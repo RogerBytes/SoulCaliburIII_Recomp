@@ -192,3 +192,29 @@ le même journal.
 - **Les mesures elles-mêmes** ralentissaient le jeu (écriture synchrone) : voir plus haut, corrigé.
 - **Reste** : le combat au budget (14 à 17 ms de calcul), d'où les petits trous de son en combat : voir « Pistes
   ouvertes ».
+
+## Le banc de référence (09/12 au soir)
+
+Build du 09/12 au soir (polices en arrière-plan, films d'aperçu corrigés, mesures asynchrones), render scale 2,
+anti-aliasing 8x, pack HD ; `Banc.bat` sans films : 4 passages complets (54 000 images chacun, arrêt propre), **64 démos
+de combat**, 126 000 images de combat.
+
+| Mesure | Résultat |
+|---|---|
+| Image en combat | médiane 16,68 ms (à l'heure), moyenne 16,92 ; 99 % sous 29 ms en moyenne ; pire 99 ms |
+| Images en retard (plus d'une trame et demie) | 1,65 % (environ une par seconde, 32 par combat) |
+| Calcul par image (`[sc3:cost]`, tout le banc) | médiane 9,3 ms (hooks 3D 3,8 ; code du jeu 4,6 ; 2D 0,5 ; chargements 0,2), 95 % : 10,5 |
+| Réactivité (`[latency]`) | 15,5 ms en moyenne de la lecture de la manette à la fin de l'image (l'écran en plus) ; pire par fenêtre de 2 s : médiane 27, maximum 63 |
+| Son | 6 703 manques de la carte son en une heure (environ 2 par seconde) ; file son médiane 28 ms pour 64 visés |
+| Sauvegarde d'état (4e passage, `[state] bench`) | 40 ms (36 Mo) chacune ; d'une image à l'autre, 194 pages de 4 Ko changées en médiane (0,8 Mo), 403 au plus |
+| Fonctions du jeu les plus chères (`[sc3:costloop]`) | 0x128488 0,81 ms, 0x153ef0 0,78 ms par image ; le reste sous 0,1 |
+
+**Ce qu'on en tire** :
+- En moyenne il y a de la marge (9,3 ms sur 16,7) : ce sont les **pics** (environ une image par seconde au-delà de
+  25 ms) qui font les retards et les manques de son, pas le calcul ordinaire. La prochaine enquête : ce qui se passe
+  dans ces images (les `[sc3:frame]` du banc, les notes `slow` des combats).
+- Les hooks 3D sont bien comptés dans le banc (3,8 ms) : le 0.00 des séances du soir venait des mesures basculées en
+  cours de partie (corrigé, voir « Pistes ouvertes »).
+- Rollback : une sauvegarde complète (40 ms) est bien trop lente pour être faite à chaque image (il faut moins de
+  2 ms) ; mais seuls 0,8 Mo changent d'une image à l'autre : les sauvegardes partielles (les pages changées
+  seulement, piste 4 du plan 16) sont la voie.
