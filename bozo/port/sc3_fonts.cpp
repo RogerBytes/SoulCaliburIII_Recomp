@@ -276,6 +276,8 @@ namespace sc3::fonts
         // The fight's titles' gold (a little redder, half as much again; a touch more coloured, 12 %: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
         // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
         constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 63, 37, 16}, {0.300f, 117, 81, 42}, {0.400f, 156, 104, 49}, {0.500f, 188, 121, 55}, {0.600f, 191, 123, 56}, {0.700f, 229, 164, 66}, {0.800f, 250, 202, 86}, {0.900f, 255, 232, 111}, {1.000f, 251, 247, 176}};
+        // The timer's red (its last seconds; made from the game's red, 240 80 72, as the gold: 09/12, not measured yet).
+        constexpr RampStop kRedRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 60, 14, 12}, {0.300f, 112, 26, 22}, {0.400f, 150, 36, 30}, {0.500f, 184, 46, 38}, {0.600f, 200, 54, 44}, {0.700f, 228, 74, 60}, {0.800f, 246, 112, 92}, {0.900f, 255, 170, 150}, {1.000f, 255, 225, 210}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
         constexpr float kScratch = 0.0836719f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.0597656f, kGlint = 0.35f;
@@ -342,8 +344,8 @@ namespace sc3::fonts
         }
         float rampChannel(float light, int shift, uint32_t palette)
         {
-            const RampStop *ramp = palette == 1u ? kGoldRamp : palette == 2u ? kBlueRamp : kTitleRamp;
-            const size_t n = palette == 1u ? std::size(kGoldRamp) : palette == 2u ? std::size(kBlueRamp) : std::size(kTitleRamp);
+            const RampStop *ramp = palette == 1u ? kGoldRamp : palette == 2u ? kBlueRamp : palette == 3u ? kRedRamp : kTitleRamp;
+            const size_t n = palette == 1u ? std::size(kGoldRamp) : palette == 2u ? std::size(kBlueRamp) : palette == 3u ? std::size(kRedRamp) : std::size(kTitleRamp);
             auto pick = [shift](const RampStop &s) { return shift == 16 ? s.b : shift == 8 ? s.g : s.r; }; // R low byte
             if (light <= ramp[0].at)
                 return pick(ramp[0]);
@@ -398,7 +400,7 @@ namespace sc3::fonts
             // texels: the comparison's 4), cut as a roof as the titles, 1.375 as wide as the font (as wide on the screen as
             // at 1.1 high and 1.25: its figures narrow in the frame). Its two figures 0.15 em further apart (0.07 before: the frame's oval wide round them; 08/12, 3), each in a fixed cell (the left one did
             // not stay where it was when the right one changed: a 1 is narrower than an 8).
-            {kDellaRespira, 41.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.15f, 9.0f, true, 1.375f},
+            {kDellaRespira, 41.5f, 0.0f, kDellaRespiraPairs, std::size(kDellaRespiraPairs), nullptr, 0u, &kTimerHalo, true, U'4', 0.15f, 9.0f, true, 1.375f, 0.84f, 0.12f, 1.0f, true, 2}, // the titles' metal too (09/12, 1)
             // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).

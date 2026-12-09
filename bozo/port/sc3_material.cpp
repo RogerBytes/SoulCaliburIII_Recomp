@@ -3611,7 +3611,7 @@ namespace sc3::draw
             // or red as the game's (240, 80, 72).
             const bool red = gs.texture->key == kFontRed;
             const fonts::Word *word = fonts::text(sign ? fonts::Face::TimerSign : fonts::Face::Timer, {fonts::Line{text, 0, 0, 0}}, false, false,
-                                                  red ? 0x4850F0u : 0x60C0FAu);
+                                                  0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | (red ? fonts::kTitleRed : fonts::kTitleGold));
             if (!word || !word->texture)
                 return false;
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);

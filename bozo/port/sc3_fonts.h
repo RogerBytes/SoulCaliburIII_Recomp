@@ -77,7 +77,7 @@ namespace sc3::fonts
     // The titles' palettes (the colour's high byte; its low bytes still the tint): the steel's (the mode menu's), the fight's
     // gold (PARFAIT, VICTOIRE) and blue (COMBAT 1, COMBATTRE!!), measured on the game's own; and bare: no soft halo (the
     // game draws its own shadow of the picture, a black copy lower down).
-    constexpr uint32_t kTitleGold = 0x01000000u, kTitleBlue = 0x02000000u, kTitleBare = 0x10000000u;
+    constexpr uint32_t kTitleGold = 0x01000000u, kTitleBlue = 0x02000000u, kTitleRed = 0x03000000u, kTitleBare = 0x10000000u;
     // Worn: scratches and pits on the metal, a bright glint on its lit faces (the fight's and versus screen's); outlined:
     // a thick black outline round the letters (theirs).
     constexpr uint32_t kTitleWorn = 0x20000000u, kTitleOutlined = 0x40000000u, kTitleMarble = 0x80000000u; // marble: veins through the metal
