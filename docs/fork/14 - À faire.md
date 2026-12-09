@@ -136,6 +136,19 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
   le portage Windows sous Wine (ou la version Linux), le PCSX2 de Harry (flatpak), la comparaison en Standard, 4:3,
   sans pack HD.
 
+## Premier passage du robot (09/12)
+
+- Fini sans plantage (74 400 images) ; **aucune texture sans HD ni page manquante** sur son parcours ; la recoloration
+  HD vue en jeu (créateur de personnage).
+- Parcours raté : il revenait en arrière avec ROND, qui **confirme** en PAL (« ✕○ Confirmer, △ Retour ») ; entré
+  dans les Chroniques, nouvelle partie, ~11 min dans la création de personnage, puis la carte des Chroniques. Corrigé :
+  TRIANGLE pour revenir (`robot_menus.txt`, copié dans le dossier du jeu) ; à revoir au prochain passage.
+- **Bug de police** : écran des instructions des Chroniques, « UNITÉ SÉLECTIONNÉE » affiché « UN I TÉ SÉ LECT I
+  ONNÉE » (capture `frame_066600.png`).
+- **Ralentissements** : par moments 22-25 ms par image dans la création de personnage (images ~15 750, 23 270,
+  30 800, 38 400 : tous les ~7 500), 30-60 ms sur la carte des Chroniques (54 300-61 000). À voir avec le banc
+  (chargement des textures HD sur le fil du jeu ? « 655 loaded, 1.2 ms each »).
+
 ## Bugs notés le 09/12 (à reprendre ensemble, rien de corrigé)
 
 - [ ] Le son du « PARFAIT » n'est pas joué.

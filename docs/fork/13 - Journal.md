@@ -342,3 +342,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (doc) | 14 : idée d'ombres modernes en combat (shadow maps sur les vrais modèles, en option), les volumes d'ombre d'origine trop grossiers (armes) |
 | 09/12 | (doc) | 14 : autres améliorations du rendu possibles (occlusion ambiante, éclairage par pixel des personnages, bords découpés) ; règle : plus joli oui, jamais rien qui touche le combat ou le netplay |
 | 09/12 | (doc) | 14 : traînées d'armes plus lisses, halo plus doux, et l'ordre des améliorations du rendu (effets cassés d'abord) |
+| 09/12 | (test) | Premier passage du robot : sans plantage, aucune texture sans HD, recoloration HD vue en jeu ; parcours corrigé (TRIANGLE pour revenir : ROND confirme en PAL) ; relevés dans 14 (police « UNITÉ SÉLECTIONNÉE », ralentissements création et carte des Chroniques) |
