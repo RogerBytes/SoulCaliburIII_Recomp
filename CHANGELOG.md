@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   never shows; that launcher never checks for or installs updates, since RecompLauncher installs them.
   `recomplauncher.json` has `exit_codes`, so RecompLauncher explains a game that stopped on an error, missing game
   files or no OpenGL 3.3 in plain words, and a normal quit is not reported as a crash.
+- Started from RecompLauncher's Big Picture mode, the game opens borderless full screen when it is set to windowed
+  (the setting itself stays windowed), and the log says RecompLauncher started it (BozoEngine 0.7.52).
+- The settings window (F2) has Quit game, which asks first, so a player on a controller can leave without the keyboard.
+  The Controls tab names gamepad buttons as each player's pad labels them (A or Cross, LB or L1).
+
+### Changed
+- BozoEngine 0.7.52 instead of 0.1.0.
 
 ## [0.3.1] - 2026-12-09
 
