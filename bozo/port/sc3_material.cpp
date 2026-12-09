@@ -4015,6 +4015,13 @@ namespace sc3::draw
                 {
                     float inkLeft = 0.0f, inkRight = 0.0f;
                     c.letter = fonts::menuLetter(uLeft, vTop);
+                    // An icon of the page (an arrow, a button, ◀ ▶ of the chronicle: a cell with ink, no letter): the game's,
+                    // drawn after the line, its letters ours (09/12).
+                    if (!c.letter && fonts::menuInk(uLeft, vTop, inkLeft, inkRight))
+                    {
+                        g_fontsIcons.push_back(i), g_fontsIcons.push_back(i + 1u);
+                        continue;
+                    }
                     if (!c.letter || !fonts::menuInk(uLeft, vTop, inkLeft, inkRight))
                     {
                         static char where[96];
@@ -4032,7 +4039,7 @@ namespace sc3::draw
                 cells.push_back(c);
             }
             if (cells.empty())
-                return why("no letter");
+                return why(g_fontsIcons.empty() ? "no letter" : "icône du jeu seule (pas une lettre)");
             // Its lines (the help's paragraphs: tops within 8 of each other), top to bottom, each left to right.
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.top < r.top; });
             std::vector<std::vector<Cell>> rows;
