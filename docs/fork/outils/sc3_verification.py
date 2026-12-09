@@ -270,16 +270,14 @@ for %%P in (1 2) do (
 )
 set VERDICT=VERDICT NOT OK - see RESULT.txt
 find "[state] reference: OK" "%~dp0run_1.txt" >nul && find "[state] reference: OK" "%~dp0run_2.txt" >nul && set VERDICT=VERDICT OK - same match, bit for bit, on this PC
-> "%~dp0RESULT.txt" (
-  echo sc3_determinism_result
-  echo %VERDICT%
-  find "[sc3] cpu" "%~dp0run_1.txt"
-  find "[state] reference:" "%~dp0run_1.txt"
-  find "[state] reference:" "%~dp0run_2.txt"
-  find "[state] hash" "%~dp0run_1.txt"
-  find "[state] hash" "%~dp0run_2.txt"
-  find "sc3:" "%~dp0run_1.txt"
-)
+echo sc3_determinism_result> "%~dp0RESULT.txt"
+echo %VERDICT%>> "%~dp0RESULT.txt"
+find "[sc3] cpu" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
+find "[state] reference:" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
+find "[state] reference:" "%~dp0run_2.txt">> "%~dp0RESULT.txt"
+find "[state] hash" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
+find "[state] hash" "%~dp0run_2.txt">> "%~dp0RESULT.txt"
+find "sc3:" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
 echo.
 find "[state] reference:" "%~dp0run_1.txt"
 find "[state] reference:" "%~dp0run_2.txt"
@@ -288,7 +286,7 @@ echo ======================================================
 echo %VERDICT%
 echo ======================================================
 echo.
-echo DONE. Please send back the file RESULT.txt from this folder.
+if exist "%~dp0RESULT.txt" (echo DONE. Please send back the file RESULT.txt from this folder.) else (echo DONE. Please send back run_1.txt and run_2.txt from this folder.)
 pause
 """
 
