@@ -3694,10 +3694,14 @@ namespace sc3::draw
             // their ink's middle and their capitals' (08/12, D).
             float drawnX = sx, drawnY = syDrawn;
             {
-                // Every title 1.33 as wide (the rule everywhere: the mode menu's too, 09/12; the character selection's name
-                // then as wide as the game's); a fight's titles also 1.1 as large (the selection's not: 827 by 100 pixels
-                // against the game's 744 by 91, 09/12).
-                constexpr float kFightWider = 1.33f;
+                // As wide as the game draws its own letters on this screen (the rule everywhere, 09/12): its cells' width
+                // per texel against their height, as against the mode menu's (28.13 by 32.19 pixels a cell of 50 by 46
+                // texels: our width there validated); the character selection's names drawn 1.32 as wide by the game.
+                // A fight's titles also 1.1 as large (the selection's not: 827 by 100 pixels against the game's 744 by 91).
+                constexpr float kMenuAspect = (28.13f / 50.0f) / (32.19f / 46.0f);
+                const float kFightWider = (cells.front().perX / cells.front().perY) / kMenuAspect;
+                if (g_dumping)
+                    std::fprintf(stderr, "[sc3:fonts] title %s: game's width %.3f of the menu's\n", fight ? "fight" : select ? "select" : "menu", kFightWider);
                 const float kFightLarger = fight ? 1.1f : 1.0f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
                 drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
