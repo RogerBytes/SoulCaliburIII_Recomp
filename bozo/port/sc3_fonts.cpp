@@ -249,6 +249,7 @@ namespace sc3::fonts
         // The right light (09/12, K) and the band of light (its middle, its tilt per capital's height across, its width,
         // its sides' light and its middle's).
         constexpr float kRight = 0.30f, kRightX = 0.80f, kRightY = -0.45f, kRightZ = 0.40f;
+        constexpr float kContrast = 2.0f, kContrastLift = 1.26f;
         constexpr float kBandMiddle = 0.5f, kBandTilt = 0.03f, kBandWide = 0.26f, kBandLow = 0.82f, kBandRise = 0.2f;
         // The letter's height's darkening: none at kBandAt of it from its top, kBandDrop at its top and foot.
         constexpr float kBandAt = 0.3f, kBandDrop = 0.2f;
@@ -319,7 +320,7 @@ namespace sc3::fonts
             return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
         }
         // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: scratches half as dark; the veins lighter, 0.25: 09/12; all three a quarter lighter, 09/12).
-        constexpr float kMarble = 0.1875f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
+        constexpr float kMarble = 0.140625f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
         float valueNoise(float x, float y, uint32_t seed)
         {
             const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
@@ -831,6 +832,8 @@ namespace sc3::fonts
                             v *= 1.0f - kMarble * marbleAt(px, py);
                         const float band = along < kBandAt ? (kBandAt - along) / kBandAt : (along - kBandAt) / (1.0f - kBandAt);
                         lit = std::clamp(v * (1.0f - kBandDrop * std::pow(band, kRampEnds)), 0.0f, 1.0f);
+                        // Its middle tones darker, its brightest kept (more contrast: the game's deep gold; 09/12, C).
+                        lit = std::clamp(std::pow(lit, kContrast) * kContrastLift, 0.0f, 1.0f);
                     }
                     else if (info.metalStyle == 1)
                     {
