@@ -344,6 +344,14 @@ def package(game, out):
         link_or_copy(os.path.join(game, 'packs', name), os.path.join(out, 'packs', name))
     shutil.copy2(record, os.path.join(out, 'replay.txt'))
     shutil.copytree(card, os.path.join(out, 'card'))
+    # The player's settings (sc3.ini: language, interface mode, cheats…; video.ini; input.ini): some port options
+    # change what the game keeps in memory, so the test runs with the recording's. Not the HD packs.
+    os.makedirs(os.path.join(out, 'user'))
+    for name in ('sc3.ini', 'video.ini', 'input.ini'):
+        src = os.path.join(os.path.dirname(card), name)
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(out, 'user', name))
+            print(f'réglages : {name}')
     with open(os.path.join(out, 'reference.txt'), 'w', encoding='ascii', newline='\n') as ref:
         ref.write('sc3_determinism_reference\n')
         for name in ('sc3.exe', 'SCES_533.12', 'disc.iso', 'replay.txt'):

@@ -148,6 +148,16 @@ visibilité calculé par le portage sur les positions des personnages, le même 
 virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinisme.bat` vérifie
 les deux.
 
+### Les réglages du portage qui touchent la mémoire du jeu (09/12, à régler avant le netplay)
+
+Le contrôle du dossier de test chez Harry, lancé avec un dossier utilisateur vide (réglages par défaut au lieu de son
+`sc3.ini`) : mêmes écrans à l'image près, mais l'état du jeu différent dès l'image 60, puis le combat parti
+ailleurs. Certaines options du portage écrivent dans la mémoire du jeu ou changent ce qu'il calcule (langue, mode
+d'interface Moderne/Standard et sa caméra en combat, triches, passage des logos…). En netplay, elles devront être
+**identiques chez les deux joueurs, ou imposées** pendant une partie en ligne : en faire la liste (lesquelles
+touchent la mémoire, lesquelles ne font que dessiner) et les mettre dans le handshake ou les fixer. Le dossier de
+test emporte maintenant les réglages de l'enregistrement (`sc3.ini`, `video.ini`, `input.ini`, sans les packs HD).
+
 ### Le même jeu des deux côtés (09/12)
 
 Chaque joueur compile depuis son propre disque (`sc3.exe` contient le code du jeu : jamais distribué). Une empreinte
