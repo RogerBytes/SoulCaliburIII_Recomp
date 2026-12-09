@@ -1,0 +1,575 @@
+VERDICT OK - same match, bit for bit, on this PC
+Please send this file (RESULT.txt) back. Thank you!
+
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_1.TXT
+[sc3] cpu Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_1.TXT
+[state] reference: 116 checkpoints read from C:\Games\SC3 Determinism Test\reference.txt
+[state] reference: OK (116 of 116 checkpoints identical, up to frame 7020)
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_2.TXT
+[state] reference: 116 checkpoints read from C:\Games\SC3 Determinism Test\reference.txt
+[state] reference: OK (116 of 116 checkpoints identical, up to frame 7020)
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_1.TXT
+[state] hash frame 60 guest 0057a56721947092 (33591619 bytes)
+[state] hash frame 120 guest d02f2cc35f1c8353 (33591619 bytes)
+[state] hash frame 180 guest 03daca662014c1bf (33591619 bytes)
+[state] hash frame 240 guest 638ce5b8ca5e057f (33591623 bytes)
+[state] hash frame 360 guest a92585aeeb2d9eba (33591619 bytes)
+[state] hash frame 420 guest 14be39acfb704699 (33591619 bytes)
+[state] hash frame 480 guest 282753107700c3a6 (33591619 bytes)
+[state] hash frame 540 guest 16e16b4717cac5de (33591619 bytes)
+[state] hash frame 600 guest 922e39a727a294a2 (33591619 bytes)
+[state] hash frame 660 guest b730ef9666a43402 (33591619 bytes)
+[state] hash frame 720 guest 910e548013a74a0a (33591619 bytes)
+[state] hash frame 780 guest e16aea58772fbc70 (33591619 bytes)
+[state] hash frame 840 guest 9698fa5586a01e79 (33591619 bytes)
+[state] hash frame 900 guest c50416252363d09a (33591619 bytes)
+[state] hash frame 960 guest 0aae9d79658d06d0 (33591619 bytes)
+[state] hash frame 1020 guest fdb4f0bb6b0a6f13 (33591619 bytes)
+[state] hash frame 1080 guest ba9c8a4aa834d9c3 (33591619 bytes)
+[state] hash frame 1140 guest fa7bfaef4f3c39a7 (33591619 bytes)
+[state] hash frame 1200 guest 5cdc2717e6d5225b (33591619 bytes)
+[state] hash frame 1260 guest 42bc6c2309b8cc28 (33591619 bytes)
+[state] hash frame 1320 guest 158f2e010f82ff42 (33591619 bytes)
+[state] hash frame 1380 guest 99f3d79ae37141d4 (33591619 bytes)
+[state] hash frame 1440 guest 1fa96bb8cdfbacd5 (33591619 bytes)
+[state] hash frame 1500 guest 0d29a78adfa098a3 (33591619 bytes)
+[state] hash frame 1560 guest 57902875a8f48b6c (33591619 bytes)
+[state] hash frame 1620 guest a73e1c5ae1b07189 (33591619 bytes)
+[state] hash frame 1680 guest f37f468c9e47b9f8 (33591619 bytes)
+[state] hash frame 1740 guest e287a7d1c57d8a9f (33591619 bytes)
+[state] hash frame 1800 guest afb38a630030470f (33591619 bytes)
+[state] hash frame 1860 guest b2e89dd6ad69bb33 (33591619 bytes)
+[state] hash frame 1920 guest 8074e4397197fb6b (33591619 bytes)
+[state] hash frame 1980 guest ae2df65216fd881c (33591619 bytes)
+[state] hash frame 2040 guest 0a3229130110d04f (33591619 bytes)
+[state] hash frame 2100 guest 8da340ba52caf8aa (33591619 bytes)
+[state] hash frame 2160 guest 2e68a6548030faaa (33591619 bytes)
+[state] hash frame 2220 guest 1c1876e9b3cc4e2c (33591619 bytes)
+[state] hash frame 2280 guest db6bcdf075607282 (33591619 bytes)
+[state] hash frame 2340 guest 1a6ab01b25d4443f (33591619 bytes)
+[state] hash frame 2400 guest fa05286fe953d96e (33591619 bytes)
+[state] hash frame 2460 guest 919b97ad1d219153 (33591619 bytes)
+[state] hash frame 2520 guest f51af8889e6d11fa (33591619 bytes)
+[state] hash frame 2580 guest ea8fb932eaabb4ab (33591619 bytes)
+[state] hash frame 2640 guest 527587946ab3ca2b (33591619 bytes)
+[state] hash frame 2700 guest 3eaa1c62e2567e03 (33591619 bytes)
+[state] hash frame 2760 guest da433c54e09ab140 (33591619 bytes)
+[state] hash frame 2820 guest 3715d24ba4331750 (33591619 bytes)
+[state] hash frame 2880 guest 2947fb67e0c5bb69 (33591619 bytes)
+[state] hash frame 2940 guest 4e50f8267a8a52c3 (33591619 bytes)
+[state] hash frame 3000 guest 9c0cf87d7ca49ef9 (33591619 bytes)
+[state] hash frame 3060 guest 02a45e8e0f33c290 (33591619 bytes)
+[state] hash frame 3120 guest 03299488556d8bce (33591619 bytes)
+[state] hash frame 3180 guest 217c98a9f431df4c (33591619 bytes)
+[state] hash frame 3240 guest 744058aa9c996512 (33591619 bytes)
+[state] hash frame 3300 guest 93400a2aef3b7480 (33591619 bytes)
+[state] hash frame 3360 guest b9bafe0ae601ba23 (33591619 bytes)
+[state] hash frame 3420 guest 77b4c2de31d3c4f9 (33591619 bytes)
+[state] hash frame 3480 guest 57fe15d4f6f8f0bd (33591619 bytes)
+[state] hash frame 3540 guest 0f59b726d31f5872 (33591619 bytes)
+[state] hash frame 3600 guest c0fb93d27f64f74e (33591619 bytes)
+[state] hash frame 3660 guest 14486d4eab1077bf (33591619 bytes)
+[state] hash frame 3720 guest 0044e7795e77d1f9 (33591619 bytes)
+[state] hash frame 3780 guest ec1771e76c835842 (33591619 bytes)
+[state] hash frame 3840 guest 1aaac61d2ab54040 (33591619 bytes)
+[state] hash frame 3900 guest eef008aed5470fe5 (33591619 bytes)
+[state] hash frame 3960 guest 8d04e9148fd54928 (33591619 bytes)
+[state] hash frame 4020 guest 1e3761071b05bc40 (33591619 bytes)
+[state] hash frame 4080 guest 8eb272f73e545fc0 (33591619 bytes)
+[state] hash frame 4140 guest a2ba4fedf6014128 (33591619 bytes)
+[state] hash frame 4200 guest 29c59ce5690f425a (33591619 bytes)
+[state] hash frame 4260 guest 4e52863fa6236a7b (33591619 bytes)
+[state] hash frame 4320 guest 007cbc78578c3931 (33591619 bytes)
+[state] hash frame 4380 guest 31ac546f3e655ef3 (33591619 bytes)
+[state] hash frame 4440 guest f3980d9dbe78821f (33591619 bytes)
+[state] hash frame 4500 guest e5ec58fd054290a2 (33591619 bytes)
+[state] hash frame 4560 guest 1f865fe03ed3d12f (33591619 bytes)
+[state] hash frame 4620 guest ad19ee6a6f1ceb73 (33591619 bytes)
+[state] hash frame 4680 guest 35df16ad3dd267c7 (33591619 bytes)
+[state] hash frame 4740 guest 0ad369c2938e3620 (33591619 bytes)
+[state] hash frame 4800 guest 86c778e0023f5e83 (33591619 bytes)
+[state] hash frame 4860 guest 54d1be66adbbba12 (33591619 bytes)
+[state] hash frame 4920 guest b87766cec297bdb0 (33591619 bytes)
+[state] hash frame 4980 guest 5b8d33cb79fabf5e (33591619 bytes)
+[state] hash frame 5040 guest 70b5bd498bfd6332 (33591619 bytes)
+[state] hash frame 5100 guest bb75886021e9ea32 (33591619 bytes)
+[state] hash frame 5160 guest 28761a116c307974 (33591619 bytes)
+[state] hash frame 5220 guest 35743ff17c0ae6bf (33591619 bytes)
+[state] hash frame 5280 guest 6f7e54f64ac7dc92 (33591619 bytes)
+[state] hash frame 5340 guest e3dea84aad329daf (33591619 bytes)
+[state] hash frame 5400 guest f59c52b3c909efff (33591619 bytes)
+[state] hash frame 5460 guest 36795f0c3698d575 (33591619 bytes)
+[state] hash frame 5520 guest d54cb4474f338c3d (33591619 bytes)
+[state] hash frame 5580 guest d85da2a06d14b5e9 (33591619 bytes)
+[state] hash frame 5640 guest e82efbe767b8b9d0 (33591619 bytes)
+[state] hash frame 5700 guest 42ca75aefe1b2c16 (33591619 bytes)
+[state] hash frame 5760 guest 839635b6b0054f87 (33591619 bytes)
+[state] hash frame 5820 guest a71cdca53246fd5e (33591619 bytes)
+[state] hash frame 5880 guest d69028495364b030 (33591619 bytes)
+[state] hash frame 5940 guest d8fff2a4ea5d8ebc (33591619 bytes)
+[state] hash frame 6000 guest bbef8ec4970fbdf8 (33591619 bytes)
+[state] hash frame 6060 guest c5acbcc188b97de9 (33591619 bytes)
+[state] hash frame 6120 guest 5dec2a6f294724fe (33591619 bytes)
+[state] hash frame 6180 guest 188579b8137918d8 (33591619 bytes)
+[state] hash frame 6240 guest fab9c6e150800e06 (33591619 bytes)
+[state] hash frame 6300 guest 321cdacdbf2f74da (33591619 bytes)
+[state] hash frame 6360 guest 37c76b86d82b1175 (33591619 bytes)
+[state] hash frame 6420 guest 299b7369013a9a53 (33591619 bytes)
+[state] hash frame 6480 guest 05d95d6c082ce3a6 (33591619 bytes)
+[state] hash frame 6540 guest d3b31d295f58d0b5 (33591619 bytes)
+[state] hash frame 6600 guest 46605e119c5f3fbe (33591619 bytes)
+[state] hash frame 6660 guest 0eeda26ddfc4387b (33591619 bytes)
+[state] hash frame 6720 guest 805ca9f76244e9a4 (33591619 bytes)
+[state] hash frame 6780 guest 27b3ede32f2ea9da (33591619 bytes)
+[state] hash frame 6840 guest fe485d30658ee99a (33591619 bytes)
+[state] hash frame 6900 guest bf2ba9f554fe252a (33591619 bytes)
+[state] hash frame 6960 guest a02902386381520d (33591619 bytes)
+[state] hash frame 7020 guest ceeab97dd79b1314 (33591619 bytes)
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_2.TXT
+[state] hash frame 60 guest 0057a56721947092 (33591619 bytes)
+[state] hash frame 120 guest d02f2cc35f1c8353 (33591619 bytes)
+[state] hash frame 180 guest 03daca662014c1bf (33591619 bytes)
+[state] hash frame 240 guest 638ce5b8ca5e057f (33591623 bytes)
+[state] hash frame 360 guest a92585aeeb2d9eba (33591619 bytes)
+[state] hash frame 420 guest 14be39acfb704699 (33591619 bytes)
+[state] hash frame 480 guest 282753107700c3a6 (33591619 bytes)
+[state] hash frame 540 guest 16e16b4717cac5de (33591619 bytes)
+[state] hash frame 600 guest 922e39a727a294a2 (33591619 bytes)
+[state] hash frame 660 guest b730ef9666a43402 (33591619 bytes)
+[state] hash frame 720 guest 910e548013a74a0a (33591619 bytes)
+[state] hash frame 780 guest e16aea58772fbc70 (33591619 bytes)
+[state] hash frame 840 guest 9698fa5586a01e79 (33591619 bytes)
+[state] hash frame 900 guest c50416252363d09a (33591619 bytes)
+[state] hash frame 960 guest 0aae9d79658d06d0 (33591619 bytes)
+[state] hash frame 1020 guest fdb4f0bb6b0a6f13 (33591619 bytes)
+[state] hash frame 1080 guest ba9c8a4aa834d9c3 (33591619 bytes)
+[state] hash frame 1140 guest fa7bfaef4f3c39a7 (33591619 bytes)
+[state] hash frame 1200 guest 5cdc2717e6d5225b (33591619 bytes)
+[state] hash frame 1260 guest 42bc6c2309b8cc28 (33591619 bytes)
+[state] hash frame 1320 guest 158f2e010f82ff42 (33591619 bytes)
+[state] hash frame 1380 guest 99f3d79ae37141d4 (33591619 bytes)
+[state] hash frame 1440 guest 1fa96bb8cdfbacd5 (33591619 bytes)
+[state] hash frame 1500 guest 0d29a78adfa098a3 (33591619 bytes)
+[state] hash frame 1560 guest 57902875a8f48b6c (33591619 bytes)
+[state] hash frame 1620 guest a73e1c5ae1b07189 (33591619 bytes)
+[state] hash frame 1680 guest f37f468c9e47b9f8 (33591619 bytes)
+[state] hash frame 1740 guest e287a7d1c57d8a9f (33591619 bytes)
+[state] hash frame 1800 guest afb38a630030470f (33591619 bytes)
+[state] hash frame 1860 guest b2e89dd6ad69bb33 (33591619 bytes)
+[state] hash frame 1920 guest 8074e4397197fb6b (33591619 bytes)
+[state] hash frame 1980 guest ae2df65216fd881c (33591619 bytes)
+[state] hash frame 2040 guest 0a3229130110d04f (33591619 bytes)
+[state] hash frame 2100 guest 8da340ba52caf8aa (33591619 bytes)
+[state] hash frame 2160 guest 2e68a6548030faaa (33591619 bytes)
+[state] hash frame 2220 guest 1c1876e9b3cc4e2c (33591619 bytes)
+[state] hash frame 2280 guest db6bcdf075607282 (33591619 bytes)
+[state] hash frame 2340 guest 1a6ab01b25d4443f (33591619 bytes)
+[state] hash frame 2400 guest fa05286fe953d96e (33591619 bytes)
+[state] hash frame 2460 guest 919b97ad1d219153 (33591619 bytes)
+[state] hash frame 2520 guest f51af8889e6d11fa (33591619 bytes)
+[state] hash frame 2580 guest ea8fb932eaabb4ab (33591619 bytes)
+[state] hash frame 2640 guest 527587946ab3ca2b (33591619 bytes)
+[state] hash frame 2700 guest 3eaa1c62e2567e03 (33591619 bytes)
+[state] hash frame 2760 guest da433c54e09ab140 (33591619 bytes)
+[state] hash frame 2820 guest 3715d24ba4331750 (33591619 bytes)
+[state] hash frame 2880 guest 2947fb67e0c5bb69 (33591619 bytes)
+[state] hash frame 2940 guest 4e50f8267a8a52c3 (33591619 bytes)
+[state] hash frame 3000 guest 9c0cf87d7ca49ef9 (33591619 bytes)
+[state] hash frame 3060 guest 02a45e8e0f33c290 (33591619 bytes)
+[state] hash frame 3120 guest 03299488556d8bce (33591619 bytes)
+[state] hash frame 3180 guest 217c98a9f431df4c (33591619 bytes)
+[state] hash frame 3240 guest 744058aa9c996512 (33591619 bytes)
+[state] hash frame 3300 guest 93400a2aef3b7480 (33591619 bytes)
+[state] hash frame 3360 guest b9bafe0ae601ba23 (33591619 bytes)
+[state] hash frame 3420 guest 77b4c2de31d3c4f9 (33591619 bytes)
+[state] hash frame 3480 guest 57fe15d4f6f8f0bd (33591619 bytes)
+[state] hash frame 3540 guest 0f59b726d31f5872 (33591619 bytes)
+[state] hash frame 3600 guest c0fb93d27f64f74e (33591619 bytes)
+[state] hash frame 3660 guest 14486d4eab1077bf (33591619 bytes)
+[state] hash frame 3720 guest 0044e7795e77d1f9 (33591619 bytes)
+[state] hash frame 3780 guest ec1771e76c835842 (33591619 bytes)
+[state] hash frame 3840 guest 1aaac61d2ab54040 (33591619 bytes)
+[state] hash frame 3900 guest eef008aed5470fe5 (33591619 bytes)
+[state] hash frame 3960 guest 8d04e9148fd54928 (33591619 bytes)
+[state] hash frame 4020 guest 1e3761071b05bc40 (33591619 bytes)
+[state] hash frame 4080 guest 8eb272f73e545fc0 (33591619 bytes)
+[state] hash frame 4140 guest a2ba4fedf6014128 (33591619 bytes)
+[state] hash frame 4200 guest 29c59ce5690f425a (33591619 bytes)
+[state] hash frame 4260 guest 4e52863fa6236a7b (33591619 bytes)
+[state] hash frame 4320 guest 007cbc78578c3931 (33591619 bytes)
+[state] hash frame 4380 guest 31ac546f3e655ef3 (33591619 bytes)
+[state] hash frame 4440 guest f3980d9dbe78821f (33591619 bytes)
+[state] hash frame 4500 guest e5ec58fd054290a2 (33591619 bytes)
+[state] hash frame 4560 guest 1f865fe03ed3d12f (33591619 bytes)
+[state] hash frame 4620 guest ad19ee6a6f1ceb73 (33591619 bytes)
+[state] hash frame 4680 guest 35df16ad3dd267c7 (33591619 bytes)
+[state] hash frame 4740 guest 0ad369c2938e3620 (33591619 bytes)
+[state] hash frame 4800 guest 86c778e0023f5e83 (33591619 bytes)
+[state] hash frame 4860 guest 54d1be66adbbba12 (33591619 bytes)
+[state] hash frame 4920 guest b87766cec297bdb0 (33591619 bytes)
+[state] hash frame 4980 guest 5b8d33cb79fabf5e (33591619 bytes)
+[state] hash frame 5040 guest 70b5bd498bfd6332 (33591619 bytes)
+[state] hash frame 5100 guest bb75886021e9ea32 (33591619 bytes)
+[state] hash frame 5160 guest 28761a116c307974 (33591619 bytes)
+[state] hash frame 5220 guest 35743ff17c0ae6bf (33591619 bytes)
+[state] hash frame 5280 guest 6f7e54f64ac7dc92 (33591619 bytes)
+[state] hash frame 5340 guest e3dea84aad329daf (33591619 bytes)
+[state] hash frame 5400 guest f59c52b3c909efff (33591619 bytes)
+[state] hash frame 5460 guest 36795f0c3698d575 (33591619 bytes)
+[state] hash frame 5520 guest d54cb4474f338c3d (33591619 bytes)
+[state] hash frame 5580 guest d85da2a06d14b5e9 (33591619 bytes)
+[state] hash frame 5640 guest e82efbe767b8b9d0 (33591619 bytes)
+[state] hash frame 5700 guest 42ca75aefe1b2c16 (33591619 bytes)
+[state] hash frame 5760 guest 839635b6b0054f87 (33591619 bytes)
+[state] hash frame 5820 guest a71cdca53246fd5e (33591619 bytes)
+[state] hash frame 5880 guest d69028495364b030 (33591619 bytes)
+[state] hash frame 5940 guest d8fff2a4ea5d8ebc (33591619 bytes)
+[state] hash frame 6000 guest bbef8ec4970fbdf8 (33591619 bytes)
+[state] hash frame 6060 guest c5acbcc188b97de9 (33591619 bytes)
+[state] hash frame 6120 guest 5dec2a6f294724fe (33591619 bytes)
+[state] hash frame 6180 guest 188579b8137918d8 (33591619 bytes)
+[state] hash frame 6240 guest fab9c6e150800e06 (33591619 bytes)
+[state] hash frame 6300 guest 321cdacdbf2f74da (33591619 bytes)
+[state] hash frame 6360 guest 37c76b86d82b1175 (33591619 bytes)
+[state] hash frame 6420 guest 299b7369013a9a53 (33591619 bytes)
+[state] hash frame 6480 guest 05d95d6c082ce3a6 (33591619 bytes)
+[state] hash frame 6540 guest d3b31d295f58d0b5 (33591619 bytes)
+[state] hash frame 6600 guest 46605e119c5f3fbe (33591619 bytes)
+[state] hash frame 6660 guest 0eeda26ddfc4387b (33591619 bytes)
+[state] hash frame 6720 guest 805ca9f76244e9a4 (33591619 bytes)
+[state] hash frame 6780 guest 27b3ede32f2ea9da (33591619 bytes)
+[state] hash frame 6840 guest fe485d30658ee99a (33591619 bytes)
+[state] hash frame 6900 guest bf2ba9f554fe252a (33591619 bytes)
+[state] hash frame 6960 guest a02902386381520d (33591619 bytes)
+[state] hash frame 7020 guest ceeab97dd79b1314 (33591619 bytes)
+
+---------- C:\GAMES\SC3 DETERMINISM TEST\RUN_1.TXT
+[sc3:2d] native 2D: C:\Games\SC3 Determinism Test\packs\sc3_2d.pack, 4930 leaves with texture pages
+[sc3:textures] texture replacements kept in memory up to 2.0 GB
+[sc3:textures] C:\Games\SC3 Determinism Test\packs\sc3_textures.pack, 13769 upload lists, 46532 entries, 161939 records
+[sc3:mesh] native meshes: C:\Games\SC3 Determinism Test\packs\sc3_meshes.pack, 3727 leaves, 328773 objects
+sc3: Soulcalibur III: Resurrected Arcade Edition, 131 overrides, ELF C:\Games\SC3 Determinism Test\SCES_533.12, disc C:\Games\SC3 Determinism Test\disc.iso, user folder C:\Games\SC3 Determinism Test\user, memory cards in C:\Games\SC3 Determinism Test\card_copy
+[sc3:scene] frame 3 scene 0x0
+[sc3:scene] frame 95 scene 0x1
+[sc3:slow] disc read, 494 sectors at 0x912ac: 15.2 ms (notes before 0.0, read 15.1, notes after 0.0)
+[sc3:scene] frame 113 scene 0x22
+[sc3:card] frame 109: message 0x1b from 0x204b88, hidden
+[sc3:card] frame 109: message 0x10 from 0x204b88, hidden
+[sc3:scene] frame 116 scene 0x23
+[sc3:card] frame 131: message 0x1c from 0x204b88, hidden
+[sc3:card] frame 131: message 0x10 from 0x204b88, hidden
+[sc3:card] frame 161: message 0x14 from 0x204b88, hidden
+[sc3:card] frame 178: box gone, hidden 69 frames
+[sc3:scene] frame 186 scene 0x2
+[sc3:logos] modern start-up: the logos passed from scene 0x2
+[sc3:logos] scene 0x2: its task at ram+0x889b40, count 0
+[sc3:scene] frame 222 scene 0x1d
+[sc3:logos] scene 0x1d: its task at ram+0x889b40, count 0
+[sc3:scene] frame 233 scene 0x1e
+[sc3:scene] frame 245 scene 0x32
+[sc3:logos] scene 0x32: its task at ram+0x88d380, count 1
+[sc3:scene] frame 247 scene 0x31
+[sc3:logos] scene 0x31: its task at ram+0x88d380, count 0
+[sc3:releve] scene 0x31 police 3D page 001340efc0000900 image 63c62377d081318b cellule 251,47 couleur 7f7f7f : "ProducedbyNAMCO" remplacé
+[sc3:scene] frame 251 scene 0xc
+[sc3:movies] file 0 key 6566063b
+[sc3:movies] handle 0x54e714 plays file 0
+[sc3:movies] file 0 640x448 full screen: 37 pictures, clock 1.22 s (30.38/s)
+[sc3:scene] frame 329 scene 0x32
+[sc3:logos] modern start-up: the logos passed from scene 0x32
+[sc3:logos] scene 0x32: its task at ram+0x88d380, count 1
+[sc3:scene] frame 331 scene 0x6
+[sc3:title] frame 302: PRESS START held (scene since 302, fading until 218)
+[sc3:releve] scene 0x6 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 2,696 couleur 7f7f7f : "23 lettres" remplacé
+[sc3:title] frame 303: PRESS START held (scene since 303, fading until 218)
+[sc3:offscreen] glow buffer 0x1820280: mode 0x48 colour 0x80808080 fix 0x88 reference 0xde blurs 2
+[sc3:releve] scene 0x6 police menus page 001340efe4000900 image f440726d42c00f32 cellule 243,415 couleur 808080 : "6 lettres" PAS remplacé (palette not known (its colour))
+[sc3:releve] scene 0x6 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 418,736 couleur 808080 : "52 lettres" remplacé
+[sc3:movies] file 8 key 32756bd7
+[sc3:movies] handle 0x54e714 plays file 8
+[sc3:movies] file 9 key 9960477a
+[sc3:movies] handle 0x54ea18 plays file 9
+[sc3:movies] file 8 0x0 texture loop: 0 pictures, clock 0.00 s (0.00/s)
+[sc3:movies] file 9 0x0 texture loop: 0 pictures, clock 0.00 s (0.00/s)
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 0,0 couleur 707070 : "10 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 68,670 couleur 707070 : "1 lettres" PAS remplacé (icône du jeu seule (pas une lettre))
+[sc3:buttons] PlayStation buttons
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 0,0 couleur 707070 : "8 lettres" remplacé
+[sc3:scene] frame 378 scene 0x7
+[sc3:offscreen] glow buffer 0x1aa8b80: mode 0x48 colour 0x80808080 fix 0x1e reference 0x28 blurs 2
+[sc3:releve] scene 0x7 police 3D page 001340efc0000900 image 63c62377d081318b cellule 101,1 couleur 707070 : "CHOIXDUMODE" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 398,461 couleur 7f7f7f : "4 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 902,2 couleur 808080 : "15 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 46,461 couleur 707070 : "8 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 266,461 couleur 707070 : "7 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 310,461 couleur 707070 : "7 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 902,2 couleur 808080 : "36 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 584,22 couleur 808080 : "5 lettres" remplacé
+[sc3:releve] scene 0x7 police 3D page 001340efc0000900 image 63c62377d081318b cellule 101,1 couleur 707070 : "CombatVS" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 46,461 couleur 007f7f : "16 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340eff0000900 image 467ef047e092d047 cellule 46,461 couleur 000000 : "16 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 46,461 couleur 707070 : "15 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 46,461 couleur 707070 : "14 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340efc0000900 image 63c62377d081318b cellule 464,461 couleur 707070 : "5 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 44,22 couleur 808080 : "20 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 172,2 couleur 808080 : "17 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 646,22 couleur 808080 : "24 lettres" remplacé
+[sc3:releve] scene 0x7 police menus page 001340eff0000900 image 467ef047e092d047 cellule 464,461 couleur 000000 : "5 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 762,2 couleur 808080 : "17 lettres" remplacé
+[sc3:releve] scene 0x7 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 324,22 couleur 808080 : "9 lettres" remplacé
+[sc3:movies] file 8 key 32756bd7
+[sc3:movies] handle 0x54e714 plays file 8
+[sc3:movies] file 16 key 2af809ea
+[sc3:movies] handle 0x54ea18 plays file 16
+[sc3:movies] file 8 128x192 texture loop: 5 pictures, clock 0.13 s (37.46/s)
+[sc3:movies] file 16 256x384 texture loop: 5 pictures, clock 0.13 s (37.46/s)
+[sc3:scene] frame 503 scene 0xb
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 0,0 couleur 707070 : "19 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 0,0 couleur 707070 : "10 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 0,0 couleur 707070 : "7 lettres" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 251,93 couleur 809999 : "ZASALAMEL" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 251,93 couleur 000000 : "ZASALAMEL" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x204c (frame 535)
+[sc3:releve] scene 0xb police menus page 001340efec000900 image 41de301d6525d80d cellule 46,462 couleur 7f7f7f : "8 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340eff0000900 image 467ef047e092d047 cellule 46,462 couleur 000000 : "8 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x2064 (frame 568)
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 101,1 couleur 809999 : "CASSANDRA" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "CASSANDRA" remplacé
+[sc3:slow] disc read, 512 sectors at 0x1176c9: 16.2 ms (notes before 0.0, read 16.2, notes after 0.0)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x206c (frame 573)
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,47 couleur 809999 : "TAKI" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 451,47 couleur 000000 : "TAKI" remplacé
+[sc3:slow] disc read, 512 sectors at 0xf43a1: 15.5 ms (notes before 0.0, read 15.5, notes after 0.0)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x2059 (frame 582)
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 101,47 couleur 809999 : "MITSURUGI" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,47 couleur 000000 : "MITSURUGI" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x2074 (frame 587)
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,47 couleur 809999 : "SIEGFRIED" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 401,47 couleur 000000 : "SIEGFRIED" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 151,1 couleur 7f7f7f : "D'UNPERSO" remplacé
+[sc3:slow] disc read, 512 sectors at 0xfc3e8: 15.5 ms (notes before 0.0, read 15.5, notes after 0.0)
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 151,1 couleur 7f7f7f : "D'UNPERSON" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 151,93 couleur 7f7f7f : "XD'UNPERSON" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 401,1 couleur 7f7f7f : "IXD'UNPERSONN" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 201,47 couleur 7f7f7f : "OIXD'UNPERSONNA" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 351,1 couleur 7f7f7f : "HOIXD'UNPERSONNAG" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 101,1 couleur 7f7f7f : "CHOIXD'UNPERSONNAGE" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 1004,2 couleur 707070 : "7 lettres" remplacé
+[sc3:releve] scene 0xb police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 226,716 couleur 7f7f7f : "27 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efec000900 image 41de301d6525d80d cellule 46,462 couleur 808080 : "14 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340eff0000900 image 467ef047e092d047 cellule 46,462 couleur 000000 : "14 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efc0000900 image 63c62377d081318b cellule 398,644 couleur 7f7f7f : "1 lettres" PAS remplacé (icône du jeu seule (pas une lettre))
+[sc3:releve] scene 0xb police menus page 001340efc0000900 image 63c62377d081318b cellule 420,644 couleur 7f7f7f : "1 lettres" PAS remplacé (icône du jeu seule (pas une lettre))
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 24,22 couleur 707070 : "11 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 784,2 couleur 707070 : "10 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 4,22 couleur 707070 : "12 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efec000900 image 41de301d6525d80d cellule 332,462 couleur 7f7f7f : "18 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340eff0000900 image 467ef047e092d047 cellule 332,462 couleur 000000 : "18 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efc0000900 image 63c62377d081318b cellule 90,488 couleur 7f7f7f : "4 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x2075 (frame 737)
+[sc3:releve] scene 0xb police menus page 001340efd4000900 image a8db50a31b4804a5 cellule 46,462 couleur 7f7f7f : "8 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2050 (frame 760)
+[sc3:releve] scene 0xb police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,47 couleur 809999 : "TIRA" remplacé
+[sc3:releve] scene 0xb police 3D page 001340eff0000900 image 467ef047e092d047 cellule 451,47 couleur 000000 : "TIRA" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 662,2 couleur 707070 : "15 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efd4000900 image a8db50a31b4804a5 cellule 46,462 couleur 808080 : "14 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340efd4000900 image a8db50a31b4804a5 cellule 332,462 couleur 7f7f7f : "18 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x204f (frame 821)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x2076 (frame 854)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2051 (frame 935)
+[sc3:releve] scene 0xb police menus page 001340efec000900 image 41de301d6525d80d cellule 200,462 couleur 7f7f7f : "20 lettres" remplacé
+[sc3:releve] scene 0xb police menus page 001340eff0000900 image 467ef047e092d047 cellule 200,462 couleur 000000 : "20 lettres" remplacé
+[sc3:releve] scene 0xb police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 242,696 couleur 7f7f7f : "9 lettres" remplacé
+[sc3:releve] scene 0xb police 3D page 001340efdc000900 image 8cec30bd92fa7140 cellule 51,415 couleur 303030 : "·" remplacé
+[sc3:releve] scene 0xb police menus page 001340efc0000900 image 63c62377d081318b cellule 376,462 couleur 707070 : "6 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 882,2 couleur 707070 : "39 lettres" remplacé
+[sc3:releve] scene 0xb police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 882,2 couleur 707070 : "14 lettres" remplacé
+[sc3:slow] disc read, 512 sectors at 0xc82bd: 17.2 ms (notes before 0.0, read 17.1, notes after 0.0)
+[sc3:offscreen] glow buffer 0x181ed80: mode 0x48 colour 0x80f771f7 fix 0x11 reference 0 blurs 1
+[sc3:scene] frame 1039 scene 0x8
+[sc3:releve] scene 0x8 police menus page 001340efc0000900 image 63c62377d081318b cellule 46,462 couleur 7f7f7f : "16 lettres" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,47 couleur 8090a0 : "SIEGFRIED" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 401,47 couleur 000000 : "SIEGFRIED" remplacé
+[sc3:releve] scene 0x8 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 290,696 couleur e0c6c0 : "12 lettres" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,47 couleur 8090a0 : "TIRA" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 451,47 couleur 000000 : "TIRA" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x13de (frame 1040)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x1353 (frame 1040)
+[sc3:releve] scene 0x8 police petites capitales page 001340eff0000900 image 467ef047e092d047 cellule 434,736 couleur 007f00 : "18 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xa0 (frame 1204)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 1 motion 0x8 (frame 1204)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x1b7 (frame 1204)
+[sc3:releve] scene 0x8 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 434,736 couleur 007f00 : "18 lettres" remplacé
+[sc3:releve] scene 0x8 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 2,696 couleur 7f7f7f : "33 lettres" remplacé
+[sc3:releve] scene 0x8 police petites capitales page 001340efc0000900 image 63c62377d081318b cellule 290,696 couleur 7f7f7f : "11 lettres" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x26f (frame 1258)
+[sc3:releve] scene 0x8 police texte page 000020dfb8000300 image 8b78e804f1898892 cellule 844,2 couleur 808080 : "30 lettres" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 51,139 couleur 7f7f7f : "50" remplacé
+[sc3:releve] scene 0x8 police petites capitales page 001340eff8000900 image c8f84409723f52bc cellule 290,696 couleur 7f7f7f : "9 lettres" remplacé
+[sc3:releve] scene 0x8 police petites capitales page 001340eff8000900 image c8f84409723f52bc cellule 306,696 couleur 7f7f7f : "4 lettres" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur ffffff : "COMBAT1" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "COMBAT1" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur 060606 : "COMBATTRE!!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "COMBATTRE!!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur 666c80 : "COMBATTRE!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,47 couleur 515c80 : "MBATT" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 51,1 couleur 414e80 : "BAT" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 1,1 couleur 344280 : "AT" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 1,1 couleur 293880 : "A" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xc7 (frame 1438)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "49" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2ba (frame 1440)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x28d (frame 1446)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x140 (frame 1449)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 1 motion 0xc7 (frame 1449)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x7c (frame 1457)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x89 (frame 1482)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2bb (frame 1483)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 1 motion 0x1b7 (frame 1487)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x7 (frame 1488)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x1201 (frame 1488)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "48" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x15f (frame 1529)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x1110 (frame 1543)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "47" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 3 motion 0x1b7 (frame 1567)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0xf1 (frame 1568)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x199 (frame 1583)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0xba (frame 1583)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0xffff8177 (frame 1584)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x11ef (frame 1593)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x11ed (frame 1594)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 3 motion 0xa0 (frame 1619)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "46" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xc9 (frame 1634)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x165 (frame 1637)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x166 (frame 1641)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x1d2 (frame 1641)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2c5 (frame 1645)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2db (frame 1649)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x167 (frame 1659)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x168 (frame 1664)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xcd (frame 1669)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2de (frame 1671)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "45" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 1 motion 0xa0 (frame 1680)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2e6 (frame 1682)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "44" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x237 (frame 1787)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x290 (frame 1790)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x3d3 (frame 1791)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "43" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x11c8 (frame 1807)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xdf (frame 1849)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xdd (frame 1852)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xde (frame 1853)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "42" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x1c9 (frame 1908)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "41" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x11e3 (frame 1932)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x13f (frame 1964)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x3fd (frame 1964)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x133 (frame 1972)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,139 couleur 7f7f7f : "40" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0xdb (frame 1999)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x143 (frame 2003)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x80 (frame 2004)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x47f (frame 2019)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x1d1 (frame 2020)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "39" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x18e (frame 2044)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x204 (frame 2074)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x101 (frame 2097)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "38" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x1d3 (frame 2108)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x3b1 (frame 2121)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x38 (frame 2135)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "37" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x400 (frame 2162)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x1058 (frame 2179)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x2c6 (frame 2213)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "36" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x4 (frame 2244)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x11d8 (frame 2244)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "35" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 3 motion 0x4 (frame 2289)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x100f (frame 2304)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x10e5 (frame 2314)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x10c0 (frame 2318)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x10aa (frame 2319)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "34" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x17d (frame 2360)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x17e (frame 2394)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "33" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 3 motion 0x5 (frame 2420)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x5 (frame 2434)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x1015 (frame 2442)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x10eb (frame 2452)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "32" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x10ec (frame 2478)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2df (frame 2501)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x2b8 (frame 2502)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x293 (frame 2509)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x147 (frame 2515)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x19f (frame 2516)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "31" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x1155 (frame 2529)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 451,93 couleur 7f7f7f : "30" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x3a6 (frame 2579)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x7b (frame 2599)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x18d (frame 2617)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x11e0 (frame 2636)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "29" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "28" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x1155 (frame 2702)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x1a0 (frame 2706)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x19c (frame 2727)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x10bf (frame 2747)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "27" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x10b5 (frame 2807)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "26" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x7f (frame 2870)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x27d (frame 2875)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "25" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 0 motion 0x291 (frame 2878)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x3cd (frame 2879)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x131a (frame 2903)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x46d (frame 2913)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x46c (frame 2931)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "24" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x46e (frame 2987)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 1 motion 0xde (frame 2988)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "23" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4d56c0 slot 2 motion 0x482 (frame 2997)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x12f1 (frame 3033)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "22" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x13ae (frame 3062)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x100c (frame 3087)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x1104 (frame 3105)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "21" remplacé
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 0 motion 0x145 (frame 3129)
+[sc3:rae] motion asked from 0x1DD3C8: fighter 0x4b7f40 slot 2 motion 0x156 (frame 3151)
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,93 couleur 7f7f7f : "20" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 351,93 couleur 7f7f7f : "19" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 1,47 couleur 7f7f7f : "K.O.!!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 1,47 couleur 000000 : "K.O.!!" remplacé
+[sc3:releve] scene 0x8 police menus page 001340efc0000900 image 63c62377d081318b cellule 376,462 couleur 707070 : "7 lettres" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,47 couleur 7f7f7f : "SIEGFRIEDGAGNE" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur ffffff : "COMBAT2" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "COMBAT2" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff8000900 image c8f84409723f52bc cellule 401,47 couleur 7f7f7f : "SORTIE!!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 401,47 couleur 000000 : "SORTIE!!" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur ffffff : "COMBAT3" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "COMBAT3" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340efe0000900 image 247aa21150273877 cellule 101,1 couleur ffffff : "COMBAT4" remplacé
+[sc3:releve] scene 0x8 police 3D page 001340eff0000900 image 467ef047e092d047 cellule 101,1 couleur 000000 : "COMBAT4" remplacé
+[sc3:slow] disc read, 93 sectors at 0x898e: 36.4 ms (notes before 0.0, read 36.4, notes after 0.0)
+[sc3:releve] scene 0x8 police menus page 001340efe0000900 image 247aa21150273877 cellule 90,488 couleur 7f7f7f : "1 lettres" remplacé
+[sc3:acknowledged] 0 hits: GIF/VIF status 0, GS IMR 0, SIGLBLID 0, BC0F/BC0T 0, scratchpad CHCR 0; VIF0/VIF1/GIF channels 0; timers T0 0, T1 0, T2 0, T3 0; IPU 0, D_ENABLE 0; other 0
+sc3: the game ended after 7061 frames: stopped

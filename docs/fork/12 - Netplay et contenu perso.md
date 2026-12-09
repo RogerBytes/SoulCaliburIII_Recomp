@@ -117,6 +117,10 @@ AMD Ryzen 7 3800X. Le paquet est prêt : refaire `package` (dossier propre), le 
 | Processeur | Système | Verdict |
 |---|---|---|
 | AMD Ryzen 7 3800X (Harry) | Linux, Proton | OK (116/116) |
+| Intel Core i7-10750H (autre PC, `determinisme/RESULT1.txt`) | — | OK (116/116, les deux rejeux) |
+
+**09/12 : prouvé entre AMD et Intel** — la même partie, au bit près, sur deux PC de marques de processeur
+différentes. Les résultats suivants s'ajoutent dans `docs/fork/determinisme/` (`LISEZMOI.md`).
 
 **L'outil (09/12) : `outils/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
 1. Chez Harry, après une partie enregistrée (`Enregistrer.bat`, attendre 5-10 s après la fin du match avant
