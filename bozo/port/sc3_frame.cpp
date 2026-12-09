@@ -736,6 +736,40 @@ namespace sc3::frame
                 }
         }
 
+        // A fight with the cheats (Triche.bat): the fighters' memory (0x4B0000..0x4F0000) written every 6 frames
+        // (fight_ram/<launch>/f_<frame>.bin, 256 KB each, the first 3000): to find the ring out (who fell) and what a blow
+        // sent back does, frame by frame ([sc3:cheat] hit lines give the frames).
+        void fightMemory(const uint8_t *rdram)
+        {
+            constexpr uint32_t kFight = 0x8u, kFrom = 0x4B0000u, kSize = 0x40000u, kMost = 3000u;
+            static uint32_t written = 0u, last = 0u;
+            if (written >= kMost || get<uint32_t>(rdram, addr::Scene) != kFight)
+                return;
+            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+            if (last != 0u && frame - last < 6u)
+                return;
+            last = frame;
+            ++written;
+            static const long long launch = static_cast<long long>(std::time(nullptr));
+            if (written == 1u)
+                std::fprintf(stderr, "[sc3:ram] fight memory: fight_ram/%lld/f_<frame>.bin every 6 frames (frame %u)\n", launch, frame);
+            auto copy = std::make_shared<std::vector<uint8_t>>(rdram + kFrom, rdram + kFrom + kSize);
+            std::thread([copy, frame]
+                        {
+                            std::error_code error;
+                            char name[96];
+                            std::snprintf(name, sizeof(name), "fight_ram/%lld", launch);
+                            std::filesystem::create_directories(name, error);
+                            std::snprintf(name, sizeof(name), "fight_ram/%lld/f_%u.bin", launch, frame);
+                            if (std::FILE *out = std::fopen(name, "wb"))
+                            {
+                                std::fwrite(copy->data(), 1, copy->size(), out);
+                                std::fclose(out);
+                            }
+                        })
+                .detach();
+        }
+
         void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
             cheatForts(rdram);
@@ -743,6 +777,7 @@ namespace sc3::frame
             if (!options::cheats())
                 return;
             chronicleMemory(rdram);
+            fightMemory(rdram);
             // Versus (player 2's controller pressed on this screen): no cheats till the screen changes.
             static uint32_t versusScene = ~0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
@@ -780,6 +815,14 @@ namespace sc3::frame
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kLeft + copy, most);
                 options::noteCheatUsed();
+                // The blow sent back (a test, 09/12): the one on the right loses it, his health put to 0 (is he knocked out?
+                // the fight's memory, fightMemory, tells).
+                const float his = get<float>(rdram, kRight);
+                std::fprintf(stderr, "[sc3:cheat] frame %u: left hit (%.1f lost), right's health %.1f -> 0\n", get<uint32_t>(rdram, addr::FrameNumber),
+                             most - now, his);
+                if (his > 0.0f && his <= 10000.0f)
+                    for (const uint32_t copy : kCopies)
+                        put<float>(rdram, kRight + copy, 0.0f);
             }
             // Only when it looks like a health (its first two floats the same, as at a fight's start): not over something else.
             const float right = get<float>(rdram, kRight);
