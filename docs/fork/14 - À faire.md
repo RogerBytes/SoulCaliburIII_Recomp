@@ -146,3 +146,15 @@ Limitations connues du projet d'origine (README, « Known limits ») : aucune ne
   l'ombre faits par notre effet. Lettres de 46 pixels dans le jeu : tracé réglé pour garder les angles vifs. D'abord un
   aperçu côte à côte (original du jeu, vectorisé, vectorisé avec notre effet) avant toute décision.
   (Décalquer la police pour la distribuer ne la rendrait pas libre : droit d'auteur, Bandai Namco.)
+
+## Idée : la Soul Calibur de Siegfried (09/12, après l'upscale, l'optimisation et les bugs)
+
+- [ ] Remplacer le modèle de l'arme ultime de Siegfried (la Soul Calibur) par un modèle plus proche de celle de
+  Soulcalibur II. Deux pistes :
+  - **celle de Xianghua dans SC3** (sa Soul Calibur ressemble à celle de SC2) : déjà au format du jeu, rien à
+    convertir ; mais c'est une épée à une main, courte, et Siegfried tient la sienne à deux mains (la poignée trop
+    courte pour la seconde main, la lame plus courte que sa portée réelle : les touches restent celles de son arme, le
+    modèle est seulement dessiné) : l'agrandir le long de la lame et caler la poignée sur sa main ;
+  - **celle de SC2** (Soulcalibur II HD Online, la copie de Harry) : extraite et convertie sur son PC, rien distribué.
+  Une arme est le cas le plus simple : un objet rigide fixé à la main. Vérifier la traînée lumineuse des coups.
+  Premier essai du mécanisme des armes personnalisées prévu pour le netplay.
