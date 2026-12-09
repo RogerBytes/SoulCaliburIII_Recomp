@@ -217,9 +217,18 @@ namespace
         // apart at the character select, 09/12).
         void read(uint32_t frame, int player, bozo::libs::PadInputState &out) override
         {
-            if (player != 0 || !file_)
+            if (!file_)
             {
                 inner_->read(frame, player, out);
+                return;
+            }
+            // While recording, the game is given exactly what the script will give it again: player 1's buttons only,
+            // the sticks centred (the D-pad pushing the left one to its end) and full pressure, no other player. The
+            // device's own sticks (never quite centred) and pressures went into the game's memory with the pad's data:
+            // the record and its replay parted from frame 60, before any press (09/12).
+            if (player != 0)
+            {
+                out = bozo::libs::PadInputState{};
                 return;
             }
             if (frame == last_ && sampled_)
@@ -227,7 +236,9 @@ namespace
                 out = latched_;
                 return;
             }
-            inner_->read(frame, player, latched_);
+            bozo::libs::PadInputState device;
+            inner_->read(frame, player, device);
+            latched_ = scripted(device.buttons);
             sampled_ = true;
             out = latched_;
             last_ = frame;
@@ -256,6 +267,25 @@ namespace
         }
 
     private:
+        // What bozo::libs::ScriptInput gives for these buttons (pad.cpp).
+        static bozo::libs::PadInputState scripted(uint16_t buttons)
+        {
+            using namespace bozo::libs;
+            PadInputState out;
+            out.connected = true;
+            out.buttons = buttons;
+            if (buttons & kPadLeft)
+                out.lx = 0x00;
+            if (buttons & kPadRight)
+                out.lx = 0xFF;
+            if (buttons & kPadUp)
+                out.ly = 0x00;
+            if (buttons & kPadDown)
+                out.ly = 0xFF;
+            for (int i = 0; i < 12; ++i)
+                out.pressure[static_cast<size_t>(i)] = (buttons & kPadPressureOrder[i]) ? 0xFF : 0x00;
+            return out;
+        }
         void write(int bit, uint32_t until)
         {
             static const std::pair<uint16_t, const char *> names[] = {

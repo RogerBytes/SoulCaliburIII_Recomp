@@ -116,3 +116,5 @@ mais en mode déterministe (`PS2X_DETERMINISTIC=1`, `SC3_PACED=1` : freiné à l
 neuve de la carte du robot. Ses boutons (croix directionnelle et boutons, pas les sticks) sont notés image par image
 dans `enregistrement.txt` (`SC3_PAD_RECORD=<fichier>`, au format `--pad-script`), puis rejoués à l'identique par
 `Determinisme.bat` : pas d'attente à deviner, un vrai combat dans le test.
+
+Pendant l'enregistrement, le jeu ne voit que ce que le rejeu lui redonnera : les boutons du joueur 1, pris une fois par image, sticks centrés (la croix directionnelle pousse le stick gauche au bout) et pressions pleines, comme le script ; le stick n'est donc pas utilisable pour jouer pendant un enregistrement.
