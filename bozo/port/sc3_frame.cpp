@@ -664,13 +664,14 @@ namespace sc3::frame
 
         // The Chronicle's units on the map (found in its code and memory, 09/12): the Chronicle's data at *(0x537E80); its
         // player's units, 42 of 0x18 from +0x131B0 (the game's own accessors at 0x2C1D00 and 0x2C1D38): +0 its health (a
-        // float), +0x10 its slot (255: none); the enemy's units' health, floats 8 apart from +0x13868 (seen falling as one
-        // of the player's fought them). The player's kept at their most (seen on this map), the enemy's at 1: they fall
-        // at the first blow.
+        // float), +0xC its character in its low half, +0x10 its slot (255: none); the enemy's units' health, floats 8 apart
+        // from +0x135A0, by their character (the game's own accessors at 0x2C6FF8 and 0x2C7028; +0x13868, taken from one map
+        // before, was a single map's place). The player's kept at their most (seen on this map), the enemy's at 1: they
+        // fall at the first blow.
         void cheatUnits(uint8_t *rdram)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kData = 0x537E80u, kOwn = 0x131B0u, kOwnStride = 0x18u, kOwnCount = 42u;
-            constexpr uint32_t kEnemy = 0x13868u, kEnemyStride = 8u, kEnemyCount = 8u;
+            constexpr uint32_t kEnemy = 0x135A0u, kEnemyStride = 8u, kEnemyCount = 256u;
             static float most[kOwnCount] = {};
             static uint32_t lastScene = 0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
@@ -712,6 +713,15 @@ namespace sc3::frame
             if (options::cheatEnemyUnits())
                 for (uint32_t i = 0; i < kEnemyCount; ++i)
                 {
+                    // Never one of the player's own characters (their numbers in the player's list).
+                    bool own = false;
+                    for (uint32_t j = 0; j < kOwnCount && !own; ++j)
+                    {
+                        const uint32_t mine = data + kOwn + j * kOwnStride;
+                        own = get<uint32_t>(rdram, mine + 0x10u) != 0xFFu && (get<uint32_t>(rdram, mine + 0xCu) & 0xFFFFu) == i;
+                    }
+                    if (own)
+                        continue;
                     const uint32_t at = data + kEnemy + i * kEnemyStride;
                     const float now = get<float>(rdram, at);
                     if (!plausible(now) || now <= 1.0f)
