@@ -93,18 +93,19 @@ Intel ; la VM Windows de Harry ne compte pas, elle utilise son processeur) :
    reproductible ou carte d'identité, plus bas).
 
 **Le dossier de test à envoyer (09/12) : `sc3_verification.py package`** — à part, en anglais, le plus léger
-possible : `sc3.exe`, `SCES_533.12`, `disc.iso`, `packs/` (liens durs : pas de place en plus sur le même disque),
-la partie (`replay.txt`), la carte de départ (`card/`), la référence (`reference.txt` : SHA-256 et empreintes),
-`Verification.bat`, `verify.ps1`, `README.txt`. L'autre double-clique sur `Verification.bat` : deux rejeux (son
-propre dossier utilisateur dans le dossier de test, `PS2X_USER_DIR`, rien écrit ailleurs), puis `verify.ps1`
-(PowerShell de Windows) vérifie les fichiers, compare les deux rejeux entre eux et à la référence, affiche
-« VERDICT OK » en vert ou « VERDICT NOT OK » en rouge, et écrit `RESULT.txt`, le seul fichier à renvoyer (verdict,
-processeur, système, SHA-256, empreintes des deux rejeux). Testé le 09/12 sous PowerShell 7 (rien d'autre que du
-5.1) : cas OK et NOT OK. Commande, sur le PC de Harry :
+possible : `sc3.exe`, `SCES_533.12`, `sc3_symbols.txt` (sans lui le jeu s'arrête au démarrage), `disc.iso`,
+`packs/` (liens durs : pas de place en plus sur le même disque), la partie (`replay.txt`), la carte de départ
+(`card/`), la référence (`reference.txt` : SHA-256 et empreintes), `Verification.bat`, `README.txt`. L'autre
+double-clique sur `Verification.bat` : deux rejeux (son propre dossier utilisateur dans le dossier de test,
+`PS2X_USER_DIR`, rien écrit ailleurs) ; **le jeu compare lui-même** chaque empreinte à la référence
+(`BOZO_STATE_REFERENCE`, `bozoengine-state-reference.patch`) et écrit à la fin `[state] reference: OK …` ou l'image
+où ils se séparent ; le `.bat` lit ces lignes (`find`), affiche « VERDICT OK » ou « VERDICT NOT OK » et écrit
+`RESULT.txt`, le seul fichier à renvoyer (verdict, processeur `[sc3] cpu`, lignes de comparaison, empreintes des
+deux rejeux). Pas de PowerShell (absent sous Wine, et Harry n'en veut pas) : marche sous Windows comme sous Wine.
+Commande, sur le PC de Harry :
 `cd ~/Games/soul-calibur-3/drive_c/Games && python3 "SC3 RAE 03/outils/sc3_verification.py" package "SC3 RAE 03" "SC3 Determinism Test"`.
-Contrôle chez Harry avant l'envoi : lancer `Verification.bat` dans le dossier de test (sous Wine pas de PowerShell :
-Claude compare `run_1.txt`, `run_2.txt` à la référence) ; il vérifie en plus que la partie ne dépend pas des
-réglages graphiques ni du pack HD (le dossier de test a son propre dossier utilisateur, sans eux).
+Contrôle chez Harry avant l'envoi : lancer `Verification.bat` dans le dossier de test ; il vérifie en plus que la
+partie ne dépend pas des réglages graphiques ni du pack HD (le dossier de test a son propre dossier utilisateur).
 
 **L'outil (09/12) : `outils/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
 1. Chez Harry, après une partie enregistrée (`Enregistrer.bat`, attendre 5-10 s après la fin du match avant

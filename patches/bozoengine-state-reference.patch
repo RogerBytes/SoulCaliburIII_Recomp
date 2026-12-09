@@ -1,0 +1,91 @@
+--- a/BozoEngine/runtime/host/free_host.cpp	2026-12-09 15:29:59.834099636 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-09 15:29:59.835274191 +0000
+@@ -16,6 +16,7 @@
+ #include <fstream>
+ #include <filesystem>
+ #include <iterator>
++#include <map>
+ 
+ namespace bozo::host
+ {
+@@ -710,6 +711,68 @@
+     }
+ }
+ 
++
++namespace
++{
++    // BOZO_STATE_REFERENCE=<file> (the determinism test on another PC): the "state <frame> <hash>" lines of a reference run
++    // (another PC's, the same match); each BOZO_STATE_HASH of this run compared with it, and at the end one line:
++    // "[state] reference: OK ..." or where it parted.
++    struct StateReference
++    {
++        std::map<uint64_t, uint64_t> expected;
++        size_t compared = 0, same = 0;
++        uint64_t firstDifference = 0;
++        bool any = false;
++        StateReference()
++        {
++            const char *path = std::getenv("BOZO_STATE_REFERENCE");
++            if (!path || !*path)
++                return;
++            std::ifstream in(path);
++            std::string line;
++            while (std::getline(in, line))
++            {
++                char tag[16] = {}, value[32] = {};
++                unsigned long long f = 0;
++                if (std::sscanf(line.c_str(), "%15s %llu %31s", tag, &f, value) == 3 && std::strcmp(tag, "state") == 0)
++                    expected[f] = std::strtoull(value, nullptr, 16);
++            }
++            any = !expected.empty();
++            std::fprintf(stderr, "[state] reference: %zu checkpoints read from %s\n", expected.size(), path);
++        }
++        void check(uint64_t frame, uint64_t hash)
++        {
++            const auto it = expected.find(frame);
++            if (it == expected.end())
++                return;
++            ++compared;
++            if (it->second == hash)
++                ++same;
++            else if (firstDifference == 0)
++                firstDifference = frame;
++        }
++        ~StateReference()
++        {
++            if (!any)
++                return;
++            if (firstDifference)
++                std::fprintf(stderr, "[state] reference: DIFFERENT from frame %llu (identical before; %zu of %zu checkpoints compared)\n",
++                             static_cast<unsigned long long>(firstDifference), compared, expected.size());
++            else if (compared < expected.size())
++                std::fprintf(stderr, "[state] reference: INCOMPLETE (%zu of %zu checkpoints identical, the run stopped before the rest)\n",
++                             same, expected.size());
++            else
++                std::fprintf(stderr, "[state] reference: OK (%zu of %zu checkpoints identical, up to frame %llu)\n", same,
++                             expected.size(), static_cast<unsigned long long>(expected.rbegin()->first));
++        }
++    };
++    StateReference &stateReference()
++    {
++        static StateReference reference;
++        return reference;
++    }
++}
++
+ namespace bozo::host
+ {
+     // ---- Save states ----
+@@ -844,8 +907,10 @@
+                 return;
+             state::Archive a;
+             d_->serialize(a);
++            const uint64_t h = hash::xxh64(a.data().data(), a.data().size(), 0);
+             std::fprintf(stderr, "[state] hash frame %llu guest %016llx (%zu bytes)\n", static_cast<unsigned long long>(stats_.frames),
+-                         static_cast<unsigned long long>(hash::xxh64(a.data().data(), a.data().size(), 0)), a.data().size());
++                         static_cast<unsigned long long>(h), a.data().size());
++            stateReference().check(stats_.frames, h);
+             return;
+         }
+         if (save == ":memory:")

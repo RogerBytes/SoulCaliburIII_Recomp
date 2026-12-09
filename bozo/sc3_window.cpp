@@ -24,11 +24,15 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
+#if defined(__x86_64__) || defined(__i386__)
+#include <cpuid.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -505,6 +509,23 @@ int main(int argc, char **argv)
     {
         std::fprintf(stderr, "sc3: %s\n", error.c_str());
         return 2;
+    }
+    // The processor, in the log (the determinism test on another PC compares runs by processor).
+    {
+        char brand[49] = {};
+#if defined(__x86_64__) || defined(__i386__)
+        unsigned int r[4] = {};
+        if (__get_cpuid(0x80000000u, &r[0], &r[1], &r[2], &r[3]) && r[0] >= 0x80000004u)
+            for (unsigned int i = 0; i < 3; ++i)
+            {
+                __get_cpuid(0x80000002u + i, &r[0], &r[1], &r[2], &r[3]);
+                std::memcpy(brand + i * 16, r, 16);
+            }
+#endif
+        const char *b = brand;
+        while (*b == ' ')
+            ++b;
+        std::fprintf(stderr, "[sc3] cpu %s\n", *b ? b : "unknown");
     }
     bozo::app::DevicePad pad;
     bool scripted = !opt.padScript.empty();

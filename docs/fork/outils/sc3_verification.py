@@ -17,7 +17,8 @@ Deux commandes, lancées sur le PC de Harry (Linux) :
   python3 sc3_verification.py package "<dossier du jeu>" "<dossier de test>"
       Le dossier à envoyer, à part et en anglais : sc3.exe, SCES_533.12, disc.iso, packs (liens, sans place en
       plus si même disque), la partie (replay.txt), la carte de départ (card), la référence, Verification.bat
-      (deux rejeux puis le verdict par PowerShell : OK / NOT OK, et RESULT.txt à renvoyer), README.txt.
+      (deux rejeux ; le jeu compare lui-même chaque rejeu à la référence, BOZO_STATE_REFERENCE : OK / NOT OK, et
+      RESULT.txt à renvoyer ; Windows et Wine), README.txt.
 
   python3 sc3_verification.py check "<dossier>"
       Le verdict, à partir de ce que l'autre personne renvoie (verification_resultat.txt, combat_1.txt,
@@ -76,7 +77,6 @@ set PS2X_DETERMINISTIC=1
 set BOZO_STATE_HASH=60
 set SC3_TRACE_SCENE=1
 echo sc3_verification 1> "%~dp0verification_resultat.txt"
-powershell -NoProfile -Command "'cpu ' + (Get-CimInstance Win32_Processor | Select-Object -First 1).Name; 'os ' + (Get-CimInstance Win32_OperatingSystem).Caption; foreach ($f in 'sc3.exe','SCES_533.12','disc.iso','enregistrement.txt') { if (Test-Path $f) { 'sha256 ' + $f + ' ' + (Get-FileHash -Algorithm SHA256 $f).Hash } else { 'missing ' + $f } }" 1>> "%~dp0verification_resultat.txt" 2>&1
 for %%P in (1 2) do (
   if exist "%~dp0verification_cartes" rmdir /s /q "%~dp0verification_cartes"
   xcopy /e /i /q /y "%~dp0verification_carte" "%~dp0verification_cartes" >nul
@@ -250,6 +250,7 @@ def check(folder):
 
 TEST_BAT = r"""@echo off
 rem Soulcalibur III R-AE (PC port) - determinism test. Double-click; touch nothing until it says DONE.
+rem The game itself compares each replay with the reference match (BOZO_STATE_REFERENCE): works on Windows and Wine.
 cd /d "%~dp0"
 echo.
 echo Soulcalibur III R-AE - determinism test
@@ -258,6 +259,7 @@ echo.
 set SC3_TEXTURE_CACHE_GB=2
 set PS2X_DETERMINISTIC=1
 set BOZO_STATE_HASH=60
+set BOZO_STATE_REFERENCE=%~dp0reference.txt
 set SC3_TRACE_SCENE=1
 set PS2X_USER_DIR=%~dp0user
 for %%P in (1 2) do (
@@ -266,81 +268,28 @@ for %%P in (1 2) do (
   xcopy /e /i /q /y "%~dp0card" "%~dp0card_copy" >nul
   "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0card_copy" --pad-script "%~dp0replay.txt" --quit-after QUIT 2> "%~dp0run_%%P.txt"
 )
+set VERDICT=VERDICT NOT OK - see RESULT.txt
+find "[state] reference: OK" "%~dp0run_1.txt" >nul && find "[state] reference: OK" "%~dp0run_2.txt" >nul && set VERDICT=VERDICT OK - same match, bit for bit, on this PC
+> "%~dp0RESULT.txt" (
+  echo sc3_determinism_result
+  echo %VERDICT%
+  find "[sc3] cpu" "%~dp0run_1.txt"
+  find "[state] reference:" "%~dp0run_1.txt"
+  find "[state] reference:" "%~dp0run_2.txt"
+  find "[state] hash" "%~dp0run_1.txt"
+  find "[state] hash" "%~dp0run_2.txt"
+  find "sc3:" "%~dp0run_1.txt"
+)
 echo.
-find "[state] hash" "%~dp0run_1.txt" >nul || (
-  echo The game did not run correctly. Please send back run_1.txt from this folder.
-  pause
-  exit /b 1
-)
-echo Checking...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0verify.ps1"
-if errorlevel 1 (
-  echo.
-  echo Could not run the check. Please send back run_1.txt and run_2.txt instead.
-)
+find "[state] reference:" "%~dp0run_1.txt"
+find "[state] reference:" "%~dp0run_2.txt"
+echo.
+echo ======================================================
+echo %VERDICT%
+echo ======================================================
 echo.
 echo DONE. Please send back the file RESULT.txt from this folder.
 pause
-"""
-
-VERIFY_PS1 = r"""# Soulcalibur III R-AE (PC port): compares the two replays with each other and with the reference match.
-# Windows PowerShell 5.1 or later. Writes RESULT.txt.
-Set-Location -LiteralPath $PSScriptRoot
-$refSha = @{}
-$refStates = @{}
-foreach ($line in Get-Content -LiteralPath 'reference.txt') {
-    $p = $line -split ' '
-    if ($p[0] -eq 'sha256') { $refSha[$p[1]] = $p[2] }
-    elseif ($p[0] -eq 'state') { $refStates[[int]$p[1]] = $p[2] }
-}
-function Get-States([string]$file) {
-    $h = @{}
-    if (Test-Path -LiteralPath $file) {
-        foreach ($m in (Select-String -LiteralPath $file -Pattern '\[state\] hash frame (\d+) guest ([0-9a-f]{16})')) {
-            $h[[int]$m.Matches[0].Groups[1].Value] = $m.Matches[0].Groups[2].Value
-        }
-    }
-    return $h
-}
-function Compare-States($a, $b, [string]$name) {
-    $common = @($a.Keys | Where-Object { $b.ContainsKey($_) } | Sort-Object)
-    if ($common.Count -eq 0) { return "$name : FAIL (no checkpoints)" }
-    foreach ($k in $common) {
-        if ($a[$k] -ne $b[$k]) { return "$name : FAIL (different from frame $k)" }
-    }
-    $missing = @($b.Keys | Where-Object { -not $a.ContainsKey($_) }).Count
-    if ($missing -gt 0) { return "$name : FAIL (same on $($common.Count) checkpoints, $missing missing)" }
-    return "$name : OK ($($common.Count) checkpoints identical)"
-}
-$out = New-Object System.Collections.Generic.List[string]
-$ok = $true
-$out.Add('sc3_determinism_result')
-try { $out.Add('cpu ' + (Get-CimInstance Win32_Processor | Select-Object -First 1).Name) } catch { $out.Add('cpu unknown') }
-try { $out.Add('os ' + (Get-CimInstance Win32_OperatingSystem).Caption) } catch { $out.Add('os unknown') }
-foreach ($f in @('sc3.exe', 'SCES_533.12', 'disc.iso', 'replay.txt')) {
-    if (Test-Path -LiteralPath $f) {
-        $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash
-        $out.Add("sha256 $f $h")
-        if ($h -ne $refSha[$f]) { $ok = $false; $out.Add("check file $f : FAIL (not the same file)") }
-        else { $out.Add("check file $f : OK") }
-    } else { $ok = $false; $out.Add("check file $f : FAIL (missing)") }
-}
-$r1 = Get-States 'run_1.txt'
-$r2 = Get-States 'run_2.txt'
-foreach ($line in @((Compare-States $r1 $r2 'replay 1 vs replay 2'), (Compare-States $r1 $refStates 'replay 1 vs reference'), (Compare-States $r2 $refStates 'replay 2 vs reference'))) {
-    $out.Add("check $line")
-    if ($line -notmatch ': OK ') { $ok = $false }
-}
-if ($ok) { $verdict = 'VERDICT OK - same match, bit for bit, on this PC' } else { $verdict = 'VERDICT NOT OK - see the lines above' }
-$out.Add($verdict)
-foreach ($k in ($r1.Keys | Sort-Object)) { $out.Add("run1 $k $($r1[$k])") }
-foreach ($k in ($r2.Keys | Sort-Object)) { $out.Add("run2 $k $($r2[$k])") }
-$out | Set-Content -LiteralPath 'RESULT.txt' -Encoding Ascii
-Write-Host ''
-foreach ($line in $out) { if ($line -like 'check *' -or $line -like 'cpu *') { Write-Host $line } }
-Write-Host ''
-if ($ok) { Write-Host $verdict -ForegroundColor Green } else { Write-Host $verdict -ForegroundColor Red }
-exit 0
 """
 
 TEST_README = """Soulcalibur III - Resurrected Arcade Edition, native PC port: determinism test
@@ -405,8 +354,6 @@ def package(game, out):
             ref.write(f'state {frame} {hashes[frame]}\n')
     with open(os.path.join(out, 'Verification.bat'), 'w', newline='\r\n', encoding='ascii') as f:
         f.write(TEST_BAT.replace('QUIT', str(quit_after)))
-    with open(os.path.join(out, 'verify.ps1'), 'w', newline='\r\n', encoding='ascii') as f:
-        f.write(VERIFY_PS1)
     with open(os.path.join(out, 'README.txt'), 'w', newline='\r\n', encoding='ascii') as f:
         f.write(TEST_README)
     size = sum(os.path.getsize(os.path.join(r, n)) for r, _, ns in os.walk(out) for n in ns)
