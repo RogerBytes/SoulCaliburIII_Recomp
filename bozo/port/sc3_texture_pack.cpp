@@ -1,5 +1,6 @@
 #include "sc3_texture_pack.h"
 #include "sc3_texture_dump.h"
+#include "sc3_recolour.h"
 
 
 #include <algorithm>
@@ -178,13 +179,17 @@ namespace sc3
             return (1ull << 62) | (static_cast<uint64_t>(list.index) << 24) | static_cast<uint64_t>(&key - list.keys.data());
         }
 
-        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256], uint64_t id)
+        // `detect`: noted by the no-HD detector (not a recoloured texture: its replacement is made from its first colours',
+        // sc3_recolour.h, the detector noting those).
+        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256], uint64_t id,
+                              bool detect = true)
         {
             auto image = std::make_shared<bozo::render::Texture>();
             bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
             image->key = id;
             texture_dump::write(*image);
-            texture_dump::checkHd(*image, "3d");
+            if (detect)
+                texture_dump::checkHd(*image, "3d");
             return image;
         }
     }
@@ -266,7 +271,17 @@ namespace sc3
         auto changed = m_changed.find(id);
         if (changed == m_changed.end())
         {
-            changed = m_changed.emplace(id, texture_keys::decodeInto(key, (*list.records)[key.texels], palette, id)).first;
+            const bozo::render::packs::TextureRecord &texels = (*list.records)[key.texels];
+            const bool indexed = bozo::render::packs::psmIndexed(texels.psm);
+            changed = m_changed.emplace(id, texture_keys::decodeInto(key, texels, palette, id, !indexed)).first;
+            // Its HD texture: its first colours' (the pack's palette) recoloured to these (sc3_recolour.h).
+            if (indexed)
+            {
+                uint32_t first[256];
+                texture_keys::packPalette(*list.records, key.palette, first);
+                recolour::note(changed->second, decoded(list, key), first, palette,
+                               bozo::render::packs::psmEightBit(texels.psm) ? 256u : 16u);
+            }
         }
         return live.texture = changed->second->rgba.empty() ? nullptr : changed->second;
     }

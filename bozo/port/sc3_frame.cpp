@@ -610,7 +610,7 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
-        // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
+        // Cheats (the Cheats tab of F2, all off at each start), for going through the game fast while the detectors look.
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
         // at its most (it can't lose), the right's at 1.0 (one blow fells him).

@@ -54,32 +54,14 @@ namespace sc3::options
 
     namespace
     {
-        std::atomic<bool> g_cheats = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
-        // The Chronicle's enemy fortresses at a blow (SC3_CHEAT too, or the Cheats tab's).
-        std::atomic<bool> g_cheatOwnUnits = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
-        std::atomic<bool> g_cheatEnemyUnits = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
-        std::atomic<bool> g_cheatOwnForts = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
-        std::atomic<bool> g_cheatForts = []
-        {
-            const char *setting = std::getenv("SC3_CHEAT");
-            return setting && *setting != '\0' && *setting != '0';
-        }();
+        // The cheats (the Cheats tab of F2): all off at each start, Triche.bat's SC3_CHEAT included (09/12: turned on by
+        // hand, never by the launcher).
+        std::atomic<bool> g_cheats{false};
+        std::atomic<bool> g_cheatOwnUnits{false};
+        std::atomic<bool> g_cheatEnemyUnits{false};
+        std::atomic<bool> g_cheatOwnForts{false};
+        // The Chronicle's enemy fortresses at a blow.
+        std::atomic<bool> g_cheatForts{false};
         // The films' sound, in percent (SC3_MOVIE_VOLUME, else the Game tab's): 100 as the game has it.
         std::atomic<int> g_movieVolume = []
         {

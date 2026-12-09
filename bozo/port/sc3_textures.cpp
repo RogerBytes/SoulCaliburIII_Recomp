@@ -4,6 +4,7 @@
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
 #include "sc3_texture_dump.h"
+#include "sc3_recolour.h"
 
 #include "bozo/render/texture_replace.h"
 
@@ -639,8 +640,8 @@ namespace sc3::textures
         FromRam &kept = g_fromRam[{tex0, width, height}];
         if (kept.failed != ~0ull && g_frames - kept.failed < 60u)
             return nullptr;
-        // Found there: read again twice a second (a colour the game changes).
-        if (kept.texture && kept.seen != ~0ull && g_frames - kept.seen < 30u)
+        // Found there: read again every five seconds (a colour the game changes; each reading plays the frame's uploads).
+        if (kept.texture && kept.seen != ~0ull && g_frames - kept.seen < 300u)
             return kept.texture;
         (void)list;
         if (TexturePtr texture = fromGsMemory(tex0, width, height))
@@ -718,6 +719,7 @@ namespace sc3::textures
             return;
         std::fprintf(stderr, "[sc3:textures] %s, %zu upload lists, %zu entries, %zu records\n", path, g_pack.lists(), g_pack.entries(), g_pack.records());
         g_ready = true;
+        recolour::install();
         runtime.registerFunction(addr::GifPacketClose, &gifPacketClose);
         texture_dump::startExport("the 3D texture pack", "3d", [] { g_pack.exportAll(); });
     }

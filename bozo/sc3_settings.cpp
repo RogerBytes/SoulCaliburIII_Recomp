@@ -52,7 +52,6 @@ namespace sc3::settings
         constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
         constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
         constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
-        constexpr const char *kCheat = "SC3_CHEAT";
         constexpr const char *kMovieVolume = "SC3_MOVIE_VOLUME";
         constexpr const char *kTtfFonts = "SC3_TTF_FONTS";
 
@@ -322,7 +321,6 @@ namespace sc3::settings
                 bool on = options::cheats();
                 if (ImGui::Checkbox("Fights: I can't lose, the opponent falls at a blow", &on))
                     options::setCheats(on);
-                launchValue(kCheat);
                 help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow; a blow the left takes "
                      "knocks the right out, a ring out of the left's is the right's (applies at "
                      "once, off again at each launch). Nothing in versus (player 2's controller playing).");
