@@ -95,6 +95,35 @@ défaut visé (0 image de délai). Sur une connexion lointaine, 1 à 2 images de
 - **Le son** : si le banc montre du son jeté ou manquant, régler la file du moteur (`app/audio_device.cpp`).
 - **Plan de secours du rollback** : si la logique du combat reste trop lente à rejouer, la décompiler, elle seule.
 
+### La réactivité : baisser la latence (09/12, après le premier banc)
+
+But : moins d'images entre l'appui et l'écran, en local (enchaînements, réactions, ressenti) et en ligne (chaque
+image gagnée en local, le rollback n'a pas à la rattraper). Le jeu ne change pas (toujours 60 images/s, mêmes coups) :
+on retire le retard que le PC ajoute. Repère : PS2 sur télé cathodique ~2-3 images ; un portage PC en ajoute souvent
+2 à 4. D'abord la mesure (`[latency]` du banc), puis, selon les chiffres :
+
+- lire la manette au dernier moment (juste avant que le jeu la lise), pas en début d'image ;
+- une seule image en attente vers la carte graphique (pas de file) ;
+- un « retard d'image » comme RetroArch : attendre la fin de l'intervalle, puis calculer et afficher d'un coup (réglé
+  selon la marge de l'image, donc par jeu ou automatique) ;
+- une synchro à faible latence (VRR / FreeSync si l'écran le gère), X11 et Wayland.
+
+Chaque gain vérifié au banc, avec la non-régression et le déterminisme. Dans le moteur : sert à tous ses jeux.
+
+### La décompilation, revue (09/12)
+
+Plus faisable qu'estimé d'abord, mais toujours en dernier recours :
+- **Ne décompiler que les fonctions chaudes** : le banc dit où part le temps ; d'habitude 10 à 30 fonctions en
+  prennent l'essentiel. Celles-là seulement, peut-être quelques heures à quelques jours (tout le combat : des
+  semaines ou plus, taille inconnue).
+- **Vérification hors du jeu** : Harry enregistre une fois des combats (états d'entrée et de sortie des fonctions) ;
+  Claude compare ensuite, sans le jeu, la fonction recompilée et la version décompilée sur ces données (identiques
+  au bit près). Peu d'allers-retours.
+- Le piège : les calculs à virgule de la PS2 n'arrondissent pas comme le PC ; la version décompilée doit garder ses
+  règles (`ps2f`), sinon désynchro en ligne.
+- Le code recompilé aide (fonctions délimitées, tables de sauts, qui appelle qui, `sc3_addresses.txt`) mais n'a ni
+  noms ni types : retrouver le sens de chaque adresse reste le plus long.
+
 ## Où en est-on
 
 | Étape | État |

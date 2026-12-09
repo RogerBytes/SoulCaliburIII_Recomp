@@ -96,6 +96,26 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
 - [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
 
+## Les autres jeux sur BozoEngine (discussion du 09/12)
+
+- **Ce qui sert aux autres jeux** : tout ce qui est dans le moteur (réactivité, vitesse, son, outils), une fois
+  remonté aux auteurs de BozoEngine (« 01 », « À remonter »). Ce qui est dans le portage (polices, textures,
+  recoloration, pack 3D, robot) reste à SC3, les idées se réutilisent.
+- **Way of the Samurai 2 sur BozoEngine** (au lieu de decomp_wots2, peu fiable et abandonné) : recommandé, après les
+  étapes en cours de SC3. Avantages : tout notre travail du moteur, le français d'office (l'exécutable de l'ISO PAL
+  FR est recompilé tel quel). Coût : le branchement au PC est à écrire (affichage, effets, films, son, menus ; pour
+  SC3 il existait déjà, fait par Arzaroth : ~566 commits, ~42 000 lignes dans `bozo/port`, sans aucune émulation,
+  PCSX2 seulement comme référence). Premier pas peu coûteux : passer son exécutable dans `bozo-recomp --census`
+  (le code se traduit-il entièrement, quelles bibliothèques manquent) pour une vraie estimation.
+- **Moins d'allers-retours** pour un nouveau jeu : un lanceur qui fait tout seul (comme `Robot.bat`), les
+  enregistrements du moteur (`bozo-run`, `bozo-replay` : enregistrer une fois, Claude rejoue et vérifie seul), la
+  comparaison automatique avec PCSX2 ; le plus gros gain : que Claude puisse lancer la compilation et le jeu sur le
+  PC de Harry (aujourd'hui, accès aux fichiers seulement).
+- **Les autres projets** (09/12) : PS2Recomp (ran-j, expérimental, remplacé par BozoEngine pour SC3),
+  ps2-native-recomp (traduit le code, émule le reste : God of War II joué en entier, pas encore plus rapide que
+  PCSX2), PS2Native. BozoEngine : zéro émulation, donc rapide et modifiable (rollback, latence, HD) ; plus de
+  branchement par jeu.
+
 ## Outils prêts à lancer (09/12)
 
 - [ ] Compiler (bloc de 02, avec `bozoengine-recolour`, `-measures`, `-speed`), copier `sc3.exe`.

@@ -72,6 +72,24 @@ Avant tout le reste, mesurer :
 
 Si la réponse est non, le reste attend : c'est la fondation.
 
+D'où vient le déterminisme (09/12) : le jeu lui-même l'est très probablement (un combat ne dépend que des appuis) ;
+le risque est dans ce que le moteur met à la place de la console (horloge réelle, fils, durée des chargements :
+`PS2X_DETERMINISTIC=1` les remplace par une horloge virtuelle image par image) et dans la traduction (calculs à
+virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinisme.bat` vérifie
+les deux.
+
+### Le même jeu des deux côtés (09/12)
+
+Chaque joueur compile depuis son propre disque (`sc3.exe` contient le code du jeu : jamais distribué). Une empreinte
+de `sc3.exe` ne suffit pas : deux compilations identiques diffèrent par la date et les chemins inscrits dedans.
+- **Compilation reproductible** : sans date ni chemins (options du compilateur et de l'éditeur de liens), deux
+  compilations identiques donnent le même fichier au bit près.
+- **Carte d'identité du jeu**, inscrite à la compilation : commit du projet, patches du moteur, version du
+  compilateur, empreinte de l'exécutable du disque. Comparée au début d'une partie en ligne : différente, pas de
+  partie.
+- **Pendant la partie** : les deux jeux s'échangent régulièrement l'empreinte de leur état (comme
+  `BOZO_STATE_HASH`) ; une différence dit la désynchro et l'image où elle commence (comme GGPO).
+
 ## Étape 2 — Le squelette du protocole (à figer avant le netplay)
 
 1. **Le message d'inventaire du handshake** : chaque joueur envoie la liste de ce qu'il utilise. Chaque entrée :
