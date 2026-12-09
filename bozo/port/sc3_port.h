@@ -222,6 +222,9 @@ namespace sc3
         // they fall at the first blow.
         bool cheatForts();
         void setCheatForts(bool on);
+        // The player's own fortresses kept at their most durability (can't be taken).
+        bool cheatOwnForts();
+        void setCheatOwnForts(bool on);
         // Marked for good (sc3.ini, cheats_used) as soon as a cheat has acted in a fight: the netplay and the like to come
         // read it (a game played with cheats refused).
         bool cheatsUsed();

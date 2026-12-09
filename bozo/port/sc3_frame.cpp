@@ -632,7 +632,7 @@ namespace sc3::frame
         void cheatForts(uint8_t *rdram)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
-            if (!options::cheatForts() || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
+            if (!(options::cheatForts() || options::cheatOwnForts()) || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
                 return;
             static bool told = false;
             for (uint32_t i = 0; i < kMost; ++i)
@@ -643,7 +643,13 @@ namespace sc3::frame
                 const uint32_t side = get<uint32_t>(rdram, at + 0x28u);
                 if (id < 0x1000000u || id >= 0x2000000u || size == 0u || size > 8u || most <= 0 || most > 5000 || now > most)
                     break; // the table's end
-                if (side != 1u && side != 0u && now > 1)
+                // The player's own: kept at its most (it can't be taken).
+                if (side == 1u && options::cheatOwnForts() && now < most)
+                {
+                    put<int32_t>(rdram, at + 8u, most);
+                    options::noteCheatUsed();
+                }
+                if (options::cheatForts() && side != 1u && side != 0u && now > 1)
                 {
                     put<int32_t>(rdram, at + 8u, 1);
                     options::noteCheatUsed();
