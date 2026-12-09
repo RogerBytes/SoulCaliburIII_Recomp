@@ -3890,12 +3890,12 @@ namespace sc3::draw
             // shadow) or the names' gold (f8), the help's everywhere; other palettes (coloured: COSTUME 1's pink…) left
             // to the game, their colour not known yet. A fight's still as before (its pause menu; its move list left).
             const bool known = page == kFontPage || page == kFontShadow || page == kFontGold;
-            if (caps ? !(count > 2u && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
+            if (caps ? !((count > 2u || scene != kTitleScreen) && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
                             : scene == kFight ? !pause
                                               : !(known && page != kFontGold))
             {
-                g_fontsWhy = !known ? "palette not known (its colour)" : "left to the game on this screen";
+                g_fontsWhy = !known ? "palette not known (its colour)" : caps && count <= 2u ? "a lone small capital (the title's TM)" : "left to the game on this screen";
                 return false;
             }
             const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
