@@ -632,8 +632,45 @@ namespace sc3::frame
         void cheatForts(uint8_t *rdram)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
-            if (!(options::cheatForts() || options::cheatOwnForts()) || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
+            // The player's side: its number changes from one chronicle to another (1 then 7: the player's colour, 09/12):
+            // taken at each map's start as the side holding the fewest fortresses (the player starts with a few, the
+            // enemy holds the rest), kept through the map's fights; taken again at the next map (scene 0x29 between).
+            static uint32_t playerSide = 0u;
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            if (scene != kChronicleMap && scene != 0x8u && scene != 0x25u)
+                playerSide = 0u;
+            if (!(options::cheatForts() || options::cheatOwnForts()) || scene != kChronicleMap)
                 return;
+            auto valid = [&](uint32_t at)
+            {
+                const uint32_t id = get<uint32_t>(rdram, at), size = get<uint32_t>(rdram, at + 4u);
+                const int32_t now = get<int32_t>(rdram, at + 8u), most = get<int32_t>(rdram, at + 0xCu);
+                return id >= 0x1000000u && id < 0x2000000u && size != 0u && size <= 8u && most > 0 && most <= 5000 && now <= most;
+            };
+            if (playerSide == 0u)
+            {
+                uint32_t count[16] = {};
+                for (uint32_t i = 0; i < kMost && valid(kFirst + i * kStride); ++i)
+                {
+                    const uint32_t side = get<uint32_t>(rdram, kFirst + i * kStride + 0x28u);
+                    if (side != 0u && side < 16u)
+                        ++count[side];
+                }
+                uint32_t sides = 0u;
+                for (uint32_t side = 1; side < 16u; ++side)
+                    if (count[side] != 0u)
+                    {
+                        ++sides;
+                        if (playerSide == 0u || count[side] < count[playerSide])
+                            playerSide = side;
+                    }
+                if (sides < 2u)
+                {
+                    playerSide = 0u; // one side only: not known yet
+                    return;
+                }
+                std::fprintf(stderr, "[sc3:cheat] chronicle: the player's side %u (%u fortresses)\n", playerSide, count[playerSide]);
+            }
             static bool told = false;
             for (uint32_t i = 0; i < kMost; ++i)
             {
@@ -644,11 +681,11 @@ namespace sc3::frame
                 if (id < 0x1000000u || id >= 0x2000000u || size == 0u || size > 8u || most <= 0 || most > 5000 || now > most)
                     break; // the table's end
                 // The player's own: kept at its most (it can't be taken).
-                if (side == 1u && options::cheatOwnForts() && now < most)
+                if (side == playerSide && options::cheatOwnForts() && now < most)
                 {
                     put<int32_t>(rdram, at + 8u, most);
                 }
-                if (options::cheatForts() && side != 1u && side != 0u && now > 1)
+                if (options::cheatForts() && side != playerSide && side != 0u && now > 1)
                 {
                     put<int32_t>(rdram, at + 8u, 1);
                     if (!told)
