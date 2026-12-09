@@ -297,3 +297,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Triche : unités ennemies de la Chronique gardées à 0,01 de vie au lieu de 1 (un coup sur la carte n’en ôte qu’une fraction : il en fallait plusieurs ; le premier suffit) |
 | 09/12 | (ce commit) | Triche : la Chronique, le coup lui-même (R-AE) — 0x2D0098, le coup porté à une unité sur la carte (a0 l’unité, a1 la vie perdue ; +0x48 non nul : une unité du joueur), pris par le portage : une unité du joueur ne perd rien, une ennemie perd un million (un coup suffit, quelle que soit sa vie) ; les vies gardées à la main restent en plus |
 | 09/12 | (ce commit) | Polices TrueType (test) : palette fc orange (les crédits de fin, lue sur la page du jeu : 255, 119, 0) |
+| 09/12 | (ce commit) | Polices TrueType (test) : palette dc des menus (blanche, contour gris : les lignes bleues des crédits, leur bleu venant de la couleur du dessin) |

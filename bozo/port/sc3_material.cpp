@@ -3919,6 +3919,7 @@ namespace sc3::draw
                 case 0x001340efc8000900ull: return 0x4548D1u;
                 case 0x001340efe8000900ull: return 0xD7FFFFu; // pale yellow (the chronicle's Évaluation)
                 case 0x001340effc000900ull: return 0x0077FFu; // orange (the credits')
+                case 0x001340efdc000900ull: return 0xFFFFFFu; // white, a grey outline (the credits' blue: the draw's own colour)
                 default: return 0u;
                 }
             };
