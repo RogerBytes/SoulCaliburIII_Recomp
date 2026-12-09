@@ -809,11 +809,35 @@ namespace sc3::frame
                 most = now;
                 std::fprintf(stderr, "[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
             }
+            // Each fighter's way out of the round (found in a fight's memory, 09/12): a word at the fighter + 0x37CC (the
+            // fighters at the health - 0x37E4), 0 still in, 1 knocked out, 3 ring out; the game deals no more blows to
+            // one that is out (0x1D9650). Sent back: a ring out of the left's made the right's, a blow on the left knocks
+            // the right out.
+            constexpr uint32_t kOut = 0x37CCu - 0x37E4u;
+            const bool fight = get<uint32_t>(rdram, addr::Scene) == 0x8u;
+            if (fight)
+            {
+                const uint32_t leftOut = get<uint32_t>(rdram, kLeft + kOut), rightOut = get<uint32_t>(rdram, kRight + kOut);
+                if (leftOut != 0u && leftOut <= 8u && rightOut == 0u)
+                {
+                    put<uint32_t>(rdram, kLeft + kOut, 0u);
+                    put<uint32_t>(rdram, kRight + kOut, leftOut);
+                    options::noteCheatUsed();
+                    std::fprintf(stderr, "[sc3:cheat] frame %u: the left out (%u), made the right's\n", get<uint32_t>(rdram, addr::FrameNumber), leftOut);
+                }
+            }
             if (now > 0.0f && now < most)
             {
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kLeft + copy, most);
                 options::noteCheatUsed();
+                if (fight && get<uint32_t>(rdram, kRight + kOut) == 0u)
+                {
+                    for (const uint32_t copy : kCopies)
+                        put<float>(rdram, kRight + copy, 0.0f);
+                    put<uint32_t>(rdram, kRight + kOut, 1u);
+                    std::fprintf(stderr, "[sc3:cheat] frame %u: left hit (%.1f), the right knocked out\n", get<uint32_t>(rdram, addr::FrameNumber), most - now);
+                }
             }
             // Only when it looks like a health (its first two floats the same, as at a fight's start): not over something else.
             const float right = get<float>(rdram, kRight);
