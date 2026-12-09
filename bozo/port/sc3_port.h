@@ -156,6 +156,7 @@ namespace sc3
         void stateLoaded();
     }
     namespace audio { void install(Registry &runtime); }
+    namespace tutorial { void install(Registry &runtime); }
     // Cheats (sc3_cheats.cpp), by side of the fight (bit 0 the 1P side, bit 1 the 2P side): read on the game's thread at each
     // frame end, set from any thread (the settings window's Cheats tab).
     namespace cheats

@@ -23,6 +23,7 @@ namespace
         sc3::movies::install(runtime);
         sc3::audio::install(runtime);
         sc3::cheats::install(runtime);
+        sc3::tutorial::install(runtime);
     }
 }
 
