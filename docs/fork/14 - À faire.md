@@ -136,3 +136,13 @@ Limitations connues du projet d'origine (README, « Known limits ») : aucune ne
   aurait besoin serait noté `[sc3:mesh] ... routine`) ;
 - Windows jamais testé avec une vraie carte graphique ni une manette (le « moins de 60 images/s » du README venait
   d'un rendu sans carte graphique).
+
+## Polices modernes : la vraie police 3D du jeu (idée du 09/12, après l'upscale)
+
+- [ ] Refaire la police des gros titres du jeu (ses vraies lettres, que les joueurs connaissent) en OTF vectorisé,
+  **fabriqué sur le PC du joueur depuis son disque à la compilation** (comme les packs : rien du jeu distribué), puis
+  notre effet 3D (acier, arête, halo) par-dessus au lieu de Della Respira. Le corps des lettres séparé de leur contour
+  noir et de leur ombre (des indices de couleur différents sur la page du jeu) : seul le corps vectorisé, le contour et
+  l'ombre faits par notre effet. Lettres de 46 pixels dans le jeu : tracé réglé pour garder les angles vifs. D'abord un
+  aperçu côte à côte (original du jeu, vectorisé, vectorisé avec notre effet) avant toute décision.
+  (Décalquer la police pour la distribuer ne la rendrait pas libre : droit d'auteur, Bandai Namco.)
