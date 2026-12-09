@@ -175,6 +175,9 @@ Ce qui joue pour nous : GGPO (la bibliothèque de référence du rollback, 2006)
 processeurs bien plus rapides qu'il y a dix ans ; un portage en code natif, bien plus rapide qu'un émulateur pour
 rejouer des images.
 
+Prêt aussi (09/12) : `patches/bozoengine-call-cache.patch`, le cache des appels par pointeur de fonction, à mesurer
+après le scratchpad (« 16 », étape 2 bis).
+
 Prête, pas encore dans le bloc de compilation (09/12) : `patches/bozoengine-scratchpad.patch` — les accès du code du
 jeu à la mémoire rapide de la PS2 (le scratchpad, 16 Ko à 0x70000000) faits sur place comme ceux de la RAM, au lieu de
 deux appels de fonction par accès (mêmes octets ; testé hors du jeu). À mesurer en A/B : un `Banc.bat` sans (la

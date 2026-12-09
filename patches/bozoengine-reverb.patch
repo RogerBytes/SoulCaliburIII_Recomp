@@ -1,0 +1,37 @@
+--- a/BozoEngine/runtime/audio/mixer.cpp	2026-12-09 11:55:25.933579387 +0000
++++ b/BozoEngine/runtime/audio/mixer.cpp	2026-12-09 11:55:25.897979318 +0000
+@@ -26,9 +26,11 @@
+             return std::clamp(value, -0x8000, 0x7FFF);
+         }
+ 
++        // In 64 bits: a reverb sum (input + wall echo - previous, up to about three full-scale samples) times a gain
++        // passes 32 bits, and wrapping there flipped the sign (a click); the store then clamps to 16 bits.
+         int32_t mul15(int32_t a, int32_t b)
+         {
+-            return (a * b) >> 15;
++            return static_cast<int32_t>((static_cast<int64_t>(a) * b) >> 15);
+         }
+ 
+         // One step of an envelope or a volume sweep, once per 48 kHz sample: rate = (shift << 2) | step, 0..127.
+--- a/BozoEngine/tests/audio/audio_tests.cpp	2026-12-09 11:55:25.903220627 +0000
++++ b/BozoEngine/tests/audio/audio_tests.cpp	2026-12-09 11:55:25.904495859 +0000
+@@ -411,15 +411,16 @@
+ 
+     void testReference()
+     {
+-        // The digests the fork's mixer (the reference's) gives for mixer_scenario.h.
++        // The digests the fork's mixer (the reference's) gives for mixer_scenario.h, except where a reverb product passed
++        // 32 bits (91 times in the scenario): the fork wrapped there (a sign flip, a click), the mixer now clamps.
+         Mixer a;
+         eq("free-running scenario: the reference's samples and voice status",
+-           static_cast<long long>(bozo::audio::test::freeRun(a)), static_cast<long long>(0x27e0a39a032c3bc1ull));
++           static_cast<long long>(bozo::audio::test::freeRun(a)), static_cast<long long>(0xa1663b20b4463adaull));
+         const Mixer::Stats stats = a.stats();
+         eq("the scenario is not silent", stats.peak > 1000, 1);
+         Mixer b;
+         eq("clocked scenario: the reference's samples and voice status",
+-           static_cast<long long>(bozo::audio::test::clockedRun(b)), static_cast<long long>(0x4eee5deb242f84e6ull));
++           static_cast<long long>(bozo::audio::test::clockedRun(b)), static_cast<long long>(0x270f0d00f70d92d7ull));
+     }
+ }
+ 

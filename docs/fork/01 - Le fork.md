@@ -51,4 +51,8 @@ Ce qui sert à tous les jeux du moteur et devrait y être proposé :
   portage pour une texture sans fichier) ;
 - les mesures pour le netplay (`bozoengine-measures.patch` : `BOZO_LATENCY`, `BOZO_STATE_BENCH`) ;
 - la vitesse des chargements (`bozoengine-speed.patch` : CRC-32 huit octets à la fois, liste des images chargées
-  débarrassée des recouvertes).
+  débarrassée des recouvertes) ;
+- la réverbération sans dépassement (`bozoengine-reverb.patch` : `mul15` sur 64 bits, le claquement d'un écho fort) ;
+- le cache des appels indirects (`bozoengine-call-cache.patch`, avec son test) et le scratchpad sur place
+  (`bozoengine-scratchpad.patch`, avec le testeur d'instructions qui met RAM et scratchpad d'un seul bloc), une fois
+  mesurés.

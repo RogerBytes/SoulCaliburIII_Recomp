@@ -1,0 +1,145 @@
+--- a/BozoEngine/runtime/include/bozo/runtime.h	2026-12-09 11:55:25.910025401 +0000
++++ b/BozoEngine/runtime/include/bozo/runtime.h	2026-12-09 11:55:25.911418855 +0000
+@@ -68,6 +68,7 @@
+         {
+             table_ = table;
+             count_ = count;
++            forgetCalls();
+         }
+         RecompiledFunction generated(uint32_t address) const; // nullptr if none
+         // The resume table (every function's range and the entry running it from ctx->pc).
+@@ -79,7 +80,15 @@
+         const BozoResumeEntry *resumeEntry(uint32_t pc) const; // the function holding pc, nullptr if none
+         void setOverride(uint32_t address, RecompiledFunction fn);
+         RecompiledFunction override(uint32_t address) const; // nullptr if none
+-        void clearOverrides() { overrides_.clear(); }
++        // An indirect call's target: its override if it has one (`isOverride`), else its generated function; nullptr if
++        // neither. The same answer as override() then generated(), kept in a small cache (a function pointer called
++        // again and again would otherwise search both tables each time); never cached inside the modules' span.
++        RecompiledFunction callTarget(uint32_t address, bool &isOverride) const;
++        void clearOverrides()
++        {
++            overrides_.clear();
++            forgetCalls();
++        }
+         size_t overrideCount() const { return overrides_.size(); }
+         // Statically compiled images sharing a guest address range. A module is callable only while the
+         // resident identity bytes match. The resident storage and generated tables outlive this table.
+@@ -89,6 +98,7 @@
+                        const BozoResumeEntry *resume, size_t resumeCount);
+         void clearModules()
+         {
++            forgetCalls();
+             modules_.clear();
+             modulesLow_ = ~0u;
+             modulesHigh_ = 0;
+@@ -117,6 +127,15 @@
+         uint32_t modulesLow_ = ~0u, modulesHigh_ = 0;
+         mutable const Module *lastModule_ = nullptr;
+         const Module *moduleAt(uint32_t address, bool &reserved) const;
++        struct CachedCall
++        {
++            uint32_t tag = 0; // the address + 1 (0: empty)
++            bool isOverride = false;
++            RecompiledFunction function = nullptr;
++        };
++        static constexpr uint32_t kCallCache = 4096u;
++        mutable std::unique_ptr<CachedCall[]> calls_;
++        void forgetCalls() { calls_.reset(); }
+     };
+ 
+     // ---- Services --------------------------------------------------------------------------------------------------
+--- a/BozoEngine/runtime/core/runtime_core.cpp	2026-12-09 11:55:25.917315368 +0000
++++ b/BozoEngine/runtime/core/runtime_core.cpp	2026-12-09 11:55:25.918704877 +0000
+@@ -73,6 +73,7 @@
+         modulesLow_ = std::min(modulesLow_, start);
+         modulesHigh_ = std::max(modulesHigh_, end);
+         lastModule_ = nullptr; // the vector may have moved
++        forgetCalls();
+     }
+ 
+     const FunctionTable::Module *FunctionTable::moduleAt(uint32_t address, bool &reserved) const
+@@ -110,6 +111,31 @@
+             it->function = fn;
+         else
+             overrides_.insert(it, BozoFunctionEntry{address, fn});
++        forgetCalls();
++    }
++
++    RecompiledFunction FunctionTable::callTarget(uint32_t address, bool &isOverride) const
++    {
++        const bool cacheable = address < modulesLow_ || address >= modulesHigh_; // a module's code may change
++        CachedCall *slot = nullptr;
++        if (cacheable)
++        {
++            if (!calls_)
++                calls_.reset(new CachedCall[kCallCache]);
++            slot = &calls_[(address >> 2u) & (kCallCache - 1u)];
++            if (slot->tag == address + 1u)
++            {
++                isOverride = slot->isOverride;
++                return slot->function;
++            }
++        }
++        RecompiledFunction fn = override(address);
++        isOverride = fn != nullptr;
++        if (!fn)
++            fn = generated(address);
++        if (slot && fn)
++            *slot = CachedCall{address + 1u, isOverride, fn};
++        return fn;
+     }
+ 
+     RecompiledFunction FunctionTable::override(uint32_t address) const
+@@ -124,8 +150,11 @@
+ 
+ void bozo_call_indirect(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t target)
+ {
+-    if (RecompiledFunction o = rt->functions.override(target))
++    bool isOverride = false;
++    RecompiledFunction fn = rt->functions.callTarget(target, isOverride);
++    if (fn && isOverride)
+     {
++        RecompiledFunction o = fn;
+         ctx->pc = target;
+         o(rdram, ctx, rt);
+         // It returned to its caller (what a tail call's caller returns to), unless a stop was deferred inside a native
+@@ -134,9 +163,9 @@
+             ctx->pc = ctx->r[31].uw[0];
+         return;
+     }
+-    if (RecompiledFunction f = rt->functions.generated(target))
++    if (fn)
+     {
+-        f(rdram, ctx, rt);
++        fn(rdram, ctx, rt);
+         return;
+     }
+     rt->services->unknownTarget(rdram, ctx, rt, target);
+--- a/BozoEngine/tests/runtime/runtime_tests.cpp	2026-12-09 11:55:25.924072609 +0000
++++ b/BozoEngine/tests/runtime/runtime_tests.cpp	2026-12-09 11:55:25.925402686 +0000
+@@ -83,6 +83,24 @@
+     eq("override sees its address in pc", g_overridePc, 0x100100u);
+     eq("unknown target to the services", services.unknown, 0x100200u);
+ 
++    // The indirect calls' cache: a target called again keeps its answer; an override set afterwards wins at once, and
++    // an unknown target is never kept (its function may be bound later).
++    bozo_call_indirect(rt->memory.ram(), &ctx, rt.get(), 0x100000u);
++    eq("cached generated", g_calls[0], 2);
++    rt->functions.setOverride(0x100000u, over);
++    bozo_call_indirect(rt->memory.ram(), &ctx, rt.get(), 0x100000u);
++    eq("an override set after the cache filled", g_calls[2], 2);
++    eq("its pc", g_overridePc, 0x100000u);
++    eq("the generated one no longer", g_calls[0], 2);
++    static const BozoFunctionEntry table2[] = {{0x100000u, fnA}, {0x100100u, fnB}, {0x100200u, fnA}};
++    rt->functions.setGenerated(table2, 3);
++    bozo_call_indirect(rt->memory.ram(), &ctx, rt.get(), 0x100200u);
++    eq("a target unknown at first, bound later", g_calls[0], 3);
++    rt->functions.clearOverrides();
++    bozo_call_indirect(rt->memory.ram(), &ctx, rt.get(), 0x100000u);
++    eq("overrides cleared", g_calls[0], 4);
++    rt->functions.setOverride(0x100100u, over);
++
+     // Two statically compiled modules share a slot. Only the resident image may execute or resume.
+     const BozoFunctionEntry modA[] = {{0x200000u, fnA}};
+     const BozoFunctionEntry modB[] = {{0x200000u, fnB}};

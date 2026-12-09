@@ -26,6 +26,8 @@ namespace sc3::recolour
             std::weak_ptr<const Texture> source;
             TexturePtr base;
             std::vector<uint32_t> from, to;
+            uint64_t identity = 0; // the base's, once worked out (not again at each present while it waits a worker)
+            bool identified = false;
         };
         struct Result
         {
@@ -208,7 +210,12 @@ namespace sc3::recolour
                 return nullptr;
             }
             const std::string folder = bozo::render::TextureReplacements::instance().folder();
-            const uint64_t identity = bozo::render::textureIdentity(*info->second.base);
+            if (!info->second.identified)
+            {
+                info->second.identity = bozo::render::textureIdentity(*info->second.base);
+                info->second.identified = true;
+            }
+            const uint64_t identity = info->second.identity;
             char name[24];
             std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
             const std::string path = (std::filesystem::path(folder) / name).string();
@@ -261,7 +268,18 @@ namespace sc3::recolour
         if (globals().infos.size() > 20000u)
             for (auto it = globals().infos.begin(); it != globals().infos.end();)
                 it = it->second.source.expired() ? globals().infos.erase(it) : std::next(it);
+        if (globals().results.size() > 20000u) // the dead ones (their texture gone, no worker on them)
+            for (auto it = globals().results.begin(); it != globals().results.end();)
+                if (it->second.source.expired() && !it->second.busy)
+                {
+                    globals().bytes -= it->second.bytes;
+                    it = globals().results.erase(it);
+                }
+                else
+                    ++it;
         Info &info = globals().infos[recoloured.get()];
+        if (info.source.lock() != recoloured || info.base != base)
+            info.identified = false;
         info.source = recoloured;
         info.base = base;
         info.from.assign(from, from + entries);

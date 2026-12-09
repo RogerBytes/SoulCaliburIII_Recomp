@@ -18,7 +18,7 @@ dans « 10 - Outils de mesure », le rollback dans « 14 - À faire » (« Viser
 
 ### 1. La référence
 
-Le jeu tel qu'il est (le bloc de compilation de « 02 », sans `bozoengine-scratchpad.patch`).
+Le jeu tel qu'il est (le bloc de compilation de « 02 », sans `bozoengine-scratchpad.patch` ni `bozoengine-call-cache.patch`).
 
 1. `Robot.bat` une fois (son parcours calé, ses captures de référence).
 2. `Determinisme.bat` (les deux listes d'empreintes identiques ? sinon, la première différence est à corriger avant
@@ -40,6 +40,19 @@ sauvegardes d'état (`[state] bench` : temps, taille, ce qui change d'une image 
    (cette compilation recompile tout le code traduit du jeu : plus longue).
 2. `Banc.bat`, comparé à la référence ; `Robot.bat` + `sc3_regression.py` ; `Determinisme.bat`.
 3. Gagnant et identique : la ligne reste dans le bloc (« 02 » mis à jour). Sinon : retirée.
+
+### 2 bis. Le cache des appels indirects (le second A/B)
+
+`patches/bozoengine-call-cache.patch` : un appel du jeu par pointeur de fonction (machines d'états, listes de tâches)
+cherchait à chaque fois sa cible dans deux tables triées (les remplacements du portage, puis toutes les fonctions du
+jeu). Un petit cache (4096 cases) garde la réponse ; il se vide dès qu'un remplacement est posé, et n'est jamais
+utilisé pour les modules chargés à la volée. Même fonction appelée, donc même jeu ; testé (les 58 tests du moteur,
+dont un nouveau pour le cache).
+
+Même démarche que le scratchpad, après lui (une seule nouveauté par banc) :
+```
+git apply --reverse --check patches/bozoengine-call-cache.patch 2>/dev/null || git apply patches/bozoengine-call-cache.patch
+```
 
 ### 3. Le grand levier : les registres (priorité juste après les bancs)
 
@@ -87,9 +100,11 @@ défaut visé (0 image de délai). Sur une connexion lointaine, 1 à 2 images de
 | Étape | État |
 |---|---|
 | Accélérations sans risque (CRC des chargements, liste des images chargées, mémoire plafonnée) | faites (09/12) |
+| Vérifications du moteur sous sanitizers (ASan/UBSan, TSan) : 58 tests sur 58 | faites (09/12) : un vrai bug (réverbération), un test à adapter (scratchpad) |
 | Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
 | 1. Référence | à lancer |
 | 2. Scratchpad | patch prêt, à mesurer |
+| 2 bis. Cache des appels indirects | patch prêt et testé (09/12), à mesurer après le scratchpad |
 | 3. Registres | à faire, priorité juste après les bancs |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
