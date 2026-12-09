@@ -20,6 +20,10 @@ namespace sc3::texture_dump
     // (an export thread waits while the queue is long).
     void write(const bozo::render::Texture &texture);
 
+    // The Debug tab of F2, while the game runs: the textures written to `folder` (as SC3_TEXTURE_DUMP; its earlier ones
+    // read the first time, not written again) or not. Textures decoded before it is on: when the game decodes them again.
+    void setDumping(bool on, const std::string &folder);
+    bool dumping();
     // SC3_TEXTURE_DUMP and SC3_TEXTURE_EXPORT=1 are both set.
     bool exportWanted();
     // The dump folder (SC3_TEXTURE_DUMP), empty when not dumping.

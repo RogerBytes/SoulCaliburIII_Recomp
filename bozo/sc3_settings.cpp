@@ -46,6 +46,9 @@ namespace sc3::settings
         {
             bool measures = false; // Banc.bat's measures
             bool detect = false;   // Detection.bat's detectors
+            bool releve = false;   // F12's relevé of the draws (Stats.bat's SC3_2D_DUMP)
+            bool dump = false;     // the textures missing from the export written (Stats.bat's SC3_TEXTURE_DUMP)
+            bool captures = false; // F12's screenshots in the game's captures folder (PS2X_SCREENSHOT_DIR)
         };
         Debug g_debug;
         std::string g_debugStatus;
@@ -212,6 +215,12 @@ namespace sc3::settings
                     parseOnOff(value, g_debug.measures);
                 else if (name == "detect")
                     parseOnOff(value, g_debug.detect);
+                else if (name == "releve")
+                    parseOnOff(value, g_debug.releve);
+                else if (name == "dump")
+                    parseOnOff(value, g_debug.dump);
+                else if (name == "captures")
+                    parseOnOff(value, g_debug.captures);
             }
         }
 
@@ -226,10 +235,15 @@ namespace sc3::settings
                         "# and at each launch). measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
                         "# slow frames, the sound queue, the screens and their loads, the reactivity) or off. detect: on (Detection.bat's\n"
                         "# detectors: the pages not found and the textures with no HD replacement, written in sans_hd beside the game;\n"
-                        "# they slow the game) or off. A launcher's variables of the same settings win over this file.\n"
+                        "# they slow the game) or off. releve: on (F12 also writes every draw of its frame in the log) or off. dump: on\n"
+                        "# (the textures the game decodes that the export folder, textures beside the game, lacks written there) or off.\n"
+                        "# captures: on (F12's screenshots in the captures folder beside the game) or off (the user folder's screenshots).\n"
                         "\n[debug]\n"
                      << "measures = " << (g_debug.measures ? "on" : "off") << "\n"
-                     << "detect = " << (g_debug.detect ? "on" : "off") << "\n";
+                     << "detect = " << (g_debug.detect ? "on" : "off") << "\n"
+                     << "releve = " << (g_debug.releve ? "on" : "off") << "\n"
+                     << "dump = " << (g_debug.dump ? "on" : "off") << "\n"
+                     << "captures = " << (g_debug.captures ? "on" : "off") << "\n";
                 written = static_cast<bool>(file);
             }
             g_debugStatus = written ? "saved to " + path.string() : "could not write " + path.string();
@@ -248,6 +262,22 @@ namespace sc3::settings
         }
 
         std::string detectFolder() { return (bozo::app::executableDirectory() / "sans_hd").string(); }
+        std::string dumpFolder() { return (bozo::app::executableDirectory() / "textures").string(); }
+
+        // F12's screenshots in the captures folder beside the game, or the engine's own (the user folder's screenshots):
+        // its variable, read at each F12.
+        void applyCaptures(bool on)
+        {
+            const std::string folder = on ? (bozo::app::executableDirectory() / "captures").string() : std::string();
+#if defined(_WIN32)
+            _putenv_s("PS2X_SCREENSHOT_DIR", folder.c_str());
+#else
+            if (on)
+                setenv("PS2X_SCREENSHOT_DIR", folder.c_str(), 1);
+            else
+                unsetenv("PS2X_SCREENSHOT_DIR");
+#endif
+        }
 
         void saved()
         {
@@ -414,6 +444,35 @@ namespace sc3::settings
             help("The pages the port does not find and the textures shown with no HD replacement, in the log and as images in "
                  "the sans_hd folder beside the game. Applies at once (the textures already on screen: when the game loads them "
                  "again). Slows the game: not with the measures.");
+            ImGui::SeparatorText("F12 and textures");
+            bool releve = twoD::dump2d();
+            if (ImGui::Checkbox("Relev\xc3\xa9 of the draws on F12 (as Stats.bat)", &releve))
+            {
+                twoD::setDump2d(releve);
+                g_debug.releve = releve;
+                saveDebug();
+            }
+            help("F12 (or F10) also writes in the log every 2D draw and 3D part of its frame and the next (place, size, texture), "
+                 "with the screenshot: what a fix for a screen is made from. While on, F3 and F4 hide a kind of 3D part (tests).");
+            bool dump = sc3::texture_dump::dumping();
+            if (ImGui::Checkbox("Textures missing from the export (as Stats.bat)", &dump))
+            {
+                sc3::texture_dump::setDumping(dump, dumpFolder());
+                g_debug.dump = dump;
+                saveDebug();
+            }
+            help("Each texture the game decodes that the export (the textures folder beside the game) lacks, written there as "
+                 "<identity>.png, for the next upscale. Applies at once (the textures already on screen: when the game loads them again).");
+            static const bool capturesLauncher = environment("PS2X_SCREENSHOT_DIR") != nullptr;
+            bool captures = g_debug.captures || capturesLauncher;
+            if (ImGui::Checkbox("F12's screenshots in the game's captures folder", &captures))
+            {
+                applyCaptures(captures);
+                g_debug.captures = captures;
+                saveDebug();
+            }
+            help("F12's screenshots in the captures folder beside the game (where the relev\xc3\xa9s and the detection put theirs). "
+                 "Off: the user folder's screenshots.");
             if (!g_debugStatus.empty())
                 ImGui::TextDisabled("%s", g_debugStatus.c_str());
             if (sc3::texture_dump::detecting())
@@ -480,6 +539,12 @@ namespace sc3::settings
             applyMeasures(true);
         if (g_debug.detect)
             sc3::texture_dump::setDetecting(true, detectFolder());
+        if (g_debug.releve)
+            twoD::setDump2d(true);
+        if (g_debug.dump)
+            sc3::texture_dump::setDumping(true, dumpFolder());
+        if (g_debug.captures)
+            applyCaptures(true);
     }
 
     void install()

@@ -270,14 +270,27 @@ namespace sc3::texture_dump
             uint64_t written = 0;
             std::vector<std::thread> exports;
 
+            std::atomic<bool> active{false};
+
             Dumper()
             {
                 const char *env = std::getenv("SC3_TEXTURE_DUMP");
                 if (!env || !*env)
                     return;
-                folder = env;
                 const char *all = std::getenv("SC3_TEXTURE_EXPORT");
                 exportAll = all != nullptr && *all != '\0' && *all != '0';
+                start(env);
+            }
+
+            // Its folder and its writer(s), once (the Debug tab may turn it off and on again: the same folder kept).
+            void start(const std::string &where)
+            {
+                if (!folder.empty())
+                {
+                    active.store(true, std::memory_order_release);
+                    return;
+                }
+                folder = where;
                 std::error_code error;
                 std::filesystem::create_directories(std::filesystem::path(folder), error);
                 // What is already in the folder is not written again (a dump grows over several sessions).
@@ -294,6 +307,7 @@ namespace sc3::texture_dump
                 const unsigned workers = std::max(1u, std::thread::hardware_concurrency() > 1u ? std::thread::hardware_concurrency() - 1u : 1u);
                 for (unsigned w = 0; w < (exportAll ? workers : 1u); ++w)
                     std::thread([this] { run(); }).detach();
+                active.store(true, std::memory_order_release);
             }
 
             void run()
@@ -340,7 +354,7 @@ namespace sc3::texture_dump
     void write(const bozo::render::Texture &texture)
     {
         Dumper &d = dumper();
-        if (d.folder.empty() || !texture.asset || texture.width == 0u || texture.height == 0u ||
+        if (!d.active.load(std::memory_order_acquire) || !texture.asset || texture.width == 0u || texture.height == 0u ||
             texture.rgba.size() != static_cast<size_t>(texture.width) * texture.height)
             return;
         const uint64_t identity = bozo::render::textureIdentity(texture);
@@ -355,7 +369,22 @@ namespace sc3::texture_dump
         d.wake.notify_one();
     }
 
-    std::string folder() { return dumper().folder; }
+    std::string folder() { return dumper().active.load(std::memory_order_acquire) ? dumper().folder : std::string(); }
+
+    bool dumping() { return dumper().active.load(std::memory_order_acquire); }
+
+    void setDumping(bool on, const std::string &folder)
+    {
+        Dumper &d = dumper();
+        if (!on)
+        {
+            d.active.store(false, std::memory_order_release);
+            std::fprintf(stderr, "[sc3:dump] off (the Debug tab)\n");
+            return;
+        }
+        std::lock_guard<std::mutex> lock(d.mutex);
+        d.start(folder);
+    }
 
     bool exportWanted()
     {

@@ -98,6 +98,8 @@ namespace sc3
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
         // texture): what the 16:9 rules for a screen are made from.
         bool dump2d();
+        // The Debug tab's relevé on F12 (F10), while the game runs.
+        void setDump2d(bool on);
     }
     namespace meshes
     {

@@ -102,6 +102,18 @@ pour les lancements suivants (`debug.ini`, dossier utilisateur). Décochées, el
 - **Texture detection (as Detection.bat)** : les détecteurs (`SC3_DETECT`, images dans `sans_hd` à côté du jeu). Ralentit
   le jeu : jamais avec les mesures. Les textures déjà à l'écran quand on la coche ne sont vues qu'au prochain chargement.
 
+Trois autres cases, actives tout de suite elles aussi (`debug.ini`) :
+- **Relevé des dessins sur F12 (as Stats.bat)** : `SC3_2D_DUMP`, F12 (ou F10) écrit aussi dans le journal chaque dessin
+  2D et morceau 3D de son image et de la suivante ; F3 et F4 cachent un genre de morceau 3D (tests).
+- **Textures absentes de l'export (as Stats.bat)** : `SC3_TEXTURE_DUMP`, chaque texture que le jeu décode et que le
+  dossier `textures` (l'export, à côté du jeu) n'a pas y est écrite, prête pour le prochain upscale.
+- **Captures F12 dans le dossier `captures` du jeu** : `PS2X_SCREENSHOT_DIR` (décochée : `screenshots` du dossier
+  utilisateur).
+
+Avec l'onglet, ces .bat ne servent plus : Detection, Triche (les triches sont dans l'onglet Cheats), Stats, Test2D,
+TestVideo (`PS2X_FRAME_RATE=game` : le réglage « frame rate » de l'onglet Video), Surveillance (ses `SC3_TIMER` et
+`SC3_WATCH` servaient à une enquête close) et FonduVanilla (un test ponctuel).
+
 L'onglet montre aussi les compteurs de la détection en direct (rouge : il y en a ; vert :
 aucune), et le dossier des journaux (bouton pour copier son chemin). Le journal de la session est
 `logs/SoulCaliburIII_Recomp.log` (les deux d'avant : `.1.log`, `.2.log`), quel que soit le lanceur. Un lanceur qui pose

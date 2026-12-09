@@ -4693,11 +4693,13 @@ namespace sc3
     float twoD::wide2d() { return g_wide2d.load(std::memory_order_relaxed); }
     void twoD::setWide2d(float amount) { g_wide2d.store(std::clamp(amount, 0.0f, 1.0f), std::memory_order_relaxed); }
 
-    bool twoD::dump2d()
+    namespace
     {
-        static const bool on = wideSetting("SC3_2D_DUMP", 0.0f, 0.0f, 1.0f) >= 0.5f;
-        return on;
+        // SC3_2D_DUMP at the launch, then the Debug tab's (F2) while the game runs.
+        std::atomic<bool> g_dump2d{wideSetting("SC3_2D_DUMP", 0.0f, 0.0f, 1.0f) >= 0.5f};
     }
+    bool twoD::dump2d() { return g_dump2d.load(std::memory_order_relaxed); }
+    void twoD::setDump2d(bool on) { g_dump2d.store(on, std::memory_order_relaxed); }
 
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }
 

@@ -548,7 +548,7 @@ namespace sc3::offscreen
         copy.fog = fade > kFadeOn;
         copy.fogColour = load32(rdram, display + 0x60u);
         // SC3_2D_DUMP: the copy's fade and colours each time they change (a screen left black: the gallery).
-        static const bool trace = std::getenv("SC3_2D_DUMP") != nullptr;
+        const bool trace = twoD::dump2d();
         // With the screen's brightness (display + 0x54, 0x160) and the scene changer's fade (0x4F3808 + 0x54, its state
         // 0x6C/0x70, its step 0x4F44C0/0x4F44C4, the loading screen's 0x5FACCC/0x5FACD4).
         static uint32_t seen[16] = {};
