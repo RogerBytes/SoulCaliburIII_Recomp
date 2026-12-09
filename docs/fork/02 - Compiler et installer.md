@@ -21,9 +21,8 @@ cp -r patches/fight-trace/BozoEngine/. BozoEngine/
 git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
 git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
 git apply --reverse --check patches/bozoengine-recolour.patch 2>/dev/null || git apply patches/bozoengine-recolour.patch
-git apply --reverse --check patches/bozoengine-measures.patch 2>/dev/null || git apply patches/bozoengine-measures.patch
+git apply --reverse --check patches/bozoengine-determinism.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-measures.patch 2>/dev/null || git apply patches/bozoengine-measures.patch; git apply patches/bozoengine-determinism.patch; }
 git apply --reverse --check patches/bozoengine-speed.patch 2>/dev/null || git apply patches/bozoengine-speed.patch
-git apply --reverse --check patches/bozoengine-determinism.patch 2>/dev/null || git apply patches/bozoengine-determinism.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -42,7 +41,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-cursor-hide.patch` | Le curseur caché en jeu |
 | `bozoengine-dds-textures.patch` | Le pack de textures HD en DDS |
 | `bozoengine-mapped-packs.patch` | Les packs lus en mémoire projetée |
-| `bozoengine-determinism.patch` | `BOZO_STATE_HASH=<n>` : une empreinte de l'état du jeu toutes les n images (`[state] hash`), la preuve du déterminisme (`Determinisme.bat`) ; après `-measures` |
+| `bozoengine-determinism.patch` | `BOZO_STATE_HASH=<n>` : une empreinte de l'état du jeu toutes les n images (`[state] hash`), la preuve du déterminisme (`Determinisme.bat`) ; par-dessus `-measures` (une seule ligne du bloc pour les deux) |
 | `bozoengine-speed.patch` | Vitesse : le CRC-32 des feuilles chargées huit octets à la fois (une saccade d'environ 17 ms à chaque chargement, ramenée à 4 ms), la liste des images chargées sans celles qu'une nouvelle recouvre (elle grandissait toute la session, et chaque recherche la parcourait) |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
