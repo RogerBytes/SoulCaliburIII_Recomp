@@ -246,6 +246,10 @@ namespace sc3::fonts
         // (08/12, T1: key 0.25, fill 0.45, the fill 22 degrees from us); the dark rim's depth (picture texels); the faces' grain (brushed metal).
         constexpr float kAmbient = 0.3f, kKey = 0.25f, kFill = 0.45f, kRimDepth = 5.0f, kGrain = 0.01f;
         constexpr float kKeyX = -0.9359f, kKeyY = -0.0818f, kKeyZ = 0.3420f, kFillX = -0.3295f, kFillY = -0.4703f, kFillZ = 0.8187f;
+        // The right light (09/12, K) and the band of light (its middle, its tilt per capital's height across, its width,
+        // its sides' light and its middle's).
+        constexpr float kRight = 0.30f, kRightX = 0.80f, kRightY = -0.45f, kRightZ = 0.40f;
+        constexpr float kBandMiddle = 0.5f, kBandTilt = 0.03f, kBandWide = 0.26f, kBandLow = 0.82f, kBandRise = 0.2f;
         // The letter's height's darkening: none at kBandAt of it from its top, kBandDrop at its top and foot.
         constexpr float kBandAt = 0.3f, kBandDrop = 0.2f;
         // Its brush's streaks: their length and thickness (picture texels), their two sizes' share.
@@ -267,9 +271,9 @@ namespace sc3::fonts
             const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
             return a + (b - a) * ty;
         }
-        // The fight's titles' gold (a little redder: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
+        // The fight's titles' gold (a little redder, half as much again: 09/12) and blue (08/12): at each of the steel's stops, the colour of the game's own gold title
         // (PARFAIT) or blue (COMBAT 1) at the same share of its texels (as many below it as of the steel's below the stop).
-        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 61, 35, 16}, {0.300f, 115, 77, 42}, {0.400f, 153, 99, 49}, {0.500f, 184, 116, 56}, {0.600f, 187, 117, 57}, {0.700f, 226, 156, 67}, {0.800f, 246, 190, 86}, {0.900f, 255, 218, 109}, {1.000f, 251, 247, 176}};
+        constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 60, 37, 18}, {0.300f, 113, 81, 46}, {0.400f, 150, 104, 55}, {0.500f, 181, 121, 62}, {0.600f, 184, 123, 63}, {0.700f, 221, 163, 75}, {0.800f, 242, 200, 96}, {0.900f, 254, 229, 121}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
         constexpr float kScratch = 0.13125f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.09375f, kGlint = 0.35f;
@@ -803,6 +807,15 @@ namespace sc3::fonts
                         const float key = std::max(0.0f, nx * kKeyX + ny * kKeyY + nz * kKeyZ);
                         const float fill = std::max(0.0f, nx * kFillX + ny * kFillY + nz * kFillZ);
                         float v = kAmbient + kKey * key + kFill * fill;
+                        // A third light, from the right and above (weaker); a band of light across the letters' middle,
+                        // nearly level (a little higher to the right): the palette gives it its colour (the gold's yellower,
+                        // the blue's paler, the steel's whiter; their top and foot the palette's darker: 09/12, K).
+                        v += kRight * std::max(0.0f, nx * kRightX + ny * kRightY + nz * kRightZ);
+                        {
+                            const float bc = kBandMiddle - kBandTilt * (static_cast<float>(i % static_cast<size_t>(w)) - 0.5f * static_cast<float>(w)) / capPixels;
+                            const float bd = (along - bc) / kBandWide;
+                            v *= kBandLow + (1.0f - kBandLow + kBandRise) * std::exp(-bd * bd);
+                        }
                         v *= 0.55f + 0.45f * std::min(1.0f, rim * 1.5f);
                         // Brushed: streaks along (long across, short down), two sizes.
                         const float px = static_cast<float>(i % static_cast<size_t>(w)), py = static_cast<float>(i / static_cast<size_t>(w));
