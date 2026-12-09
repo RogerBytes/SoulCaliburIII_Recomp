@@ -1,0 +1,62 @@
+--- a/BozoEngine/runtime/host/free_host.cpp	2026-12-09 13:45:15.828124121 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-09 13:45:15.830529535 +0000
+@@ -676,6 +676,25 @@
+         }();
+         if (hashEvery && stats_.frames % hashEvery == 0u)
+             requestSave(":hash:");
++        // BOZO_STATE_DUMP=<frame>[,<frame>...] (where two runs part, once BOZO_STATE_HASH has shown the frame): the guest's
++        // state as BOZO_STATE_HASH hashes it, written raw to state_<frame>.bin in the current folder, to be compared byte by
++        // byte. A frame whose state cannot be saved (a film playing) is tried again at the next frames.
++        static std::vector<uint64_t> dumpAt = [] {
++            std::vector<uint64_t> at;
++            if (const char *e = std::getenv("BOZO_STATE_DUMP"))
++                for (const char *p = e; *p;)
++                {
++                    char *end = nullptr;
++                    const uint64_t f = std::strtoull(p, &end, 10);
++                    if (end == p)
++                        break;
++                    at.push_back(f);
++                    p = *end == ',' ? end + 1 : end;
++                }
++            return at;
++        }();
++        if (!dumpAt.empty() && std::ranges::any_of(dumpAt, [&](uint64_t f) { return stats_.frames >= f && dumpPending_ < f; }))
++            requestSave(":dump:");
+         if (onFrame)
+             onFrame(frame, ctx);
+         if (opt_.frames && stats_.frames >= opt_.frames)
+@@ -802,6 +821,23 @@
+                 }
+             }
+         }
++        if (save == ":dump:")
++        {
++            if (!unsaveable().empty())
++                return; // asked again at the next frame
++            state::Archive a;
++            d_->serialize(a);
++            const std::string name = std::format("state_{}.bin", stats_.frames);
++            if (std::FILE *f = std::fopen(name.c_str(), "wb"))
++            {
++                std::fwrite(a.data().data(), 1, a.data().size(), f);
++                std::fclose(f);
++            }
++            std::fprintf(stderr, "[state] dump frame %llu: %s (%zu bytes)\n", static_cast<unsigned long long>(stats_.frames), name.c_str(),
++                         a.data().size());
++            dumpPending_ = stats_.frames; // the listed frames up to this one are done
++            return;
++        }
+         if (save == ":hash:")
+         {
+             if (!unsaveable().empty())
+--- a/BozoEngine/runtime/include/bozo/host/free_host.h	2026-12-09 13:45:15.829387671 +0000
++++ b/BozoEngine/runtime/include/bozo/host/free_host.h	2026-12-09 13:45:15.831727976 +0000
+@@ -156,6 +156,7 @@
+         // Ends the run when no frame ended for opt_.stallFields fields (a wait that never ends), saying where.
+         void watchdog(R5900Context *ctx);
+         uint64_t lastFrameCycle_ = 0;
++        uint64_t dumpPending_ = 0; // BOZO_STATE_DUMP: the last frame written
+         uint64_t lastStallAdvance_ = 0; // advanceLibrariesWhileStalled: the EE cycle of the last advance
+         void endFrame(R5900Context *ctx);
+         void frameSound(uint64_t &hash, uint32_t &count);

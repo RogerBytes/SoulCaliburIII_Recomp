@@ -86,3 +86,15 @@ déterministe), et le moteur note une empreinte de l'état du jeu toutes les 60 
 `[state] hash frame N guest <empreinte>`) dans `determinisme_1.txt` et `determinisme_2.txt`. Identiques du début à la
 fin : deux PC qui reçoivent les mêmes appuis calculent la même partie (la 3e condition du rollback). La première
 image où elles diffèrent dit où chercher. Moteur : `bozoengine-determinism.patch`.
+
+Premier passage (09/12) : identiques jusqu'à l'image 1 080, différents dès 1 140 (le menu des modes). Cause : le
+lanceur fenêtré restait « en temps réel » même avec `PS2X_DETERMINISTIC=1` (il éteint même le drapeau du moteur) :
+les aperçus vidéo du menu n'attendaient pas leur décodeur (le jeu lit l'image courante), l'horloge du son suivait
+celle du PC, un fil de surveillance pressait le travail du son. Corrigé (`sc3_window.cpp`) : `PS2X_DETERMINISTIC=1`
+coupe le temps réel. Le jeu tourne alors sur sa seule horloge, sans freinage (plus vite que 60 images/s si l'écran
+le permet), lectures du disque à la durée de la console ; le son peut dériver, sans importance pour un test.
+Un état sans empreinte (un film en cours) n'est pas noté : les images 300-600 manquent, c'est normal.
+
+`BOZO_STATE_DUMP=<image>[,<image>…]` (`bozoengine-state-dump.patch`) : l'état du jeu à ces images écrit tel quel dans
+`state_<image>.bin` (dossier du jeu), pour comparer deux passages octet par octet là où leurs empreintes se séparent
+(un état qu'on ne peut pas sauver est retenté aux images suivantes).

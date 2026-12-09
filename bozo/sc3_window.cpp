@@ -212,7 +212,13 @@ int main(int argc, char **argv)
     opt.framePeriodCycles = sc3::clock::kNtscFieldCycles;
     opt.elf = BOZO_RUN_DEFAULT_ELF;
     sc3::useSymbolMap(opt, argv[0]);
-    opt.realTime = true;
+    // PS2X_DETERMINISTIC=1 (the robot, Determinisme.bat, later the netplay's checks): nothing the game sees follows the
+    // PC's clock. In real time the mode menu's preview films do not wait for their decoder (the game reads which picture
+    // is current), the sound's IOP clock follows the host's and a watcher thread hurries the sound work: two runs with
+    // the same pad script parted at the mode menu (frame 1140, 09/12). Off them, the game runs on its own clock alone
+    // (still paced to the screen); the sound may drift, which a test does not mind.
+    const char *deterministic = std::getenv("PS2X_DETERMINISTIC");
+    opt.realTime = !(deterministic && *deterministic == '1');
     opt.quiet = true;
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";

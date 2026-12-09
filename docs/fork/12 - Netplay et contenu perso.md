@@ -74,7 +74,11 @@ Si la réponse est non, le reste attend : c'est la fondation.
 
 D'où vient le déterminisme (09/12) : le jeu lui-même l'est très probablement (un combat ne dépend que des appuis) ;
 le risque est dans ce que le moteur met à la place de la console (horloge réelle, fils, durée des chargements :
-`PS2X_DETERMINISTIC=1` les remplace par une horloge virtuelle image par image) et dans la traduction (calculs à
+`PS2X_DETERMINISTIC=1` les remplace par une horloge virtuelle image par image)
+(09/12 : dans le lanceur fenêtré, c'est le « temps réel » qui compte : aperçus vidéo, horloge du son et fil de
+surveillance du son suivent le PC. Pour les tests, `PS2X_DETERMINISTIC=1` le coupe. Pour le netplay, il faudra un
+jeu en temps réel dont ce que le jeu voit ne dépend pas de l'horloge du PC : le son joué au rythme du PC sans toucher
+à l'état du jeu ; les films hors des combats) et dans la traduction (calculs à
 virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinisme.bat` vérifie
 les deux.
 
