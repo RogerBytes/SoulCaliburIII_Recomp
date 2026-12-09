@@ -21,10 +21,9 @@ cp -r patches/fight-trace/BozoEngine/. BozoEngine/
 git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
 git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
 git apply --reverse --check patches/bozoengine-recolour.patch 2>/dev/null || git apply patches/bozoengine-recolour.patch
-git apply --reverse --check patches/bozoengine-determinism.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-measures.patch 2>/dev/null || git apply patches/bozoengine-measures.patch; git apply patches/bozoengine-determinism.patch; }
+git apply --reverse --check patches/bozoengine-state-dump.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-determinism.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-measures.patch 2>/dev/null || git apply patches/bozoengine-measures.patch; git apply patches/bozoengine-determinism.patch; }; git apply patches/bozoengine-state-dump.patch; }
 git apply --reverse --check patches/bozoengine-speed.patch 2>/dev/null || git apply patches/bozoengine-speed.patch
 git apply --reverse --check patches/bozoengine-reverb.patch 2>/dev/null || git apply patches/bozoengine-reverb.patch
-git apply --reverse --check patches/bozoengine-state-dump.patch 2>/dev/null || git apply patches/bozoengine-state-dump.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -45,7 +44,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-mapped-packs.patch` | Les packs lus en mémoire projetée |
 | `bozoengine-determinism.patch` | `BOZO_STATE_HASH=<n>` : une empreinte de l'état du jeu toutes les n images (`[state] hash`), la preuve du déterminisme (`Determinisme.bat`) ; par-dessus `-measures` (une seule ligne du bloc pour les deux) |
 | `bozoengine-speed.patch` | Vitesse : le CRC-32 des feuilles chargées huit octets à la fois (une saccade d'environ 17 ms à chaque chargement, ramenée à 4 ms), la liste des images chargées sans celles qu'une nouvelle recouvre (elle grandissait toute la session, et chaque recherche la parcourait) |
-| `bozoengine-reverb.patch` | Son : la réverbération calculée sur 64 bits — un son fort dans l'écho dépassait 32 bits, le signe s'inversait, un claquement ; il est maintenant écrêté comme sur la console (le test audio du moteur mis à jour : 91 cas de dépassement dans son scénario, seuls à changer) |
+| `bozoengine-reverb.patch` | Son : la réverbération calculée sur 64 bits — un son fort dans l'écho dépassait 32 bits, le signe s'inversait, un claquement ; il est maintenant écrêté comme sur la console. Le correctif lui-même est dans `patches/fight-trace/BozoEngine/runtime/audio/mixer.cpp` (copié à chaque compilation) ; le patch ne garde que le test audio du moteur (empreinte mise à jour : 91 cas de dépassement dans son scénario, seuls à changer) |
 | `bozoengine-state-dump.patch` | Test du déterminisme : `BOZO_STATE_DUMP=<image>`, l'état du jeu écrit tel quel à cette image (comparer deux passages octet par octet). Après `bozoengine-determinism.patch` |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
@@ -73,3 +72,5 @@ Le 16:9 se choisit dans les options du jeu (l'ancienne variable `SC3_ASPECT` n'e
 `Launch.bat` (jouer, `SC3_LANGUAGE=fr`), `Detection.bat` (détecteurs, voir 09), `Triche.bat` (détecteurs + triche + F12 détaillé, voir 09), `Stats.bat`, `Test2D.bat`, `TestVideo.bat` (tests, voir 09),
 `Surveillance.bat` (mesures, voir 10), `outils/Export.bat` et `outils/Dump.bat` (textures, voir 06). Ils ne font pas
 partie du build : les garder.
+
+Le bloc se rejoue sans risque, quel que soit l'état du dossier (neuf, déjà compilé, compilé avec un ancien bloc) : vérifié le 09/12 sur les trois. Les lignes déterminisme et état (`measures`, `determinism`, `state-dump`) n'en font qu'une : `state-dump` modifie les mêmes lignes que `determinism`.
