@@ -271,6 +271,11 @@ namespace sc3
         auto changed = m_changed.find(id);
         if (changed == m_changed.end())
         {
+            // Each colour the game gave a texture kept: Character Creation's sliders make a new one at every step (a few
+            // hundred KB each). Past 4096, those nothing holds any more dropped (made again if drawn again).
+            if (m_changed.size() >= 4096u)
+                for (auto it = m_changed.begin(); it != m_changed.end();)
+                    it = it->second.use_count() == 1 ? m_changed.erase(it) : std::next(it);
             const bozo::render::packs::TextureRecord &texels = (*list.records)[key.texels];
             const bool indexed = bozo::render::packs::psmIndexed(texels.psm);
             changed = m_changed.emplace(id, texture_keys::decodeInto(key, texels, palette, id, !indexed)).first;

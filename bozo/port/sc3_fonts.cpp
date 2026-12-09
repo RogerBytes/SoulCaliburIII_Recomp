@@ -1062,8 +1062,17 @@ namespace sc3::fonts
 
     const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom, uint32_t middle)
     {
+        // The pictures made, kept while used: past 1024 (a long session's dialogues, the Chronicle's, the credits': each
+        // line a picture of up to a few hundred KB), the least recently used dropped as a new one is made (made again if
+        // drawn again). A Word's address is only used within the draw that asked for it.
+        struct Kept
+        {
+            Word word;
+            uint64_t used = 0;
+        };
         static std::mutex mutex;
-        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t, uint32_t>, Word> pictures;
+        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t, uint32_t>, Kept> pictures;
+        static uint64_t clock = 0;
         warm();
         std::lock_guard<std::mutex> lock(mutex);
         if (bottom == ~0u)
@@ -1071,7 +1080,19 @@ namespace sc3::fonts
         const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom, middle);
         auto it = pictures.find(key);
         if (it == pictures.end())
-            it = pictures.emplace(key, make(face, lines, shadow, underline, colour, bottom, middle)).first;
-        return &it->second;
+        {
+            constexpr size_t kKept = 1024u;
+            while (pictures.size() >= kKept)
+            {
+                auto oldest = pictures.begin();
+                for (auto p = pictures.begin(); p != pictures.end(); ++p)
+                    if (p->second.used < oldest->second.used)
+                        oldest = p;
+                pictures.erase(oldest);
+            }
+            it = pictures.emplace(key, Kept{make(face, lines, shadow, underline, colour, bottom, middle), 0}).first;
+        }
+        it->second.used = ++clock;
+        return &it->second.word;
     }
 }
