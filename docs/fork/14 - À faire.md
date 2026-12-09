@@ -13,6 +13,8 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Triche
 
+- [ ] Prochaine compilation : toutes les triches éteintes par défaut, même lancé avec Triche.bat (demandé le 09/12, pas encore fait).
+
 - [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12) ; sa case renommée « Fights: I can't lose, the opponent falls at a blow » (09/12).
 - [x] Combats : un coup reçu par le combattant de gauche met celui de droite KO, un ring out de la gauche devient celui de la droite (09/12, vérifié en jeu) : la sortie d'un combattant à son adresse + 0x37CC (0 en jeu, 1 KO, 3 ring out).
 - [x] Chronique de l'Épée, sur la carte (09/12, vérifié en jeu) : forteresses ennemies au premier coup, les miennes imprenables (table à 0x539394, 0x4C chacune : solidité +8, maximum +0xC, camp +0x28 ; le camp du joueur change d'une chronique à l'autre : pris à l'arrivée sur la carte, le camp qui tient le moins de forteresses) ; mes unités sans perte de vie (*(0x537E80) + 0x131B0, 0x18 chacune), les ennemies au premier coup (*(0x537E80) + 0x135A0, 8 par personnage).
