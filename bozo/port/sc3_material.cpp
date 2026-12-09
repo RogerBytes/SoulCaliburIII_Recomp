@@ -3512,12 +3512,20 @@ namespace sc3::draw
                     const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                     float l = 0.0f, r = 0.0f;
                     const char32_t c = fonts::titleLetter(std::min(a.s / qa, b.s / qb) * tw, std::min(a.t / qa, b.t / qb) * th, l, r);
-                    letters.push_back({std::min(a.x, b.x), c ? c : U'?'});
+                    // Not a letter: its cell's corner in the page's texels (an accent, a sign), as 0xF0000 + u * 1024 + v.
+                    letters.push_back({std::min(a.x, b.x), c ? c : 0xF0000u + static_cast<char32_t>(std::lround(std::min(a.s / qa, b.s / qb) * tw)) * 1024u +
+                                                                    static_cast<char32_t>(std::lround(std::min(a.t / qa, b.t / qb) * th))});
                 }
                 std::sort(letters.begin(), letters.end());
                 for (const auto &l : letters)
                 {
                     const char32_t c = l.second;
+                    if (c >= 0xF0000u)
+                    {
+                        const unsigned cell = static_cast<unsigned>(c - 0xF0000u);
+                        text += "[" + std::to_string(cell / 1024u) + "," + std::to_string(cell % 1024u) + "]";
+                        continue;
+                    }
                     if (c < 0x80u)
                         text.push_back(static_cast<char>(c));
                     else if (c < 0x800u)
@@ -3696,11 +3704,17 @@ namespace sc3::draw
             const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | palette
                                            : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined | palette;
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
-            // The first sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title.
+            // A sprite one of the big letters' (46 high, above the menus' letters at 462), or not a title (an accent may
+            // come first).
             {
-                const float q0 = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, q1 = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
-                const float va = vertices[0].t / q0 * th, vb = vertices[1].t / q1 * th;
-                if (std::fabs(vb - va) < 40.0f || std::max(va, vb) > 462.0f)
+                bool any = false;
+                for (uint32_t i = 0; i + 1u < count && !any; i += 2u)
+                {
+                    const float q0 = vertices[i].q != 0.0f ? vertices[i].q : 1.0f, q1 = vertices[i + 1u].q != 0.0f ? vertices[i + 1u].q : 1.0f;
+                    const float va = vertices[i].t / q0 * th, vb = vertices[i + 1u].t / q1 * th;
+                    any = std::fabs(vb - va) >= 40.0f && std::max(va, vb) <= 462.0f;
+                }
+                if (!any)
                     return false;
             }
             // The character selection's name's dark copies (its shadow; the small letters' shadows, COSTUME 1's, left to
@@ -3724,17 +3738,39 @@ namespace sc3::draw
                 char32_t letter;
             };
             std::vector<Cell> cells;
+            // The accents: drawn apart over their letter, from the foot of the page's row 7 (its cells' lower part, under
+            // u v w x y: ¨ ~ ^ ` ´; 09/12, read on the page): their middle and their mark.
+            std::vector<std::pair<float, char32_t>> accents;
             for (uint32_t i = 0; i + 1u < count; i += 2u)
             {
                 const GsVertex &a = vertices[i], &b = vertices[i + 1u];
                 const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
-                if (std::fabs(vb - va) < 40.0f)
-                    return why("an accent (not read yet)");
+                {
+                    // An accent: its top below the row's letters' (row 7's u to y start at its top), its foot the row's.
+                    const int column = static_cast<int>(std::floor((std::min(ua, ub) + std::max(ua, ub)) * 0.5f / 50.0f));
+                    const float top = std::min(va, vb), foot = std::max(va, vb);
+                    static const char32_t kMarks[] = {0x308, 0x303, 0x302, 0x300, 0x301};
+                    if (top > 7.0f * 46.0f + 10.0f && foot <= 8.0f * 46.0f + 3.0f && column >= 0 && column < 5)
+                    {
+                        accents.push_back({(a.x + b.x) * 0.5f, kMarks[column]});
+                        continue;
+                    }
+                    if (std::fabs(vb - va) < 40.0f)
+                    {
+                        if (g_dumping)
+                            std::fprintf(stderr, "[sc3:fonts] title small sprite u %.1f..%.1f v %.1f..%.1f\n", std::min(ua, ub), std::max(ua, ub), top, foot);
+                        return why("a small sprite not read");
+                    }
+                }
                 float inkLeft = 0.0f, inkRight = 0.0f;
                 const char32_t letter = fonts::titleLetter(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight);
                 if (!letter)
+                {
+                    if (g_dumping)
+                        std::fprintf(stderr, "[sc3:fonts] title cell not read u %.1f..%.1f v %.1f..%.1f\n", std::min(ua, ub), std::max(ua, ub), std::min(va, vb), std::max(va, vb));
                     return why("a cell not read");
+                }
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
                 const float x0 = std::min(a.x, b.x);
                 // The cell's baseline from the sprite's foot (the cell's 46th row).
@@ -3747,6 +3783,31 @@ namespace sc3::draw
                 if (std::fabs(c.baseline - cells.front().baseline) > 4.0f)
                     return why("more than one line");
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.x0 < r.x0; });
+            // Each accent on the letter under its middle (the nearest): the letter and its mark as one (É, è, î from ı...).
+            for (const auto &[x, mark] : accents)
+            {
+                Cell *best = nullptr;
+                float far = 1e9f;
+                for (Cell &c : cells)
+                {
+                    const float d = x < c.inkLeft ? c.inkLeft - x : x > c.inkRight ? x - c.inkRight : 0.0f;
+                    if (d < far)
+                        far = d, best = &c;
+                }
+                if (!best)
+                    continue;
+                static const std::pair<std::u32string, char32_t> kComposed[] = {
+                    {U"A\u0300", U'À'}, {U"A\u0302", U'Â'}, {U"A\u0308", U'Ä'}, {U"E\u0300", U'È'}, {U"E\u0301", U'É'}, {U"E\u0302", U'Ê'},
+                    {U"E\u0308", U'Ë'}, {U"I\u0302", U'Î'}, {U"I\u0308", U'Ï'}, {U"O\u0302", U'Ô'}, {U"O\u0308", U'Ö'}, {U"U\u0300", U'Ù'},
+                    {U"U\u0302", U'Û'}, {U"U\u0308", U'Ü'}, {U"N\u0303", U'Ñ'}, {U"a\u0300", U'à'}, {U"a\u0302", U'â'}, {U"a\u0308", U'ä'},
+                    {U"e\u0300", U'è'}, {U"e\u0301", U'é'}, {U"e\u0302", U'ê'}, {U"e\u0308", U'ë'}, {U"\u0131\u0302", U'î'}, {U"\u0131\u0308", U'ï'},
+                    {U"i\u0302", U'î'}, {U"i\u0308", U'ï'}, {U"o\u0302", U'ô'}, {U"o\u0308", U'ö'}, {U"u\u0300", U'ù'}, {U"u\u0302", U'û'},
+                    {U"u\u0308", U'ü'}, {U"n\u0303", U'ñ'}};
+                const std::u32string pair{best->letter, mark};
+                for (const auto &[from, to] : kComposed)
+                    if (from == pair)
+                        best->letter = to;
+            }
             std::u32string text;
             for (size_t i = 0; i < cells.size(); ++i)
             {
@@ -3820,7 +3881,7 @@ namespace sc3::draw
                 std::fprintf(stderr, "[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
                              static_cast<unsigned>(gs.prim.type), count, gs.frameSource);
             const uint32_t scene = twoD::scene();
-            if (!fonts::on() || !modernUi() || (scene != kModeMenu && scene != kTitleScreen && scene != kFight) || !gs.texture || gs.frameSource >= 0 ||
+            if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0 ||
                 gs.prim.type != GS_PRIM_SPRITE ||
                 count < 2u || count > 512u || (count & 1u) != 0u)
                 return false;
@@ -3851,9 +3912,15 @@ namespace sc3::draw
             const uint64_t page = gs.texture->key;
             const uint32_t z = vertices[0].z;
             const bool pause = !caps && !help && scene == kFight && page == kFontPage && z >= 16100000u && z < kListDepth;
-            if (caps ? !(count > 2u && ((scene == kTitleScreen && page == kFontPage) || (scene == kFight && (page == kFontPage || page == kFontGold))))
-                     : help ? scene != kModeMenu
-                            : !pause && !((page == kFontPage || page == kFontShadow) && z >= kLabelDepth && scene == kModeMenu))
+            // Every screen's too (09/12, from the relevé: the tournaments', the chronicle's, the missions', the glossary's,
+            // the options'): the menus' letters and the small capitals in the page's white (c0), its black (f0, their
+            // shadow) or the names' gold (f8), the help's everywhere; other palettes (coloured: COSTUME 1's pink…) left
+            // to the game, their colour not known yet. A fight's still as before (its pause menu; its move list left).
+            const bool known = page == kFontPage || page == kFontShadow || page == kFontGold;
+            if (caps ? !(count > 2u && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
+                     : help ? false
+                            : scene == kFight ? !pause
+                                              : !(known && page != kFontGold && (scene != kModeMenu || z >= kLabelDepth)))
                 return false;
             const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
             // The help's four black copies round its white letters (the game's outline: with BIZ UDMincho's strokes, a

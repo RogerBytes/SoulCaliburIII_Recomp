@@ -404,7 +404,7 @@ namespace sc3::fonts
             // Its infinite sign: EB Garamond's ∞ (Della Respira has none; Cinzel's, of an even stroke, looked plain), cut as a
             // roof as the figures, 91 texels across (1.43 of
             // the game's 64: larger, the comparison of 08/12, 1): its H 81.4 (the ∞ 736 units across, the H 658 high).
-            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true},
+            {kGaramond, 81.4f, 0.0f, kGaramondPairs, std::size(kGaramondPairs), nullptr, 0u, &kTimerHalo, false, U'H', 0.0f, 16.0f, true, 1.0f, 0.84f, 0.12f, 1.0f, true, 2}, // the titles' metal too (09/12)
             // The titles: Della Respira, plain white for now (its metal started again from nothing on its new shape, 08/12),
             // its capitals as high as the game's (their H's light rows 3.5 to 42: 38.5), its
             // metal 0.84 as light, its top and foot darker (0.45, a gradient: the game's titles, lighter across their middle;
