@@ -111,9 +111,28 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] Didacticiel : bloqué au premier dialogue de la chouette.
 - [ ] Barre d'aide des infos du personnage.
 - [ ] Polices modernes : beaucoup de lignes ont bougé (taille et place) — idée : le portage note dans erreur.txt la place et la taille de la ligne du jeu et de la nôtre, et un pilote de manette automatique passe tous les écrans la nuit ; puis tout corrigé d'un coup.
-- [ ] Reprendre l'optimisation.
 - [ ] Upscale à finir, deux sortes : 3D (arènes, armes, personnages, équipement du créateur) et 2D (interface et polices, dont les polices bleues) ; refaire l'export pour les nouvelles textures (en cours : recoloration HD, Export.bat).
 - [ ] Arène du temple souterrain : le bas d'un pilier sans HD (texture non upscalée, ou un effet).
 - [ ] Les noms des personnages sous les barres de vie : à refaire au propre (des caractères, pas des noms entiers).
 - [ ] Retrouver les différentes polices du jeu parmi les textures upscalées (recherche), et les montrer côte à côte.
 - [ ] Récompense de fin de la Chronique de l'épée : débloquer les personnages bonus (à demander à Zephix, déjà noté plus haut).
+
+## Optimisation (09/12)
+
+Quatre axes :
+
+- [ ] **Réactivité** : le temps entre l'appui sur un bouton et l'image à l'écran.
+- [ ] **Fluidité** : des images régulières, sans micro-freezes ni accrocs.
+- [ ] **Temps de chargement** : arènes, menus, entrées en combat.
+- [ ] **Légèreté** : ce que le jeu demande au processeur et à la carte graphique (PC modestes, netplay plus tard).
+
+Méthode : une fois l'upscale fini, une partie normale d'un quart d'heure avec `Stats.bat` (pas pendant l'upscale :
+la carte graphique occupée fausse les mesures) ; Claude analyse les mesures et optimise ensuite. Règle : aucune
+optimisation ne doit baisser la qualité graphique.
+
+Limitations connues du projet d'origine (README, « Known limits ») : aucune ne freine le jeu. À garder en tête :
+- le son n'a jamais été testé sur un vrai appareil (les craquements des crédits) ;
+- une douzaine de programmes de dessin 3D non traduits : jamais utilisés dans les journaux (un morceau qui en
+  aurait besoin serait noté `[sc3:mesh] ... routine`) ;
+- Windows jamais testé avec une vraie carte graphique ni une manette (le « moins de 60 images/s » du README venait
+  d'un rendu sans carte graphique).
