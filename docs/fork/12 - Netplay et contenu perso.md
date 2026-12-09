@@ -107,6 +107,17 @@ Commande, sur le PC de Harry :
 Contrôle chez Harry avant l'envoi : lancer `Verification.bat` dans le dossier de test ; il vérifie en plus que la
 partie ne dépend pas des réglages graphiques ni du pack HD (le dossier de test a son propre dossier utilisateur).
 
+**Contrôle chez Harry (09/12) : VERDICT OK** — dans le dossier de test (ses réglages de jeu, mais ni pack HD de
+textures, ni vidéos HD, ni ses réglages graphiques), les deux rejeux identiques à sa partie : 116 empreintes sur 116.
+La partie ne dépend donc pas des packs HD ni de l'affichage, seulement des réglages du jeu (`sc3.ini`). Processeur :
+AMD Ryzen 7 3800X. Le paquet est prêt : refaire `package` (dossier propre), le compresser
+(`zip -r -1 "SC3 Determinism Test.zip" "SC3 Determinism Test"`), l'envoyer. Résultats des autres PC à noter ici
+(processeur, système, verdict).
+
+| Processeur | Système | Verdict |
+|---|---|---|
+| AMD Ryzen 7 3800X (Harry) | Linux, Proton | OK (116/116) |
+
 **L'outil (09/12) : `outils/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
 1. Chez Harry, après une partie enregistrée (`Enregistrer.bat`, attendre 5-10 s après la fin du match avant
    Alt+F4) : `python3 outils/sc3_verification.py prepare "<dossier du jeu>"`. Il écrit dans le dossier du jeu :
