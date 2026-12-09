@@ -253,3 +253,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D plus contrastée — tons moyens assombris, reflets gardés (comme l'or profond du jeu ; aperçu C), toutes couleurs ; veines de marbre encore un quart plus transparentes ; chrono inchangé |
 | 09/12 | (ce commit) | Polices TrueType (test) : sélection des personnages — nom 10 % plus petit (827 × 100 pixels contre 744 × 91 pour celui du jeu) ; combats et VS inchangés |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — marbre, rayures et piqûres encore un quart plus transparents |
+| 09/12 | (ce commit) | Polices TrueType (test) : police 3D — marbre, rayures et piqûres encore 15 % plus transparents |
