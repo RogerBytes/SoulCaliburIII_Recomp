@@ -270,8 +270,9 @@ for %%P in (1 2) do (
 )
 set VERDICT=VERDICT NOT OK - see RESULT.txt
 find "[state] reference: OK" "%~dp0run_1.txt" >nul && find "[state] reference: OK" "%~dp0run_2.txt" >nul && set VERDICT=VERDICT OK - same match, bit for bit, on this PC
-echo sc3_determinism_result> "%~dp0RESULT.txt"
-echo %VERDICT%>> "%~dp0RESULT.txt"
+echo %VERDICT%> "%~dp0RESULT.txt"
+echo Please send this file (RESULT.txt) back. Thank you!>> "%~dp0RESULT.txt"
+echo.>> "%~dp0RESULT.txt"
 find "[sc3] cpu" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
 find "[state] reference:" "%~dp0run_1.txt">> "%~dp0RESULT.txt"
 find "[state] reference:" "%~dp0run_2.txt">> "%~dp0RESULT.txt"
@@ -287,6 +288,8 @@ echo %VERDICT%
 echo ======================================================
 echo.
 if exist "%~dp0RESULT.txt" (echo DONE. Please send back the file RESULT.txt from this folder.) else (echo DONE. Please send back run_1.txt and run_2.txt from this folder.)
+rem The verdict shown in a window everywhere (Lutris and other launchers run this script with no console window).
+if exist "%~dp0RESULT.txt" start "" notepad "%~dp0RESULT.txt"
 pause
 """
 
@@ -300,8 +303,8 @@ as on mine, which online play with rollback needs.
 2. Double-click Verification.bat.
    The game opens and replays a recorded match by itself, twice (a few minutes; it may look
    faster than normal). Do not touch anything while it runs. It closes by itself.
-3. At the end the window shows VERDICT OK or VERDICT NOT OK.
-4. Send me back the file RESULT.txt from this folder (either way).
+3. At the end, RESULT.txt opens in Notepad: its first line is VERDICT OK or VERDICT NOT OK.
+4. Send me back that file, RESULT.txt (it is in this folder), whatever the verdict.
 
 Nothing is installed and nothing is written outside this folder.
 The disc image and the game files are for this test only: please do not share them.
