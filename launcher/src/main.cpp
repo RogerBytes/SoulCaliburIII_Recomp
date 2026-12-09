@@ -907,10 +907,7 @@ struct App
         launchError.clear();
         notice.clear();
         std::string error;
-        // The game on BozoEngine: its ELF and disc image beside it (the packs too, found beside the ELF).
-        const std::string language = cfg.gameLanguage.empty() ? plat::systemGameLanguage() : cfg.gameLanguage;
-        plat::setEnv("SC3_LANGUAGE", europe() ? language : std::string());
-        if (!game.start(p.gameExe, {"--elf", elf(), "--iso", p.iso}, p.game, false, error))
+        if (!startGame(error))
         {
             launchError = error;
             return;
@@ -918,6 +915,14 @@ struct App
         gameRunning = true;
         win::hide();
         hidden = true;
+    }
+
+    // The game on BozoEngine: its ELF and disc image beside it (the packs too, found beside the ELF).
+    bool startGame(std::string &error)
+    {
+        const std::string language = cfg.gameLanguage.empty() ? plat::systemGameLanguage() : cfg.gameLanguage;
+        plat::setEnv("SC3_LANGUAGE", europe() ? language : std::string());
+        return game.start(p.gameExe, {"--elf", elf(), "--iso", p.iso}, p.game, false, error);
     }
 
     void pollGame()
