@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <vector>
 #include <algorithm>
 #include <filesystem>
@@ -593,11 +594,11 @@ namespace sc3::frame
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
         // at its most (it can't lose), the right's at 1.0 (one blow fells him).
         // The Chronicle's map (scene 0x2C) with the cheats (Triche.bat): the game's memory written every 2 seconds
-        // (chronique_ram/ram_<frame>.bin, 32 MB each, the first 45), to find where it keeps its fortresses' durability and
+        // (chronique_ram/<launch>/ram_<frame>.bin, 32 MB each, the first 180: 6 minutes), to find where it keeps its fortresses' durability and
         // its units' health (the cheats to come: fortresses at 0, enemies falling at a touch). Written in the background.
         void chronicleMemory(const uint8_t *rdram)
         {
-            constexpr uint32_t kChronicleMap = 0x2Cu, kEvery = 120u, kMost = 45u, kSize = 0x2000000u;
+            constexpr uint32_t kChronicleMap = 0x2Cu, kEvery = 120u, kMost = 180u, kSize = 0x2000000u; // 6 minutes (45 stopped at 90 s, 09/12)
             static uint32_t written = 0u, last = 0u;
             if (written >= kMost || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
                 return;
@@ -607,13 +608,15 @@ namespace sc3::frame
             last = frame;
             ++written;
             auto copy = std::make_shared<std::vector<uint8_t>>(rdram, rdram + kSize);
-            std::fprintf(stderr, "[sc3:ram] chronicle map, frame %u: chronique_ram/ram_%u.bin (%u of %u)\n", frame, frame, written, kMost);
+            static const long long launch = static_cast<long long>(std::time(nullptr));
+            std::fprintf(stderr, "[sc3:ram] chronicle map, frame %u: chronique_ram/%lld/ram_%u.bin (%u of %u)\n", frame, launch, frame, written, kMost);
             std::thread([copy, frame]
                         {
                             std::error_code error;
-                            std::filesystem::create_directories("chronique_ram", error);
-                            char name[64];
-                            std::snprintf(name, sizeof(name), "chronique_ram/ram_%u.bin", frame);
+                            char name[96];
+                            std::snprintf(name, sizeof(name), "chronique_ram/%lld", launch);
+                            std::filesystem::create_directories(name, error);
+                            std::snprintf(name, sizeof(name), "chronique_ram/%lld/ram_%u.bin", launch, frame);
                             if (std::FILE *out = std::fopen(name, "wb"))
                             {
                                 std::fwrite(copy->data(), 1, copy->size(), out);
