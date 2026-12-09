@@ -20,11 +20,12 @@ cd /c/sc3/recomp-v2 && git fetch origin && git checkout rae-support && git reset
 cp -r patches/fight-trace/BozoEngine/. BozoEngine/
 git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
 git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
+git apply --reverse --check patches/bozoengine-recolour.patch 2>/dev/null || git apply patches/bozoengine-recolour.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
 
-Puis copier le nouveau `sc3.exe` dans `SC3 RAE 03`.
+Puis copier le nouveau `sc3.exe` dans `SC3 RAE 03` (et, quand le pack 3D a été refait, `packs\sc3_textures.pack` et `packs\sc3_textures.keys` de `C:\sc3\build-rae03\SC3\packs` dans `SC3 RAE 03\packs`).
 
 ## Les correctifs du moteur (`patches/`)
 
@@ -38,6 +39,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-cursor-hide.patch` | Le curseur caché en jeu |
 | `bozoengine-dds-textures.patch` | Le pack de textures HD en DDS |
 | `bozoengine-mapped-packs.patch` | Les packs lus en mémoire projetée |
+| `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |
 
 ## Les réglages (menu F2, enregistrés dans `sc3.ini`)
