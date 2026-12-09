@@ -14,6 +14,11 @@ Deux commandes, lancées sur le PC de Harry (Linux) :
       Ensuite : lancer Verification.bat une fois chez soi (contrôle du paquet), puis
       « python3 sc3_verification.py check "<dossier du jeu>" » doit dire OK, avant d'envoyer le dossier.
 
+  python3 sc3_verification.py package "<dossier du jeu>" "<dossier de test>"
+      Le dossier à envoyer, à part et en anglais : sc3.exe, SCES_533.12, disc.iso, packs (liens, sans place en
+      plus si même disque), la partie (replay.txt), la carte de départ (card), la référence, Verification.bat
+      (deux rejeux puis le verdict par PowerShell : OK / NOT OK, et RESULT.txt à renvoyer), README.txt.
+
   python3 sc3_verification.py check "<dossier>"
       Le verdict, à partir de ce que l'autre personne renvoie (verification_resultat.txt, combat_1.txt,
       combat_2.txt, posés dans <dossier> à côté de verification_reference.txt) : même version ? ses deux rejeux
@@ -240,7 +245,174 @@ def check(folder):
     return 0 if ok else 1
 
 
+
+# ---- package: a separate, light folder for another PC (English), with its own verdict --------------------------------
+
+TEST_BAT = r"""@echo off
+rem Soulcalibur III R-AE (PC port) - determinism test. Double-click; touch nothing until it says DONE.
+cd /d "%~dp0"
+echo.
+echo Soulcalibur III R-AE - determinism test
+echo The game replays a recorded match twice by itself (a few minutes). Do not touch anything.
+echo.
+set SC3_TEXTURE_CACHE_GB=2
+set PS2X_DETERMINISTIC=1
+set BOZO_STATE_HASH=60
+set SC3_TRACE_SCENE=1
+set PS2X_USER_DIR=%~dp0user
+for %%P in (1 2) do (
+  echo Replay %%P of 2...
+  if exist "%~dp0card_copy" rmdir /s /q "%~dp0card_copy"
+  xcopy /e /i /q /y "%~dp0card" "%~dp0card_copy" >nul
+  "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0card_copy" --pad-script "%~dp0replay.txt" --quit-after QUIT 2> "%~dp0run_%%P.txt"
+)
+echo.
+echo Checking...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0verify.ps1"
+if errorlevel 1 (
+  echo.
+  echo Could not run the check. Please send back run_1.txt and run_2.txt instead.
+)
+echo.
+echo DONE. Please send back the file RESULT.txt from this folder.
+pause
+"""
+
+VERIFY_PS1 = r"""# Soulcalibur III R-AE (PC port): compares the two replays with each other and with the reference match.
+# Windows PowerShell 5.1 or later. Writes RESULT.txt.
+Set-Location -LiteralPath $PSScriptRoot
+$refSha = @{}
+$refStates = @{}
+foreach ($line in Get-Content -LiteralPath 'reference.txt') {
+    $p = $line -split ' '
+    if ($p[0] -eq 'sha256') { $refSha[$p[1]] = $p[2] }
+    elseif ($p[0] -eq 'state') { $refStates[[int]$p[1]] = $p[2] }
+}
+function Get-States([string]$file) {
+    $h = @{}
+    if (Test-Path -LiteralPath $file) {
+        foreach ($m in (Select-String -LiteralPath $file -Pattern '\[state\] hash frame (\d+) guest ([0-9a-f]{16})')) {
+            $h[[int]$m.Matches[0].Groups[1].Value] = $m.Matches[0].Groups[2].Value
+        }
+    }
+    return $h
+}
+function Compare-States($a, $b, [string]$name) {
+    $common = @($a.Keys | Where-Object { $b.ContainsKey($_) } | Sort-Object)
+    if ($common.Count -eq 0) { return "$name : FAIL (no checkpoints)" }
+    foreach ($k in $common) {
+        if ($a[$k] -ne $b[$k]) { return "$name : FAIL (different from frame $k)" }
+    }
+    $missing = @($b.Keys | Where-Object { -not $a.ContainsKey($_) }).Count
+    if ($missing -gt 0) { return "$name : FAIL (same on $($common.Count) checkpoints, $missing missing)" }
+    return "$name : OK ($($common.Count) checkpoints identical)"
+}
+$out = New-Object System.Collections.Generic.List[string]
+$ok = $true
+$out.Add('sc3_determinism_result')
+try { $out.Add('cpu ' + (Get-CimInstance Win32_Processor | Select-Object -First 1).Name) } catch { $out.Add('cpu unknown') }
+try { $out.Add('os ' + (Get-CimInstance Win32_OperatingSystem).Caption) } catch { $out.Add('os unknown') }
+foreach ($f in @('sc3.exe', 'SCES_533.12', 'disc.iso', 'replay.txt')) {
+    if (Test-Path -LiteralPath $f) {
+        $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash
+        $out.Add("sha256 $f $h")
+        if ($h -ne $refSha[$f]) { $ok = $false; $out.Add("check file $f : FAIL (not the same file)") }
+        else { $out.Add("check file $f : OK") }
+    } else { $ok = $false; $out.Add("check file $f : FAIL (missing)") }
+}
+$r1 = Get-States 'run_1.txt'
+$r2 = Get-States 'run_2.txt'
+foreach ($line in @((Compare-States $r1 $r2 'replay 1 vs replay 2'), (Compare-States $r1 $refStates 'replay 1 vs reference'), (Compare-States $r2 $refStates 'replay 2 vs reference'))) {
+    $out.Add("check $line")
+    if ($line -notmatch ': OK ') { $ok = $false }
+}
+if ($ok) { $verdict = 'VERDICT OK - same match, bit for bit, on this PC' } else { $verdict = 'VERDICT NOT OK - see the lines above' }
+$out.Add($verdict)
+foreach ($k in ($r1.Keys | Sort-Object)) { $out.Add("run1 $k $($r1[$k])") }
+foreach ($k in ($r2.Keys | Sort-Object)) { $out.Add("run2 $k $($r2[$k])") }
+$out | Set-Content -LiteralPath 'RESULT.txt' -Encoding Ascii
+Write-Host ''
+foreach ($line in $out) { if ($line -like 'check *' -or $line -like 'cpu *') { Write-Host $line } }
+Write-Host ''
+if ($ok) { Write-Host $verdict -ForegroundColor Green } else { Write-Host $verdict -ForegroundColor Red }
+exit 0
+"""
+
+TEST_README = """Soulcalibur III - Resurrected Arcade Edition, native PC port: determinism test
+==============================================================================
+
+Thank you for helping! This checks that the game computes exactly the same match on your PC
+as on mine, which online play with rollback needs.
+
+1. Unzip this folder anywhere.
+2. Double-click Verification.bat.
+   The game opens and replays a recorded match by itself, twice (a few minutes; it may look
+   faster than normal). Do not touch anything while it runs. It closes by itself.
+3. At the end the window shows VERDICT OK or VERDICT NOT OK.
+4. Send me back the file RESULT.txt from this folder (either way).
+
+Nothing is installed and nothing is written outside this folder.
+The disc image and the game files are for this test only: please do not share them.
+"""
+
+
+def link_or_copy(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+def package(game, out):
+    record = os.path.join(game, 'enregistrement.txt')
+    journal = os.path.join(game, 'enregistrement_journal.txt')
+    if not os.path.exists(record) or not os.path.exists(journal):
+        sys.exit('pas de partie enregistrée (Enregistrer.bat : enregistrement.txt et enregistrement_journal.txt)')
+    hashes = state_hashes(journal)
+    if not hashes:
+        sys.exit("enregistrement_journal.txt n'a pas d'empreintes ([state] hash)")
+    frames = 0
+    with open(journal, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            m = re.search(r'\[window\] (\d+) game frames in', line)
+            if m:
+                frames = int(m.group(1))
+    quit_after = max(frames, max(hashes)) + 3
+    card = card_folder(game)
+    if not card:
+        sys.exit('carte mémoire introuvable dans le préfixe')
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    os.makedirs(os.path.join(out, 'packs'))
+    for name in ('sc3.exe', 'SCES_533.12', 'disc.iso'):
+        link_or_copy(os.path.join(game, name), os.path.join(out, name))
+    for name in sorted(os.listdir(os.path.join(game, 'packs'))):
+        link_or_copy(os.path.join(game, 'packs', name), os.path.join(out, 'packs', name))
+    shutil.copy2(record, os.path.join(out, 'replay.txt'))
+    shutil.copytree(card, os.path.join(out, 'card'))
+    with open(os.path.join(out, 'reference.txt'), 'w', encoding='ascii', newline='\n') as ref:
+        ref.write('sc3_determinism_reference\n')
+        for name in ('sc3.exe', 'SCES_533.12', 'disc.iso', 'replay.txt'):
+            print(f'empreinte de {name}…', flush=True)
+            ref.write(f'sha256 {name} {sha256(os.path.join(out, name))}\n')
+        ref.write(f'frames {quit_after}\n')
+        for frame in sorted(hashes):
+            ref.write(f'state {frame} {hashes[frame]}\n')
+    with open(os.path.join(out, 'Verification.bat'), 'w', newline='\r\n', encoding='ascii') as f:
+        f.write(TEST_BAT.replace('QUIT', str(quit_after)))
+    with open(os.path.join(out, 'verify.ps1'), 'w', newline='\r\n', encoding='ascii') as f:
+        f.write(VERIFY_PS1)
+    with open(os.path.join(out, 'README.txt'), 'w', newline='\r\n', encoding='ascii') as f:
+        f.write(TEST_README)
+    size = sum(os.path.getsize(os.path.join(r, n)) for r, _, ns in os.walk(out) for n in ns)
+    print(f'dossier de test : {out} ({size / 1e9:.1f} Go, {len(hashes)} empreintes, partie de {quit_after} images)')
+    print('À compresser et envoyer tel quel. Contrôle possible ici : lancer Verification.bat dans ce dossier.')
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == 'package':
+        package(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) != 3 or sys.argv[1] not in ('prepare', 'check'):
         sys.exit(__doc__)
     if sys.argv[1] == 'prepare':
