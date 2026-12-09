@@ -86,8 +86,8 @@ How each layer of the game is answered:
 - **Frame-read sprites** (2D drawn from the frame so far or the glow's half picture) are drawn natively but not
   checked against PCSX2: none were found in three GS dumps.
 - **Mesh routines.** Two routines of the game's vertex programs (B:0xD8, A:0x1268) are written from their microcode
-  but not yet run on a model part. Ten entries (A:0xDA8, A:0x2098, A:0x2140, A:0x2330, B:0xDD0, B:0x10F0, B:0x21E0,
-  B:0x2290, B:0x24F8, B:0x2740) are not written: none was reached in 302 million program calls recorded over every
+  but not yet run on a model part. Nine entries (A:0xDA8, A:0x2098, A:0x2140, A:0x2330, B:0x10F0, B:0x21E0, B:0x2290,
+  B:0x24F8, B:0x2740) are not written: none was reached in 302 million program calls recorded over every
   mode. A part that needs one is counted in the log (`[sc3:mesh] ... routine`) and not drawn.
 - **Sound device.** Every test run used SDL's dummy audio driver; sound was measured from the mixer's output (`--wav`).
   Playback on a real device has not been checked.
