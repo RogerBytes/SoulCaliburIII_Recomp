@@ -485,6 +485,8 @@ namespace sc3::settings
     void install()
     {
         load();
+        if (!bozo::app::userDirectory().empty())
+            sc3::fonts::setHistoryFile((bozo::app::userDirectory() / "fonts_seen.txt").string());
         if (!environment(kNoDeflicker))
             options::setDeflicker(g_saved.deflicker);
         if (!environment(kMipmaps))

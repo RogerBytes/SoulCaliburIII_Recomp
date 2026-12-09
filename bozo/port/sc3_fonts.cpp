@@ -15,6 +15,13 @@
 #include "third_party/stb_truetype.h"
 
 #include <algorithm>
+#include <string>
+#include <sstream>
+#include <set>
+#include <fstream>
+#include <deque>
+#include <cstdio>
+#include <condition_variable>
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
@@ -899,7 +906,7 @@ namespace sc3::fonts
                 const uint32_t alpha = static_cast<uint32_t>(std::lround(255.0f * cover));
                 texture->rgba[i] = (alpha << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
             }
-            static uint64_t serial = 0;
+            static std::atomic<uint64_t> serial{0};
             texture->key = 0x5454460000000000ull | ++serial, texture->version = 1;
             Word word;
             word.texture = std::move(texture);
@@ -1062,39 +1069,265 @@ namespace sc3::fonts
         return letters[column];
     }
 
-    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom, uint32_t middle)
+    namespace
     {
         // The pictures made, kept while used: past 1024 (a long session's dialogues, the Chronicle's, the credits': each
         // line a picture of up to a few hundred KB), the least recently used dropped as a new one is made (made again if
         // drawn again). A Word's address is only used within the draw that asked for it.
+        using Key = std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t, uint32_t>;
         struct Kept
         {
             Word word;
             uint64_t used = 0;
+            bool ready = false; // made (the big titles' and the timer's: in the background, see text)
         };
-        static std::mutex mutex;
-        static std::map<std::tuple<int, std::vector<Line>, bool, bool, uint32_t, uint32_t, uint32_t>, Kept> pictures;
-        static uint64_t clock = 0;
-        warm();
-        std::lock_guard<std::mutex> lock(mutex);
-        if (bottom == ~0u)
-            bottom = colour;
-        const auto key = std::make_tuple(static_cast<int>(face), lines, shadow, underline, colour, bottom, middle);
-        auto it = pictures.find(key);
-        if (it == pictures.end())
+        // Never destroyed (the background's thread may still wait on them when the program ends: destroyed under it, the
+        // program hung at its exit).
+        struct Pictures
+        {
+            std::mutex mutex;
+            std::condition_variable jobsWaiting;
+            std::map<Key, Kept> kept;
+            std::deque<Key> jobs; // a draw's first, those made beforehand after
+            uint64_t clock = 0;
+            bool worker = false;
+            // The big titles' and the timer's pictures made by a draw, kept in a file (the user folder's fonts_seen.txt)
+            // and made again in the background at the next launch: a fight's titles ready before they show.
+            std::mutex historyMutex;
+            std::string historyPath;
+            std::set<Key> inHistory;
+        };
+        Pictures &pictures()
+        {
+            static Pictures *p = new Pictures();
+            return *p;
+        }
+
+        // Every picture is made in the background: a picture takes 2 to 200 ms to make (measured 09/12, letters' fields
+        // ready: a menu's line 2 to 10, a help's two lines 21 and their shadow 10, the big titles' metal 50 to 200: COMBAT 1
+        // 207 ms, a timer's figures 63), and made in the draw it held the frame that long at each new one (a menu's
+        // description at each move, a fight's titles, their echoes' parts, the timer's each second: the picture and the
+        // sound stuttered). Until it is ready (a frame or a few) the game's own letters are drawn (the draw finds no
+        // picture); the pictures earlier sessions drew are made beforehand at the launch (fonts_seen.txt).
+        bool inBackground(Face) { return true; }
+
+        std::string encode(const Key &key)
+        {
+            const auto &[face, lines, shadow, underline, colour, bottom, middle] = key;
+            std::string out = std::to_string(face) + ' ' + std::to_string(shadow) + ' ' + std::to_string(underline) + ' ' + std::to_string(colour) +
+                              ' ' + std::to_string(bottom) + ' ' + std::to_string(middle) + ' ' + std::to_string(lines.size());
+            for (const Line &l : lines)
+            {
+                out += ' ' + std::to_string(l.dx) + ',' + std::to_string(l.dy) + ',' + std::to_string(l.width) + ',';
+                if (l.text.empty())
+                    out += '-';
+                for (size_t i = 0; i < l.text.size(); ++i)
+                    out += (i ? "." : "") + std::to_string(static_cast<uint32_t>(l.text[i]));
+            }
+            return out;
+        }
+
+        bool decode(const std::string &text, Key &key)
+        {
+            std::istringstream in(text);
+            int face = 0, shadow = 0, underline = 0;
+            uint32_t colour = 0, bottom = 0, middle = 0;
+            size_t count = 0;
+            if (!(in >> face >> shadow >> underline >> colour >> bottom >> middle >> count) || face < 0 || face >= kFaceCount || count > 64u)
+                return false;
+            std::vector<Line> lines;
+            for (size_t n = 0; n < count; ++n)
+            {
+                std::string item;
+                if (!(in >> item))
+                    return false;
+                Line l;
+                int read = 0;
+                if (std::sscanf(item.c_str(), "%d,%d,%d,%n", &l.dx, &l.dy, &l.width, &read) != 3)
+                    return false;
+                std::string letters = item.substr(static_cast<size_t>(read));
+                if (letters != "-")
+                {
+                    std::istringstream codes(letters);
+                    for (std::string code; std::getline(codes, code, '.');)
+                        l.text.push_back(static_cast<char32_t>(std::strtoul(code.c_str(), nullptr, 10)));
+                }
+                lines.push_back(std::move(l));
+            }
+            key = Key(face, std::move(lines), shadow != 0, underline != 0, colour, bottom, middle);
+            return true;
+        }
+
+        void remember(const Key &key)
+        {
+            std::lock_guard<std::mutex> lock(pictures().historyMutex);
+            if (pictures().historyPath.empty() || !pictures().inHistory.insert(key).second)
+                return;
+            std::ofstream file(pictures().historyPath, std::ios::app);
+            file << encode(key) << '\n';
+        }
+
+        void work()
+        {
+            for (;;)
+            {
+                Key key;
+                {
+                    std::unique_lock<std::mutex> lock(pictures().mutex);
+                    pictures().jobsWaiting.wait(lock, [] { return !pictures().jobs.empty(); });
+                    key = std::move(pictures().jobs.front());
+                    pictures().jobs.pop_front();
+                }
+                const auto &[face, lines, shadow, underline, colour, bottom, middle] = key;
+                Word word = make(static_cast<Face>(face), lines, shadow, underline, colour, bottom, middle);
+                std::lock_guard<std::mutex> lock(pictures().mutex);
+                auto it = pictures().kept.find(key);
+                if (it != pictures().kept.end())
+                    it->second.word = std::move(word), it->second.ready = true;
+            }
+        }
+
+        // With pictures().mutex held: room for one more (the least recently used made picture dropped).
+        void makeRoom()
         {
             constexpr size_t kKept = 1024u;
-            while (pictures.size() >= kKept)
+            while (pictures().kept.size() >= kKept)
             {
-                auto oldest = pictures.begin();
-                for (auto p = pictures.begin(); p != pictures.end(); ++p)
-                    if (p->second.used < oldest->second.used)
+                auto oldest = pictures().kept.end();
+                for (auto p = pictures().kept.begin(); p != pictures().kept.end(); ++p)
+                    if (p->second.ready && (oldest == pictures().kept.end() || p->second.used < oldest->second.used))
                         oldest = p;
-                pictures.erase(oldest);
+                if (oldest == pictures().kept.end())
+                    return;
+                pictures().kept.erase(oldest);
             }
-            it = pictures.emplace(key, Kept{make(face, lines, shadow, underline, colour, bottom, middle), 0}).first;
         }
-        it->second.used = ++clock;
-        return &it->second.word;
+
+        // With pictures().mutex held: asked of the background (once); a draw's ask before those made beforehand.
+        void ask(const Key &key, uint64_t used, bool drawn)
+        {
+            if (pictures().kept.count(key))
+                return;
+            makeRoom();
+            pictures().kept.emplace(key, Kept{Word{}, used, false});
+            if (drawn)
+                pictures().jobs.push_front(key);
+            else
+                pictures().jobs.push_back(key);
+            if (!pictures().worker)
+            {
+                pictures().worker = true;
+                std::thread(work).detach();
+            }
+            pictures().jobsWaiting.notify_one();
+        }
+
+        // At the first draw with the fonts on: the pictures earlier sessions' draws made (fonts_seen.txt), then the timer's
+        // figures in both colours.
+        void prepare()
+        {
+            std::vector<Key> keys;
+            {
+                std::lock_guard<std::mutex> lock(pictures().historyMutex);
+                if (!pictures().historyPath.empty())
+                {
+                    std::ifstream file(pictures().historyPath);
+                    std::vector<std::string> lines;
+                    for (std::string line; std::getline(file, line);)
+                        lines.push_back(std::move(line));
+                    // The latest 400 made beforehand (the pictures kept: 1024 at most, a few hundred KB each); the file
+                    // written again with them alone past 2000 lines.
+                    constexpr size_t kAhead = 400u, kFile = 2000u;
+                    for (size_t n = 0; n < lines.size(); ++n)
+                    {
+                        Key key;
+                        if (decode(lines[n], key) && pictures().inHistory.insert(key).second && n + kAhead >= lines.size())
+                            keys.push_back(std::move(key));
+                    }
+                    if (lines.size() > kFile)
+                    {
+                        std::ofstream again(pictures().historyPath, std::ios::trunc);
+                        for (size_t n = lines.size() - kAhead; n < lines.size(); ++n)
+                            again << lines[n] << '\n';
+                        pictures().inHistory.clear();
+                        for (const Key &key : keys)
+                            pictures().inHistory.insert(key);
+                    }
+                }
+            }
+            const uint32_t timer = 0xFFFFFFu | kTitleWorn | kTitleMarble;
+            for (uint32_t palette : {kTitleGold, kTitleRed})
+            {
+                keys.emplace_back(static_cast<int>(Face::TimerSign), std::vector<Line>{Line{U"\u221e", 0, 0, 0}}, false, false, timer | palette,
+                                  timer | palette, ~0u);
+                for (int n = 99; n >= 0; --n)
+                {
+                    std::u32string figures;
+                    for (char c : std::to_string(n))
+                        figures.push_back(static_cast<char32_t>(c));
+                    keys.emplace_back(static_cast<int>(Face::Timer), std::vector<Line>{Line{figures, 0, 0, 0}}, false, false, timer | palette,
+                                      timer | palette, ~0u);
+                }
+            }
+            std::lock_guard<std::mutex> lock(pictures().mutex);
+            for (const Key &key : keys)
+                ask(key, 0u, false);
+        }
+    }
+
+    void setHistoryFile(const std::string &path)
+    {
+        std::lock_guard<std::mutex> lock(pictures().historyMutex);
+        pictures().historyPath = path;
+    }
+
+    const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour, uint32_t bottom, uint32_t middle)
+    {
+        warm();
+        static std::once_flag prepared;
+        std::call_once(prepared, prepare);
+        if (bottom == ~0u)
+            bottom = colour;
+        Key key(static_cast<int>(face), lines, shadow, underline, colour, bottom, middle);
+        if (inBackground(face))
+        {
+            bool fresh = false;
+            const Word *word = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(pictures().mutex);
+                auto it = pictures().kept.find(key);
+                if (it == pictures().kept.end())
+                    ask(key, ++pictures().clock, true), fresh = true;
+                else
+                {
+                    it->second.used = ++pictures().clock;
+                    if (it->second.ready)
+                        word = &it->second.word;
+                    else
+                    {
+                        // Waiting among those made beforehand: now, as a draw's.
+                        auto &jobs = pictures().jobs;
+                        auto job = std::find(jobs.begin(), jobs.end(), key);
+                        if (job != jobs.end() && job != jobs.begin())
+                        {
+                            jobs.erase(job);
+                            jobs.push_front(key);
+                        }
+                    }
+                }
+            }
+            if (fresh)
+                remember(key);
+            return word;
+        }
+        std::lock_guard<std::mutex> lock(pictures().mutex);
+        auto it = pictures().kept.find(key);
+        if (it == pictures().kept.end())
+        {
+            makeRoom();
+            it = pictures().kept.emplace(key, Kept{make(face, lines, shadow, underline, colour, bottom, middle), 0, true}).first;
+        }
+        it->second.used = ++pictures().clock;
+        return it->second.ready ? &it->second.word : nullptr;
     }
 }

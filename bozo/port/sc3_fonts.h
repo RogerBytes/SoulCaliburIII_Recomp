@@ -29,6 +29,7 @@ namespace sc3::fonts
         std::u32string text;
         int dx = 0, dy = 0, width = 0;
         bool operator<(const Line &o) const { return std::tie(text, dx, dy, width) < std::tie(o.text, o.dx, o.dy, o.width); }
+        bool operator==(const Line &o) const { return std::tie(text, dx, dy, width) == std::tie(o.text, o.dx, o.dy, o.width); }
     };
     // A picture: `scale` of its texels a font page texel; the first line's baseline's row; where a line's ink starts.
     struct Word
@@ -81,6 +82,10 @@ namespace sc3::fonts
     // Worn: scratches and pits on the metal, a bright glint on its lit faces (the fight's and versus screen's); outlined:
     // a thick black outline round the letters (theirs).
     constexpr uint32_t kTitleWorn = 0x20000000u, kTitleOutlined = 0x40000000u, kTitleMarble = 0x80000000u; // marble: veins through the metal
+    // The big titles' and the timer's pictures (slow to make) are made in the background: nullptr until ready (the draw
+    // then leaves the game's own letters). Those a draw asked for are kept in this file and made at the next launch
+    // beforehand (the user folder's fonts_seen.txt; set before the first draw).
+    void setHistoryFile(const std::string &path);
     const Word *text(Face face, const std::vector<Line> &lines, bool shadow, bool underline, uint32_t colour = 0xFFFFFFu, uint32_t bottom = ~0u,
                      uint32_t middle = ~0u);
     // A line of capitals as a sentence: its first letter a capital, the others small (words with a digit, J1, and the
