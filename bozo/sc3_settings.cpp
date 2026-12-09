@@ -325,10 +325,11 @@ namespace sc3::settings
         {
             {
                 bool on = options::cheats();
-                if (ImGui::Checkbox("Cheats", &on))
+                if (ImGui::Checkbox("Fights: I can't lose, the opponent falls at a blow", &on))
                     options::setCheats(on);
                 launchValue(kCheat);
-                help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow (applies at "
+                help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow; a blow the left takes "
+                     "knocks the right out, a ring out of the left's is the right's (applies at "
                      "once, off again at each launch). Nothing in versus (player 2's controller playing). Once they have acted, "
                      "this game is marked as played with cheats, for good: the netplay will refuse it.");
                 bool forts = options::cheatForts();
