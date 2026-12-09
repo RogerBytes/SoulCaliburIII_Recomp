@@ -95,3 +95,19 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 
 - [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
 - [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
+
+## Bugs notés le 09/12 (à reprendre ensemble, rien de corrigé)
+
+- [ ] Le son du « PARFAIT » n'est pas joué.
+- [ ] Le coup final « Impact » (l'onde du KO) : sans doute ovale au lieu de rond.
+- [ ] Le spinner de chargement : réfléchir à ce qu'on pourrait en faire.
+- [ ] Les fonds 2D des missions : leur rendre leurs proportions.
+- [ ] « APPUYEZ SUR START » pas centré.
+- [ ] Missions : l'effet de bombe décalé.
+- [ ] Inferno : ses flammes décalées.
+- [ ] Abyss : l'effet de son ventre décalé, et ses éclairs quand ils explosent dans le ciel.
+- [ ] Fiche personnage, voix : un bug d'interface.
+- [ ] Galerie : barre d'aide à trois lignes.
+- [ ] Didacticiel : bloqué au premier dialogue de la chouette.
+- [ ] Barre d'aide des infos du personnage.
+- [ ] Polices modernes : beaucoup de lignes ont bougé (taille et place) — idée : le portage note dans erreur.txt la place et la taille de la ligne du jeu et de la nôtre, et un pilote de manette automatique passe tous les écrans la nuit ; puis tout corrigé d'un coup.
