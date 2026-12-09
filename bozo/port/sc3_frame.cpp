@@ -929,10 +929,10 @@ namespace sc3::frame
             loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime));
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
-            // The Chronicle's map sped up (the Cheats tab): its frames held to four times the field's rate, the clock's
+            // The Chronicle's map sped up (the Cheats tab): its frames held to eight times the field's rate, the clock's
             // waits for the host's time left out (sc3_clock.cpp), as under the loading screen.
             options::setMapFastNow(options::cheatMapFast() && get<uint32_t>(rdram, addr::Scene) == 0x2Cu);
-            g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)) * (options::mapFastNow() ? 4u : 1u));
+            g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)) * (options::mapFastNow() ? 8u : 1u));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
             g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             const auto paceStart = std::chrono::steady_clock::now();
