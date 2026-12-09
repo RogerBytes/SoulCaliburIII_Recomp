@@ -436,6 +436,16 @@ int main(int argc, char **argv)
             v.renderScale = renderScale;
     }
     window.videoSettings = true;
+    // A texture pack on: the textures' upscaling off (the pack has them all in HD; the upscaling then only made copies of
+    // what it lacks, 86 ms each on the game's thread, and the menus stuttered; 09/12). The Video tab greys it out too.
+    {
+        bozo::app::video::Settings &v = bozo::app::video::edited();
+        if (v.textureUpscale.on() && !bozo::app::video::texturePackFolder(v.texturePack).empty())
+        {
+            v.textureUpscale.factor = 1;
+            std::fprintf(stderr, "[sc3] texture upscaling off: a texture pack is on\n");
+        }
+    }
     sc3::settings::install();
     std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
