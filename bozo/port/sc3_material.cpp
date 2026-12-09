@@ -3598,13 +3598,23 @@ namespace sc3::draw
                 return false;
             const uint64_t page = gs.texture->key;
             const bool fight = twoD::scene() == kFight && (page == kFightGold || page == kFightBlue || page == kFightShadow);
-            if ((!fight && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u || count > 128u ||
-                (count & 1u) != 0u)
+            // The character selection's name (ZASALAMEL: the same big letters, the page's dc palette, gold; 09/12): gold, our
+            // soft halo round it (not the game's shadow: its own copy drawn dark a pixel lower right, left out).
+            constexpr uint64_t kSelectGold = 0x001340efdc000900ull;
+            const bool select = twoD::scene() == kCharacterSelect && page == kSelectGold;
+            if ((!fight && !select && (twoD::scene() != kModeMenu || page != kFontPage)) || gs.prim.type != GS_PRIM_SPRITE || count < 2u ||
+                count > 128u || (count & 1u) != 0u)
                 return false;
+            if (select && (vertices[0].rgba & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 8) & 0xFFu) <= 0x20u && ((vertices[0].rgba >> 16) & 0xFFu) <= 0x20u)
+            {
+                out.clear(); // the game's dark copy (its shadow): not drawn
+                return true;
+            }
             // Theirs worn (scratches, pits, a glint), veined as marble and outlined in black (thin), as the game's (the versus
             // screen's names, large: 08/12, D then C2).
             // The mode menu's worn and veined too, without the outline (its soft halo is its outline; 09/12).
-            const uint32_t colour = !fight ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble
+            const uint32_t colour = select ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleGold
+                                  : !fight ? 0xFFFFFFu | fonts::kTitleWorn | fonts::kTitleMarble
                                            : 0xFFFFFFu | fonts::kTitleBare | fonts::kTitleWorn | fonts::kTitleMarble | fonts::kTitleOutlined |
                                                  (page == kFightBlue ? fonts::kTitleBlue : fonts::kTitleGold);
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
@@ -3679,7 +3689,7 @@ namespace sc3::draw
             // A fight's titles wider (the game's letters: 650 pixels for SIEGFRIED against our 410) and a little larger, about
             // their ink's middle and their capitals' (08/12, D).
             float drawnX = sx, drawnY = syDrawn;
-            if (fight)
+            if (fight || select)
             {
                 constexpr float kFightWider = 1.33f, kFightLarger = 1.1f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;

@@ -248,3 +248,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — marbre, rayures et piqûres un quart plus légers ; or des titres de combat et des noms VS un peu plus rouge (moins marron) |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — petits points (piqûres) deux fois plus transparents |
 | 09/12 | (ce commit) | Polices TrueType (test) : police 3D — troisième lumière à droite et en hauteur, bande de lumière presque horizontale au milieu des lettres (la palette lui donne sa couleur : or plus jaune, bleu plus clair, gris plus blanc), or moitié moins rougi (aperçu K) ; chrono inchangé (vérifié au pixel) |
+| 09/12 | (ce commit) | Polices TrueType (test) : écran de sélection des personnages — le nom (ZASALAMEL : page dc) en police 3D dorée, métal usé et marbré, plus large comme les noms VS, avec l'ombre douce ; l'ombre du jeu (sa copie sombre décalée d'un pixel) n'est plus dessinée |
