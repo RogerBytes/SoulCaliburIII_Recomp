@@ -235,6 +235,23 @@ Limitations connues du projet d'origine (README, « Known limits ») : aucune ne
   aperçu côte à côte (original du jeu, vectorisé, vectorisé avec notre effet) avant toute décision.
   (Décalquer la police pour la distribuer ne la rendrait pas libre : droit d'auteur, Bandai Namco.)
 
+## Idée : des ombres modernes en combat (09/12, amélioration possible, rien de prévu)
+
+Le constat de Harry : les ombres ne correspondent pas toujours aux modèles, c'est grossier ; les armes surtout (pas
+toutes pareilles, certaines ombres bien plus grosses et épaisses que l'arme).
+
+Aujourd'hui : des volumes d'ombre (`sc3_offscreen.cpp` : 0x1F70E0 préparation, 0x1F8598 le volume de chaque objet,
+0x1F7530 le comptage, 0x1F6C48 l'assombrissement ; le comptage est le stencil du Renderer). Chaque objet a sa forme
+simplifiée projetée, l'image assombrie d'une seule teinte là où elle tombe : bords nets, teinte uniforme, forme
+approximative (d'où les armes trop épaisses).
+
+L'idée : les remplacer par des ombres calculées depuis la lumière (« shadow maps ») sur les vrais modèles que le
+portage dessine déjà (maillages et direction de la lumière du jeu connus) : forme fidèle (armes, cheveux,
+vêtements), bords doux, ombre possible sur le personnage lui-même.
+- Purement visuel : le combat et le déterminisme ne changent pas ; un peu de temps de rendu par image.
+- En option (ombres d'origine / modernes), aperçus à côté de l'original.
+- Plusieurs jours de travail.
+
 ## Idée : la Soul Calibur de Siegfried (09/12, après l'upscale, l'optimisation et les bugs)
 
 - [ ] Remplacer le modèle de l'arme ultime de Siegfried (la Soul Calibur) par un modèle plus proche de celle de

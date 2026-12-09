@@ -339,3 +339,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (doc) | 12 : la carte mémoire en ligne (vérifié) — une carte netplay standard tout débloqué pour tous, une copie neuve par partie via `--card-dir`, les persos créés envoyés avant le combat, les réglages du combat dans le handshake |
 | 09/12 | (doc) | 12 : les personnages créés hors de la carte — nos fichiers, placés par le portage dans la mémoire du jeu avant le combat ; la carte netplay ne contient que ce qui vient du disque R-AE |
 | 09/12 | (doc) | 12 : communauté sur Discord (salon sur Legacy Calibur), netplay indépendant de Discord et de Matrix, présence Discord en option plus tard (pont rpc-bridge dans le préfixe sous Proton, rien en natif Linux) |
+| 09/12 | (doc) | 14 : idée d'ombres modernes en combat (shadow maps sur les vrais modèles, en option), les volumes d'ombre d'origine trop grossiers (armes) |
