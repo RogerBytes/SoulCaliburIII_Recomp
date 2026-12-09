@@ -267,6 +267,11 @@ for %%P in (1 2) do (
   "%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%~dp0card_copy" --pad-script "%~dp0replay.txt" --quit-after QUIT 2> "%~dp0run_%%P.txt"
 )
 echo.
+find "[state] hash" "%~dp0run_1.txt" >nul || (
+  echo The game did not run correctly. Please send back run_1.txt from this folder.
+  pause
+  exit /b 1
+)
 echo Checking...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0verify.ps1"
 if errorlevel 1 (
@@ -384,7 +389,7 @@ def package(game, out):
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(os.path.join(out, 'packs'))
-    for name in ('sc3.exe', 'SCES_533.12', 'disc.iso'):
+    for name in ('sc3.exe', 'SCES_533.12', 'disc.iso', 'sc3_symbols.txt'):  # the symbol map: the game stops without it
         link_or_copy(os.path.join(game, name), os.path.join(out, name))
     for name in sorted(os.listdir(os.path.join(game, 'packs'))):
         link_or_copy(os.path.join(game, 'packs', name), os.path.join(out, 'packs', name))
