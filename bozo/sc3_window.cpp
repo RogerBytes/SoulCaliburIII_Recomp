@@ -326,6 +326,8 @@ int main(int argc, char **argv)
     identity.dataFolder = "game";
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
+    // The Debug tab's measures and detection (debug.ini): their variables set before anything reads them.
+    sc3::settings::applyDebug();
     bozo::app::installCrashHandler();
     std::set_terminate(onTerminate);
     std::signal(SIGABRT, onAbort);

@@ -10,6 +10,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -38,6 +39,22 @@ namespace sc3::settings
         };
         Saved g_saved;
         std::string g_status;
+
+        // The Debug tab (debug.ini): taken at the next launch, the variables being read once when the game starts.
+        struct Debug
+        {
+            bool measures = false; // Banc.bat's measures
+            bool detect = false;   // Detection.bat's detectors
+        };
+        Debug g_debug;         // as saved (the next launch's)
+        Debug g_debugSession;  // this session's (debug.ini's at launch, or a launcher's variables)
+        std::string g_debugStatus;
+        // Banc.bat's measures: the frames, where their time goes, the fights' slow frames, the sound queue, the screens
+        // and the loads between them, the reactivity.
+        constexpr const char *kMeasureVariables[][2] = {{"PS2X_FRAME_STATS", "1"}, {"SC3_TRACE_SCENE", "1"},
+                                                         {"SC3_FIGHT_TRACE", "1"},  {"SC3_AUDIO_STATS", "1"},
+                                                         {"SC3_SLOW_FRAME_MS", "18"}, {"BOZO_LATENCY", "1"}};
+        constexpr const char *kDetect = "SC3_DETECT";
 
         constexpr const char *kNoDeflicker = "SC3_NO_DEFLICKER";
         constexpr const char *kMipmaps = "SC3_MIPMAPS";
@@ -175,6 +192,64 @@ namespace sc3::settings
                  << "movie_volume = " << g_saved.movieVolume << "\n"
                  << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n";
             return static_cast<bool>(file);
+        }
+
+        std::filesystem::path debugPath()
+        {
+            const std::filesystem::path folder = bozo::app::userDirectory();
+            return folder.empty() ? std::filesystem::path() : folder / "debug.ini";
+        }
+
+        void loadDebug()
+        {
+            const std::filesystem::path path = debugPath();
+            if (path.empty())
+                return;
+            std::ifstream file(path);
+            std::string line;
+            while (std::getline(file, line))
+            {
+                line = trim(line.substr(0, line.find('#')));
+                const size_t equal = line.find('=');
+                if (line.empty() || line.front() == '[' || equal == std::string::npos)
+                    continue;
+                const std::string name = trim(line.substr(0, equal)), value = trim(line.substr(equal + 1));
+                if (name == "measures")
+                    parseOnOff(value, g_debug.measures);
+                else if (name == "detect")
+                    parseOnOff(value, g_debug.detect);
+            }
+        }
+
+        void saveDebug()
+        {
+            const std::filesystem::path path = debugPath();
+            bool written = false;
+            if (!path.empty())
+            {
+                std::ofstream file(path, std::ios::trunc);
+                file << "# Soulcalibur III's debug settings: the Debug tab of the settings window (F2) writes this file. Taken at the\n"
+                        "# next launch. measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
+                        "# slow frames, the sound queue, the screens and their loads, the reactivity) or off. detect: on (Detection.bat's\n"
+                        "# detectors: the pages not found and the textures with no HD replacement, written in sans_hd beside the game;\n"
+                        "# they slow the game) or off. A launcher's variables of the same settings win over this file.\n"
+                        "\n[debug]\n"
+                     << "measures = " << (g_debug.measures ? "on" : "off") << "\n"
+                     << "detect = " << (g_debug.detect ? "on" : "off") << "\n";
+                written = static_cast<bool>(file);
+            }
+            g_debugStatus = written ? "saved to " + path.string() + " (at the next launch)" : "could not write " + path.string();
+        }
+
+        void setVariable(const char *name, const std::string &value)
+        {
+            if (environment(name))
+                return; // a launcher's
+#if defined(_WIN32)
+            _putenv_s(name, value.c_str());
+#else
+            setenv(name, value.c_str(), 0);
+#endif
         }
 
         void saved()
@@ -315,23 +390,46 @@ namespace sc3::settings
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
 
-        // The Detection tab: what this session's detection found so far, live (Detection.bat, Triche.bat, Robot.bat).
-        void drawDetection()
+        // The Debug tab: the measures and the texture detection (at the next launch, debug.ini), this session's detection
+        // counts live, and where the logs are.
+        void drawDebug()
         {
-            if (!sc3::texture_dump::detecting())
-            {
-                ImGui::TextWrapped("Detection is off. Launch the game with Detection.bat (or Triche.bat, Robot.bat) to count here, as you "
-                                   "play, the textures shown without an HD replacement and the pages the port did not find.");
-                return;
-            }
-            const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
+            ImGui::SeparatorText("At the next launch");
+            if (ImGui::Checkbox("Measures (as Banc.bat)", &g_debug.measures))
+                saveDebug();
+            help("In the log, every 2 s: the frames (smoothness), where their time goes, the fights' slow frames, the sound "
+                 "queue, the screens and the loads between them, the reactivity. Light: the game plays as ever.");
+            if (ImGui::Checkbox("Texture detection (as Detection.bat)", &g_debug.detect))
+                saveDebug();
+            help("The pages the port does not find and the textures shown with no HD replacement, in the log and as images in "
+                 "the sans_hd folder beside the game. Slows the game: not with the measures.");
+            if (!g_debugStatus.empty())
+                ImGui::TextDisabled("%s", g_debugStatus.c_str());
+
             ImGui::SeparatorText("This session");
-            const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
-            ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0], c.missing[1]);
-            ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)", c.noHd[0],
-                               c.noHd[1], c.noHd[2]);
-            ImGui::TextDisabled("New ones only (those an earlier session found are not counted again). Written in erreur.txt "
-                                "([sc3:missing], [sc3:nohd]) and in the sans_hd folder.");
+            ImGui::Text("Measures: %s", g_debugSession.measures ? "on" : "off");
+            if (!sc3::texture_dump::detecting())
+                ImGui::Text("Texture detection: off");
+            else
+            {
+                const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
+                const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
+                ImGui::Text("Texture detection: on");
+                ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0],
+                                   c.missing[1]);
+                ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)",
+                                   c.noHd[0], c.noHd[1], c.noHd[2]);
+                ImGui::TextDisabled("New ones only (those an earlier session found are not counted again), also in the sans_hd "
+                                    "folder.");
+            }
+
+            ImGui::SeparatorText("Logs");
+            const std::string logs = (bozo::app::userDirectory() / "logs").string();
+            ImGui::TextWrapped("%s", logs.c_str());
+            if (ImGui::Button("Copy the folder's path"))
+                ImGui::SetClipboardText(logs.c_str());
+            help("This session's log is SoulCaliburIII_Recomp.log, the two before it .1.log and .2.log (written as the game "
+                 "plays, whatever launched it).");
         }
 
         // The Cheats tab: for going through the game fast (one player only), and the mark they leave.
@@ -368,6 +466,22 @@ namespace sc3::settings
         }
     }
 
+    void applyDebug()
+    {
+        loadDebug();
+        if (g_debug.measures)
+            for (const auto &variable : kMeasureVariables)
+                setVariable(variable[0], variable[1]);
+        if (g_debug.detect)
+            setVariable(kDetect, (bozo::app::executableDirectory() / "sans_hd").string());
+        const char *frames = environment("PS2X_FRAME_STATS");
+        g_debugSession.measures = frames && *frames == '1';
+        g_debugSession.detect = environment(kDetect) != nullptr;
+        if (g_debug.measures || g_debug.detect)
+            std::fprintf(stderr, "[sc3:debug] debug.ini: measures %s, texture detection %s\n", g_debug.measures ? "on" : "off",
+                         g_debug.detect ? "on" : "off");
+    }
+
     void install()
     {
         load();
@@ -398,7 +512,7 @@ namespace sc3::settings
             sc3::fonts::setOn(g_saved.ttfFonts);
         bozo::app::ui::registerTab("Game", &draw);
         bozo::app::ui::registerTab("Cheats", &drawCheats);
-        bozo::app::ui::registerTab("Detection", &drawDetection);
+        bozo::app::ui::registerTab("Debug", &drawDebug);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {
             option("HD movies", kMoviePack, &options::moviePack, &options::setMoviePack, &Saved::moviePack,
