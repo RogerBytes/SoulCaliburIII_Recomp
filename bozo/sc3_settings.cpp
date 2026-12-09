@@ -32,7 +32,6 @@ namespace sc3::settings
             bool moviePack = true;
             bool logoFilm = false;
             bool quickSaves = true;
-            bool cheatsUsed = false;
             int movieVolume = 100; // percent
             bool ttfFonts = false;
         };
@@ -136,8 +135,6 @@ namespace sc3::settings
                     g_saved.movieVolume = std::clamp(std::atoi(value.c_str()), 0, 100);
                 else if (name == "ttf_fonts")
                     parseOnOff(value, g_saved.ttfFonts);
-                else if (name == "cheats_used")
-                    g_saved.cheatsUsed = value == "yes";
             }
         }
 
@@ -163,7 +160,6 @@ namespace sc3::settings
                     "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
                     "# quick_saves: on (the memory card's messages that only tell not shown, not waited on, silent) or off.\n"
                     "# movie_volume: the films' sound, 0 to 100 (percent; 100 as the game has it).\n"
-                    "# cheats_used: yes once cheats have acted in a fight (kept for good: the netplay to come refuses such a game).\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -177,8 +173,7 @@ namespace sc3::settings
                  << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
                  << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n"
                  << "movie_volume = " << g_saved.movieVolume << "\n"
-                 << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n"
-                 << "cheats_used = " << (g_saved.cheatsUsed || options::cheatsUsed() ? "yes" : "no") << "\n";
+                 << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -330,8 +325,7 @@ namespace sc3::settings
                 launchValue(kCheat);
                 help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow; a blow the left takes "
                      "knocks the right out, a ring out of the left's is the right's (applies at "
-                     "once, off again at each launch). Nothing in versus (player 2's controller playing). Once they have acted, "
-                     "this game is marked as played with cheats, for good: the netplay will refuse it.");
+                     "once, off again at each launch). Nothing in versus (player 2's controller playing).");
                 bool forts = options::cheatForts();
                 if (ImGui::Checkbox("Chronicle: enemy fortresses fall at a blow", &forts))
                     options::setCheatForts(forts);
@@ -352,8 +346,6 @@ namespace sc3::settings
                     options::setCheatEnemyUnits(enemyUnits);
                 help("Chronicles of the Sword's map: the enemy units' health kept at 1, they fall at the first blow (applies at "
                      "once, off again at each launch; on with Triche.bat).");
-                if (options::cheatsUsed())
-                    ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Cheats have been used with this game.");
             }
         }
     }
@@ -386,11 +378,6 @@ namespace sc3::settings
             options::setMovieVolume(g_saved.movieVolume);
         if (!environment(kTtfFonts))
             sc3::fonts::setOn(g_saved.ttfFonts);
-        options::setCheatsUsed(g_saved.cheatsUsed);
-        options::onCheatsUsed([] {
-            g_saved.cheatsUsed = true;
-            save();
-        });
         bozo::app::ui::registerTab("Game", &draw);
         bozo::app::ui::registerTab("Cheats", &drawCheats);
         // The Video tab's: the HD movies, after the texture pack.

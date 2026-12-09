@@ -230,13 +230,6 @@ namespace sc3
         void setCheatOwnUnits(bool on);
         bool cheatEnemyUnits();
         void setCheatEnemyUnits(bool on);
-        // Marked for good (sc3.ini, cheats_used) as soon as a cheat has acted in a fight: the netplay and the like to come
-        // read it (a game played with cheats refused).
-        bool cheatsUsed();
-        void setCheatsUsed(bool used);
-        // Called once when the mark is first made (the settings save it).
-        void onCheatsUsed(void (*marked)());
-        void noteCheatUsed();
         // The European disc's language (en, fr, de, es, it; "" the console's, English): SC3_LANGUAGE, else the settings
         // window's (Game tab, sc3.ini). Taken at the game's start (applyLanguage): a change is for the next launch.
         std::string language();

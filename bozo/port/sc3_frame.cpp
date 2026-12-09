@@ -647,12 +647,10 @@ namespace sc3::frame
                 if (side == 1u && options::cheatOwnForts() && now < most)
                 {
                     put<int32_t>(rdram, at + 8u, most);
-                    options::noteCheatUsed();
                 }
                 if (options::cheatForts() && side != 1u && side != 0u && now > 1)
                 {
                     put<int32_t>(rdram, at + 8u, 1);
-                    options::noteCheatUsed();
                     if (!told)
                     {
                         told = true;
@@ -702,7 +700,6 @@ namespace sc3::frame
                     else if (now < most[i])
                     {
                         put<float>(rdram, at, most[i]);
-                        options::noteCheatUsed();
                         if (!toldOwn)
                         {
                             toldOwn = true;
@@ -727,7 +724,6 @@ namespace sc3::frame
                     if (!plausible(now) || now <= 1.0f)
                         continue;
                     put<float>(rdram, at, 1.0f);
-                    options::noteCheatUsed();
                     if (!toldEnemy)
                     {
                         toldEnemy = true;
@@ -822,7 +818,6 @@ namespace sc3::frame
                 {
                     put<uint32_t>(rdram, kLeft + kOut, 0u);
                     put<uint32_t>(rdram, kRight + kOut, leftOut);
-                    options::noteCheatUsed();
                     std::fprintf(stderr, "[sc3:cheat] frame %u: the left out (%u), made the right's\n", get<uint32_t>(rdram, addr::FrameNumber), leftOut);
                 }
             }
@@ -830,7 +825,6 @@ namespace sc3::frame
             {
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kLeft + copy, most);
-                options::noteCheatUsed();
                 if (fight && get<uint32_t>(rdram, kRight + kOut) == 0u)
                 {
                     for (const uint32_t copy : kCopies)
@@ -845,7 +839,6 @@ namespace sc3::frame
             {
                 for (const uint32_t copy : kCopies)
                     put<float>(rdram, kRight + copy, kOneBlow);
-                options::noteCheatUsed();
             }
         }
 

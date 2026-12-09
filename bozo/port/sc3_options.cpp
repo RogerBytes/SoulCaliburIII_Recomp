@@ -59,7 +59,6 @@ namespace sc3::options
             const char *setting = std::getenv("SC3_CHEAT");
             return setting && *setting != '\0' && *setting != '0';
         }();
-        std::atomic<bool> g_cheatsUsed{false};
         // The Chronicle's enemy fortresses at a blow (SC3_CHEAT too, or the Cheats tab's).
         std::atomic<bool> g_cheatOwnUnits = []
         {
@@ -87,7 +86,6 @@ namespace sc3::options
             const char *setting = std::getenv("SC3_MOVIE_VOLUME");
             return setting && *setting ? std::clamp(std::atoi(setting), 0, 100) : 100;
         }();
-        std::atomic<void (*)()> g_cheatsMarked{nullptr};
     }
 
     int movieVolume() { return g_movieVolume.load(std::memory_order_relaxed); }
@@ -102,18 +100,6 @@ namespace sc3::options
     void setCheatOwnForts(bool on) { g_cheatOwnForts.store(on, std::memory_order_relaxed); }
     bool cheatForts() { return g_cheatForts.load(std::memory_order_relaxed); }
     void setCheatForts(bool on) { g_cheatForts.store(on, std::memory_order_relaxed); }
-    bool cheatsUsed() { return g_cheatsUsed.load(std::memory_order_relaxed); }
-    void setCheatsUsed(bool used) { g_cheatsUsed.store(used, std::memory_order_relaxed); }
-    void onCheatsUsed(void (*marked)()) { g_cheatsMarked.store(marked, std::memory_order_relaxed); }
-    void noteCheatUsed()
-    {
-        if (g_cheatsUsed.exchange(true, std::memory_order_relaxed))
-            return;
-        std::fprintf(stderr, "[sc3:cheat] cheats used: marked for good (sc3.ini, cheats_used)\n");
-        if (void (*marked)() = g_cheatsMarked.load(std::memory_order_relaxed))
-            marked();
-    }
-
     bool quickSaves() { return g_quickSaves.load(std::memory_order_relaxed); }
     void setQuickSaves(bool on) { g_quickSaves.store(on, std::memory_order_relaxed); }
     bool logoFilm() { return g_logoFilm.load(std::memory_order_relaxed); }
