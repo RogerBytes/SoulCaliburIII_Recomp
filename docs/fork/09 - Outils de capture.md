@@ -72,3 +72,11 @@ Claude lit `erreur.txt` et les captures dans `captures`. Toutes les corrections 
 |---|---|
 | `scripts/sc3_movies_extract.py <ISO> <dossier>` | Sort les 22 vidéos de `MOVIE.AFS` (voir « vidéos HD »). |
 | Journal `[sc3:movies]` | Chaque vidéo jouée : son numéro, son empreinte, le fichier HD utilisé, sa taille, son nombre d'images. |
+
+## Robot.bat (09/12)
+
+Le jeu se joue tout seul : `robot_menus.txt` donne les boutons image par image (`image:BOUTON/images`, séparés par
+des virgules ; START, CROSS, CIRCLE, SQUARE, TRIANGLE, UP, DOWN, LEFT, RIGHT, L1, R1…). Il joue sur une copie de la
+carte mémoire (`robot_cartes`, refaite à chaque lancement depuis `resurrected-arcade-edition`) : la vraie sauvegarde
+n'est jamais touchée. Détection et relevé des places des polices (`[sc3:place]`) et des écrans (`[sc3:scene]`) actifs.
+La manette est ignorée pendant qu'il joue ; fermer le jeu à la fin. Le premier parcours est à calibrer sur son journal.
