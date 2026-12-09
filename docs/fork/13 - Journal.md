@@ -314,3 +314,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (outils) | `Robot.bat` et `robot_menus.txt` : le jeu joué tout seul par un script de manette (`--pad-script`, `image:BOUTON/images`), sur une copie de la carte mémoire (`robot_cartes`), avec le relevé des places et des écrans ; premier parcours, à calibrer : l'écran titre, puis chaque entrée du menu des modes (vers le bas, puis vers la droite), sa liste parcourue, retour (20 min) |
 | 09/12 | (outils) | `Export.bat` à la racine de `SC3 RAE 03` (il était seulement dans `outils/`) |
 | 09/12 | (ce commit) | Compilation : le pack 3D refait aussi quand seule `scripts/sc3_texture_extra.txt` change (le 2D, qui reprend du code de `sc3_texture_pack.py`, ne l'est plus pour ça) |
+| 09/12 | (outils) | `Banc.bat` : le banc de mesure, 15 minutes seul sur les démonstrations de l'écran titre (fluidité, coût de chaque partie, chargements), le même à chaque version pour comparer |

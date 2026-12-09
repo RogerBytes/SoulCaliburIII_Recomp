@@ -121,12 +121,12 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 
 Quatre axes :
 
-- [ ] **Réactivité** : le temps entre l'appui sur un bouton et l'image à l'écran.
+- [ ] **Réactivité** : le temps entre l'appui sur un bouton et l'image à l'écran (mesure à ajouter : un parcours au script de manette).
 - [ ] **Fluidité** : des images régulières, sans micro-freezes ni accrocs.
 - [ ] **Temps de chargement** : arènes, menus, entrées en combat.
 - [ ] **Légèreté** : ce que le jeu demande au processeur et à la carte graphique (PC modestes, netplay plus tard).
 
-Méthode : une fois l'upscale fini, une partie normale d'un quart d'heure avec `Stats.bat` (pas pendant l'upscale :
+Méthode : une fois l'upscale fini, `Banc.bat` (15 min seul, les démonstrations de l'écran titre, mêmes mesures à chaque version ; « 10 - Outils de mesure ») ; une partie normale avec `Stats.bat` (pas pendant l'upscale :
 la carte graphique occupée fausse les mesures) ; Claude analyse les mesures et optimise ensuite. Règle : aucune
 optimisation ne doit baisser la qualité graphique.
 

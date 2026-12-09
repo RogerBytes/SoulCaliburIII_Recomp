@@ -63,3 +63,15 @@ Exemple (combat, après la correction de l'horloge) :
 - Rollback (jeu en ligne) : il faut savoir quelle part des 6 ms du jeu est la logique du combat et quelle part prépare
   l'affichage. La mesure `[sc3:costloop]` est en place (build `35fa00c` et suivants) : un round avec
   `Surveillance.bat` la donnera.
+
+## Le banc de mesure : `Banc.bat` (09/12)
+
+Rien à faire : le jeu reste à l'écran titre et joue ses démonstrations (des combats CPU contre CPU dans des arènes
+différentes, avec leurs chargements), mesure chaque image (`PS2X_FRAME_STATS`, `SC3_AUDIO_STATS`, `SC3_FIGHT_TRACE`,
+`SC3_SLOW_FRAME_MS=18`, `SC3_TRACE_SCENE`) et se ferme tout seul au bout de 15 minutes (`--quit-after 54000`).
+Toujours le même parcours : les mesures d'une version à l'autre se comparent, et chaque optimisation se vérifie
+sur un banc avant et après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
+
+Mesuré : la fluidité (temps de chaque image, images lentes), le coût de chaque partie, les chargements (le temps
+entre deux écrans). Pas encore : la réactivité (de l'appui sur un bouton à l'image) — à ajouter avec un parcours au
+script de manette, les démonstrations n'ayant aucun appui.
