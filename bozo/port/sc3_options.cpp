@@ -60,6 +60,12 @@ namespace sc3::options
             return setting && *setting != '\0' && *setting != '0';
         }();
         std::atomic<bool> g_cheatsUsed{false};
+        // The Chronicle's enemy fortresses at a blow (SC3_CHEAT too, or the Cheats tab's).
+        std::atomic<bool> g_cheatForts = []
+        {
+            const char *setting = std::getenv("SC3_CHEAT");
+            return setting && *setting != '\0' && *setting != '0';
+        }();
         // The films' sound, in percent (SC3_MOVIE_VOLUME, else the Game tab's): 100 as the game has it.
         std::atomic<int> g_movieVolume = []
         {
@@ -73,6 +79,8 @@ namespace sc3::options
     void setMovieVolume(int percent) { g_movieVolume.store(std::clamp(percent, 0, 100), std::memory_order_relaxed); }
     bool cheats() { return g_cheats.load(std::memory_order_relaxed); }
     void setCheats(bool on) { g_cheats.store(on, std::memory_order_relaxed); }
+    bool cheatForts() { return g_cheatForts.load(std::memory_order_relaxed); }
+    void setCheatForts(bool on) { g_cheatForts.store(on, std::memory_order_relaxed); }
     bool cheatsUsed() { return g_cheatsUsed.load(std::memory_order_relaxed); }
     void setCheatsUsed(bool used) { g_cheatsUsed.store(used, std::memory_order_relaxed); }
     void onCheatsUsed(void (*marked)()) { g_cheatsMarked.store(marked, std::memory_order_relaxed); }

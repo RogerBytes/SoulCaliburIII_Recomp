@@ -331,6 +331,11 @@ namespace sc3::settings
                 help("In a fight, the fighter on the left can't lose and the one on the right falls at one blow (applies at "
                      "once, off again at each launch). Nothing in versus (player 2's controller playing). Once they have acted, "
                      "this game is marked as played with cheats, for good: the netplay will refuse it.");
+                bool forts = options::cheatForts();
+                if (ImGui::Checkbox("Chronicle: enemy fortresses fall at a blow", &forts))
+                    options::setCheatForts(forts);
+                help("Chronicles of the Sword's map: every enemy fortress's durability kept at 1, it falls at the first blow "
+                     "(applies at once, off again at each launch; on with Triche.bat).");
                 if (options::cheatsUsed())
                     ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Cheats have been used with this game.");
             }

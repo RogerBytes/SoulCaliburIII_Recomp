@@ -218,6 +218,10 @@ namespace sc3
         // one on the right falls at one blow; nothing when player 2's controller plays (versus).
         bool cheats();
         void setCheats(bool on);
+        // The Chronicle's map (Cheats tab, also SC3_CHEAT; off at each launch): the enemy fortresses' durability kept at 1,
+        // they fall at the first blow.
+        bool cheatForts();
+        void setCheatForts(bool on);
         // Marked for good (sc3.ini, cheats_used) as soon as a cheat has acted in a fight: the netplay and the like to come
         // read it (a game played with cheats refused).
         bool cheatsUsed();

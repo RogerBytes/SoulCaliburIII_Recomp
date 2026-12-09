@@ -626,8 +626,39 @@ namespace sc3::frame
                 .detach();
         }
 
+        // The Chronicle's fortresses (found in its map's memory, 09/12): a table from 0x539394, 0x4C a fortress: +0 its id (a
+        // pointer, 0x1Axxxxx), +4 its size (1 to 4), +8 its durability, +0xC its most (250, 300, 350, 400), +0x28 its side
+        // (1 the player's, 6 the enemy's; 0 none). An enemy one's durability kept at 1: it falls at the first blow.
+        void cheatForts(uint8_t *rdram)
+        {
+            constexpr uint32_t kChronicleMap = 0x2Cu, kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
+            if (!options::cheatForts() || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
+                return;
+            static bool told = false;
+            for (uint32_t i = 0; i < kMost; ++i)
+            {
+                const uint32_t at = kFirst + i * kStride;
+                const uint32_t id = get<uint32_t>(rdram, at), size = get<uint32_t>(rdram, at + 4u);
+                const int32_t now = get<int32_t>(rdram, at + 8u), most = get<int32_t>(rdram, at + 0xCu);
+                const uint32_t side = get<uint32_t>(rdram, at + 0x28u);
+                if (id < 0x1000000u || id >= 0x2000000u || size == 0u || size > 8u || most <= 0 || most > 5000 || now > most)
+                    break; // the table's end
+                if (side != 1u && side != 0u && now > 1)
+                {
+                    put<int32_t>(rdram, at + 8u, 1);
+                    options::noteCheatUsed();
+                    if (!told)
+                    {
+                        told = true;
+                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy fortresses at 1 (the first: %#x, side %u, %d of %d)\n", at, side, now, most);
+                    }
+                }
+            }
+        }
+
         void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
+            cheatForts(rdram);
             if (!options::cheats())
                 return;
             chronicleMemory(rdram);
