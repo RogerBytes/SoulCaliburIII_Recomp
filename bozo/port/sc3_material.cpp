@@ -3719,11 +3719,12 @@ namespace sc3::draw
                 const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
                 {
-                    // An accent: its top below the row's letters' (row 7's u to y start at its top), its foot the row's.
+                    // An accent: a short sprite at the top of the page's row 8 (its cells 0 to 4: ¨ ~ ^ ` ´; the relevé's
+                    // [201,369] the é of Combat VS avancé, 09/12).
                     const int column = static_cast<int>(std::floor((std::min(ua, ub) + std::max(ua, ub)) * 0.5f / 50.0f));
                     const float top = std::min(va, vb), foot = std::max(va, vb);
                     static const char32_t kMarks[] = {0x308, 0x303, 0x302, 0x300, 0x301};
-                    if (top > 7.0f * 46.0f + 10.0f && foot <= 8.0f * 46.0f + 3.0f && column >= 0 && column < 5)
+                    if (std::fabs(vb - va) < 40.0f && top >= 8.0f * 46.0f - 4.0f && top <= 8.0f * 46.0f + 12.0f && column >= 0 && column < 5)
                     {
                         accents.push_back({(a.x + b.x) * 0.5f, kMarks[column]});
                         continue;
@@ -3736,7 +3737,10 @@ namespace sc3::draw
                     }
                 }
                 float inkLeft = 0.0f, inkRight = 0.0f;
-                const char32_t letter = fonts::titleLetter(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight);
+                char32_t letter = fonts::titleLetter(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight);
+                if (!letter) // a little off its cell's corner (its texels' rounding): the nearest cell's
+                    letter = fonts::titleLetter(1.0f + 50.0f * std::round((std::min(ua, ub) - 1.0f) / 50.0f),
+                                                1.0f + 46.0f * std::round((std::min(va, vb) - 1.0f) / 46.0f), inkLeft, inkRight);
                 if (!letter)
                 {
                     static char where[96];
@@ -3870,7 +3874,8 @@ namespace sc3::draw
             // Test (SC3_2D_DUMP, a relevé): why a font's draw is left to the game, or what was read.
             auto why = [&](const char *reason)
             {
-                g_fontsWhy = reason;
+                if (!g_fontsWhy)
+                    g_fontsWhy = reason; // (a title's own reason kept: its draw tried as a title first)
                 if (g_dumping)
                     std::fprintf(stderr, "[sc3:fonts] %s draw of %u, tex %016llx: %s\n", help ? "help" : "menu", count,
                                  static_cast<unsigned long long>(gs.texture->key), reason);
@@ -3889,13 +3894,28 @@ namespace sc3::draw
             // the options'): the menus' letters and the small capitals in the page's white (c0), its black (f0, their
             // shadow) or the names' gold (f8), the help's everywhere; other palettes (coloured: COSTUME 1's pink…) left
             // to the game, their colour not known yet. A fight's still as before (its pause menu; its move list left).
-            const bool known = page == kFontPage || page == kFontShadow || page == kFontGold;
+            // The page's coloured palettes (their letters' colour read on the game's own page, textures/<id>.png of Test2D,
+            // 09/12): ec pink (the character selection's COSTUME 1), d4 sky blue, e0 blue grey, c8 red.
+            auto tintOf = [](uint64_t key) -> uint32_t
+            {
+                switch (key)
+                {
+                case 0x001340efec000900ull: return 0xBF76D3u;
+                case 0x001340efd4000900ull: return 0xD8C38Bu;
+                case 0x001340efe0000900ull: return 0xD4B6B0u;
+                case 0x001340efc8000900ull: return 0x4548D1u;
+                default: return 0u;
+                }
+            };
+            const uint32_t tint = tintOf(page);
+            const bool known = page == kFontPage || page == kFontShadow || page == kFontGold || tint != 0u;
             if (caps ? !((count > 2u || scene != kTitleScreen) && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
                             : scene == kFight ? !pause
-                                              : !(known && page != kFontGold))
+                                              : !known)
             {
-                g_fontsWhy = !known ? "palette not known (its colour)" : caps && count <= 2u ? "a lone small capital (the title's TM)" : "left to the game on this screen";
+                if (!g_fontsWhy)
+                    g_fontsWhy = !known ? "palette not known (its colour)" : caps && count <= 2u ? "a lone small capital (the title's TM)" : "left to the game on this screen";
                 return false;
             }
             const fonts::Face face = help ? fonts::Face::Help : caps ? fonts::Face::Caps : fonts::Face::Menu;
@@ -4131,8 +4151,8 @@ namespace sc3::draw
                     l.text = fonts::sentenceCase(l.text);
             // The names' gold: the game's (224, 213, 93 on the screen) lighter at their top (244, 234, 130), deeper at their
             // foot (198, 168, 58).
-            const bool gold = caps && page == kFontGold;
-            const fonts::Word *word = fonts::text(face, picture, shadow, underlined, gold ? 0x82EAF4u : 0xFFFFFFu, gold ? 0x3AA8C6u : ~0u);
+            const bool gold = page == kFontGold;
+            const fonts::Word *word = fonts::text(face, picture, shadow, underlined, gold ? 0x82EAF4u : tint ? tint : 0xFFFFFFu, gold ? 0x3AA8C6u : ~0u);
             if (!word || !word->texture)
                 return why("no picture");
             if (g_dumping)
