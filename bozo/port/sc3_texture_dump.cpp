@@ -1,5 +1,7 @@
 #include "sc3_texture_dump.h"
 
+#include "bozo/render/worker_priority.h"
+
 #include "sc3_port.h"
 
 #include "bozo/render/texture.h"
@@ -353,6 +355,8 @@ namespace sc3::texture_dump
         d.wake.notify_one();
     }
 
+    std::string folder() { return dumper().folder; }
+
     bool exportWanted()
     {
         const Dumper &d = dumper();
@@ -434,7 +438,9 @@ namespace sc3::texture_dump
                 std::fprintf(stderr, "[sc3:detect] %zu textures found by earlier sessions (in %s): only new ones written\n", earlier, folder.c_str());
                 std::fprintf(stderr, "[sc3:detect] on: pages not found ([sc3:missing]), 2D and 3D textures with no HD replacement ([sc3:nohd], in %s)\n",
                              folder.c_str());
-                std::thread([this] { run(); }).detach();
+                // Its writer at a low priority: the PNGs never take a core from the game's threads (the micro-freezes
+                // of Detection.bat).
+                std::thread([this] { bozo::render::lowerWorkerPriority(); run(); }).detach();
             }
 
             // The texture pack folder's <identity>.png and .dds, listed again when the folder changes.

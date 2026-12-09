@@ -7,6 +7,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 namespace bozo::render
 {
@@ -21,6 +22,8 @@ namespace sc3::texture_dump
 
     // SC3_TEXTURE_DUMP and SC3_TEXTURE_EXPORT=1 are both set.
     bool exportWanted();
+    // The dump folder (SC3_TEXTURE_DUMP), empty when not dumping.
+    std::string folder();
     // Runs `work` on its own thread (when exportWanted()); `what` names it in the log, what it writes goes to the
     // dump folder's `subfolder` (2d, 3d: a pack's textures sorted by kind for the player's tools).
     void startExport(const char *what, const char *subfolder, std::function<void()> work);

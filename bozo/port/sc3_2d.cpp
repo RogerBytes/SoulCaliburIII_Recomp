@@ -1,12 +1,14 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_draw.h"
+#include "sc3_recolour.h"
 #include "sc3_state.h"
 #include "sc3_texture_dump.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture_pack.h"
+#include "bozo/render/texture_replace.h"
 
 #include <optional>
 #include <algorithm>
@@ -377,6 +379,7 @@ namespace sc3
         {
             const State &s = g_state;
             uint64_t pages = 0;
+            std::set<uint64_t> bases, variants;
             for (const packs::MeshFile &file : s.pack.files())
             {
                 const std::vector<packs::TextureRecord> *records = s.textures.file(file.name);
@@ -418,12 +421,38 @@ namespace sc3
                         if (p < records->size())
                             std::memcpy(colours, (*records)[p].texels.data(), std::min<size_t>(sizeof(colours), (*records)[p].texels.size()));
                         packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
-                        texture_dump::write(image);
-                        ++pages;
+                        image.asset = true;
+                        if (p == palette)
+                        {
+                            texture_dump::write(image);
+                            bases.insert(bozo::render::textureIdentity(image));
+                            ++pages;
+                        }
+                        else
+                            variants.insert(bozo::render::textureIdentity(image));
                     }
                 }
             }
             std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+            // The pages in their other CLUTs are no longer written (the port recolours their page's HD, sc3_recolour.h):
+            // their identities listed (variantes_2d.txt beside 2d/), none that is also a page in its own palette, to take
+            // out of the dump the ones an earlier export (09/12) wrote.
+            if (const std::string folder = texture_dump::folder(); !folder.empty())
+            {
+                uint64_t listed = 0;
+                if (FILE *f = std::fopen((std::filesystem::path(folder) / "variantes_2d.txt").string().c_str(), "w"))
+                {
+                    for (const uint64_t v : variants)
+                        if (!bases.count(v))
+                        {
+                            std::fprintf(f, "%016llx\n", static_cast<unsigned long long>(v));
+                            ++listed;
+                        }
+                    std::fclose(f);
+                }
+                std::fprintf(stderr, "[sc3:dump] 2D: %llu pages in another of their colours listed in variantes_2d.txt\n",
+                             static_cast<unsigned long long>(listed));
+            }
         }
 
         // A register block inside a loaded leaf, as the 2D pack has it (a page's TEX0 / TEX1 / CLAMP and its texture).
@@ -598,6 +627,8 @@ namespace sc3
                 ++stats.noBlock;
                 return false;
             }
+            const uint64_t ownPalette = palette;
+            const uint32_t ownCbp = static_cast<uint32_t>((out.tex0 >> 37) & 0x3FFFu);
             if (cbp != ~0u && cbp != ((out.tex0 >> 37) & 0x3FFFu))
             {
                 if (other == kNoRecord)
@@ -624,7 +655,25 @@ namespace sc3
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
-                    texture_dump::checkHd(*it->second, "2d");
+                    // Drawn with another CLUT the file uploads (a portrait's, a gauge's, a font's colours): the same
+                    // texels as the page in its own palette, whose HD is recoloured to these (sc3_recolour.h); that page
+                    // the one the detector notes.
+                    if (palette != ownPalette && cbp != ownCbp && packs::psmIndexed(t.psm) && ownPalette < records->size() && palette < records->size())
+                    {
+                        auto [base, fresh] = s.decoded.try_emplace({image.index, block - image.base, ownCbp});
+                        uint32_t first[256] = {};
+                        std::memcpy(first, (*records)[ownPalette].texels.data(), std::min<size_t>(sizeof(first), (*records)[ownPalette].texels.size()));
+                        if (fresh)
+                        {
+                            base->second = std::make_shared<bozo::render::Texture>();
+                            packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
+                            base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
+                        }
+                        recolour::note(it->second, base->second, first, colours, packs::psmEightBit(t.psm) ? 256u : 16u);
+                        texture_dump::checkHd(*base->second, "2d");
+                    }
+                    else
+                        texture_dump::checkHd(*it->second, "2d");
                 }
                 if (!it->second->rgba.empty())
                 {

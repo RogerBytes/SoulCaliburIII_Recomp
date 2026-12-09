@@ -4,6 +4,7 @@
 #include "bozo/render/png_read.h"
 #include "bozo/render/texture_replace.h"
 #include "bozo/render/texture_upscale.h"
+#include "bozo/render/worker_priority.h"
 
 #include <algorithm>
 #include <atomic>
@@ -221,6 +222,7 @@ namespace sc3::recolour
             Info job = info->second;
             std::thread([path, job, source]
                         {
+                            bozo::render::lowerWorkerPriority();
                             TexturePtr copy = make(path, job, source);
                             std::lock_guard<std::mutex> hold(g_mutex);
                             --g_running;
