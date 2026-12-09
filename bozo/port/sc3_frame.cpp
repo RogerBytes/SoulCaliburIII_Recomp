@@ -709,7 +709,7 @@ namespace sc3::frame
         void cheatUnits(uint8_t *rdram)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kData = 0x537E80u, kOwn = 0x131B0u, kOwnStride = 0x18u, kOwnCount = 42u;
-            constexpr uint32_t kEnemy = 0x135A0u, kEnemyStride = 8u, kEnemyCount = 256u;
+            constexpr uint32_t kEnemy = 0x135A0u, kEnemyStride = 8u, kEnemyCount = 384u; // (its list's end: other data from 384)
             static float most[kOwnCount] = {};
             static uint32_t lastScene = 0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
@@ -724,7 +724,9 @@ namespace sc3::frame
             const uint32_t data = get<uint32_t>(rdram, kData);
             if (data < 0x100000u || data >= 0x1F00000u)
                 return;
-            auto plausible = [](float h) { return h >= 1.0f && h <= 3000.0f && std::floor(h) == h; };
+            // Any health from 1 to 3000 (a whole one or not: an enemy healing in a fortress gains it by fractions; held to whole
+            // values, one put at 1 then healing was left alone and came back to full, 09/12).
+            auto plausible = [](float h) { return h >= 1.0f && h <= 3000.0f; };
             static bool toldOwn = false, toldEnemy = false;
             if (options::cheatOwnUnits())
                 for (uint32_t i = 0; i < kOwnCount; ++i)
