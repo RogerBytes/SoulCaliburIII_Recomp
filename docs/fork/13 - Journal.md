@@ -315,3 +315,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (outils) | `Export.bat` à la racine de `SC3 RAE 03` (il était seulement dans `outils/`) |
 | 09/12 | (ce commit) | Compilation : le pack 3D refait aussi quand seule `scripts/sc3_texture_extra.txt` change (le 2D, qui reprend du code de `sc3_texture_pack.py`, ne l'est plus pour ça) |
 | 09/12 | (outils) | `Banc.bat` : le banc de mesure, 15 minutes seul sur les démonstrations de l'écran titre (fluidité, coût de chaque partie, chargements), le même à chaque version pour comparer |
+| 09/12 | (ce commit) | Moteur, `bozoengine-measures.patch` : `BOZO_LATENCY` (la réactivité : lecture de la manette → fin de l'image, `[latency]`) et `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire toutes les n images, sur deux images de suite : temps, taille, pages changées, `[state] bench`) ; `Banc.bat` les active (l'état au 4e passage) |

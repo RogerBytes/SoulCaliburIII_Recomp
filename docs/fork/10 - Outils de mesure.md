@@ -72,6 +72,9 @@ différentes, avec leurs chargements), mesure chaque image (`PS2X_FRAME_STATS`, 
 Toujours le même parcours : les mesures d'une version à l'autre se comparent, et chaque optimisation se vérifie
 sur un banc avant et après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
 
-Mesuré : la fluidité (temps de chaque image, images lentes), le coût de chaque partie, les chargements (le temps
-entre deux écrans). Pas encore : la réactivité (de l'appui sur un bouton à l'image) — à ajouter avec un parcours au
-script de manette, les démonstrations n'ayant aucun appui.
+Mesuré : la fluidité (temps de chaque image, images lentes), le coût de chaque partie (dont `[sc3:costloop]`, le
+code du jeu fonction par fonction : la part de la logique du combat), les chargements (le temps entre deux écrans),
+la réactivité (`BOZO_LATENCY=1`, `[latency]` : de la lecture de la manette par le jeu à la fin de l'image qu'il en
+fait ; l'attente du rafraîchissement de l'écran et l'écran lui-même s'y ajoutent) et, au 4e passage seulement
+(`BOZO_STATE_BENCH=1800`, ses petites saccades à part), les sauvegardes d'état en mémoire pour le rollback (`[state]
+bench` : temps, taille, pages de 4 Ko changées d'une image à l'autre). Moteur : `bozoengine-measures.patch`.

@@ -1,0 +1,111 @@
+diff -ruN a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
+--- a/BozoEngine/runtime/host/free_host.cpp	2026-12-09 10:22:06.382179138 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-09 10:22:06.371670623 +0000
+@@ -624,6 +624,28 @@
+             frameSound(hash, count);
+         }
+         frameEndNs_.store(steadyNs(), std::memory_order_relaxed);
++        // BOZO_LATENCY=1 (a measure of reactivity): the time from the game's read of player 1's pad to the end of the frame
++        // it built from it, every 120 frames (the window's wait for the screen's refresh and the screen's own come after).
++        {
++            static const bool latency = [] {
++                const char *e = std::getenv("BOZO_LATENCY");
++                return e && *e && *e != '0';
++            }();
++            static double sum = 0.0, worst = 0.0;
++            static uint32_t counted = 0;
++            if (latency && libs_.pad.lastReadNs != 0)
++            {
++                const double ms = (frameEndNs_.load(std::memory_order_relaxed) - libs_.pad.lastReadNs) / 1e6;
++                if (ms >= 0.0 && ms < 1000.0)
++                    sum += ms, worst = std::max(worst, ms), ++counted;
++                if (counted >= 120u)
++                {
++                    std::fprintf(stderr, "[latency] pad read to frame done: mean %.2f ms, worst %.2f ms (120 frames)\n", sum / counted, worst);
++                    sum = worst = 0.0;
++                    counted = 0;
++                }
++            }
++        }
+         soundDue_.store(false, std::memory_order_relaxed);
+         ++stats_.frames;
+         framesEnded_.store(stats_.frames, std::memory_order_relaxed);
+@@ -637,6 +659,14 @@
+             requestLoad(opt_.loadState);
+             opt_.loadStateFrame = 0; // once (the loaded state may pass this frame again)
+         }
++        // BOZO_STATE_BENCH=<n> (a measure for rollback netplay): every n frames, a save state made in memory only, on two
++        // frames in a row, its time and size written, and how much of it the second frame changed.
++        static const uint64_t benchEvery = [] {
++            const char *e = std::getenv("BOZO_STATE_BENCH");
++            return e && *e ? std::strtoull(e, nullptr, 10) : 0ull;
++        }();
++        if (benchEvery >= 2u && stats_.frames % benchEvery <= 1u)
++            requestSave(":memory:");
+         if (onFrame)
+             onFrame(frame, ctx);
+         if (opt_.frames && stats_.frames >= opt_.frames)
+@@ -763,6 +793,31 @@
+                 }
+             }
+         }
++        if (save == ":memory:")
++        {
++            if (!unsaveable().empty())
++                return;
++            static std::vector<uint8_t> previous;
++            static uint64_t previousFrame = ~0ull;
++            const auto start = std::chrono::steady_clock::now();
++            state::Archive a;
++            serializeAll(a);
++            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
++            const std::vector<uint8_t> &now = a.data();
++            std::string changed = "-";
++            if (previousFrame + 1u == stats_.frames && previous.size() == now.size())
++            {
++                size_t pages = 0;
++                for (size_t at = 0; at < now.size(); at += 4096u)
++                    pages += std::memcmp(&now[at], &previous[at], std::min<size_t>(4096u, now.size() - at)) != 0 ? 1u : 0u;
++                changed = std::format("{} pages of 4 KB ({:.2f} MB) of {}", pages, pages * 4096.0 / 1048576.0, (now.size() + 4095u) / 4096u);
++            }
++            std::fprintf(stderr, "[state] bench: frame %llu, saved in memory in %.2f ms, %.2f MB; changed since the frame before: %s\n",
++                         static_cast<unsigned long long>(stats_.frames), ms, now.size() / 1048576.0, changed.c_str());
++            previous = now;
++            previousFrame = stats_.frames;
++            return;
++        }
+         if (!save.empty())
+         {
+             if (const std::string why = unsaveable(); !why.empty())
+diff -ruN a/BozoEngine/runtime/include/bozo/libs/pad.h b/BozoEngine/runtime/include/bozo/libs/pad.h
+--- a/BozoEngine/runtime/include/bozo/libs/pad.h	2026-12-09 10:22:06.384653379 +0000
++++ b/BozoEngine/runtime/include/bozo/libs/pad.h	2026-12-09 10:22:06.380977692 +0000
+@@ -88,6 +88,8 @@
+     struct PadState
+     {
+         PadInput *input = nullptr; // null: the pads in ports 1 and 2 connected and idle, no multitap slot used
++        // A measure (BOZO_LATENCY): when the game last read player 1's pad (steady clock, nanoseconds), 0: not yet.
++        int64_t lastReadNs = 0;
+ 
+         struct Port
+         {
+diff -ruN a/BozoEngine/runtime/libs/pad.cpp b/BozoEngine/runtime/libs/pad.cpp
+--- a/BozoEngine/runtime/libs/pad.cpp	2026-12-09 10:22:06.383483451 +0000
++++ b/BozoEngine/runtime/libs/pad.cpp	2026-12-09 10:22:06.376304135 +0000
+@@ -4,6 +4,7 @@
+ #include "bozo/libs/libraries.h"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cstdlib>
+ #include <cstdio>
+ #include <fstream>
+@@ -368,6 +369,8 @@
+             }
+             ++l.pad.reads;
+             ++l.pad.socketReads[g.arg(0)][g.arg(1)];
++            if (g.arg(0) == 0u && g.arg(1) == 0u)
++                l.pad.lastReadNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+             uint8_t d[20] = {};
+             const uint16_t released = static_cast<uint16_t>(~st.buttons);
+             d[0] = 0;
