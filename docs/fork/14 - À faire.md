@@ -169,6 +169,12 @@ Ce qui joue pour nous : GGPO (la bibliothèque de référence du rollback, 2006)
 processeurs bien plus rapides qu'il y a dix ans ; un portage en code natif, bien plus rapide qu'un émulateur pour
 rejouer des images.
 
+Le son (09/12, relu dans le moteur, `app/audio_device.cpp`) : une file de 64 ms devant la carte son ; quand le jeu
+pousse trop d'un coup (après une saccade : un chargement), ce qui dépasse 64 ms est jeté — un claquement ; quand il
+pousse trop peu, la carte son tombe à sec — un craquement. `Banc.bat` relève les deux (`[audio] queue … underruns …
+dropped …`, `SC3_AUDIO_STATS`) : à lire avec les craquements des crédits ; les saccades des chargements, déjà
+réduites (`bozoengine-speed.patch`), en étaient une cause.
+
 Limitations connues du projet d'origine (README, « Known limits ») : aucune ne freine le jeu. À garder en tête :
 - le son n'a jamais été testé sur un vrai appareil (les craquements des crédits) ;
 - une douzaine de programmes de dessin 3D non traduits : jamais utilisés dans les journaux (un morceau qui en
