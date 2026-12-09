@@ -102,6 +102,13 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] `Export.bat` (liste des variantes 2D), puis les ranger (06, « Compléter le pack », étape 3).
 - [ ] `Robot.bat` une fois : caler son parcours sur son journal.
 - [ ] `Banc.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
+- [ ] Juste après le calage du robot : **comparer le portage à PCSX2**, automatiquement. L'outil existe déjà dans le
+  dépôt (le projet d'origine), `reference/pcsx2/` : `routes.py` (parcours au script de manette), `p2drive.py` (pilote
+  PCSX2), `compare_route.sh` (le même parcours sur les deux, calé sur les changements d'écran), `compare.py` (les
+  captures comparées image par image). Un effet manquant (l'explosion de Nightmare, les éclairs d'Abyss…) ressort
+  comme une grosse différence à un endroit précis. À adapter : les parcours à la PAL R-AE (les mêmes que le robot),
+  le portage Windows sous Wine (ou la version Linux), le PCSX2 de Harry (flatpak), la comparaison en Standard, 4:3,
+  sans pack HD.
 
 ## Bugs notés le 09/12 (à reprendre ensemble, rien de corrigé)
 
