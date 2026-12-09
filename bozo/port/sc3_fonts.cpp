@@ -88,10 +88,10 @@ namespace sc3::fonts
         const char32_t *const kCapsRows[] = {
             U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcde",
             U"fghijklmnopqrstuvwxyz1234567890",
-            U"!?.,-:;'\"#()×+-/=<>_[]&%©®™\1\1\1~", // its long dash (a minus) the game's hyphen (MI-NA)
-            U"\1\1\1\1ÇÀÈÌÒÙÉÂÊÎÔÛÄËÏÖÜÑŒß¡¿çàèìò",
-            U"ùéíóúâêîôûäëïöüñœ\1\1\1·\1\1\1\1\1@’Ω°Á",
-            U"ÚÓÍá\1\1",
+            U"!?.,-:;'\"#()×+-/=<>_[]&%©®™♪\1\1~", // its long dash (a minus) the game's hyphen (MI-NA)
+            U"Ⅲ\1\1\1ÇÀÈÌÒÙÉÂÊÎÔÛÄËÏÖÜÑŒß¡¿çàèìò", // Ⅲ (SOULCALIBUR Ⅲ), then three key icons
+            U"ùéíóúâêîôûäëïöüñœ○✕△·【】○☆★@’Ω°Á", // its symbols read from the page (09/12, the relevé)
+            U"ÚÓÍá♀♂",
         };
         // Each small capitals cell's ink (its letter with its outline), its first and last columns (-1: empty).
         constexpr float kCapsInkLeft[6][32] = {
@@ -954,9 +954,12 @@ namespace sc3::fonts
         for (int i = 0; i <= column; ++i)
             if (!letters[i])
                 return 0;
-        if (letters[column] == U'\1' || kCapsInkLeft[row][column] < 0.0f)
+        if (letters[column] == U'\1')
             return 0;
-        left = kCapsInkLeft[row][column], right = kCapsInkRight[row][column];
+        if (kCapsInkLeft[row][column] < 0.0f) // a symbol not measured: its cell's width (16) less its outline
+            left = 1.0f, right = 14.0f;
+        else
+            left = kCapsInkLeft[row][column], right = kCapsInkRight[row][column];
         return letters[column];
     }
 

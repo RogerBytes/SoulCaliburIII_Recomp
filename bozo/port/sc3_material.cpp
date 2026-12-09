@@ -3911,7 +3911,7 @@ namespace sc3::draw
             const bool known = page == kFontPage || page == kFontShadow || page == kFontGold || tint != 0u;
             if (caps ? !((count > 2u || scene != kTitleScreen) && known && page != kFontShadow && (scene != kFight || page == kFontPage || page == kFontGold))
                      : help ? false
-                            : scene == kFight ? !pause
+                            : scene == kFight ? !(pause || (known && z < kListDepth)) // a fight's: all but its move list
                                               : !known)
             {
                 if (!g_fontsWhy)
@@ -4134,6 +4134,28 @@ namespace sc3::draw
                     alpha = 0x20u;
                 }
                 g_fontsLines.push_back(line);
+            }
+            // The page's symbols our fonts lack: as letters where they have one (Ⅲ as III, 【】 as [ ], ✕ as ×); the
+            // others (○ △ ☆ ★ ♀ ♂ ♪, icons in a line) leave the line to the game.
+            for (Placed &l : lines)
+            {
+                std::u32string t;
+                for (char32_t c : l.text)
+                {
+                    if (c == U'Ⅲ')
+                        t += U"III";
+                    else if (c == U'【')
+                        t += U'[';
+                    else if (c == U'】')
+                        t += U']';
+                    else if (c == U'✕')
+                        t += U'×';
+                    else if (c == U'○' || c == U'△' || c == U'☆' || c == U'★' || c == U'♀' || c == U'♂' || c == U'♪')
+                        return why("a symbol our font lacks (an icon in the line)");
+                    else
+                        t += c;
+                }
+                l.text = t;
             }
             // Each line's place in the picture: its start from the leftmost line's, its baseline from the first's.
             const float leftmost = lines.size() > 1u ? start : lines.front().start;
