@@ -640,8 +640,11 @@ namespace sc3
             State::Movie &m = s.movies[handle];
             std::vector<uint32_t> rgba;
             uint32_t width = 0, height = 0, number = 0, scale = 1;
+            // No picture yet (the mode menu's preview, another mode's movie just started on the same handle): the last one
+            // kept, as the GS's page keeps it until the new movie's first picture is copied there. Left out, the preview
+            // blinked out a few frames at each move in the menu.
             if (!s.moviePictures(handle, m.number, rgba, width, height, number, scale) || width == 0u || height == 0u)
-                return nullptr;
+                return m.picture;
             if (number != m.number || !m.picture || movieScale(m.picture->key) != scale)
             {
                 m.number = number;

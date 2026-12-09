@@ -3925,7 +3925,9 @@ namespace sc3::draw
             };
             const uint32_t tint = tintOf(page);
             const bool known = page == kFontPage || page == kFontShadow || page == kFontGold || tint != 0u;
-            if (caps ? !((count > 2u || scene != kTitleScreen) && known && (scene != kFight || page == kFontPage || page == kFontGold))
+            // (A fight's small capitals in black, f0: the names' shadows, as ours since 09/12: the game's black letters were
+            // left under our gold ones.)
+            if (caps ? !((count > 2u || scene != kTitleScreen) && known && (scene != kFight || page == kFontPage || page == kFontGold || page == kFontShadow))
                      : help ? false
                             : scene == kFight ? !(pause || known) // a fight's: all (its move list too: A B K…, 09/12)
                                               : !known)
@@ -3997,8 +3999,12 @@ namespace sc3::draw
                         std::snprintf(where, sizeof(where), vTop >= 810.0f ? "an icon (a move's button: u %.0f v %.0f)" : "a cell not read: u %.0f v %.0f", uLeft, vTop);
                         return why(where);
                     }
+                    // The note before a music's name (♪CONFRONTATION): not drawn with our fonts (the game's sprite clashed
+                    // with our letters), the name alone.
+                    if (c.letter == U'♪')
+                        continue;
                     // An icon our font lacks: left to the game (drawn after the line), the line's letters ours.
-                    if (c.letter == U'○' || c.letter == U'△' || c.letter == U'☆' || c.letter == U'★' || c.letter == U'♀' || c.letter == U'♂' || c.letter == U'♪')
+                    if (c.letter == U'○' || c.letter == U'△' || c.letter == U'☆' || c.letter == U'★' || c.letter == U'♀' || c.letter == U'♂')
                     {
                         g_fontsIcons.push_back(i), g_fontsIcons.push_back(i + 1u);
                         continue;
@@ -4138,6 +4144,7 @@ namespace sc3::draw
                 start = std::min(start, l.start);
             uint32_t alpha = (vertices[0].rgba >> 24) & 0xFFu;
             bool shadow = false, underlined = false;
+            float shadowShift = 0.0f; // the shadow moved by (a right-aligned line's end moved with it)
             // The small capitals' black copies too (09/12: a line's on the loading screens, the game's own left under ours),
             // outside a fight: as the menus', our soft shadow.
             if (!help)
@@ -4160,7 +4167,9 @@ namespace sc3::draw
                         if (!l.shadow && l.text == line.text && std::fabs(start - l.x0) <= 10.0f && std::fabs(baseline - l.baseline) <= 8.0f &&
                             (!lit || l.frame > lit->frame))
                             lit = &l;
+                    const float was = start;
                     start = (lit ? lit->x0 : start - 4.0f) + 1.5f;
+                    shadowShift = start - was;
                     baseline = (lit ? lit->baseline : baseline - 3.0f) + 1.1f;
                     alpha = 0x20u;
                 }
@@ -4231,7 +4240,7 @@ namespace sc3::draw
             // game's line's side, the left one's start, the right one's end (player 2's, right of the screen's middle).
             const bool rightSide = caps && scene == kFight && (lines.front().start + lines.front().end) * 0.5f > kCentreX;
             const float left = pause      ? (lines.front().start + lines.front().end) * 0.5f - (word->anchor + word->inkWidth * 0.5f) * sx
-                               : rightSide ? lines.front().end - (word->anchor + word->inkWidth) * sx
+                               : rightSide ? lines.front().end + shadowShift - (word->anchor + word->inkWidth) * sx
                                            : start - word->anchor * sx;
             // The help's capitals as high in the game's line as the game's (its band's, its box's middle): its font's
             // smaller (12.15 texels against the game's 15), on the game's baseline its capitals' middle stood 1.425 texels
