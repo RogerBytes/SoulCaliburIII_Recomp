@@ -3542,7 +3542,13 @@ namespace sc3::draw
                           font, static_cast<unsigned long long>(key), static_cast<unsigned long long>(bozo::render::textureIdentity(*gs.texture)),
                           std::min(vertices[0].s / q0, vertices[1].s / q1) * tw, v0, vertices[0].rgba & 0x00FFFFFFu, text.c_str(),
                           replaced ? "remplacé" : "PAS remplacé", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
-            if (told.size() < 4000u && told.insert(line).second)
+            // Once each, its colour left out of the key (a blinking or fading text, CHARGEMENT, made one line a frame: the
+            // 4000 kept were spent before the end of a long game, the later texts not told; 09/12).
+            std::string once = line;
+            const size_t at = once.find(" couleur ");
+            if (at != std::string::npos)
+                once.erase(at, 16);
+            if (told.size() < 20000u && told.insert(once).second)
                 std::fprintf(stderr, "[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
         }
 
@@ -4309,6 +4315,23 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
+        // The fonts' relevé, whatever path the draw takes: a draw of the font pages that ends before the fonts' place
+        // (drawn by another rule: the loading word, CHARGEMENT) told as such (09/12: it was missing from the relevé).
+        struct FontsWatch
+        {
+            const GsMaterial &material;
+            const GsVertex *vertices;
+            uint32_t count;
+            bool reached = false;
+            ~FontsWatch()
+            {
+                if (!reached && material.texture && ((material.texture->key >> 32) == 0x001340efull || (material.texture->key >> 32) == 0x000020dfull))
+                {
+                    g_fontsWhy = "drawn by another rule (its draw never came to the fonts)";
+                    fontsReleve(material, vertices, count, false);
+                }
+            }
+        } fontsWatch{material, vertices, count};
         // An episode's backdrop (the open book, the whole screen): it has a hole where the map's window was (see-through,
         // the book drawn in it). The window made shorter from its top (wideRules), the hole's top showed black: that part
         // of it (the window's old top to its new one, across the window) drawn again, its texture's alpha left out (the
@@ -4851,6 +4874,7 @@ namespace sc3::draw
         const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
         const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
         fontsReleve(asGame, vertices, count, fontsWordDrawn);
+        fontsWatch.reached = true;
         if (fontsWordDrawn && fontsWord.empty())
             return;
         if (fontsWordDrawn)
