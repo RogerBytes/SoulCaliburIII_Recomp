@@ -126,7 +126,8 @@ def main():
     os.makedirs(dst, exist_ok=True)
     todo, seen = [], set()
     for p, n in sources(src, subs):  # a texture in two of the folders: once (same name, same file at the end)
-        if n not in seen and not os.path.exists(os.path.join(dst, n)):
+        dds = os.path.join(dst, n[:-4] + '.dds')  # the .png may be gone once its .dds is made (sc3_recolour reads the .dds)
+        if n not in seen and not os.path.exists(os.path.join(dst, n)) and not os.path.exists(dds):
             seen.add(n)
             todo.append((p, n))
     print(f'{len(todo)} textures à faire, vers {dst}', flush=True)

@@ -40,7 +40,10 @@ du disque, dans `texture_pack`) et la recolore : chaque texel HD est rapporté �
 première palette, porté à la même entrée de la palette du jeu, l'écart gardé (l'ombrage et le détail de l'upscale).
 Fait sur un fil à part, à basse priorité : en attendant, la texture est dessinée telle quelle.
 
-- Il faut le **PNG** de la base dans `texture_pack` (les DDS ne se recolorent pas ; `sc3_dds.py` laisse les PNG).
+- Il faut le **DDS** (ou, à défaut, le PNG) de la base dans `texture_pack` : depuis le 09/12, la recoloration lit le
+  `.dds` (BC7 décodé par `bozo/port/third_party/bcdec.h`, licence MIT ou domaine public ; écart moyen 0,39/255 avec
+  le PNG d'origine, mesuré), puis le `.png` s'il n'y a pas de DDS. Les PNG ayant leur DDS peuvent donc être supprimés
+  (18 Go sur 31 chez Harry), une fois la recoloration vérifiée en jeu.
 - Un fichier HD propre à une couleur (un portrait upscalé depuis `sans_hd`) passe avant la recoloration.
 - Les recolorations ne vont plus dans `sans_hd` : le détecteur y met leur base.
 - `[sc3:recolour] <empreinte> : its HD texture recoloured` (les 20 premières) dans `erreur.txt`.

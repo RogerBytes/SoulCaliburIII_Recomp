@@ -277,7 +277,9 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
    cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_dds.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack
    ```
 
-   Les PNG restent à côté des DDS : la recoloration (15) part du PNG de la première couleur.
+   Depuis le 09/12, la recoloration (15) lit le DDS : les PNG qui ont leur DDS peuvent être supprimés (18 Go sur 31),
+   après une vérification en jeu des pièces recolorées. `sc3_upscale.py` saute aussi les textures qui n'ont plus que
+   leur DDS (il ne refait pas l'upscale).
 
 6. Jouer avec `Detection.bat` (allégé : ses écritures à basse priorité) : ce qui manque encore arrive dans `sans_hd`
    (les recolorations n'y vont plus, seulement leur page ou texture de base).
