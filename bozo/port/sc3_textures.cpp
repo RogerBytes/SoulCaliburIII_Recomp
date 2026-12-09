@@ -634,11 +634,11 @@ namespace sc3::textures
         }
         // No pack key selects it (a list the pack does not have, or a texture its list feeds that no material of the
         // list's own model selects): read from the game's upload data, the latest group of the part's VIF1 list first.
-        // Not found there either: not looked for again for a second.
+        // Not found there either: not looked for again for ten seconds (each look plays the frame's uploads).
         if (!g_rdram)
             return nullptr;
         FromRam &kept = g_fromRam[{tex0, width, height}];
-        if (kept.failed != ~0ull && g_frames - kept.failed < 60u)
+        if (kept.failed != ~0ull && g_frames - kept.failed < 600u)
             return nullptr;
         // Found there: read again every five seconds (a colour the game changes; each reading plays the frame's uploads).
         if (kept.texture && kept.seen != ~0ull && g_frames - kept.seen < 300u)
