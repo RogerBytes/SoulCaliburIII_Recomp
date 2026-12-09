@@ -3695,7 +3695,10 @@ namespace sc3::draw
             float drawnX = sx, drawnY = syDrawn;
             if (fight || select)
             {
-                constexpr float kFightWider = 1.33f, kFightLarger = 1.1f;
+                // The character selection's name not larger (10 % above the game's as the fight's: 827 by 100 pixels against
+                // its 744 by 91, 09/12).
+                constexpr float kFightWider = 1.33f;
+                const float kFightLarger = select ? 1.0f : 1.1f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
                 drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
                 left = midX + (left - midX) * kFightWider * kFightLarger, top = midY + (top - midY) * kFightLarger;
