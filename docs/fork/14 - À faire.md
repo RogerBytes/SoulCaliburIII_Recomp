@@ -104,6 +104,10 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] `Banc.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
 - [ ] `Determinisme.bat` (2 × 5 min) : la preuve du déterminisme (10).
 - [ ] Après chaque compilation : `Robot.bat` puis `sc3_regression.py` (le test de non-régression, 09).
+- [ ] **Priorité juste après les bancs** (décidé le 09/12) : les registres du processeur de la PS2 gardés dans ceux du
+  PC dans le code traduit (le traducteur du moteur, `recompiler/src/emitter.cpp` ; détail : « Le grand levier du
+  moteur » plus bas). Avant : le banc de référence et le A/B du scratchpad. Après : un banc (le gain), la preuve du
+  déterminisme (les mêmes empreintes) et le test de non-régression (les mêmes images).
 - [ ] Juste après le calage du robot : **comparer le portage à PCSX2**, automatiquement. L'outil existe déjà dans le
   dépôt (le projet d'origine), `reference/pcsx2/` : `routes.py` (parcours au script de manette), `p2drive.py` (pilote
   PCSX2), `compare_route.sh` (le même parcours sur les deux, calé sur les changements d'écran), `compare.py` (les
