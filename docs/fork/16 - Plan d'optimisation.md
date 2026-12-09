@@ -128,6 +128,29 @@ Plus faisable qu'estimé d'abord, mais toujours en dernier recours :
 - Le code recompilé aide (fonctions délimitées, tables de sauts, qui appelle qui, `sc3_addresses.txt`) mais n'a ni
   noms ni types : retrouver le sens de chaque adresse reste le plus long.
 
+### La 3D sur plusieurs cœurs : l'étude (09/12 au soir)
+
+Mesuré en vrais combats (partie de Harry, Measures) : calcul 15 à 18 ms par image, dont hooks 3D 7 à 8,5 ms et code du
+jeu 6 à 7,5 ms. Sous 14 ms, aucun manque de son ; à 17-18 ms, 30 à 60 toutes les 2 s. Les démos du banc sont plus
+légères (9,3 ms) : le banc ne suffit pas pour cette question, mesurer dans des combats joués.
+
+Détail des hooks 3D (`[sc3:cost3d]`, par image) : chainPart 2,9-3,4 ms (190 appels), rawPart 2,0-2,2 (400-480),
+strandPart 1,2-1,5, rawPartTail 1,2-1,5, clipper 0,65, otInsertFixed 0,5-0,6 ; par étape : textures 0,6, ombrage (le
+travail du VU) 1,1-1,3, triangles 0,5, vers le rendu 1,1, placement 0,1.
+
+Ce qui peut partir sur d'autres cœurs : l'ombrage et les triangles de chaque partie (calcul pur sur les données du pack,
+qui ne changent pas, et une copie de l'en-tête et des os), soit environ 2 à 3,5 ms par image ; pas les recherches de
+textures (le cache n'est pas fait pour plusieurs fils), ni le placement dans la liste du jeu (la mémoire du jeu). Une
+partie coûte 10 à 20 µs : trop peu pour la couper elle-même ; il faut garder en file toutes les parties de l'image
+(leurs entrées copiées au moment du hook), les calculer en parallèle, et attendre la fin du calcul seulement quand le
+rendu en a besoin (le vidage des paquets, la fin de l'image). Les dessins gardent leur place : un emplacement réservé
+au hook, rempli plus tard. Gain estimé : 2 à 3,5 ms (l'estimation de 4 à 6 ms de 10 était optimiste). Le jeu ne voit
+rien de ce travail : déterminisme et netplay intacts.
+
+À faire en une séance dédiée : écrire la file et les fils, puis vérifier image par image avec le robot (captures
+avant/après, `sc3_regression.py`), et mesurer en combats joués. En parallèle (le code du jeu, l'autre moitié) : le
+scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables sur le bloc actuel (vérifié).
+
 ## Où en est-on
 
 | Étape | État |
