@@ -6,6 +6,7 @@
 // scripts/sc3_movies_extract.py) shows that file's pictures instead, one for each of the disc's, its sound the disc's: a
 // full-screen one any size, a texture one (the menus' previews, a mask movie's alpha in its bottom half) a whole number of
 // times the disc's size each way, the 2D drawing it where the game's texture is (twoD's scale).
+#include "bozo/render/worker_priority.h"
 #include "sc3_draw.h"
 
 #include "bozo/app/app.h"
@@ -187,7 +188,8 @@ namespace sc3::movies
         public:
             ~PackMovie() { close(); }
 
-            bool open(const std::filesystem::path &path)
+            // threads: the decoder's (0: one a core, a full-screen film's; a preview's few: see decodePass).
+            bool open(const std::filesystem::path &path, int threads)
             {
                 if (!m_file.open(path))
                     return false;
@@ -210,7 +212,7 @@ namespace sc3::movies
                 m_video = codec ? avcodec_alloc_context3(codec) : nullptr;
                 if (!m_video || avcodec_parameters_to_context(m_video, parameters) < 0)
                     return false;
-                m_video->thread_count = 0;
+                m_video->thread_count = threads;
                 if (avcodec_open2(m_video, codec, nullptr) < 0)
                     return false;
                 m_packet = av_packet_alloc();
@@ -672,7 +674,12 @@ namespace sc3::movies
                 if (video && !m_pack.empty())
                 {
                     pack = std::make_unique<PackMovie>();
-                    if (!pack->open(m_pack))
+                    // A preview (the mode menu's, in a texture, looping) on two threads at a low priority: the cursor held
+                    // started four HD films a second, each decoder taking every core (one a core), and the game's own
+                    // thread, starved, made frames of 25 to 30 ms, the sound crackling (09/12, measured).
+                    if (m_loop)
+                        bozo::render::lowerWorkerPriority();
+                    if (!pack->open(m_pack, m_loop ? 2 : 0))
                     {
                         std::fprintf(stderr, "[sc3:movies] file %u: cannot read %s, the disc's pictures shown\n", m_file, m_pack.string().c_str());
                         pack.reset();
