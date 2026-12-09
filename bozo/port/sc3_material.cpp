@@ -224,6 +224,10 @@ namespace sc3::draw
             out->asset = image->asset;
             texture_dump::write(*out);
             texture_dump::checkHd(*out, "autres");
+            // Past 4096 (a recoloured texture's windows: a new one at each colour), those nothing holds any more dropped.
+            if (windows.size() >= 4096u)
+                for (auto w = windows.begin(); w != windows.end();)
+                    w = w->second.use_count() == 1 ? windows.erase(w) : std::next(w);
             windows.emplace(key, out);
             return out;
         }
