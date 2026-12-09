@@ -124,7 +124,11 @@ def main():
     src, dst, model = sys.argv[1:4]
     subs = ('', '2d') if len(sys.argv) == 5 else ('', '2d', '3d')
     os.makedirs(dst, exist_ok=True)
-    todo = [(p, n) for p, n in sources(src, subs) if not os.path.exists(os.path.join(dst, n))]
+    todo, seen = [], set()
+    for p, n in sources(src, subs):  # a texture in two of the folders: once (same name, same file at the end)
+        if n not in seen and not os.path.exists(os.path.join(dst, n)):
+            seen.add(n)
+            todo.append((p, n))
     print(f'{len(todo)} textures à faire, vers {dst}', flush=True)
     upscaler = Upscaler(model) if model != '-' else None
     start, done, failed = time.time(), 0, 0
