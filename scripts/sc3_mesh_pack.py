@@ -53,7 +53,7 @@ KIND_RAW_PART = 1
 KIND_CHAIN_PART = 2
 KIND_VU_BLOCK = 3
 TAG_REF, TAG_CNT, TAG_RET = 3, 1, 6
-CHARACTER_MAGIC = 0x0B1C0E09
+CHARACTER_MAGIC, CHARACTER_MAGIC_MASK = 0x0B1C0009, 0xFFFF00FF
 GS_REGISTER_LIMIT = 0x63
 TAG_REGS = 0x100
 
@@ -153,16 +153,20 @@ def vu_block(d, q):
     return vu_block_codes(d, q) is not None
 
 
+def is_model_start(word):
+    return word == MODEL_MAGIC or word & CHARACTER_MAGIC_MASK == CHARACTER_MAGIC
+
+
 def model_starts(d):
     """Where a leaf's models may start: the leaf, a container's entries (u32 count, then that many ascending offsets),
-    the model headers (03 04 04 00; 09 0e 1c 0b for characters)."""
+    the model headers (03 04 04 00; 09 xx 1c 0b for characters and weapons)."""
     starts = {0}
     count = struct.unpack_from('<I', d, 0)[0] if len(d) >= 4 else 0
     if 0 < count < 64 and len(d) >= 4 + 4 * count:
         offsets = struct.unpack_from('<%dI' % count, d, 4)
         if all(0 < o <= len(d) and o % 16 == 0 for o in offsets) and list(offsets) == sorted(offsets):
             starts.update(offsets)
-    starts.update(q for q in range(0, len(d) - 4, 16) if struct.unpack_from('<I', d, q)[0] in (MODEL_MAGIC, CHARACTER_MAGIC))
+    starts.update(q for q in range(0, len(d) - 4, 16) if is_model_start(struct.unpack_from('<I', d, q)[0]))
     return sorted(starts)
 
 

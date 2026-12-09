@@ -66,11 +66,13 @@ disc, never read from packets at run time.
 - **Meshes** (`sc3_meshes.cpp`, `scripts/sc3_mesh_pack.py`). Model parts are drawn at the game's hooks 0x10A178,
   0x109990, 0x10A4E8, 0x10B970, 0x10B7E0, 0x14A7D8, 0x12FE98 from the mesh pack, with the vertex programs' routines in
   C++ (skinning, lights, fog, culling). Written: A 0xD8, 0x2B0, 0x450, 0x768, 0xA48, 0xC18, 0xF68, 0x1268, 0x1558,
-  0x1730, 0x18C0, 0x1AB8, 0x1D28, 0x1F00 and setups A:0x10, A:0x1C80; B 0xD8, 0x350, 0x5B0, 0x910, 0xB78, 0x1388, 0x15E8,
-  0x1A40, 0x1CA8, 0x1EF0 and setups B:0x10, B:0x1990. A:0x1268 and B:0xD8 are not yet run on a part. Not written,
-  never reached in 302.2 M program calls recorded on the PS2Recomp build over every mode nor on any BozoEngine run:
-  A:0xDA8, A:0x2098 (a setup) with A:0x2140 and A:0x2330, B:0xDD0, B:0x10F0, B:0x21E0 (a setup) with B:0x2290, B:0x24F8
-  and B:0x2740. `[sc3:mesh] 250 frames: parts drawn by routine` gives the coverage of a run.
+  0x1730, 0x18C0, 0x1AB8, 0x1D28, 0x1F00 and setups A:0x10, A:0x1C80; B 0xD8, 0x350, 0x5B0, 0x910, 0xB78, 0xDD0 (Night
+  Terror's lightning in Tales of Souls), 0x1388, 0x15E8, 0x1A40, 0x1CA8, 0x1EF0 and setups B:0x10, B:0x1990. A:0x1268
+  and B:0xD8 are not yet run on a part. Not written, never reached in 302.2 M program calls recorded on the PS2Recomp
+  build over every mode nor on any BozoEngine run: A:0xDA8, A:0x2098 (a setup) with A:0x2140 and A:0x2330, B:0x10F0,
+  B:0x21E0 (a setup) with B:0x2290, B:0x24F8 and B:0x2740. `[sc3:mesh] 250 frames: parts drawn by routine` gives the
+  coverage of a run. A chain part's REFs are relative to the model it sits in, which the pack finds by its header
+  (03 04 04 00, or 09 xx 1c 0b for characters, weapons and story props: the second byte differs between models).
 - **Strand parts** (hair's see-through layer). 0x109990 leaves a part whose flags lack the raw bit to the handler the
   routine table at 0x467410 names; on every checked route that is 0x10B3F0. It skins and lights the vertices with VU0
   on the EE (microprogram 0x3E8, then 0x443ED0) and links each triangle as its own packet through 0x10DC90, sorted by

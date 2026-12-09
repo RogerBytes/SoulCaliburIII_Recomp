@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Fixed
+- Tales of Souls: Soul Calibur shows in the cutscenes before the fight with Abyss, stuck in the floor where Zasalamel
+  throws it, in the ground of Abyss's stage and in the hero's hand. Other story cutscenes' props kept in the same files
+  are drawn too. The mesh pack is rebuilt by the next **Prepare the game**.
+- Tales of Souls: Night Terror's lightning is drawn.
+- Practice, Tutorial: the training menu comes after the trainer's "Welcome!", the lessons can be played.
+- Tales of Souls: the wipe into the fight with Abyss keeps the scene's colours instead of washing it out grey.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

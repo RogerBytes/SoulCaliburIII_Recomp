@@ -350,6 +350,12 @@ namespace sc3::draw
                     p = *end ? end + 1 : end;
                 }
         }
+        // The frame read as CT24 with TCC: its alpha is TEXA.TA0, 0 in the game's TEXA (0x8000008000), so the fragment's
+        // alpha is 0 but under HIGHLIGHT (At + Af). HIGHLIGHT2's Af in the colour shows only through a blend not scaled by it.
+        if (m.sampleTarget && gs.tex0.psm == 1u && gs.tex0.tcc != 0u && gs.tex0.tfx != 2u &&
+            (gs.tex0.tfx != 3u || (gs.prim.abe && ((gs.alpha >> 4) & 3u) == 0u)))
+            for (Vertex &v : out)
+                v.rgba &= 0x00FFFFFFu;
         // Without a texture the GS's colour is the vertex's, 0xFF being 1.0; the Renderer's is 0x80.
         if (!m.textured)
             for (Vertex &v : out)

@@ -138,6 +138,7 @@ ShadowVolumes          0x001F8598 0x001F8D70 0x001F8E90 reviewed=pal,kor  # PAL:
 MovieFullScreenDraw    0x00217458 0x00218710 0x00218200  # a full-screen movie picture's sprite (pixels, width, height, packets), placed as 0x216860 places it
 MovieCopy              0x00217E28 0x002190E0 0x00218BD0 reviewed=pal  # the movie task's copy of a picture into a texture file's pixels (handle, frame, pixels, flags); PAL: the same prologue; PAL adds a block on its early return
 MovieTaskEnd           0x00218600 0x00219918 0x002193A8 reviewed=pal  # PAL: the same prologue and body
+OpenWindow             0x0026B570 0x0026E948 0x0026E558 reviewed=pal,kor  # opens a window of the menus (a0) unless one is still opening or closing (-1); PAL, KOR: the same body, its base relocated
 MwPlyDecoderSettings[] 0x003A8A98 0x003AE030 0x003AE168
 MwPlyCreate            0x003AA698 0x003AFC30 0x003AFD68
 MwPlyDestroy           0x003AAC38 0x003B01D0 0x003B0308
@@ -241,12 +242,14 @@ ShadowFighter1         0x004B487C 0x004BA07C 0x004BA43C
 Fighter1Light          0x004B6954 0x004BC154 0x004BC514  # a float the shadow pass compares with -1 to pick the light slot: ShadowFighter1 + 0x20D8
 ShadowFighter2         0x004D1FFC 0x004D77FC 0x004D7BBC
 Fighter2Light          0x004D40D4 0x004D98D4 0x004D9C94  # the same field: ShadowFighter2 + 0x20D8
+FightPhase             0x004ED6E8 0x004F2EE8 0x004F32A8  # the fight's phase (set by 0x1A5A30): 0 until the fight is set up
 Scene                  0x004EE008 0x004F3808 0x004F3BC8  # the scene the game changes to, written by 0x1975E8
 SceneTable             0x004EE7C8 0x004F3FC8 0x004F4388  # the scenes, 42 by 16 bytes: id, init, update, end
 SceneFade              0x004EECC0 0x004F44C0 0x004F4880  # non-zero while the scene changer fades, written by 0x1A2918
 SceneFadeStep          0x004EECC4 0x004F44C4 0x004F4884  # a float added to the fade each frame: -1 / frames out, 1 / frames in
 ShadowWanted           0x004F8402 0x004FDC02 0x004FDFC2
 ShadowFlags            0x004F8403 0x004FDC03 0x004FDFC3
+TutorialWindow         0x0052AB80 0x00530540 0x00530800  # the tutorial's first window: its first step opens it, then waits for FightPhase
 MwPlySlots             0x0054D6C4 0x0054E714 0x0054E9D4
 PadCallback            0x00576DD8 0x00577E18 0x005780D8
 ObjectDepthClamp       0x0058A530 0x0058B5B0 0x0058B830
