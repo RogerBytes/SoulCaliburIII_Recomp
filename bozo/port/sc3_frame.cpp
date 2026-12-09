@@ -763,13 +763,16 @@ namespace sc3::frame
                         continue;
                     const uint32_t at = data + kEnemy + i * kEnemyStride;
                     const float now = get<float>(rdram, at);
-                    if (!plausible(now) || now <= 1.0f)
+                    // Kept at a hundredth (a blow on the map takes off a fraction at a time: at 1, several blows were needed;
+                    // the first one now ends it, as a blow ten thousand times as hard would).
+                    constexpr float kLeft = 0.01f;
+                    if (!(now > kLeft * 1.5f && now <= 3000.0f))
                         continue;
-                    put<float>(rdram, at, 1.0f);
+                    put<float>(rdram, at, kLeft);
                     if (!toldEnemy)
                     {
                         toldEnemy = true;
-                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy unit %u at 1 (it was at %.0f)\n", i, now);
+                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy unit %u at 0.01 (it was at %.0f)\n", i, now);
                     }
                 }
         }
