@@ -277,7 +277,7 @@ namespace sc3::fonts
         constexpr RampStop kGoldRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 60, 37, 18}, {0.300f, 113, 81, 46}, {0.400f, 150, 104, 55}, {0.500f, 181, 121, 62}, {0.600f, 184, 123, 63}, {0.700f, 221, 163, 75}, {0.800f, 242, 200, 96}, {0.900f, 254, 229, 121}, {1.000f, 251, 247, 176}};
         constexpr RampStop kBlueRamp[] = {{0.000f, 0, 0, 0}, {0.150f, 20, 28, 55}, {0.300f, 53, 78, 145}, {0.400f, 77, 114, 190}, {0.500f, 87, 132, 210}, {0.600f, 90, 137, 213}, {0.700f, 112, 164, 227}, {0.800f, 172, 213, 248}, {0.900f, 208, 243, 255}, {1.000f, 219, 249, 255}};
         // Worn metal (kTitleWorn): its scratches' share, length and width (picture texels), its pits' share, its glint's.
-        constexpr float kScratch = 0.13125f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.09375f, kGlint = 0.35f;
+        constexpr float kScratch = 0.0984375f, kScratchLong = 26.0f, kScratchWide = 1.2f, kPits = 0.0703125f, kGlint = 0.35f;
         // The fight's titles' black outline (kTitleOutlined), picture texels (a third of the first's: 08/12, C2).
         constexpr float kFightOutline = 3.5f;
         uint32_t wearHash(int i, int j, uint32_t seed)
@@ -320,7 +320,7 @@ namespace sc3::fonts
             return r > 0.93f ? (r - 0.93f) / 0.07f : 0.0f;
         }
         // Marble (kTitleMarble): its veins' share (darker), their scale (picture texels) and their waviness (08/12, C2: scratches half as dark; the veins lighter, 0.25: 09/12; all three a quarter lighter, 09/12).
-        constexpr float kMarble = 0.140625f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
+        constexpr float kMarble = 0.105469f, kMarbleScale = 90.0f, kMarbleTurb = 5.0f, kMarbleSharp = 6.0f;
         float valueNoise(float x, float y, uint32_t seed)
         {
             const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
