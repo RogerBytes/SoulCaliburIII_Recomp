@@ -596,7 +596,7 @@ namespace sc3::frame
         // The Chronicle's map (scene 0x2C) with the cheats (Triche.bat): the game's memory written every 2 seconds
         // (chronique_ram/<launch>/ram_<frame>.bin, 32 MB each, the first 180: 6 minutes), to find where it keeps its fortresses' durability and
         // its units' health (the cheats to come: fortresses at 0, enemies falling at a touch). Written in the background.
-        void chronicleMemory(const uint8_t *rdram)
+        [[maybe_unused]] void chronicleMemory(const uint8_t *rdram) // (off: replaced by chronicleUnits, 09/12)
         {
             constexpr uint32_t kChronicleMap = 0x2Cu, kEvery = 120u, kMost = 180u, kSize = 0x2000000u; // 6 minutes (45 stopped at 90 s, 09/12)
             static uint32_t written = 0u, last = 0u;
@@ -803,13 +803,49 @@ namespace sc3::frame
                 .detach();
         }
 
+        // The Chronicle's map with the cheats (Triche.bat): its units' and fortresses' table (0x5380D0..0x539800) every 6
+        // frames, appended to chronique_ram/<launch>/units.bin (the frame's number, then the 0x1730 bytes; 30 minutes of
+        // map at most): to find each unit's side and its walking speed (a cheat for the player's units alone).
+        void chronicleUnits(const uint8_t *rdram)
+        {
+            constexpr uint32_t kChronicleMap = 0x2Cu, kFrom = 0x5380D0u, kTo = 0x539800u, kMost = 18000u;
+            static uint32_t written = 0u, last = 0u;
+            static std::FILE *out = nullptr;
+            if (written >= kMost || get<uint32_t>(rdram, addr::Scene) != kChronicleMap)
+                return;
+            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+            if (last != 0u && frame - last < 6u)
+                return;
+            last = frame;
+            if (!out)
+            {
+                const long long launch = static_cast<long long>(std::time(nullptr));
+                char name[96];
+                std::snprintf(name, sizeof(name), "chronique_ram/%lld", launch);
+                std::error_code error;
+                std::filesystem::create_directories(name, error);
+                std::snprintf(name, sizeof(name), "chronique_ram/%lld/units.bin", launch);
+                out = std::fopen(name, "wb");
+                std::fprintf(stderr, "[sc3:ram] chronicle units: %s (every 6 frames)\n", name);
+                if (!out)
+                {
+                    written = kMost;
+                    return;
+                }
+            }
+            ++written;
+            std::fwrite(&frame, 4, 1, out);
+            std::fwrite(rdram + kFrom, 1, kTo - kFrom, out);
+            std::fflush(out);
+        }
+
         void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
             cheatForts(rdram);
             cheatUnits(rdram);
             if (!options::cheats())
                 return;
-            chronicleMemory(rdram);
+            chronicleUnits(rdram);
             // Versus (player 2's controller pressed on this screen): no cheats till the screen changes.
             static uint32_t versusScene = ~0u;
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
@@ -893,10 +929,7 @@ namespace sc3::frame
             loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime));
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
-            // The Chronicle's map sped up (the Cheats tab): its frames held to four times the field's rate, the clock's
-            // waits for the host's time left out (sc3_clock.cpp), as under the loading screen.
-            options::setMapFastNow(options::cheatMapFast() && get<uint32_t>(rdram, addr::Scene) == 0x2Cu);
-            g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)) * (options::mapFastNow() ? 4u : 1u));
+            g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
             g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
             const auto paceStart = std::chrono::steady_clock::now();

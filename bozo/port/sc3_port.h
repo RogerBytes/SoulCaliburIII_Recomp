@@ -226,12 +226,6 @@ namespace sc3
         bool cheatOwnForts();
         void setCheatOwnForts(bool on);
         // The Chronicle's units on the map: the player's keep their health; the enemy's fall at the first blow.
-        // The Chronicle's map four times as fast (Cheats tab, also SC3_CHEAT); mapFastNow: it is so this frame (the
-        // map on screen, the cheat on), the frame pacer and the EE clock's waits go by it.
-        bool cheatMapFast();
-        void setCheatMapFast(bool on);
-        bool mapFastNow();
-        void setMapFastNow(bool on);
         bool cheatOwnUnits();
         void setCheatOwnUnits(bool on);
         bool cheatEnemyUnits();
