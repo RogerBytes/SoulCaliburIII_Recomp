@@ -283,3 +283,19 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
 
 6. Jouer avec `Detection.bat` (allégé : ses écritures à basse priorité) : ce qui manque encore arrive dans `sans_hd`
    (les recolorations n'y vont plus, seulement leur page ou texture de base).
+
+## Le pack léger, pour le téléchargement (09/12)
+
+`outils/sc3_pack_leger.py` écrit, à côté du pack complet (non touché), un pack où les textures upscalées en 4x
+perdent leur plus grande taille : elles y sont en 2x (deux fois moins fines, quatre fois plus légères ; le portage
+accepte 1x, 2x, 4x et 8x avec la chaîne complète jusqu'à 1x1). Les autres (en 2x, retouchées à la main à une autre
+taille, ou sans original dans l'export) sont copiées telles quelles. Toutes les textures restent en HD, pièces
+recolorées comprises. Estimation : environ 3 à 4 Go au lieu de 13. Testé le 09/12 (DDS faits par `sc3_dds.py`,
+vérifiés avec les règles de lecture du moteur). Sur le PC de Harry :
+
+```
+cd ~/Games/soul-calibur-3/drive_c && python3 "Games/SC3 RAE 03/outils/sc3_pack_leger.py" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack" "Games/SC3 RAE 03/textures" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack_leger"
+```
+
+Deux versions à proposer : complète (4x) et légère (2x). Pour jouer avec la légère : la mettre à la place de
+`texture_pack` (le jeu ne lit que ce dossier).
