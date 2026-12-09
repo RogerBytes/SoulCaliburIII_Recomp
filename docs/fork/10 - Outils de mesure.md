@@ -102,6 +102,9 @@ pendant la démo de combat de l'écran titre. `Ecart.bat` (la mémoire aux deux 
 qui dépend du moment et des réglages graphiques). Corrigé (`sc3_offscreen.cpp`) : en mode déterministe, la mesure ne
 lit plus la carte graphique (le soleil compté visible).
 
+Troisième passage (09/12, soleil corrigé) : **identiques du début à la fin** (264 empreintes sur 264, images 60 à
+18 000 : menus, aperçus vidéo, démo de combat ordinateur contre ordinateur).
+
 `BOZO_STATE_DUMP=<image>[,<image>…]` (`bozoengine-state-dump.patch`) : l'état du jeu à ces images écrit tel quel dans
 `state_<image>.bin` (dossier du jeu), pour comparer deux passages octet par octet là où leurs empreintes se séparent
 (un état qu'on ne peut pas sauver est retenté aux images suivantes).
