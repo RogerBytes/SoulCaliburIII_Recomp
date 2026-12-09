@@ -220,6 +220,9 @@ namespace sc3::loads
         double g_spent[static_cast<int>(Work::Count)] = {};
         uint64_t g_frameCount = 0; // frames ended (frameDone)
         void reportCallees();
+        // This frame's dearest calls of the main loop (the slow frames' notes: what the game's own time went to).
+        std::string topCallees();
+        void resetFrameCallees();
         uint32_t g_calls[static_cast<int>(Work::Count)] = {};
         std::chrono::steady_clock::time_point g_frameStart;
         bool on()
@@ -292,15 +295,17 @@ namespace sc3::loads
                 // During a fight's trace (SC3_FIGHT_TRACE): noted in memory, written with the fight's (stderr is unbuffered:
                 // a line written each slow frame slowed the game down, more frames came out slow, the sound broke up).
                 // Otherwise the long ones only (25 ms and more), written at once.
+                const std::string top = topCallees();
                 if (bozo::audio::trace::on())
-                    bozo::audio::trace::note("slow %.1f: wait %.1f pace %.1f hand %.1f 3D %.1f 2D %.1f loads %.1f end %.1f game %.1f", total,
+                    bozo::audio::trace::note("slow %.1f: wait %.1f pace %.1f hand %.1f 3D %.1f 2D %.1f loads %.1f end %.1f game %.1f |%s", total,
                                              g_spent[5], g_spent[6], g_spent[7], g_spent[8], g_spent[9], g_spent[0] + g_spent[1] + g_spent[2] + g_spent[3],
-                                             g_spent[4], total - port);
+                                             g_spent[4], total - port, top.c_str());
                 else if (total >= 25.0)
                     sc3::log::printf("[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
                                          "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
-                                         "code and the port's drawing hooks) %.1f ms\n",
-                                 frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
+                                         "code and the port's drawing hooks) %.1f ms; dearest calls:%s\n",
+                                 frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port,
+                                 top.c_str());
             }
         }
         if (on() && g_frameStart.time_since_epoch().count() != 0)
@@ -333,6 +338,7 @@ namespace sc3::loads
         g_frameStart = now;
         for (int i = 0; i < static_cast<int>(Work::Count); ++i)
             g_spent[i] = 0.0, g_calls[i] = 0;
+        resetFrameCallees();
     }
 
     namespace
@@ -349,6 +355,7 @@ namespace sc3::loads
         {
             RecompiledFunction inner = nullptr;
             double ms = 0.0, port = 0.0, wait = 0.0;
+            double frameMs = 0.0; // this frame's (its game time: its own, the port's hooks and waits within it left out)
             uint64_t calls = 0;
         };
         Callee g_callees[kCalleeCount];
@@ -370,10 +377,36 @@ namespace sc3::loads
             c.inner(rdram, ctx, runtime);
             if (g_frameCount != frame0)
                 return; // a frame ended within it: its shares were reset
-            c.ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
-            c.port += spent(Work::Meshes) + spent(Work::TwoD) - port0;
-            c.wait += spent(Work::Wait) + spent(Work::Pace) + spent(Work::Hand) - wait0;
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            const double port = spent(Work::Meshes) + spent(Work::TwoD) - port0, wait = spent(Work::Wait) + spent(Work::Pace) + spent(Work::Hand) - wait0;
+            c.ms += ms;
+            c.port += port;
+            c.wait += wait;
+            c.frameMs += ms - port - wait;
             ++c.calls;
+        }
+
+        void resetFrameCallees()
+        {
+            for (Callee &c : g_callees)
+                c.frameMs = 0.0;
+        }
+
+        std::string topCallees()
+        {
+            size_t order[kCalleeCount];
+            for (size_t i = 0; i < kCalleeCount; ++i)
+                order[i] = i;
+            std::sort(order, order + kCalleeCount, [](size_t a, size_t b) { return g_callees[a].frameMs > g_callees[b].frameMs; });
+            std::string out;
+            char part[48];
+            for (size_t k = 0; k < 3 && k < kCalleeCount; ++k)
+                if (g_callees[order[k]].frameMs >= 0.5)
+                {
+                    std::snprintf(part, sizeof(part), " %#x %.1f", kCallees[order[k]], g_callees[order[k]].frameMs);
+                    out += part;
+                }
+            return out;
         }
 
         void reportCallees()

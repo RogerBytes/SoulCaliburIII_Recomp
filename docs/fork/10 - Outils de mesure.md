@@ -218,3 +218,20 @@ de combat**, 126 000 images de combat.
 - Rollback : une sauvegarde complète (40 ms) est bien trop lente pour être faite à chaque image (il faut moins de
   2 ms) ; mais seuls 0,8 Mo changent d'une image à l'autre : les sauvegardes partielles (les pages changées
   seulement, piste 4 du plan 16) sont la voie.
+
+### Les pics du banc, décortiqués (09/12)
+
+Les 2 102 images de combat de 25 ms et plus (notes `slow` des combats) : la part qui grossit est **`end`** (fin
+d'image, hors attente et passage au rendu) dans 935 cas (jusqu'à 36 ms), **`game`** (le code du jeu, environ 17,6 ms au
+lieu de 4,6) dans 1 121 cas ; les hooks 3D, la 2D et les chargements restent normaux. Les pics reviennent environ une
+fois par seconde.
+
+- **`end` : un artefact de la mesure.** Sans `SC3_TIMER`, la trace d'un combat cherchait le chrono du round en
+  balayant 31 Mo de la mémoire du jeu une fois par seconde (`searchTimer`, dans la fin d'image) : 10 à 36 ms. Corrigé :
+  l'adresse du disque européen (0x4F2F54, 16 bits, trouvée par cette recherche le 05/12) par défaut, la recherche
+  seulement avec `SC3_TIMER=search`. Les combats ne comptent plus que les images où le chrono tourne. Une bonne part
+  des manques de son du banc venait de là (la mesure elle-même, pas une partie normale).
+- **`game`** : à trouver. Outil ajouté : chaque image lente nomme ses trois fonctions de la boucle du jeu les plus
+  chères pour cette image (`| 0x… ms` dans la note `slow`, « dearest calls » dans `[sc3:frame]`). Le prochain banc ou
+  une partie avec Measures dira si c'est une fonction du jeu (et laquelle) ou le fil du jeu privé de processeur par
+  le système (aucune fonction chère : le temps est ailleurs).

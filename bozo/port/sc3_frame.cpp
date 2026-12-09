@@ -12,6 +12,7 @@
 #include "bozo/app/window.h"
 #include "bozo/ee/dispatcher.h"
 
+#include <string_view>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -330,10 +331,24 @@ namespace sc3::frame
             const bool on = bozo::app::debug::on(bozo::app::debug::measures, fromEnvironment);
             static uint32_t timerAddress = 0;
             static bool timer16 = false;
+            // SC3_TIMER=<address>[:16], or the European disc's (0x4F2F54, 16 bits: found by the search below, 05/12); the
+            // search for it (a 31 MB scan once a second) only with SC3_TIMER=search: run in each fight's trace without a
+            // timer, it made a frame of 10 to 36 ms every second (the bench of 09/12, `end` in the slow frames).
+            static bool searching = false;
             static const bool timerKnown = [] {
                 const char *v = std::getenv("SC3_TIMER");
-                if (!v || !*v)
+                if (v && std::strcmp(v, "search") == 0)
+                {
+                    searching = true;
                     return false;
+                }
+                if (!v || !*v)
+                {
+                    if (std::string_view(region::kBootElf) != "SCES_533.12")
+                        return false;
+                    timerAddress = 0x4F2F54u, timer16 = true;
+                    return true;
+                }
                 char *end = nullptr;
                 timerAddress = static_cast<uint32_t>(std::strtoul(v, &end, 16)) & 0x1FFFFFEu;
                 timer16 = end && std::strcmp(end, ":16") == 0;
@@ -374,7 +389,7 @@ namespace sc3::frame
                     f.playing = playing;
                     counted = playing;
                 }
-                else if (++f.searchFrame % 60u == 0u)
+                else if (searching && ++f.searchFrame % 60u == 0u)
                     searchTimer(rdram, f);
                 if (counted && f.paceEnd != std::chrono::steady_clock::time_point{})
                 {
