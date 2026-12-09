@@ -1280,6 +1280,7 @@ namespace sc3
                         if (std::find(told.begin(), told.end(), page) == told.end() && told.size() < 512u)
                         {
                             told.push_back(page);
+                            texture_dump::noteMissing(true);
                             std::fprintf(stderr, "[sc3:missing] 3d frame %llu scene 0x%x: a 3D part left out, its texture not found: tex0 %#llx %ux%u routine %#x model %#x\n",
                                          static_cast<unsigned long long>(g_state.frames), peek32(addr::Scene), static_cast<unsigned long long>(part.tex0),
                                          width, height, routine, source.object - source.offset);

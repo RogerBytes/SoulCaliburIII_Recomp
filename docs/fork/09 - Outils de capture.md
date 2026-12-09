@@ -80,3 +80,20 @@ des virgules ; START, CROSS, CIRCLE, SQUARE, TRIANGLE, UP, DOWN, LEFT, RIGHT, L1
 carte mémoire (`robot_cartes`, refaite à chaque lancement depuis `resurrected-arcade-edition`) : la vraie sauvegarde
 n'est jamais touchée. Détection et relevé des places des polices (`[sc3:place]`) et des écrans (`[sc3:scene]`) actifs.
 La manette est ignorée pendant qu'il joue ; fermer le jeu à la fin. Le premier parcours est à calibrer sur son journal.
+
+### Le test de non-régression (09/12)
+
+`Robot.bat` joue en mode déterministe (`PS2X_DETERMINISTIC=1` : les mêmes images d'un passage à l'autre) et capture
+une image toutes les 15 s de son parcours dans `robot_captures\derniere` ; celles du passage d'avant passent dans
+`robot_captures\precedente`. `outils/sc3_regression.py` les compare (l'écart moyen de chaque paire, les pixels
+changés) : `robot_captures/regression.txt` et `regression.png` (les plus changées : avant, après, changé en rouge).
+Après chaque compilation, un passage du robot dit ce qui a bougé ailleurs que là où on a corrigé.
+
+```bash
+cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_regression.py robot_captures
+```
+
+### Détection en direct : l'onglet Detection de F2 (09/12)
+
+Avec un lanceur de détection (Detection.bat, Triche.bat, Robot.bat), l'onglet Detection de F2 compte en direct les
+pages et textures manquantes et les textures sans HD trouvées cette session (rouge : il y en a ; vert : aucune).

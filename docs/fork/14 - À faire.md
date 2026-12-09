@@ -102,6 +102,8 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] `Export.bat` (liste des variantes 2D), puis les ranger (06, « Compléter le pack », étape 3).
 - [ ] `Robot.bat` une fois : caler son parcours sur son journal.
 - [ ] `Banc.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
+- [ ] `Determinisme.bat` (2 × 5 min) : la preuve du déterminisme (10).
+- [ ] Après chaque compilation : `Robot.bat` puis `sc3_regression.py` (le test de non-régression, 09).
 - [ ] Juste après le calage du robot : **comparer le portage à PCSX2**, automatiquement. L'outil existe déjà dans le
   dépôt (le projet d'origine), `reference/pcsx2/` : `routes.py` (parcours au script de manette), `p2drive.py` (pilote
   PCSX2), `compare_route.sh` (le même parcours sur les deux, calé sur les changements d'écran), `compare.py` (les

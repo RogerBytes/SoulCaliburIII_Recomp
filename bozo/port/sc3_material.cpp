@@ -4347,6 +4347,7 @@ namespace sc3::draw
                 if (std::find(told.begin(), told.end(), page) == told.end() && told.size() < 512u)
                 {
                     told.push_back(page);
+                    texture_dump::noteMissing(false);
                     float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
                     for (uint32_t i = 1; i < count; ++i)
                         x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);

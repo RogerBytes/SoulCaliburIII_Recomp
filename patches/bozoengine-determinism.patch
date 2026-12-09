@@ -1,0 +1,36 @@
+diff -ruN a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
+--- a/BozoEngine/runtime/host/free_host.cpp	2026-12-09 11:08:37.176030042 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-09 11:08:37.177195109 +0000
+@@ -667,6 +667,15 @@
+         }();
+         if (benchEvery >= 2u && stats_.frames % benchEvery <= 1u)
+             requestSave(":memory:");
++        // BOZO_STATE_HASH=<n> (the proof of determinism the rollback needs): every n frames, a hash of the guest's state
++        // (its memory and processors, the engine's own data left out), written: two runs with the same pad script and
++        // PS2X_DETERMINISTIC=1 must write the same hashes.
++        static const uint64_t hashEvery = [] {
++            const char *e = std::getenv("BOZO_STATE_HASH");
++            return e && *e ? std::strtoull(e, nullptr, 10) : 0ull;
++        }();
++        if (hashEvery && stats_.frames % hashEvery == 0u)
++            requestSave(":hash:");
+         if (onFrame)
+             onFrame(frame, ctx);
+         if (opt_.frames && stats_.frames >= opt_.frames)
+@@ -793,6 +802,16 @@
+                 }
+             }
+         }
++        if (save == ":hash:")
++        {
++            if (!unsaveable().empty())
++                return;
++            state::Archive a;
++            d_->serialize(a);
++            std::fprintf(stderr, "[state] hash frame %llu guest %016llx (%zu bytes)\n", static_cast<unsigned long long>(stats_.frames),
++                         static_cast<unsigned long long>(hash::xxh64(a.data().data(), a.data().size(), 0)), a.data().size());
++            return;
++        }
+         if (save == ":memory:")
+         {
+             if (!unsaveable().empty())

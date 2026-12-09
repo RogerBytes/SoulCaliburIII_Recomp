@@ -2,6 +2,7 @@
 
 #include "sc3_fonts.h"
 #include "sc3_port.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/settings_tabs.h"
@@ -314,6 +315,25 @@ namespace sc3::settings
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
 
+        // The Detection tab: what this session's detection found so far, live (Detection.bat, Triche.bat, Robot.bat).
+        void drawDetection()
+        {
+            if (!sc3::texture_dump::detecting())
+            {
+                ImGui::TextWrapped("Detection is off. Launch the game with Detection.bat (or Triche.bat, Robot.bat) to count here, as you "
+                                   "play, the textures shown without an HD replacement and the pages the port did not find.");
+                return;
+            }
+            const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
+            ImGui::SeparatorText("This session");
+            const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
+            ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0], c.missing[1]);
+            ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)", c.noHd[0],
+                               c.noHd[1], c.noHd[2]);
+            ImGui::TextDisabled("New ones only (those an earlier session found are not counted again). Written in erreur.txt "
+                                "([sc3:missing], [sc3:nohd]) and in the sans_hd folder.");
+        }
+
         // The Cheats tab: for going through the game fast (one player only), and the mark they leave.
         void drawCheats()
         {
@@ -378,6 +398,7 @@ namespace sc3::settings
             sc3::fonts::setOn(g_saved.ttfFonts);
         bozo::app::ui::registerTab("Game", &draw);
         bozo::app::ui::registerTab("Cheats", &drawCheats);
+        bozo::app::ui::registerTab("Detection", &drawDetection);
         // The Video tab's: the HD movies, after the texture pack.
         bozo::app::ui::registerVideoOptions([] {
             option("HD movies", kMoviePack, &options::moviePack, &options::setMoviePack, &Saved::moviePack,

@@ -21,14 +21,14 @@ C'est le seul dossier de jeu (pas d'autres versions). Il se met à jour en rempl
 | `replacements/` | irremplaçable | Le pack de textures HD de Harry au format PCSX2 (dossiers CHARACTERS, MENU, STAGES…, fichiers de janvier 2025), copié ici. |
 | `packs/` | long à refaire | Les packs de modèles et de textures fabriqués par la compilation (environ 3,5 Go). Refaits par un build complet seulement. |
 | `sc3.exe`, `sc3_build.json`, `sc3_symbols.txt`, `built_from.ini` | à garder | Le jeu compilé et la trace du commit dont il vient (`built_from.ini`). |
-| `Launch.bat`, `Detection.bat`, `Triche.bat`, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Banc.bat`, `Stats.bat`, `Surveillance.bat`, `Test2D.bat`, `TestVideo.bat`, `Play SC3.cmd` | à garder | Les lanceurs de jeu et de test, avec leurs réglages (voir « outils de capture » et « outils de mesure »). Ils ne font pas partie du build (copies dans le dépôt : `docs/fork/outils/`). |
+| `Launch.bat`, `Detection.bat`, `Triche.bat`, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Banc.bat`, `Determinisme.bat`, `Stats.bat`, `Surveillance.bat`, `Test2D.bat`, `TestVideo.bat`, `Play SC3.cmd` | à garder | Les lanceurs de jeu et de test, avec leurs réglages (voir « outils de capture » et « outils de mesure »). Ils ne font pas partie du build (copies dans le dépôt : `docs/fork/outils/`). |
 | `sans_hd/` | long à refaire | Les textures que le jeu a affichées sans HD, relevées en jouant (Detection.bat) : elles alimentent l'upscale. Ne se refait qu'en rejouant. |
 | `journaux/` | à garder | Les journaux des lancements précédents (`journal_N.txt`) : l'historique des relevés, des manques et des mesures. |
 | `textures/variantes_2d.txt`, `textures/variantes_2d/` | à garder | La liste des pages 2D dans leurs autres couleurs (export) et ces pages rangées à part : le portage les recolore, elles ne s'upscalent pas. |
 
 Se supprime sans risque : `erreur.txt` (journal du dernier lancement), `watch_*.bin` (relevés de test de
 `SC3_WATCH`), le contenu de `captures/` une fois les corrections faites, `robot_cartes/` (la copie de la carte du
-robot, refaite à chaque lancement), `a_upscaler/` s'il reste (dossier temporaire de l'upscale), les relevés de mémoire
+robot, refaite à chaque lancement), `determinisme_*.txt` une fois lus, `robot_captures/precedente`, `a_upscaler/` s'il reste (dossier temporaire de l'upscale), les relevés de mémoire
 des tests de triche (`ram_*.bin`, `leaf__*.bin`, `chronique_ram/`, `fight_ram/`).
 
 ## 2. Dossier du portage dans le préfixe : `drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp`

@@ -78,3 +78,11 @@ la réactivité (`BOZO_LATENCY=1`, `[latency]` : de la lecture de la manette par
 fait ; l'attente du rafraîchissement de l'écran et l'écran lui-même s'y ajoutent) et, au 4e passage seulement
 (`BOZO_STATE_BENCH=1800`, ses petites saccades à part), les sauvegardes d'état en mémoire pour le rollback (`[state]
 bench` : temps, taille, pages de 4 Ko changées d'une image à l'autre). Moteur : `bozoengine-measures.patch`.
+
+## La preuve du déterminisme : `Determinisme.bat` (09/12)
+
+Le robot joue deux fois le début de son parcours (5 minutes chacune, sur une copie neuve de la carte, en mode
+déterministe), et le moteur note une empreinte de l'état du jeu toutes les 60 images (`BOZO_STATE_HASH=60`,
+`[state] hash frame N guest <empreinte>`) dans `determinisme_1.txt` et `determinisme_2.txt`. Identiques du début à la
+fin : deux PC qui reçoivent les mêmes appuis calculent la même partie (la 3e condition du rollback). La première
+image où elles diffèrent dit où chercher. Moteur : `bozoengine-determinism.patch`.

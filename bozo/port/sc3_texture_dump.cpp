@@ -493,6 +493,27 @@ namespace sc3::texture_dump
 
     bool detecting() { return !detector().folder.empty(); }
 
+    namespace
+    {
+        std::atomic<unsigned long long> g_missing[2] = {0, 0};
+    }
+
+    void noteMissing(bool threeD) { ++g_missing[threeD ? 1 : 0]; }
+
+    Counts counts()
+    {
+        Counts c;
+        Detector &d = detector();
+        {
+            std::lock_guard<std::mutex> lock(d.mutex);
+            for (int i = 0; i < 3; ++i)
+                c.noHd[i] = d.found[i];
+        }
+        c.missing[0] = g_missing[0].load();
+        c.missing[1] = g_missing[1].load();
+        return c;
+    }
+
     void checkHd(const bozo::render::Texture &texture, const char *kind)
     {
         Detector &d = detector();

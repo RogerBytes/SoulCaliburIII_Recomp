@@ -39,4 +39,13 @@ namespace sc3::texture_dump
     void checkHd(const bozo::render::Texture &texture, const char *kind);
     // SC3_DETECT is set: the draws left out for want of their page are written too ([sc3:missing]).
     bool detecting();
+    // A page or texture noted missing ([sc3:missing], once each), for the counts below.
+    void noteMissing(bool threeD);
+    // This session's detection so far (the Detection tab of F2): textures with no HD (2D, 3D, cut-out parts) and
+    // pages or textures missing (2D, 3D).
+    struct Counts
+    {
+        unsigned long long noHd[3] = {0, 0, 0}, missing[2] = {0, 0};
+    };
+    Counts counts();
 }
