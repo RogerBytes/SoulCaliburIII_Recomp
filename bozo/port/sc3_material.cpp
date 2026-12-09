@@ -3536,39 +3536,11 @@ namespace sc3::draw
             }
             else
                 text = std::to_string(count / 2u) + " lettres";
-            // The game's own colour (its first letter's cell in its page, the opaque texels' mean, the brighter half): the
-            // palette to give it, found without a screenshot.
-            int mr = -1, mg = -1, mb = -1;
-            {
-                const auto &tex = *gs.texture;
-                const float qa = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, qb = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
-                const int u0 = static_cast<int>(std::min(vertices[0].s / qa, vertices[1].s / qb) * static_cast<float>(tex.width));
-                const int u1 = static_cast<int>(std::max(vertices[0].s / qa, vertices[1].s / qb) * static_cast<float>(tex.width));
-                const int t0 = static_cast<int>(std::min(vertices[0].t / qa, vertices[1].t / qb) * static_cast<float>(tex.height));
-                const int t1 = static_cast<int>(std::max(vertices[0].t / qa, vertices[1].t / qb) * static_cast<float>(tex.height));
-                std::vector<uint32_t> px;
-                if (tex.rgba.size() == static_cast<size_t>(tex.width) * tex.height)
-                    for (int y = std::max(0, t0); y < std::min(static_cast<int>(tex.height), t1); ++y)
-                        for (int x = std::max(0, u0); x < std::min(static_cast<int>(tex.width), u1); ++x)
-                        {
-                            const uint32_t c = tex.rgba[static_cast<size_t>(y) * tex.width + x];
-                            if ((c >> 24) > 200u)
-                                px.push_back(c);
-                        }
-                if (!px.empty())
-                {
-                    auto lum = [](uint32_t c) { return (c & 0xFFu) + ((c >> 8) & 0xFFu) + ((c >> 16) & 0xFFu); };
-                    std::sort(px.begin(), px.end(), [&](uint32_t a, uint32_t b) { return lum(a) < lum(b); });
-                    long r = 0, g = 0, b = 0, n = 0;
-                    for (size_t k = px.size() / 2; k < px.size(); ++k, ++n)
-                        r += px[k] & 0xFFu, g += (px[k] >> 8) & 0xFFu, b += (px[k] >> 16) & 0xFFu;
-                    mr = static_cast<int>(r / n), mg = static_cast<int>(g / n), mb = static_cast<int>(b / n);
-                }
-            }
             static std::set<std::string> told;
             char line[512];
-            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx couleur %06x (du jeu %d,%d,%d) : \"%s\" %s%s", twoD::scene(), font,
-                          static_cast<unsigned long long>(key), vertices[0].rgba & 0x00FFFFFFu, mr, mg, mb, text.c_str(),
+            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx image %016llx cellule %.0f,%.0f couleur %06x : \"%s\" %s%s", twoD::scene(),
+                          font, static_cast<unsigned long long>(key), static_cast<unsigned long long>(bozo::render::textureIdentity(*gs.texture)),
+                          std::min(vertices[0].s / q0, vertices[1].s / q1) * tw, v0, vertices[0].rgba & 0x00FFFFFFu, text.c_str(),
                           replaced ? "remplacé" : "PAS remplacé", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
             if (told.size() < 4000u && told.insert(line).second)
                 std::fprintf(stderr, "[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
@@ -3758,18 +3730,19 @@ namespace sc3::draw
                     }
                     if (std::fabs(vb - va) < 40.0f)
                     {
-                        if (g_dumping)
-                            std::fprintf(stderr, "[sc3:fonts] title small sprite u %.1f..%.1f v %.1f..%.1f\n", std::min(ua, ub), std::max(ua, ub), top, foot);
-                        return why("a small sprite not read");
+                        static char where[96];
+                        std::snprintf(where, sizeof(where), "a small sprite not read: u %.0f..%.0f v %.0f..%.0f", std::min(ua, ub), std::max(ua, ub), top, foot);
+                        return why(where);
                     }
                 }
                 float inkLeft = 0.0f, inkRight = 0.0f;
                 const char32_t letter = fonts::titleLetter(std::min(ua, ub), std::min(va, vb), inkLeft, inkRight);
                 if (!letter)
                 {
-                    if (g_dumping)
-                        std::fprintf(stderr, "[sc3:fonts] title cell not read u %.1f..%.1f v %.1f..%.1f\n", std::min(ua, ub), std::max(ua, ub), std::min(va, vb), std::max(va, vb));
-                    return why("a cell not read");
+                    static char where[96];
+                    std::snprintf(where, sizeof(where), "a cell not read: u %.0f..%.0f v %.0f..%.0f", std::min(ua, ub), std::max(ua, ub), std::min(va, vb),
+                                  std::max(va, vb));
+                    return why(where);
                 }
                 const float perY = std::fabs(b.y - a.y) / std::fabs(vb - va), perX = std::fabs(b.x - a.x) / std::fabs(ub - ua);
                 const float x0 = std::min(a.x, b.x);
@@ -3961,9 +3934,9 @@ namespace sc3::draw
                     c.letter = fonts::helpLetter((ua + ub) * 0.5f, (va + vb) * 0.5f, left, right, inkFoot);
                     if (!c.letter)
                     {
-                        if (g_dumping)
-                            std::fprintf(stderr, "[sc3:fonts] help: no letter at texels %.1f..%.1f, %.1f..%.1f\n", ua, ub, va, vb);
-                        return why("a cell not read");
+                        static char where[96];
+                        std::snprintf(where, sizeof(where), "a cell not read: u %.0f..%.0f v %.0f..%.0f", ua, ub, va, vb);
+                        return why(where);
                     }
                     if (c.letter != U' ' && right > left)
                     {
@@ -3983,7 +3956,11 @@ namespace sc3::draw
                     float inkLeft = 0.0f, inkRight = 0.0f;
                     c.letter = fonts::capsLetter(uLeft, vTop, inkLeft, inkRight);
                     if (!c.letter)
-                        return why("a cell not read");
+                    {
+                        static char where[96];
+                        std::snprintf(where, sizeof(where), "a cell not read: u %.0f v %.0f", uLeft, vTop);
+                        return why(where);
+                    }
                     // Its figures each as wide as the others, in the middle of their cells (the 1 from column 4): their
                     // inks taken as wide as an 0's (1 to 13), a narrow one's gaps taken for spaces (PAUSE J 1).
                     if (c.letter >= U'0' && c.letter <= U'9')
@@ -3999,7 +3976,11 @@ namespace sc3::draw
                     float inkLeft = 0.0f, inkRight = 0.0f;
                     c.letter = fonts::menuLetter(uLeft, vTop);
                     if (!c.letter || !fonts::menuInk(uLeft, vTop, inkLeft, inkRight))
-                        return why("a cell not read");
+                    {
+                        static char where[96];
+                        std::snprintf(where, sizeof(where), "a cell not read: u %.0f v %.0f", uLeft, vTop);
+                        return why(where);
+                    }
                     // The cell's top (row 462 + 26 n) from the sprite's foot: the label's letters are made a line taller
                     // at their top (wide2d), their foot is as the game put it.
                     const float cellTop = 462.0f + 26.0f * std::round((vTop - 462.0f) / 26.0f);
