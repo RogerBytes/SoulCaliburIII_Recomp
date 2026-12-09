@@ -289,3 +289,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (ce commit) | Triche : la carte quatre fois plus vite retirée (les ennemis aussi allaient plus vite) ; à la place des relevés de 32 Mo, la table des unités et des forteresses de la carte relevée toutes les 6 images (chronique_ram/<lancement>/units.bin) pour trouver le camp et la vitesse de marche de chaque unité |
 | 09/12 | (ce commit) | Triche : la carte de la Chronique quatre fois plus vite remise (tout le jeu sur la carte, ennemis compris : validé ainsi) ; le relevé des unités gardé |
 | 09/12 | (ce commit) | Triche : la carte de la Chronique huit fois plus vite (quatre avant) |
+| 09/12 | (ce commit) | Triche : carte de la Chronique accélérée — une image sur huit dessinée, les autres sautées comme le jeu saute une image hors budget (le PC n’en faisait qu’environ 70 par seconde en les dessinant toutes : le cheval n’allait guère plus vite) |

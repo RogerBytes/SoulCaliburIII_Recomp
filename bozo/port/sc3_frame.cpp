@@ -1019,7 +1019,10 @@ namespace sc3::frame
             const uint8_t signalsB = rdram[counts + 0x18u];
             g_frameOpen = true;
             if (overBudget(0x28u, 0x68u) || overBudget(0x2Cu, 0x6Cu) || overBudget(0x34u, 0x74u) || overBudget(0x30u, 0x70u) ||
-                get<uint16_t>(rdram, addr::FrameLists + 0x3Eu) != 0u || rdram[addr::OverBudget] != 0u)
+                get<uint16_t>(rdram, addr::FrameLists + 0x3Eu) != 0u || rdram[addr::OverBudget] != 0u ||
+                // The Chronicle's map sped up (the Cheats tab): one frame in eight drawn, the others skipped as the game
+                // skips a frame over its budget (the PC made about 70 frames a second drawing them all, not 480).
+                (options::mapFastNow() && get<uint32_t>(rdram, addr::FrameNumber) % 8u != 0u))
             {
                 rdram[addr::FrameSkipped] = 1u;
                 put<uint16_t>(rdram, addr::FrameLists + 0x3Eu, 0u);
