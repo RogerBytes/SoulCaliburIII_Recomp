@@ -1,5 +1,6 @@
 // A rewritten builder's GS draw in the Renderer's terms: the registers it computed become a Material, its sprites and lines
 // triangles.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_fonts.h"
 #include "sc3_texture_dump.h"
@@ -3557,7 +3558,7 @@ namespace sc3::draw
             if (at != std::string::npos)
                 once.erase(at, 16);
             if (told.size() < 20000u && told.insert(once).second)
-                std::fprintf(stderr, "[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
+                sc3::log::printf("[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
         }
 
         // Modern fonts: a menu's underline (and its shadow) under a line drawn in the TrueType font is not drawn: the line
@@ -3680,7 +3681,7 @@ namespace sc3::draw
                     utf8 += static_cast<char>(0xF0 | (c >> 18)), utf8 += static_cast<char>(0x80 | ((c >> 12) & 0x3F)),
                         utf8 += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
             }
-            std::fprintf(stderr,
+            sc3::log::printf(
                          "[sc3:place] scene 0x%x %s \"%s\": game x %.1f..%.1f base %.1f cap %.1f | ours x %.1f..%.1f base %.1f cap %.1f | "
                          "left %+.1f right %+.1f middle %+.1f base %+.1f cap %+.1f\n",
                          twoD::scene(), face, utf8.c_str(), gx0 - kLeft, gx1 - kLeft, gBase - kTop, gCap, ox0 - kLeft, ox1 - kLeft, oBase - kTop, oCap,

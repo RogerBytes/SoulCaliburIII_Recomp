@@ -57,15 +57,14 @@ namespace bozo::audio::trace
             g_entries.push_back(e);
     }
 
-    // The entries so far, each line `prefix` then the time then the text; then none kept.
-    inline void flush(std::FILE *out, const char *prefix)
+    // The entries so far as text, each line `prefix` then the time then the text; then none kept.
+    inline std::string take(const char *prefix)
     {
         std::vector<Entry> entries;
         {
             std::lock_guard<std::mutex> lock(g_mutex);
             entries.swap(g_entries);
         }
-        // One write for them all: stderr is unbuffered, a write per line took a minute for a long fight.
         std::string text;
         text.reserve(entries.size() * 64u);
         char line[192];
@@ -75,6 +74,13 @@ namespace bozo::audio::trace
             if (n > 0)
                 text.append(line, std::min<size_t>(static_cast<size_t>(n), sizeof(line) - 1u));
         }
+        return text;
+    }
+
+    // The same written to `out` in one write (stderr is unbuffered: a write per line took a minute for a long fight).
+    inline void flush(std::FILE *out, const char *prefix)
+    {
+        const std::string text = take(prefix);
         std::fwrite(text.data(), 1, text.size(), out);
         std::fflush(out);
     }

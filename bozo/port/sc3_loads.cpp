@@ -1,6 +1,7 @@
 // What the game loads, told to the subsystems that find their data by where it was read from (ROOT.OLK's leaves): its first
 // index request (0x150418: ROOT.OLK's sector), each sceCdRead, each memcpy of a model.
 #include "bozo/app/live_debug.h"
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
@@ -293,7 +294,7 @@ namespace sc3::loads
                                              g_spent[5], g_spent[6], g_spent[7], g_spent[8], g_spent[9], g_spent[0] + g_spent[1] + g_spent[2] + g_spent[3],
                                              g_spent[4], total - port);
                 else if (total >= 25.0)
-                    std::fprintf(stderr, "[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
+                    sc3::log::printf("[sc3:frame] frame %u took %.1f ms: disc reads %.1f ms (%u), notes on reads %.1f ms, copies %.1f ms (%u), "
                                          "texture decodes %.1f ms (%u), frame end (pacing, handing the frame over) %.1f ms; the rest (the game's own "
                                          "code and the port's drawing hooks) %.1f ms\n",
                                  frame, total, g_spent[0], g_calls[0], g_spent[1], g_spent[2], g_calls[2], g_spent[3], g_calls[3], g_spent[4], total - port);
@@ -315,7 +316,7 @@ namespace sc3::loads
                 std::sort(sorted.begin(), sorted.end());
                 const double n = c.frames;
                 const double computing = c.total - c.wait - c.pace - c.hand;
-                std::fprintf(stderr, "[sc3:cost] %u frames, per frame: %.2f ms = waits %.2f (field %.2f, pacer %.2f) + handing over %.2f + "
+                sc3::log::printf("[sc3:cost] %u frames, per frame: %.2f ms = waits %.2f (field %.2f, pacer %.2f) + handing over %.2f + "
                                      "computing %.2f (3D hooks %.2f, 2D hooks %.2f, loads %.2f, the game and the rest %.2f); computing 95%% %.2f, worst %.2f\n",
                              c.frames, c.total / n, (c.wait + c.pace) / n, c.wait / n, c.pace / n, c.hand / n, computing / n, c.meshes / n,
                              c.twoD / n, c.loads / n, (computing - c.meshes - c.twoD - c.loads) / n, sorted[static_cast<size_t>(0.95 * (sorted.size() - 1))],
@@ -390,7 +391,7 @@ namespace sc3::loads
                 }
                 c.ms = c.port = c.wait = 0.0, c.calls = 0;
             }
-            std::fprintf(stderr, "[sc3:costloop] per frame, ms:%s\n", line.c_str());
+            sc3::log::printf("[sc3:costloop] per frame, ms:%s\n", line.c_str());
             g_calleeFrames = 0;
         }
     }

@@ -2,6 +2,7 @@
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "bozo/app/live_debug.h"
+#include "sc3_log.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
 
@@ -234,13 +235,13 @@ namespace sc3::frame
             if (get<uint32_t>(rdram, addr::Scene) != last)
             {
                 last = get<uint32_t>(rdram, addr::Scene);
-                std::fprintf(stderr, "[sc3:scene] frame %u scene 0x%x\n", frame, last);
+                sc3::log::printf("[sc3:scene] frame %u scene 0x%x\n", frame, last);
             }
             for (size_t i = 0; i < clocks.size(); ++i)
             {
                 const uint32_t v = get<uint32_t>(rdram, clocks[i]);
                 if (v != 0u && (values[i] == 0u || v < values[i]))
-                    std::fprintf(stderr, "[sc3:scene] frame %u clock 0x%x starts\n", frame, clocks[i]);
+                    sc3::log::printf("[sc3:scene] frame %u clock 0x%x starts\n", frame, clocks[i]);
                 values[i] = v;
             }
         }
@@ -409,7 +410,11 @@ namespace sc3::frame
                             bozo::audio::trace::note("text at %#x: %s", at, around);
                         }
                     searchReport(rdram, f);
-                    bozo::audio::trace::flush(stderr, "[sc3:fight]");
+                    {
+                        // Queued for the log's own thread (sc3_log.h): a long fight's trace (MBs) held the frame that wrote it.
+                        const std::string trace = bozo::audio::trace::take("[sc3:fight]");
+                        sc3::log::text(trace.data(), trace.size());
+                    }
                 }
                 f.keyBefore = key;
             }
@@ -419,12 +424,16 @@ namespace sc3::frame
                 std::vector<float> sorted = f.times;
                 std::sort(sorted.begin(), sorted.end());
                 const auto at = [&](double p) { return sorted.empty() ? 0.0 : sorted[static_cast<size_t>(p * (sorted.size() - 1))]; };
-                std::fprintf(stderr, "[sc3:fight] fight %llu: %llu frames counted (%s), %llu not; time per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu over a field and a half (a field is %.1f ms)\n",
+                sc3::log::printf("[sc3:fight] fight %llu: %llu frames counted (%s), %llu not; time per frame mean %.2f ms, median %.2f, 99%% %.2f, worst %.2f; %llu over a field and a half (a field is %.1f ms)\n",
                              static_cast<unsigned long long>(++g_fight.fights), static_cast<unsigned long long>(f.frames),
                              timerKnown ? "the timer running" : "all: no SC3_TIMER", static_cast<unsigned long long>(f.skipped),
                              f.frames ? f.total / f.frames : 0.0, at(0.5), at(0.99), f.worst, static_cast<unsigned long long>(f.slow), field * 1000.0);
                 searchReport(rdram, f);
-                bozo::audio::trace::flush(stderr, "[sc3:fight]");
+                {
+                        // Queued for the log's own thread (sc3_log.h): a long fight's trace (MBs) held the frame that wrote it.
+                        const std::string trace = bozo::audio::trace::take("[sc3:fight]");
+                        sc3::log::text(trace.data(), trace.size());
+                    }
                 f.active = false;
                 f.snapshot.clear(), f.bySecond.clear(), f.byFrames.clear();
             }
