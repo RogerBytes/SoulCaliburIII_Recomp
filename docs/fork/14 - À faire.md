@@ -265,6 +265,13 @@ Déjà là : MSAA (Harry joue en x16), suréchantillonnage, filtrage anisotrope.
   par pixel, reflets plus propres sur armures et armes.
 - **Bords découpés** (cheveux, herbe, grillages) : le MSAA ne les lisse pas, même en x16 ; « alpha to coverage » les
   adoucirait. Seulement si des escaliers s'y voient.
+- **Traînées d'armes plus lisses** (la signature de Soul Calibur) : le jeu les dessine avec peu de points, angles
+  visibles en haute résolution sur les grands arcs ; ajouter des points intermédiaires sur une courbe (arcs ronds),
+  sans changer leur durée ni leur forme. À trouver : où le portage reçoit leurs points.
+- **Halo plus doux** : la lueur du jeu (armes, effets, lumières) passe par un flou rudimentaire (moitié puis quart
+  de l'image, `sc3_offscreen.cpp`, 0x1725C0) ; un vrai flou de qualité, même couleur et même force.
+- **Ordre proposé** : d'abord les effets cassés (explosion de Nightmare, effets décalés de la liste des bugs du
+  09/12), puis les ombres, les traînées, le halo, l'occlusion ambiante, l'éclairage par pixel.
 - Déconseillé : l'illumination globale (arènes pré-éclairées par Namco, pas d'informations pour tout ré-éclairer ;
   l'occlusion ambiante donne l'essentiel).
 

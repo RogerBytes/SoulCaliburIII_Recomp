@@ -341,3 +341,4 @@ détail complet reste dans `git log` (branche `rae-support`).
 | 09/12 | (doc) | 12 : communauté sur Discord (salon sur Legacy Calibur), netplay indépendant de Discord et de Matrix, présence Discord en option plus tard (pont rpc-bridge dans le préfixe sous Proton, rien en natif Linux) |
 | 09/12 | (doc) | 14 : idée d'ombres modernes en combat (shadow maps sur les vrais modèles, en option), les volumes d'ombre d'origine trop grossiers (armes) |
 | 09/12 | (doc) | 14 : autres améliorations du rendu possibles (occlusion ambiante, éclairage par pixel des personnages, bords découpés) ; règle : plus joli oui, jamais rien qui touche le combat ou le netplay |
+| 09/12 | (doc) | 14 : traînées d'armes plus lisses, halo plus doux, et l'ordre des améliorations du rendu (effets cassés d'abord) |
