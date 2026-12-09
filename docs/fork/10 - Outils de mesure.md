@@ -98,3 +98,11 @@ Un état sans empreinte (un film en cours) n'est pas noté : les images 300-600 
 `BOZO_STATE_DUMP=<image>[,<image>…]` (`bozoengine-state-dump.patch`) : l'état du jeu à ces images écrit tel quel dans
 `state_<image>.bin` (dossier du jeu), pour comparer deux passages octet par octet là où leurs empreintes se séparent
 (un état qu'on ne peut pas sauver est retenté aux images suivantes).
+
+## Enregistrer un parcours : `Enregistrer.bat` (09/12)
+
+Harry joue le parcours lui-même (le chemin jusqu'à un Versus contre l'ordinateur, puis le combat), à vitesse normale
+mais en mode déterministe (`PS2X_DETERMINISTIC=1`, `SC3_PACED=1` : freiné à l'écran malgré tout), sur une copie
+neuve de la carte du robot. Ses boutons (croix directionnelle et boutons, pas les sticks) sont notés image par image
+dans `enregistrement.txt` (`SC3_PAD_RECORD=<fichier>`, au format `--pad-script`), puis rejoués à l'identique par
+`Determinisme.bat` : pas d'attente à deviner, un vrai combat dans le test.

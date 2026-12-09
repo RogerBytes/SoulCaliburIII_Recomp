@@ -959,7 +959,13 @@ namespace sc3::frame
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
-            g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
+            // SC3_PACED=1: paced to the screen even off real time (PS2X_DETERMINISTIC=1), so a player can play a run that
+            // SC3_PAD_RECORD writes (Enregistrer.bat); the game's own frames are the same either way.
+            static const bool pacedAnyway = [] {
+                const char *e = std::getenv("SC3_PACED");
+                return e && *e == '1';
+            }();
+            g_pacer.setPaced((bozo::port::realTime(runtime) || pacedAnyway) && !loading::active());
             const auto paceStart = std::chrono::steady_clock::now();
             g_pacer.frameEnd();
             const double paced = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count();

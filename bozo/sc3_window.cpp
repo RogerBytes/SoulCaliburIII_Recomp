@@ -190,6 +190,86 @@ namespace
     }
 }
 
+namespace
+{
+    // Player 1's buttons written as a pad script while a person plays (SC3_PAD_RECORD): each press from the frame the game
+    // first read it down to the frame it read it up.
+    class PadRecorder final : public bozo::libs::PadInput
+    {
+    public:
+        explicit PadRecorder(bozo::libs::PadInput *inner) : inner_(inner) {}
+        ~PadRecorder() override { close(); }
+        bool open()
+        {
+            const char *path = std::getenv("SC3_PAD_RECORD");
+            if (!path || !*path)
+                return false;
+            file_ = std::fopen(path, "wb");
+            if (!file_)
+                std::fprintf(stderr, "sc3: cannot write the pad record %s\n", path);
+            else
+                std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", path);
+            return file_ != nullptr;
+        }
+        void read(uint32_t frame, int player, bozo::libs::PadInputState &out) override
+        {
+            inner_->read(frame, player, out);
+            if (player != 0 || !file_)
+                return;
+            last_ = frame;
+            const uint16_t now = out.buttons;
+            for (int bit = 0; bit < 16; ++bit)
+            {
+                const uint16_t mask = static_cast<uint16_t>(1u << bit);
+                if ((now & mask) && !(held_ & mask))
+                    since_[bit] = frame;
+                else if (!(now & mask) && (held_ & mask))
+                    write(bit, frame);
+            }
+            held_ = now;
+        }
+        void rumble(int player, bool small, uint8_t large) override { inner_->rumble(player, small, large); }
+        void close()
+        {
+            if (!file_)
+                return;
+            for (int bit = 0; bit < 16; ++bit)
+                if (held_ & (1u << bit))
+                    write(bit, last_ + 1u);
+            std::fprintf(file_, "\n");
+            std::fclose(file_);
+            file_ = nullptr;
+        }
+
+    private:
+        void write(int bit, uint32_t until)
+        {
+            static const std::pair<uint16_t, const char *> names[] = {
+                {bozo::libs::kPadSelect, "SELECT"}, {bozo::libs::kPadL3, "L3"}, {bozo::libs::kPadR3, "R3"},
+                {bozo::libs::kPadStart, "START"}, {bozo::libs::kPadUp, "UP"}, {bozo::libs::kPadRight, "RIGHT"},
+                {bozo::libs::kPadDown, "DOWN"}, {bozo::libs::kPadLeft, "LEFT"}, {bozo::libs::kPadL2, "L2"},
+                {bozo::libs::kPadR2, "R2"}, {bozo::libs::kPadL1, "L1"}, {bozo::libs::kPadR1, "R1"},
+                {bozo::libs::kPadTriangle, "TRIANGLE"}, {bozo::libs::kPadCircle, "CIRCLE"}, {bozo::libs::kPadCross, "CROSS"},
+                {bozo::libs::kPadSquare, "SQUARE"}};
+            const uint16_t mask = static_cast<uint16_t>(1u << bit);
+            for (const auto &[m, name] : names)
+                if (m == mask)
+                {
+                    const uint32_t frames = until > since_[bit] ? until - since_[bit] : 1u;
+                    std::fprintf(file_, "%s%u:%s/%u", any_ ? "," : "", since_[bit], name, frames);
+                    std::fflush(file_);
+                    any_ = true;
+                }
+        }
+        bozo::libs::PadInput *inner_;
+        std::FILE *file_ = nullptr;
+        uint16_t held_ = 0;
+        uint32_t since_[16] = {};
+        uint32_t last_ = 0;
+        bool any_ = false;
+    };
+}
+
 int main(int argc, char **argv)
 {
     bozo::app::Identity identity;
@@ -385,8 +465,12 @@ int main(int argc, char **argv)
     bool scripted = !opt.padScript.empty();
     for (const std::string &script : opt.playerScripts)
         scripted = scripted || !script.empty();
+    // SC3_PAD_RECORD=<file> (Enregistrer.bat): player 1's buttons, as the game reads them, written as a pad script
+    // ("frame:BUTTON/frames", the --pad-script format) for the robot to play the same run again. The D-pad and the
+    // buttons only (not the sticks).
+    PadRecorder recorder(&pad);
     if (!scripted)
-        host.libraries().pad.input = &pad;
+        host.libraries().pad.input = recorder.open() ? static_cast<bozo::libs::PadInput *>(&recorder) : &pad;
     std::fprintf(stderr, "sc3: %s, %zu overrides, ELF %s, disc %s, user folder %s, memory cards in %s\n", bozo::port::port()->title,
                  registry.functions().size(), opt.elf.c_str(), opt.iso.c_str(), bozo::app::userDirectory().string().c_str(),
                  opt.cardDir.empty() ? "memory" : opt.cardDir.c_str());
