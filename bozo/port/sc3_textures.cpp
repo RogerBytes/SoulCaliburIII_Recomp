@@ -350,11 +350,28 @@ namespace sc3::textures
         // This frame's CALLed lists' uploads that can reach a texture's TBP or CBP played into a model of GS memory, in
         // the order the game CALLed them; `written`: the bytes an upload wrote.
         std::vector<uint8_t> g_gs, g_written;
+        // The bytes the last play wrote (only those cleared before the next: not the whole 4 MB twice each time).
+        uint32_t g_gsLow = kGsBytes, g_gsHigh = 0;
+
+        void mark(uint32_t at, uint32_t bytes)
+        {
+            g_gsLow = std::min(g_gsLow, at);
+            g_gsHigh = std::max(g_gsHigh, at + bytes);
+        }
 
         void playUploads(uint32_t tbp, uint32_t cbp)
         {
-            g_gs.assign(kGsBytes, 0u);
-            g_written.assign(kGsBytes, 0u);
+            if (g_gs.size() != kGsBytes)
+            {
+                g_gs.assign(kGsBytes, 0u);
+                g_written.assign(kGsBytes, 0u);
+            }
+            else if (g_gsHigh > g_gsLow)
+            {
+                std::memset(&g_gs[g_gsLow], 0, g_gsHigh - g_gsLow);
+                std::memset(&g_written[g_gsLow], 0, g_gsHigh - g_gsLow);
+            }
+            g_gsLow = kGsBytes, g_gsHigh = 0;
             for (const Group &group : g_building)
                 for (const Transfer &t : uploadsAt(group.target).transfers)
                 {
@@ -378,6 +395,7 @@ namespace sc3::textures
                                 const uint32_t at = addr32(t.dbp, t.dbw, gx, gy);
                                 std::memcpy(&g_gs[at], data + i * 4u, 4);
                                 std::memset(&g_written[at], 1, 4);
+                                mark(at, 4u);
                             }
                             else if (t.dpsm == 0x13u || t.dpsm == 0x1Bu) // T8, T8H
                             {
@@ -388,6 +406,7 @@ namespace sc3::textures
                                 }
                                 const uint32_t at = t.dpsm == 0x13u ? addr8(t.dbp, t.dbw, gx, gy) : addr32(t.dbp, t.dbw, gx, gy) + 3u;
                                 g_gs[at] = data[i], g_written[at] = 1u;
+                                mark(at, 1u);
                             }
                             else if (t.dpsm == 0x14u || t.dpsm == 0x24u || t.dpsm == 0x2Cu) // T4, T4HL, T4HH
                             {
@@ -408,6 +427,7 @@ namespace sc3::textures
                                     at = addr32(t.dbp, t.dbw, gx, gy) + 3u, high = t.dpsm == 0x2Cu;
                                 g_gs[at] = high ? static_cast<uint8_t>((g_gs[at] & 0x0Fu) | (v << 4)) : static_cast<uint8_t>((g_gs[at] & 0xF0u) | v);
                                 g_written[at] = 1u;
+                                mark(at, 1u);
                             }
                             else
                             {
