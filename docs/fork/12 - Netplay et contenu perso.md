@@ -178,6 +178,21 @@ différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à 
 
 ---
 
+## Communauté et présence Discord (09/12, pour plus tard)
+
+- **Pour échanger** : Discord, là où sont déjà les joueurs de Soul Calibur (serveur Legacy Calibur, Zephix,
+  EdgeGuard) ; demander un salon « PC port » sur Legacy Calibur plutôt que créer un serveur à part. Matrix/Element
+  est meilleur sur le principe (ouvert, auto-hébergeable) mais cette communauté n'y est pas.
+- **Le netplay ne dépend ni de Discord ni de Matrix** : recherche d'adversaire, salon et connexion dans le portage,
+  open source, sans compte obligatoire.
+- **Présence Discord** (« joue à SC3 R-AE », bouton « Rejoindre ») : en option, après le netplay. C'est au portage
+  de la fournir (le pont ne fait que transmettre). Sous Wine/Proton, le jeu ne voit pas Discord directement : un
+  pont existe déjà, rpc-bridge (EnderIce2, licence MIT), installé dans le préfixe comme un service Windows (rien sur
+  le système) ; wine-discord-ipc-bridge en est l'ancêtre. Une version Linux native du portage parlerait à Discord
+  sans pont.
+
+---
+
 ## Modes en ligne
 
 - **Aucune limite d'arènes ni de modes de jeu.**
