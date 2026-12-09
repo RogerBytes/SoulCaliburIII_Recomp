@@ -92,6 +92,27 @@ Intel ; la VM Windows de Harry ne compte pas, elle utilise son processeur) :
 5. Vérifie en même temps si deux compilations faites sur deux PC donnent le même jeu (sinon : compilation
    reproductible ou carte d'identité, plus bas).
 
+**L'outil (09/12) : `outils/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
+1. Chez Harry, après une partie enregistrée (`Enregistrer.bat`, attendre 5-10 s après la fin du match avant
+   Alt+F4) : `python3 outils/sc3_verification.py prepare "<dossier du jeu>"`. Il écrit dans le dossier du jeu :
+   - `verification_carte\` : la carte mémoire de départ, copiée du préfixe ;
+   - `verification_reference.txt` : la référence (SHA-256 de `sc3.exe`, `SCES_533.12`, `disc.iso`,
+     `enregistrement.txt` ; durée de la partie ; les empreintes de l'état du jeu notées pendant la partie) ;
+   - `Verification.bat` : le seul lanceur pour l'autre personne (deux rejeux sur une copie neuve de la carte, son
+     processeur, son système et les SHA-256 de ses fichiers notés par PowerShell dans
+     `verification_resultat.txt`) ;
+   - `VERIFICATION_README.txt` : ses consignes, en anglais et en français.
+2. Contrôle du paquet chez Harry : lancer `Verification.bat` une fois, puis
+   `python3 outils/sc3_verification.py check "<dossier du jeu>"` doit dire OK (sous Wine, pas de PowerShell : la
+   version est « non vérifiée », c'est normal ici).
+3. Envoyer tout le dossier du jeu (sauf `disc.iso` : l'autre met la sienne, même version).
+4. L'autre lance `Verification.bat` et renvoie `verification_resultat.txt`, `combat_1.txt`, `combat_2.txt`.
+5. Harry les pose dans un dossier avec `verification_reference.txt`, puis `check` sur ce dossier : même version ?
+   ses deux rejeux identiques entre eux ? identiques à la partie de référence d'ici ? → « VERDICT : OK — même
+   partie, au bit près, sur ce PC », ou la première image différente (puis `BOZO_STATE_DUMP` à cette image des
+   deux côtés, comme `Ecart.bat`). Testé le 09/12 sur une copie du dossier : le cas OK, et le cas PAS OK (ISO
+   différente, première différence trouvée).
+
 Variante plus simple, et meilleure pour commencer (idée de Harry, 09/12) : **le même exécutable des deux côtés**.
 Harry envoie son dossier de jeu compilé (sans `disc.iso` ni le pack HD : environ 4 Go, surtout `packs/`) à quelqu'un
 qui possède le jeu (Zephix) ; celui-ci y met sa propre ISO de la même version (`disc.iso`, même empreinte SHA-256)
