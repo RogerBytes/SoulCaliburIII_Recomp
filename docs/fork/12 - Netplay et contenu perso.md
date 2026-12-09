@@ -159,12 +159,20 @@ différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à 
 
 - **Une carte netplay standard, identique pour tous**, fournie par le portage (pas tirée de la sauvegarde du
   joueur) : tout débloqué, options par défaut.
-- **Jamais écrite pour de bon** : le moteur n'a pas de carte en lecture seule ; chaque partie en ligne repart d'une
+- **Jamais écrite pour de bon** (le jeu peut quand même écrire, ses options par exemple) : le moteur n'a pas de carte en lecture seule ; chaque partie en ligne repart d'une
   copie neuve de la carte netplay (comme `Determinisme.bat`), jetée à la fin. Le jeu la reçoit par `--card-dir`
   (option déjà là). La vraie sauvegarde du joueur n'est jamais touchée (SC3 a en plus un bug connu de corruption de
   sa sauvegarde quand on efface sur la carte une sauvegarde plus ancienne que la sienne).
-- **Les personnages créés** : chacun envoie les siens avant le combat, ajoutés à la copie de la carte netplay des
-  deux côtés (voir « Le contenu de l'adversaire en netplay »).
+- **La carte netplay ne contient que ce qui vient du disque R-AE** (déblocages, options par défaut) : elle ne
+  change jamais, on n'y écrit rien.
+- **Les personnages créés vivent à part**, dans nos propres fichiers (format simple, sans les limites de la carte).
+  Chacun envoie les siens avant le combat ; le portage les place directement dans la mémoire du jeu, là où le jeu
+  range ses personnages après avoir lu la carte : le jeu les voit comme venus de la carte, la carte n'est pas
+  touchée. Même esprit que la « liste bonus extensible » (dossier local lu au démarrage).
+  - À trouver : où le jeu range les personnages créés en mémoire (comparer la mémoire avec et sans un personnage :
+    un enregistrement suffit).
+  - L'injection à la même image des deux côtés, avant le combat (déterminisme), réglée par le handshake.
+  (Voir « Le contenu de l'adversaire en netplay ».)
 - **Les réglages qui changent le combat** (durée et nombre de rounds, règle Libre / Standard…) : fixés par celui qui
   crée la partie, envoyés à l'autre, dans le handshake.
 
