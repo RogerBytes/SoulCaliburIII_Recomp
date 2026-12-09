@@ -252,6 +252,22 @@ vêtements), bords doux, ombre possible sur le personnage lui-même.
 - En option (ombres d'origine / modernes), aperçus à côté de l'original.
 - Plusieurs jours de travail.
 
+## Idée : autres améliorations du rendu (09/12, possibles, rien de prévu)
+
+La règle de Harry : changer le rendu pour le rendre plus joli, oui ; jamais rien qui touche le combat ou le netplay.
+Tout ici n'est que de l'affichage (deux joueurs en ligne peuvent même avoir des réglages graphiques différents).
+Déjà là : MSAA (Harry joue en x16), suréchantillonnage, filtrage anisotrope.
+
+- **Occlusion ambiante (SSAO)** : assombrit doucement creux et contacts (pieds au sol, plis, coins), avec la
+  profondeur de l'image. Les arènes ont déjà leur éclairage peint : deux dosages internes (personnages, arènes),
+  réglés une fois par Claude avec les aperçus ; pour le joueur, une seule option. Après les ombres.
+- **Éclairage par pixel sur les personnages** : le jeu calcule la lumière par sommet (reflets « par plaques ») ;
+  par pixel, reflets plus propres sur armures et armes.
+- **Bords découpés** (cheveux, herbe, grillages) : le MSAA ne les lisse pas, même en x16 ; « alpha to coverage » les
+  adoucirait. Seulement si des escaliers s'y voient.
+- Déconseillé : l'illumination globale (arènes pré-éclairées par Namco, pas d'informations pour tout ré-éclairer ;
+  l'occlusion ambiante donne l'essentiel).
+
 ## Idée : la Soul Calibur de Siegfried (09/12, après l'upscale, l'optimisation et les bugs)
 
 - [ ] Remplacer le modèle de l'arme ultime de Siegfried (la Soul Calibur) par un modèle plus proche de celle de
