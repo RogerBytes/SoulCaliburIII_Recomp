@@ -107,6 +107,9 @@ on retire le retard que le PC ajoute. Repère : PS2 sur télé cathodique ~2-3 i
 - un « retard d'image » comme RetroArch : attendre la fin de l'intervalle, puis calculer et afficher d'un coup (réglé
   selon la marge de l'image, donc par jeu ou automatique) ;
 - une synchro à faible latence (VRR / FreeSync si l'écran le gère), X11 et Wayland.
+- **Attention à la double synchro sous Linux/Proton** (remarque de Harry, 09/12) : la synchro verticale du jeu plus
+  celle de Proton ou du bureau (compositeur) peut ajouter une image de retard et des à-coups. À mesurer au banc avec
+  les deux réglages (`--no-vsync` du jeu, synchro du bureau) avant de choisir le défaut.
 
 Chaque gain vérifié au banc, avec la non-régression et le déterminisme. Dans le moteur : sert à tous ses jeux.
 
