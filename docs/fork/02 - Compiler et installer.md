@@ -8,7 +8,7 @@
 - **ISO** : `SoulCalibur III Arcade Edition PS2 PAL v0.3.iso` sur le Bureau de la VM. **Ce chemin exact** : un autre
   chemin fait tout reconvertir, textures comprises.
 - **Jeu** : le préfixe Lutris `~/Games/soul-calibur-3`, dossier unique du jeu `drive_c/Games/SC3 RAE 03`. Une mise à
-  jour = remplacer `sc3.exe`, rien d'autre. `built_from.ini` donne le commit dont il vient. Un dossier de test à part
+  jour = remplacer `sc3.exe` (et les packs quand la compilation les a refaits : voir sous le bloc). `built_from.ini` donne le commit dont il vient. Un dossier de test à part
   existe : `drive_c/Games/SC3 TEST`.
 - **Jeu sous Proton** : c'est la version Windows qui est jouée et testée (cible stable, celle des joueurs). La version
   Linux native est à recompiler de temps en temps pour vérifier qu'elle compile encore.

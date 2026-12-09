@@ -13,7 +13,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Triche
 
-- [ ] Prochaine compilation : toutes les triches éteintes par défaut, même lancé avec Triche.bat (demandé le 09/12, pas encore fait).
+- [x] Toutes les triches éteintes par défaut, même lancé avec Triche.bat (09/12).
 
 - [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12) ; sa case renommée « Fights: I can't lose, the opponent falls at a blow » (09/12).
 - [x] Combats : un coup reçu par le combattant de gauche met celui de droite KO, un ring out de la gauche devient celui de la droite (09/12, vérifié en jeu) : la sortie d'un combattant à son adresse + 0x37CC (0 en jeu, 1 KO, 3 ring out).
@@ -32,7 +32,7 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 - [x] Chroniques (16:9 Moderne) : le sélecteur et les points du chemin à côté de leur cible : laissés où le jeu les met (07/12, à vérifier en jeu).
 - [x] Chroniques : les effets de réparation des bâtiments pas toujours sur leur bâtiment (corrigé le 07/12, à vérifier). Mini-carte : identique aux trois zooms, rien à corriger (07/12).
 - [ ] Nightmare : un coup qui fait exploser autour de lui ne montre que des volutes d'air (traits blancs), ni flammes ni boules d'explosion (09/12) ; aucune page manquante notée dans erreur.txt à ce moment-là : un effet laissé de côté pour une autre raison, à chercher.
-- [ ] Bras d'un personnage en partie vide en combat : les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 hors du pack, modèle 0x1818800, routine 0x2b0) — lus dans la RAM du jeu depuis le 09/12, à vérifier (`[sc3:textures] … read from the game's upload list` dans erreur.txt, plus de `[sc3:missing] 3d`).
+- [ ] Bras d'un personnage en partie vide en combat : les morceaux 3D notés `[sc3:missing] 3d` (textures 64×8 hors du pack, modèle 0x1818800, routine 0x2b0) — repêchés dans la RAM du jeu et ajoutés au pack (`scripts/sc3_texture_extra.txt`) le 09/12 ; le 16×8 vérifié en jeu (sélection), les 64×8 à voir passer (`[sc3:textures] … read from the game's uploads` ou plus aucun `[sc3:missing] 3d`). Voir 15.
 - [ ] Trier les textures 3D sans HD : séparer les vraies manquantes des textures recolorées en direct (créateur, costumes), qu'aucun pack ne peut contenir.
 
 ## Relevés du 07/12 au soir (F12 à refaire avec le relevé sur deux images)
@@ -95,6 +95,13 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 
 - [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
 - [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
+
+## Outils prêts à lancer (09/12)
+
+- [ ] Compiler (bloc de 02, avec `bozoengine-recolour`, `-measures`, `-speed`), copier `sc3.exe`.
+- [ ] `Export.bat` (liste des variantes 2D), puis les ranger (06, « Compléter le pack », étape 3).
+- [ ] `Robot.bat` une fois : caler son parcours sur son journal.
+- [ ] `Banc.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
 
 ## Bugs notés le 09/12 (à reprendre ensemble, rien de corrigé)
 

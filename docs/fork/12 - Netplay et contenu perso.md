@@ -55,6 +55,12 @@ Conséquences :
 
 ## Étape 1 — Lever le vrai loup : déterminisme et sauvegarde d'état
 
+(09/12) La cible est le rollback directement : le plan, les trois conditions et les estimations sont dans « 14 - À
+faire », section « Viser directement le rollback » ; les mesures (réactivité, sauvegarde d'état en mémoire, part de
+la logique du combat) dans « 10 - Outils de mesure », `Banc.bat`. La recompilation n'est pas un obstacle (l'état du
+jeu est entier dans la mémoire PS2 et les registres, le code est déterministe) ; plan de secours si la logique du
+combat est trop lente à rejouer : la décompiler, elle seule.
+
 Avant tout le reste, mesurer :
 - le portage est-il **parfaitement déterministe** (mêmes entrées → même match, au bit près, sur deux PC différents) ?
 - peut-il **sauvegarder et recharger tout son état** (la mémoire de la PS2 recompilée) assez vite pour le rollback ?

@@ -46,4 +46,9 @@ Ce qui sert à tous les jeux du moteur et devrait y être proposé :
 - les outils de coût (`[sc3:cost]`, `[sc3:cost3d]`, `[sc3:costloop]`) ;
 - le multithreading de la conversion 3D (piste, gain estimé 4 à 6 ms par image) ;
 - le rollback (jeu en ligne, voir 12) ;
-- le correctif des options vidéo (`registerVideoOptions`, une option de portage dans l'onglet Vidéo).
+- le correctif des options vidéo (`registerVideoOptions`, une option de portage dans l'onglet Vidéo) ;
+- les remplacements dérivés (`bozoengine-recolour.patch` : `TextureReplacements::setDerived`, une HD faite par le
+  portage pour une texture sans fichier) ;
+- les mesures pour le netplay (`bozoengine-measures.patch` : `BOZO_LATENCY`, `BOZO_STATE_BENCH`) ;
+- la vitesse des chargements (`bozoengine-speed.patch` : CRC-32 huit octets à la fois, liste des images chargées
+  débarrassée des recouvertes).

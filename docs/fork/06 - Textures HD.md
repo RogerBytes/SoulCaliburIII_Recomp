@@ -237,22 +237,44 @@ textures manquantes sont traitées).
 
 Le pack HD avait été fait sur R-AE 0.2 : les personnages et costumes nouveaux de la 0.3 (les bonus), les portraits
 de la sélection, les autres couleurs des jauges et des polices, les textures 3D relevées manquantes n'y étaient pas.
-Les textures recolorées par le jeu (créateur de personnage, sélection, armées des Chroniques) n'ont plus besoin
-d'être upscalées une par une : le portage recolore la HD de leurs premières couleurs (`sc3_recolour.cpp`).
 
-1. Compiler, copier `sc3.exe` et `packs\sc3_textures.pack` / `.keys` (pack 3D refait) dans `SC3 RAE 03`.
-2. Lancer `Export.bat` et le laisser à l'écran titre jusqu'à `export of the 2D pack done` et `export of the 3D
-   texture pack done` dans `erreur.txt` : seules les textures nouvelles sont écrites dans `textures`.
-3. Upscaler (seules celles qui n'ont pas encore de HD sont faites) :
+Ce qui n'a **pas** besoin d'être upscalé une à une : les textures que le jeu recolore (créateur de personnage,
+costumes de la sélection, armées des Chroniques, et en 2D les pages dessinées dans une autre de leurs couleurs :
+portraits, jauges, polices). Le portage recolore la HD de leurs premières couleurs (voir 15).
+
+1. Compiler, copier `sc3.exe` (et `packs\sc3_textures.pack` / `.keys` quand le pack 3D a été refait) dans
+   `SC3 RAE 03`.
+2. Lancer `Export.bat` (à la racine de `SC3 RAE 03`) et le laisser à l'écran titre jusqu'à `export of the 2D pack
+   done` et `export of the 3D texture pack done` dans `erreur.txt` : seules les textures nouvelles sont écrites dans
+   `textures`. Depuis le 09/12, le 2D n'écrit que les pages dans leur propre palette, et la liste exacte de leurs
+   autres couleurs dans `textures/variantes_2d.txt`.
+3. **Une fois** (l'export du 09/12, arrêté à 90 000, avait écrit les variantes) : les ranger à part, rien n'est
+   effacé (à faire avant l'upscale du 2D) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03"/textures && mkdir -p variantes_2d && while read id; do [ -f "2d/$id.png" ] && mv "2d/$id.png" variantes_2d/; done < variantes_2d.txt
    ```
 
-4. Les convertir en DDS (seules les nouvelles) :
+4. Upscaler (seules celles qui n'ont pas encore de HD sont faites ; le 3D seul passe par un dossier temporaire qui
+   ne pointe que vers `textures/3d`, quand le 2D n'est pas encore rangé) :
+
+   ```bash
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && ~/upscale-ia/bin/python outils/sc3_upscale.py sans_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth 2d
+   ```
+
+   Le 3D seul (ce qui a été fait le 09/12, le 2D pas encore rangé) :
+
+   ```bash
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && mkdir -p a_upscaler && ln -sfn ../textures/3d a_upscaler/3d && ~/upscale-ia/bin/python outils/sc3_upscale.py a_upscaler ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && rm a_upscaler/3d && rmdir a_upscaler
+   ```
+
+5. Les convertir en DDS (seules les nouvelles) :
 
    ```bash
    cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_dds.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack
    ```
 
-5. Une partie avec `Detection.bat` : ce qui manque encore arrive dans `sans_hd`.
+   Les PNG restent à côté des DDS : la recoloration (15) part du PNG de la première couleur.
+
+6. Jouer avec `Detection.bat` (allégé : ses écritures à basse priorité) : ce qui manque encore arrive dans `sans_hd`
+   (les recolorations n'y vont plus, seulement leur page ou texture de base).
