@@ -68,7 +68,7 @@ Exemple (combat, après la correction de l'horloge) :
 
 Rien à faire : le jeu reste à l'écran titre et joue ses démonstrations (des combats CPU contre CPU dans des arènes
 différentes, avec leurs chargements), mesure chaque image (`PS2X_FRAME_STATS`, `SC3_AUDIO_STATS`, `SC3_FIGHT_TRACE`,
-`SC3_SLOW_FRAME_MS=18`, `SC3_TRACE_SCENE`) et se ferme tout seul au bout de 15 minutes (`--quit-after 54000`).
+`SC3_SLOW_FRAME_MS=18`, `SC3_TRACE_SCENE`) quatre passages de 15 minutes à la suite (`--quit-after 54000`, 1 heure), relancé tout seul à chaque fois même après un plantage, chaque passage dans son journal.
 Toujours le même parcours : les mesures d'une version à l'autre se comparent, et chaque optimisation se vérifie
 sur un banc avant et après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
 
