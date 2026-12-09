@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
 ### Fixed
 - Tales of Souls: Soul Calibur shows in the cutscenes before the fight with Abyss, stuck in the floor where Zasalamel
   throws it, in the ground of Abyss's stage and in the hero's hand. Other story cutscenes' props kept in the same files
