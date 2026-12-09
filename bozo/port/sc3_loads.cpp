@@ -253,18 +253,21 @@ namespace sc3::loads
 
     Timed::Timed(Work w) : work(w)
     {
-        if (on() && g_timedDepth++ == 0)
+        // The measures turned on or off while a timed part runs (the Debug tab, live): its depth undone only if counted
+        // in, never left off by one (one off, no part was the outer one again: the hooks' times read 0.00).
+        if (!on())
+            return;
+        counted = true;
+        if (g_timedDepth++ == 0)
             outer = true, start = std::chrono::steady_clock::now();
-        else if (on())
-            outer = false;
     }
 
     Timed::~Timed()
     {
-        if (!on())
+        if (!counted)
             return;
         --g_timedDepth;
-        if (outer)
+        if (outer && on())
             addTime(work, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
     }
 

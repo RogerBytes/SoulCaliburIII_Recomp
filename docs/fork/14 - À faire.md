@@ -304,3 +304,40 @@ Déjà là : MSAA (Harry joue en x16), suréchantillonnage, filtrage anisotrope.
   - **celle de SC2** (Soulcalibur II HD Online, la copie de Harry) : extraite et convertie sur son PC, rien distribué.
   Une arme est le cas le plus simple : un objet rigide fixé à la main. Vérifier la traînée lumineuse des coups.
   Premier essai du mécanisme des armes personnalisées prévu pour le netplay.
+
+## Soir du 09/12 : où on en est, la suite
+
+**Fait ce soir** (détails : 09, 10, 13) : l'onglet Debug de F2 (mesures, détection, relevé F12, dump des textures,
+captures ; en direct, gardé dans `debug.ini`, sans coût décoché) ; tout le débogage dans `debug/` du dossier
+utilisateur (`no_hd`, `dump`, `captures`, `banc`), les journaux dans `logs/`, plus rien à côté du jeu ; les .bat
+remplacés par l'onglet retirés (Detection, Triche, Stats, Test2D, TestVideo, Surveillance, FonduVanilla, Ecart,
+Chemin, Dump) ; polices modernes en arrière-plan ; films d'aperçu du menu des modes sans blocage ; upscale des textures
+coupé et grisé avec un pack ; mesures écrites par un fil à part ; banc sans les films de l'écran titre ; pack HD léger
+(2x) pour le téléchargement ; dossier `SC3 RAE 03` nettoyé (export `textures`, `interface_hd`, `sans_hd`, vieux
+journaux).
+
+**Ensuite, dans l'ordre** :
+1. Analyser le banc (lancé le 09/12 au soir) : la référence. Vérifier au passage que les hooks 3D sont de nouveau
+   comptés dans `[sc3:cost]` (voir 10, « Pistes ouvertes »).
+2. Vérifier, avec Measures, le menu des modes curseur tenu (films d'aperçu corrigés, pas encore vérifié en jeu).
+3. Le combat au budget : 14 à 17 ms de calcul pour 16,7 (58 images/s, petits trous de son en combat). Le plan 16
+   (scratchpad, cache des appels, registres, hooks 3D sur plusieurs cœurs). Piste d'attente à peser : une file son
+   plus tolérante (voir 10).
+4. Se remettre à jour avec la branche officielle de BozoEngine (on est sur 0.1.0), adapter nos patchs.
+5. Les pull requests vers BozoEngine, une par sujet (liste ci-dessous).
+6. Les tests de déterminisme des autres testeurs (RESULTn.txt dans `determinisme/`).
+
+**Pull requests prévues vers BozoEngine** (une par sujet, après la remise à jour) :
+- la réverbération (dépassement trouvé par UBSan, `mul15` sur 64 bits) ;
+- le déterminisme (`PS2X_DETERMINISTIC` coupe tout le temps réel), les empreintes d'état (`BOZO_STATE_HASH`), les
+  vidages d'état (`BOZO_STATE_DUMP`), la comparaison à une référence (`BOZO_STATE_REFERENCE`) ;
+- les mesures (`BOZO_LATENCY`, `BOZO_STATE_BENCH`) et leurs drapeaux en direct (`bozo/app/live_debug.h`) ;
+- l'upscale coupé avec un pack complet (`ui::setUpscaleOffWithTexturePack`) ;
+- le bouton Quitter, les options vidéo (onglets de port, options vidéo d'un port) ;
+- le cache des appels indirects et le scratchpad, une fois mesurés ;
+- l'horloge (le calage sur l'heure prévue, voir 10) ;
+- à écrire pour le moteur : `BOZO_WATCH` (qui modifie une adresse de la mémoire, l'idée de `SC3_WATCH`) et une file
+  d'écriture du journal à basse priorité dans le moteur lui-même (l'idée de `sc3_log.h`, utile à tous les jeux).
+
+**Idée (Harry, 09/12)** : une méthodologie de portage tirée de celui-ci (les outils à mettre en place dès le premier
+jour, dans quel ordre, les pièges), à écrire par Harry dans ses documents, pour Way of the Samurai 2 et les suivants.

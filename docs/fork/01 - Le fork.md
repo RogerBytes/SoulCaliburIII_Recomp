@@ -56,3 +56,5 @@ Ce qui sert à tous les jeux du moteur et devrait y être proposé :
 - le cache des appels indirects (`bozoengine-call-cache.patch`, avec son test) et le scratchpad sur place
   (`bozoengine-scratchpad.patch`, avec le testeur d'instructions qui met RAM et scratchpad d'un seul bloc), une fois
   mesurés.
+
+**Pull requests prévues vers BozoEngine (09/12)** : la liste, et l'ordre (se remettre d'abord à jour avec la branche officielle) : 14 - À faire, « Soir du 09/12 ».

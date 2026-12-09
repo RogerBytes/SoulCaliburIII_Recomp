@@ -256,6 +256,7 @@ namespace sc3
             Work work;
             std::chrono::steady_clock::time_point start;
             bool outer = false;
+            bool counted = false; // the depth counted in (the measures on at its start): undone at its end only then
         };
         void frameDone(uint32_t frame);
         // Test (SC3_WATCH): a frame's change of the watched bytes.

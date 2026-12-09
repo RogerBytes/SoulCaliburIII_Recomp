@@ -23,7 +23,8 @@ Le jeu tel qu'il est (le bloc de compilation de « 02 », sans `bozoengine-scrat
 1. `Robot.bat` une fois (son parcours calé, ses captures de référence).
 2. `Determinisme.bat` (les deux listes d'empreintes identiques ? sinon, la première différence est à corriger avant
    tout le reste).
-3. `Banc.bat` (1 h) : les chiffres de départ.
+3. `Banc.bat` (1 h) : les chiffres de départ. Avant (leçon du 09/12) : une partie complète avec la case Measures (F2 →
+   Debug), corriger ce qu'elle montre (le banc ne passe ni par les menus ni par une vraie partie), puis le banc.
 
 Ce que Claude en tire : où part le temps d'une image (`[sc3:cost]`, `[sc3:costloop]` : la part de la logique du
 combat), la réactivité (`[latency]`), les chargements, le son (`[audio]` : son jeté, son manquant), et les
@@ -134,7 +135,8 @@ Plus faisable qu'estimé d'abord, mais toujours en dernier recours :
 | Accélérations sans risque (CRC des chargements, liste des images chargées, mémoire plafonnée) | faites (09/12) |
 | Vérifications du moteur sous sanitizers (ASan/UBSan, TSan) : 58 tests sur 58 | faites (09/12) : un vrai bug (réverbération), un test à adapter (scratchpad) |
 | Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
-| 1. Référence | à lancer |
+| Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
+| 1. Référence | banc lancé le 09/12 au soir (sans films de l'écran titre, journaux dans `debug/banc`), à analyser |
 | 2. Scratchpad | patch prêt, à mesurer |
 | 2 bis. Cache des appels indirects | patch prêt et testé (09/12), à mesurer après le scratchpad |
 | 3. Registres | à faire, priorité juste après les bancs |

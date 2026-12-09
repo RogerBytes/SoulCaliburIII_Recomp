@@ -3,22 +3,30 @@
 Le plan des étapes : « 16 - Plan d'optimisation ». Les outils qui mesurent où part le temps de chaque image, pour trouver ce qui ralentit le jeu. À compléter au fur et à
 mesure.
 
-Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout jeu construit dessus. Les `SC3_…` sont
-propres au portage de Soulcalibur III. Toutes ces mesures ne s'activent qu'avec leur variable : sans elle, rien ne
-tourne et le jeu n'est pas ralenti.
+Les variables `PS2X_…` et `BOZO_…` viennent du moteur (BozoEngine) et marchent pour tout jeu construit dessus. Les
+`SC3_…` sont propres au portage de Soulcalibur III. Sans elles (ni la case Measures), rien ne tourne : un drapeau
+testé par image, quelques milliardièmes de seconde.
 
-## Le lanceur : `Surveillance.bat`
+## Mesurer en jouant : l'onglet Debug de F2 (09/12)
 
-```bat
-set SC3_FIGHT_TRACE=1
-set SC3_AUDIO_STATS=1
-set SC3_SLOW_FRAME_MS=18
-set PS2X_FRAME_STATS=1
-set SC3_TIMER=4f2f54:16
-set SC3_WATCH=1ed7a80,1ef4b30,1eff950,1f0bac0
-```
+Plus de lanceur à part (`Surveillance.bat`, `Stats.bat` retirés) : depuis `Launch.bat` ou Lutris, **F2 → Debug →
+Measures**. Active tout de suite, sans relancer, gardée pour les lancements suivants (`debug.ini`, dossier
+utilisateur) ; décochée, elle ne coûte rien. Elle allume ensemble ce qu'allumait le banc : `PS2X_FRAME_STATS`,
+`BOZO_LATENCY`, `SC3_AUDIO_STATS` (`[audio]` du moteur et `[sc3:cost]`, `[sc3:cost3d]`, `[sc3:costloop]` du
+portage), `SC3_TRACE_SCENE`, `SC3_FIGHT_TRACE` et les images lentes à 18 ms (au lieu de 25). Les drapeaux vivent dans
+`bozo/app/live_debug.h` (calque `fight-trace`) : -1 tant que l'onglet n'a rien dit (la variable d'un lanceur
+décide), puis 0 ou 1.
 
-Journal dans `erreur.txt`. Faire un ou plusieurs rounds, quitter, puis Claude lit le journal.
+Le journal : `logs/SoulCaliburIII_Recomp.log` du dossier utilisateur (les deux d'avant : `.1.log`, `.2.log`),
+quel que soit le lanceur. Méthode : cocher Measures, jouer normalement (dire à peu près où un défaut s'est vu ou
+entendu), quitter, Claude lit le journal (il peut le lire lui-même sur le PC de Harry).
+
+**Les mesures ne ralentissent plus le jeu (09/12)** : leurs lignes (et le relevé des polices, `[sc3:releve]`,
+`[sc3:place]`) passent par une file (`bozo/port/sc3_log.h`) écrite par un fil à basse priorité, en lots. Le fil du
+jeu ne fait que mettre la ligne en forme (0,5 µs, testé sur 20 000 lignes, ordre gardé). Avant, chaque ligne était
+une écriture dans le tuyau du journal sur le fil du jeu (lent sous Wine, la sortie d'erreur sans tampon) : curseur
+tenu dans le menu des modes, une ligne par image lente, et les mesures faisaient les images lentes qu'elles
+mesuraient (Harry l'a vu le 09/12). La trace d'un combat (des Mo) passe aussi par la file (`trace::take`).
 
 ## Les variables
 
@@ -28,8 +36,8 @@ Journal dans `erreur.txt`. Faire un ou plusieurs rounds, quitter, puis Claude li
 | `SC3_AUDIO_STATS=1` | portage | Toutes les 120 images (`[sc3:cost]`) : où part le temps d'une image (attentes, passage au rendu, calcul : hooks 3D, hooks 2D, chargements, code du jeu). Avec en plus le détail des étapes 3D (`[sc3:cost3d]`), le coût de chaque hook, et le temps de chaque fonction de la boucle principale du jeu (`[sc3:costloop]`). |
 | `SC3_SLOW_FRAME_MS=<ms>` | portage | Images plus longues que ce seuil (25 ms par défaut) notées avec leur détail. Pendant un combat suivi, notées en mémoire et écrites à la fin du combat. |
 | `SC3_FIGHT_TRACE=1` | portage | Pendant un combat : images lentes et événements sonores notés en mémoire, écrits d'un coup à la fin du combat (`[sc3:fight]`). F1 met une marque (le moment d'un défaut entendu). |
-| `SC3_TIMER=<adresse>[:16]` | portage | Le chronomètre du round : seules les images où les joueurs ont la main sont comptées. Sans lui, le portage cherche des candidats et les écrit. |
-| `SC3_WATCH=<adresse>,…` | portage | Ce qui modifie ces adresses de la mémoire du jeu (lectures, copies, images). |
+| `SC3_TIMER=<adresse>[:16]` | portage (enquête, à la main) | Le chronomètre du round : seules les images où les joueurs ont la main sont comptées. Sans lui, le portage cherche des candidats et les écrit. |
+| `SC3_WATCH=<adresse>,…` | portage (enquête, à la main ; à proposer au moteur en `BOZO_WATCH`) | Ce qui modifie ces adresses de la mémoire du jeu (lectures, copies, images). |
 
 ## Lire `[sc3:cost]`
 
@@ -61,29 +69,61 @@ Exemple (combat, après la correction de l'horloge) :
   otInsertFixed 0,65 ms, clipper 0,6 ms). Piste : répartir la conversion 3D sur plusieurs cœurs (gain estimé 4 à
   6 ms). À faire dans le rendu du moteur pour servir aux autres jeux.
 - Rollback (jeu en ligne) : il faut savoir quelle part des 6 ms du jeu est la logique du combat et quelle part prépare
-  l'affichage. La mesure `[sc3:costloop]` est en place (build `35fa00c` et suivants) : un round avec
-  `Surveillance.bat` la donnera.
+  l'affichage. La mesure `[sc3:costloop]` est en place : le banc la donne.
+- **Le combat est juste au budget (09/12)** : partie de Harry (5 combats, Measures) : calcul 14 à 17 ms par image en
+  combat pour 16,7 ms, quelques images par seconde au-delà, 58 images/s au lieu de 60. Le son, fait image par image,
+  en manque alors 2 à 3 % ; le moteur ne peut l'étirer que de 1 % (le rapport de la file son, ±1 %) : la file son
+  reste presque vide (13 ms au lieu de 64) et la carte son en manque (5 à 40 fois toutes les 2 s : les petits trous
+  entendus). Les vrais remèdes : descendre bien sous 16,7 ms en combat (plan 16 : scratchpad, cache des appels,
+  registres, hooks 3D sur plusieurs cœurs). En attendant, piste à peser : une file son plus tolérante (rapport jusqu'à
+  2 à 3 % quand la file est basse : une hauteur à peine audible contre des trous). Le render scale ne change rien à ce
+  calcul (processeur), confirmé.
+- `[sc3:cost]` affichait `3D hooks 0.00, 2D hooks 0.00` dans les séances du 09/12 au soir : la part des hooks n'était
+  plus comptée (tout dans « the game and the rest »). Un défaut trouvé et corrigé (`Timed`, `sc3_loads.cpp`) : les
+  mesures allumées ou éteintes pendant une partie chronométrée laissaient le compteur de profondeur décalé d'un, et
+  plus aucune partie n'était chronométrée. À vérifier au prochain build (les hooks 3D doivent revenir à 6,5-9 ms en
+  combat) ; si toujours 0.00, chercher encore.
 
 ## Le banc de mesure : `Banc.bat` (09/12)
 
 Rien à faire : le jeu reste à l'écran titre et joue ses démonstrations (des combats CPU contre CPU dans des arènes
-différentes, avec leurs chargements), mesure chaque image (`PS2X_FRAME_STATS`, `SC3_AUDIO_STATS`, `SC3_FIGHT_TRACE`,
-`SC3_SLOW_FRAME_MS=18`, `SC3_TRACE_SCENE`) quatre passages de 15 minutes à la suite (`--quit-after 54000`, 1 heure), relancé tout seul à chaque fois même après un plantage, chaque passage dans son journal.
-Toujours le même parcours : les mesures d'une version à l'autre se comparent, et chaque optimisation se vérifie
-sur un banc avant et après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
+différentes, avec leurs chargements), mesure chaque image, quatre passages de 15 minutes à la suite
+(`--quit-after 54000`, 1 heure), relancé tout seul à chaque fois même après un plantage. Toujours le même genre de
+parcours : les mesures d'une version à l'autre se comparent, et chaque optimisation se vérifie sur un banc avant et
+après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
 
-Mesuré : la fluidité (temps de chaque image, images lentes), le coût de chaque partie (dont `[sc3:costloop]`, le
-code du jeu fonction par fonction : la part de la logique du combat), les chargements (le temps entre deux écrans),
-la réactivité (`BOZO_LATENCY=1`, `[latency]` : de la lecture de la manette par le jeu à la fin de l'image qu'il en
+**Ce qu'il allume** : `PS2X_FRAME_STATS`, `SC3_AUDIO_STATS`, `SC3_FIGHT_TRACE`, `SC3_SLOW_FRAME_MS=18`,
+`SC3_TRACE_SCENE`, `BOZO_LATENCY` (comme la case Measures), et **`SC3_NO_MOVIES=1`** (09/12) : sans les films de
+l'écran titre, qui alternaient avec les démos (un coup sur deux la cinématique de 2 à 3 minutes) : que des démos de
+combat (vérifié : de l'écran titre au chargement d'une démo en 4 s).
+
+**Où il écrit** : `debug/banc/banc_N.txt` du dossier utilisateur (`%APPDATA%\SoulCaliburIII_Recomp\debug\banc`), un
+fichier par passage, numérotés à la suite (le premier passage commence par `[banc] passage 1 sur 4`). Rien à côté du
+jeu. Avant un nouveau banc, effacer les anciens (`rm …/debug/banc/banc_*.txt`) pour repartir de `banc_1`.
+
+**L'arrêter** : sous Lutris, le .bat tourne caché, sans fenêtre noire ; fermer le jeu relance le passage suivant.
+Pour tout arrêter : le bouton **Arrêter** de Lutris (il ferme tout le préfixe). Un essai d'une minute avant l'heure
+(09/12) : journaux au bon endroit, toutes les mesures présentes, la démo de combat résumée (`[sc3:fight] fight 1`),
+aucune erreur.
+
+**Ce qu'il mesure** : la fluidité (`[frame]`, `[window]` : temps de chaque image, images lentes), le coût de chaque
+partie (`[sc3:cost]`, `[sc3:cost3d]`, `[sc3:costloop]` : le code du jeu fonction par fonction, la part de la logique
+du combat), les combats (`[sc3:fight]` : moyenne, médiane, 99 %, pire, images au-delà d'une trame et demie), le son
+(`[audio]` : la file, les manques de la carte son, le son jeté), les chargements (le temps entre deux écrans,
+`[sc3:scene]`), la réactivité (`[latency]` : de la lecture de la manette par le jeu à la fin de l'image qu'il en
 fait ; l'attente du rafraîchissement de l'écran et l'écran lui-même s'y ajoutent) et, au 4e passage seulement
-(`BOZO_STATE_BENCH=1800`, ses petites saccades à part), les sauvegardes d'état en mémoire pour le rollback (`[state]
-bench` : temps, taille, pages de 4 Ko changées d'une image à l'autre). Moteur : `bozoengine-measures.patch`.
+(`BOZO_STATE_BENCH=1800`, ses petites saccades à part), les sauvegardes d'état en mémoire pour le rollback
+(`[state] bench` : temps, taille, pages de 4 Ko changées d'une image à l'autre). Moteur : `bozoengine-measures.patch`.
+
+**Ce qu'il ne voit pas** : les menus, la sélection des personnages, une vraie partie (les démos ne passent pas par
+là). Pour ça : la case Measures pendant une partie normale (voir plus haut). Le bon ordre : une partie complète avec
+Measures, corriger ce qu'elle montre, puis le banc comme référence.
 
 ## La preuve du déterminisme : `Determinisme.bat` (09/12)
 
 Le robot joue deux fois le début de son parcours (5 minutes chacune, sur une copie neuve de la carte, en mode
 déterministe), et le moteur note une empreinte de l'état du jeu toutes les 60 images (`BOZO_STATE_HASH=60`,
-`[state] hash frame N guest <empreinte>`) dans `determinisme_1.txt` et `determinisme_2.txt`. Identiques du début à la
+`[state] hash frame N guest <empreinte>`) dans `debug/banc/determinisme_1.txt` et `determinisme_2.txt` (dossier utilisateur ; à côté du jeu avant le 09/12). Identiques du début à la
 fin : deux PC qui reçoivent les mêmes appuis calculent la même partie (la 3e condition du rollback). La première
 image où elles diffèrent dit où chercher. Moteur : `bozoengine-determinism.patch`.
 
@@ -128,3 +168,27 @@ dans `enregistrement.txt` (`SC3_PAD_RECORD=<fichier>`, au format `--pad-script`)
 `Determinisme.bat` : pas d'attente à deviner, un vrai combat dans le test.
 
 Pendant l'enregistrement, le jeu ne voit que ce que le rejeu lui redonnera : les boutons du joueur 1, pris une fois par image, sticks centrés (la croix directionnelle pousse le stick gauche au bout) et pressions pleines, comme le script ; le stick n'est donc pas utilisable pour jouer pendant un enregistrement.
+
+## Ce que les mesures ont trouvé le 09/12 (soir)
+
+Méthode : une séance par question, Measures cochée, et les réglages basculés en direct dans F2 pour comparer dans
+le même journal.
+
+- **Le menu des modes, curseur tenu : son haché.** Mesuré : 47 images/s, images de 40 ms, la carte son à sec (environ
+  67 manques toutes les 2 s). Trois essais (polices modernes et pack HD, pack sans polices, ni l'un ni l'autre) :
+  **mêmes chiffres** : ni les polices ni les textures. Films HD coupés : fluide. Cause : à chaque cran du curseur un
+  film d'aperçu HD (1024x1536) s'ouvre (quatre par seconde curseur tenu) ; le jeu attendait que le décodeur de
+  l'ancien finisse son image (`stopPlayer`), et chaque décodeur prenait tous les cœurs (un fil par cœur), le fil du
+  jeu privé de processeur (images de 25 à 30 ms même entre deux films). Corrigé (`sc3_movies.cpp`) : l'ancien film
+  arrêté sans l'attendre (`retire`, puis rejoint et libéré par un fil à part), les aperçus décodés sur 2 fils à basse
+  priorité (les films plein écran inchangés). À vérifier : curseur tenu, avec Measures.
+- **Les polices modernes : chaque nouveau texte bloquait l'image.** Mesuré hors jeu (`sc3_fonts.cpp`, chronométré) :
+  2 à 200 ms par image de texte (COMBAT 1 207 ms, un nom 160, une description de menu 21, un chiffre du chrono 63).
+  Corrigé : faites en arrière-plan ; les lettres du jeu le temps qu'elles soient prêtes (la première fois seulement) ;
+  celles déjà vues refaites d'avance au lancement (`fonts_seen.txt`, dossier utilisateur), les chiffres du chrono
+  aussi. Testé : aucun appel au-dessus de 0,5 ms.
+- **L'upscale des textures (Video) avec le pack HD** : 86 ms par texture, sur ce que le pack n'a pas, pour rien (le pack
+  est complet). Coupé et grisé quand un pack est actif (`bozoengine-upscale-pack.patch`, et au lancement).
+- **Les mesures elles-mêmes** ralentissaient le jeu (écriture synchrone) : voir plus haut, corrigé.
+- **Reste** : le combat au budget (14 à 17 ms de calcul), d'où les petits trous de son en combat : voir « Pistes
+  ouvertes ».

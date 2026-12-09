@@ -16,15 +16,15 @@ dans les branches de PR vers le projet principal (TheBozos/SoulCaliburIII_Recomp
 | 06 - Textures HD | Faire le pack de textures HD (export, upscale IA, polices AnimeSharp), le compléter (R-AE 0.3) |
 | 07 - Dictionnaire des textures | Les textures identifiées une à une (retouchées, polices, manquantes, replacées en 16:9) |
 | 08 - Vidéos HD | Faire les vidéos HD (extraction, upscale Real-ESRGAN, vérification) |
-| 09 - Outils de capture | F12, F8, F10, relevés 2D, export de textures, lanceurs de test, détection, robot (`Robot.bat`) |
-| 10 - Outils de mesure | Fluidité et optimisation (`Banc.bat`, `Surveillance.bat`, `[sc3:cost]`, réactivité, sauvegarde d'état) |
+| 09 - Outils de capture | L'onglet Debug de F2 (mesures, détection, relevé F12, dump, captures), le dossier `debug/`, F12, F8, F10, relevés 2D, export de textures, robot (`Robot.bat`) |
+| 10 - Outils de mesure | Fluidité et optimisation (case Measures de F2, `Banc.bat`, `[sc3:cost]`, réactivité, sauvegarde d'état, ce que les mesures ont trouvé) |
 | 11 - À conserver | Ce qui ne se supprime jamais (dossier du jeu, préfixe, VM, dépôt) |
 | 12 - Netplay et contenu perso | Le plan d'action (netplay, persos/armes/arènes perso) ; 12b : sa version courte en anglais |
 | 13 - Journal | Le suivi daté des changements |
 | 14 - À faire | Les prochaines missions, dans l'ordre (dont l'optimisation et le rollback) |
 | 16 - Plan d'optimisation | L'ordre des étapes de l'optimisation (référence, scratchpad, registres…), comment les lancer et les vérifier |
 | 15 - Textures repêchées et recolorées | Comment le portage trouve une texture absente du pack, recolore une HD, et ce qu'il note |
-| `outils/` | Copies des scripts et lanceurs (upscale, polices, DDS, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Banc.bat`) |
+| `outils/` | Copies des scripts et lanceurs (upscale, polices, DDS, pack léger, vérification du déterminisme, `Export.bat`, `Banc.bat`, `Determinisme.bat`, `DeterminismeCombat.bat`, `Enregistrer.bat`, `Robot.bat` et `robot_menus.txt`) |
 
 Les fichiers 06 à 11 viennent de `SC3 RAE 03/outils` (dossier du jeu), où ils ont été écrits au fil du travail. **Le
 dépôt est désormais la référence** : on modifie ici, puis on recopie dans `outils/` si besoin.
