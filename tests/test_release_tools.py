@@ -682,6 +682,15 @@ class RecompLauncherTests(unittest.TestCase):
             self.assertEqual(len(values), len(set(values)), setting['id'])
             self.assertIn(setting['defaults'], [c['set'] for c in setting['choices']], setting['id'])
 
+    def test_exit_codes_explain_what_the_game_returns(self):
+        # sc3 returns 0 on a quit, 1 on a FAULT end, 2 when its files are missing, 3 when the window or OpenGL fails.
+        codes = self.manifest()['exit_codes']
+        self.assertEqual(set(codes), {'0', '1', '2', '3'})
+        self.assertEqual(codes['0'], 'ok')
+        for code, message in codes.items():
+            self.assertTrue(code.isdigit())
+            self.assertTrue(message.strip())
+
     def test_release_zip_carries_the_manifest_at_its_top(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'no_manifest.zip'
