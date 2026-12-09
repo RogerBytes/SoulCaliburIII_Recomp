@@ -111,3 +111,9 @@ Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un au
 - [ ] Didacticiel : bloqué au premier dialogue de la chouette.
 - [ ] Barre d'aide des infos du personnage.
 - [ ] Polices modernes : beaucoup de lignes ont bougé (taille et place) — idée : le portage note dans erreur.txt la place et la taille de la ligne du jeu et de la nôtre, et un pilote de manette automatique passe tous les écrans la nuit ; puis tout corrigé d'un coup.
+- [ ] Reprendre l'optimisation.
+- [ ] Upscale à finir, deux sortes : 3D (arènes, armes, personnages, équipement du créateur) et 2D (interface et polices, dont les polices bleues) ; refaire l'export pour les nouvelles textures (en cours : recoloration HD, Export.bat).
+- [ ] Arène du temple souterrain : le bas d'un pilier sans HD (texture non upscalée, ou un effet).
+- [ ] Les noms des personnages sous les barres de vie : à refaire au propre (des caractères, pas des noms entiers).
+- [ ] Retrouver les différentes polices du jeu parmi les textures upscalées (recherche), et les montrer côte à côte.
+- [ ] Récompense de fin de la Chronique de l'épée : débloquer les personnages bonus (à demander à Zephix, déjà noté plus haut).
