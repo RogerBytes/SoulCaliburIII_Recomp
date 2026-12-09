@@ -110,6 +110,14 @@ Trois autres cases, actives tout de suite elles aussi (`debug.ini`) :
 - **Captures F12 dans le dossier `captures` du jeu** : `PS2X_SCREENSHOT_DIR` (décochée : `screenshots` du dossier
   utilisateur).
 
+**Où tout s'écrit (09/12)** : rien à côté du jeu. Dans le dossier utilisateur (`AppData/Roaming/SoulCaliburIII_Recomp`) :
+`logs/` (les journaux de toute partie, pour tout le monde), `screenshots/` (F12) et `debug/` : `no_hd` (la détection,
+l'ancien `sans_hd`), `dump` (les textures que le jeu décode), `captures` (F12, case cochée), `banc` (Banc.bat :
+`banc_N.txt` ; Determinisme.bat, DeterminismeCombat.bat : `determinisme_N.txt`, `combat_N.txt`, leurs captures ;
+Enregistrer.bat : `enregistrement.txt` et son journal ; Robot.bat : `robot.txt`, `robot_captures` ; la copie de la carte :
+`cartes`). Export.bat écrit toujours l'export dans `textures` à côté du jeu (la matière première du pack, pas du débogage) ;
+son journal : `logs/`. `sc3_verification.py` lit le match dans `debug/banc` (ou à côté du jeu, l'ancienne place).
+
 Avec l'onglet, ces .bat ne servent plus : Detection, Triche (les triches sont dans l'onglet Cheats), Stats, Test2D,
 TestVideo (`PS2X_FRAME_RATE=game` : le réglage « frame rate » de l'onglet Video), Surveillance (ses `SC3_TIMER` et
 `SC3_WATCH` servaient à une enquête close) et FonduVanilla (un test ponctuel).

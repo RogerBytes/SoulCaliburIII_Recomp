@@ -262,7 +262,7 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
    ne pointe que vers `textures/3d`, quand le 2D n'est pas encore rangé) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && ~/upscale-ia/bin/python outils/sc3_upscale.py sans_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth 2d
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && ~/upscale-ia/bin/python outils/sc3_upscale.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/debug/no_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth 2d
    ```
 
    Le 3D seul (ce qui a été fait le 09/12, le 2D pas encore rangé) :
@@ -281,7 +281,7 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
    après une vérification en jeu des pièces recolorées. `sc3_upscale.py` saute aussi les textures qui n'ont plus que
    leur DDS (il ne refait pas l'upscale).
 
-6. Jouer avec `Detection.bat` (allégé : ses écritures à basse priorité) : ce qui manque encore arrive dans `sans_hd`
+6. Jouer avec la case « Texture detection » de l'onglet Debug (F2 ; l'ancien `Detection.bat`) : ce qui manque encore arrive dans `debug/no_hd` du dossier utilisateur (l'ancien `sans_hd`)
    (les recolorations n'y vont plus, seulement leur page ou texture de base).
 
 ## Le pack léger, pour le téléchargement (09/12)

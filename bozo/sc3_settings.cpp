@@ -234,10 +234,10 @@ namespace sc3::settings
                 file << "# Soulcalibur III's debug settings: the Debug tab of the settings window (F2) writes this file (applied at once,\n"
                         "# and at each launch). measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
                         "# slow frames, the sound queue, the screens and their loads, the reactivity) or off. detect: on (Detection.bat's\n"
-                        "# detectors: the pages not found and the textures with no HD replacement, written in sans_hd beside the game;\n"
+                        "# detectors: the pages not found and the textures with no HD replacement, written in debug/no_hd;\n"
                         "# they slow the game) or off. releve: on (F12 also writes every draw of its frame in the log) or off. dump: on\n"
-                        "# (the textures the game decodes that the export folder, textures beside the game, lacks written there) or off.\n"
-                        "# captures: on (F12's screenshots in the captures folder beside the game) or off (the user folder's screenshots).\n"
+                        "# (each texture the game decodes written once in debug/dump) or off.\n"
+                        "# captures: on (F12's screenshots in debug/captures) or off (the user folder's screenshots).\n"
                         "\n[debug]\n"
                      << "measures = " << (g_debug.measures ? "on" : "off") << "\n"
                      << "detect = " << (g_debug.detect ? "on" : "off") << "\n"
@@ -261,14 +261,17 @@ namespace sc3::settings
             std::fprintf(stderr, "[sc3:debug] measures %s\n", on ? "on" : "off");
         }
 
-        std::string detectFolder() { return (bozo::app::executableDirectory() / "sans_hd").string(); }
-        std::string dumpFolder() { return (bozo::app::executableDirectory() / "textures").string(); }
+        // What the Debug tab's options write: the user folder's debug folder (beside logs and screenshots; nothing written
+        // beside the game). Its launchers (Banc.bat, Determinisme.bat, Robot.bat) write theirs in debug/banc.
+        std::filesystem::path debugFolder() { return bozo::app::userDirectory() / "debug"; }
+        std::string detectFolder() { return (debugFolder() / "no_hd").string(); }
+        std::string dumpFolder() { return (debugFolder() / "dump").string(); }
 
-        // F12's screenshots in the captures folder beside the game, or the engine's own (the user folder's screenshots):
+        // F12's screenshots in debug/captures, or the engine's own (the user folder's screenshots):
         // its variable, read at each F12.
         void applyCaptures(bool on)
         {
-            const std::string folder = on ? (bozo::app::executableDirectory() / "captures").string() : std::string();
+            const std::string folder = on ? (debugFolder() / "captures").string() : std::string();
 #if defined(_WIN32)
             _putenv_s("PS2X_SCREENSHOT_DIR", folder.c_str());
 #else
@@ -417,11 +420,20 @@ namespace sc3::settings
                 ImGui::TextDisabled("%s", g_status.c_str());
         }
 
-        // The Debug tab: the measures and the texture detection (at once, kept in debug.ini), the detection's counts live,
-        // and where the logs are.
+        // The Debug tab: the measures, the textures' tools and F12's, at once (kept in debug.ini); the detection's counts
+        // live; where the logs and the debug folder are.
+        void copyablePath(const char *button, const std::string &path)
+        {
+            ImGui::TextWrapped("%s", path.c_str());
+            if (ImGui::Button(button))
+                ImGui::SetClipboardText(path.c_str());
+        }
+
         void drawDebug()
         {
-            ImGui::SeparatorText("Measures and detection");
+            ImGui::TextDisabled("Each option applies at once and is kept for the next launches (debug.ini). Off, it costs nothing.");
+
+            ImGui::SeparatorText("Measures");
             // On: the tab's, or a launcher's (Banc.bat's variables) until the tab says otherwise.
             static const bool launcher = environment("PS2X_FRAME_STATS") != nullptr;
             bool measures = bozo::app::debug::on(bozo::app::debug::frameStats, launcher);
@@ -432,69 +444,70 @@ namespace sc3::settings
                 saveDebug();
             }
             help("In the log, every 2 s: the frames (smoothness), where their time goes, the fights' slow frames, the sound "
-                 "queue, the screens and the loads between them, the reactivity. Light: the game plays as ever. Applies at "
-                 "once; off, they cost nothing.");
+                 "queue, the screens and the loads between them, the reactivity. Light: the game plays as ever.");
+
+            ImGui::SeparatorText("Textures");
             bool detect = sc3::texture_dump::detecting();
-            if (ImGui::Checkbox("Texture detection (as Detection.bat)", &detect))
+            if (ImGui::Checkbox("Texture detection", &detect))
             {
                 sc3::texture_dump::setDetecting(detect, detectFolder());
                 g_debug.detect = detect;
                 saveDebug();
             }
-            help("The pages the port does not find and the textures shown with no HD replacement, in the log and as images in "
-                 "the sans_hd folder beside the game. Applies at once (the textures already on screen: when the game loads them "
-                 "again). Slows the game: not with the measures.");
-            ImGui::SeparatorText("F12 and textures");
-            bool releve = twoD::dump2d();
-            if (ImGui::Checkbox("Relev\xc3\xa9 of the draws on F12 (as Stats.bat)", &releve))
+            help("The pages the port does not find and the textures shown with no HD replacement: in the log, and as images in "
+                 "debug/no_hd, ready for the upscale. The textures already on screen: when the game loads them again. Slows the "
+                 "game: not with the measures.");
+            if (sc3::texture_dump::detecting())
             {
-                twoD::setDump2d(releve);
-                g_debug.releve = releve;
-                saveDebug();
+                const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
+                const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
+                ImGui::Indent();
+                ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0],
+                                   c.missing[1]);
+                ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)",
+                                   c.noHd[0], c.noHd[1], c.noHd[2]);
+                ImGui::TextDisabled("This session's new ones (those an earlier session found are not counted again).");
+                ImGui::Unindent();
             }
-            help("F12 (or F10) also writes in the log every 2D draw and 3D part of its frame and the next (place, size, texture), "
-                 "with the screenshot: what a fix for a screen is made from. While on, F3 and F4 hide a kind of 3D part (tests).");
             bool dump = sc3::texture_dump::dumping();
-            if (ImGui::Checkbox("Textures missing from the export (as Stats.bat)", &dump))
+            if (ImGui::Checkbox("Dump the textures the game decodes", &dump))
             {
                 sc3::texture_dump::setDumping(dump, dumpFolder());
                 g_debug.dump = dump;
                 saveDebug();
             }
-            help("Each texture the game decodes that the export (the textures folder beside the game) lacks, written there as "
-                 "<identity>.png, for the next upscale. Applies at once (the textures already on screen: when the game loads them again).");
+            help("Each texture the game decodes, written once in debug/dump as <identity>.png (the "
+                 "texture pack's names; those already there are not written again). The textures already on screen: when the game loads them again.");
+
+            ImGui::SeparatorText("F12");
+            bool releve = twoD::dump2d();
+            if (ImGui::Checkbox("Relev\xc3\xa9 of the draws", &releve))
+            {
+                twoD::setDump2d(releve);
+                g_debug.releve = releve;
+                saveDebug();
+            }
+            help("F12 (or F10) also writes in the log every 2D draw and 3D part of its frame and the next (place, size, texture): "
+                 "what a fix for a screen is made from. While on, F3 and F4 hide a kind of 3D part (tests).");
             static const bool capturesLauncher = environment("PS2X_SCREENSHOT_DIR") != nullptr;
             bool captures = g_debug.captures || capturesLauncher;
-            if (ImGui::Checkbox("F12's screenshots in the game's captures folder", &captures))
+            if (ImGui::Checkbox("Screenshots in debug/captures", &captures))
             {
                 applyCaptures(captures);
                 g_debug.captures = captures;
                 saveDebug();
             }
-            help("F12's screenshots in the captures folder beside the game (where the relev\xc3\xa9s and the detection put theirs). "
-                 "Off: the user folder's screenshots.");
-            if (!g_debugStatus.empty())
-                ImGui::TextDisabled("%s", g_debugStatus.c_str());
-            if (sc3::texture_dump::detecting())
-            {
-                const sc3::texture_dump::Counts c = sc3::texture_dump::counts();
-                const ImVec4 good(0.55f, 1.0f, 0.55f, 1.0f), bad(1.0f, 0.55f, 0.45f, 1.0f);
-                ImGui::SeparatorText("Detection, this session");
-                ImGui::TextColored(c.missing[0] + c.missing[1] ? bad : good, "Missing: %llu 2D page(s), %llu 3D texture(s)", c.missing[0],
-                                   c.missing[1]);
-                ImGui::TextColored(c.noHd[0] + c.noHd[1] + c.noHd[2] ? bad : good, "Without HD: %llu 2D, %llu 3D, %llu cut-out part(s)",
-                                   c.noHd[0], c.noHd[1], c.noHd[2]);
-                ImGui::TextDisabled("New ones only (those an earlier session found are not counted again), also in the sans_hd "
-                                    "folder.");
-            }
+            help("F12's screenshots kept with the debugging's. Off: the user folder's screenshots.");
 
-            ImGui::SeparatorText("Logs");
-            const std::string logs = (bozo::app::userDirectory() / "logs").string();
-            ImGui::TextWrapped("%s", logs.c_str());
-            if (ImGui::Button("Copy the folder's path"))
-                ImGui::SetClipboardText(logs.c_str());
+            ImGui::SeparatorText("Folders");
+            copyablePath("Copy the logs folder's path", (bozo::app::userDirectory() / "logs").string());
             help("This session's log is SoulCaliburIII_Recomp.log, the two before it .1.log and .2.log (written as the game "
                  "plays, whatever launched it).");
+            copyablePath("Copy the debug folder's path", debugFolder().string());
+            help("no_hd (the detection), dump (the textures dumped), captures (F12), banc (Banc.bat's, "
+                 "Determinisme.bat's and Robot.bat's logs and pictures).");
+            if (!g_debugStatus.empty())
+                ImGui::TextDisabled("%s", g_debugStatus.c_str());
         }
 
         // The Cheats tab: for going through the game fast (one player only), and the mark they leave.

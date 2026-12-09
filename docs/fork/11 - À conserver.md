@@ -88,3 +88,8 @@ Se supprime sans risque : `C:\sc3\movies` (copie des vidéos d'origine, déjà s
   textures retouchées à la main (dictionnaire, sections 1 et 3). Relancer l'upscale sur le dossier existant est sans
   risque : il ne refait que les textures qui manquent.
 - Mettre ce fichier à jour à chaque nouvel élément important.
+
+**Depuis le 09/12** : les outils de débogage n'écrivent plus à côté du jeu (plus de `sans_hd/`, `journaux/`,
+`robot_cartes/`, `robot_captures/`, `captures/`, `erreur.txt` dans `SC3 RAE 03`) mais dans `debug/` du dossier
+utilisateur (voir 09). `debug/banc/enregistrement.txt` et son journal : à garder (le match enregistré, la preuve du
+déterminisme, la base du paquet de vérification) ; le reste de `debug/` se supprime sans risque.

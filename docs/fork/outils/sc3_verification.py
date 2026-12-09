@@ -66,6 +66,16 @@ def card_folder(game):
     return None
 
 
+def record_folder(game):
+    # Enregistrer.bat writes the match in the user folder's debug/banc (09/12; before, beside the game).
+    card = card_folder(game)
+    if card:
+        banc = os.path.join(os.path.dirname(card), 'debug', 'banc')
+        if os.path.exists(os.path.join(banc, 'enregistrement.txt')):
+            return banc
+    return game
+
+
 BAT = r'''@echo off
 rem Soulcalibur III (PC port): determinism check. Replays the recorded match twice (no input needed) and writes
 rem the results: verification_resultat.txt, combat_1.txt, combat_2.txt. Send those three files back.
@@ -113,8 +123,8 @@ Soulcalibur III - Resurrected Arcade Edition, portage PC : vérification du dét
 
 
 def prepare(game):
-    record = os.path.join(game, 'enregistrement.txt')
-    journal = os.path.join(game, 'enregistrement_journal.txt')
+    record = os.path.join(record_folder(game), 'enregistrement.txt')
+    journal = os.path.join(record_folder(game), 'enregistrement_journal.txt')
     if not os.path.exists(record) or not os.path.exists(journal):
         sys.exit('pas de partie enregistrée (Enregistrer.bat : enregistrement.txt et enregistrement_journal.txt)')
     hashes = state_hashes(journal)
@@ -319,8 +329,8 @@ def link_or_copy(src, dst):
 
 
 def package(game, out):
-    record = os.path.join(game, 'enregistrement.txt')
-    journal = os.path.join(game, 'enregistrement_journal.txt')
+    record = os.path.join(record_folder(game), 'enregistrement.txt')
+    journal = os.path.join(record_folder(game), 'enregistrement_journal.txt')
     if not os.path.exists(record) or not os.path.exists(journal):
         sys.exit('pas de partie enregistrée (Enregistrer.bat : enregistrement.txt et enregistrement_journal.txt)')
     hashes = state_hashes(journal)
