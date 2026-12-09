@@ -589,6 +589,27 @@ namespace sc3::frame
                 original(rdram, ctx, runtime);
         }
 
+        // R-AE: a blow on the Chronicle's map (0x2D0098, a0: the unit, a1: the health it loses; the game's own, through
+        // 0x2D0040 (health plus a1, at least 0) and 0x2CFFF8 (its setter): the unit's +0x48 not 0, one of the player's,
+        // its health by its character at +0x36 (0x2C1D00); else the enemy's, at +0x38 (0x2C6FF8), 09/12). With the cheats,
+        // the player's lose nothing; the enemy's lose a million: one blow ends any of them, whatever its health.
+        constexpr uint32_t kMapDamage = 0x002D0098u;
+        void mapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t unit = getRegU32(ctx, 4);
+            const int32_t lost = static_cast<int32_t>(getRegU32(ctx, 5));
+            if (get<uint32_t>(rdram, addr::Scene) == 0x2Cu && lost > 0 && (unit & 0x1FFFFFFFu) < 0x02000000u)
+            {
+                const bool mine = get<uint32_t>(rdram, unit + 0x48u) != 0u;
+                if (mine && options::cheatOwnUnits())
+                    setRegU32(ctx, 5, 0u);
+                else if (!mine && options::cheatEnemyUnits())
+                    setRegU32(ctx, 5, 1000000u);
+            }
+            if (const RecompiledFunction original = runtime->functions.generated(kMapDamage))
+                original(rdram, ctx, runtime);
+        }
+
         // Cheats (SC3_CHEAT, Triche.bat), for going through the game fast while the detectors look: off otherwise.
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
@@ -1090,6 +1111,7 @@ namespace sc3::frame
         runtime.registerFunction(0x0018CD48u, &textById);
         runtime.registerFunction(0x002AF128u, &menuSound);
         runtime.registerFunction(0x001B4460u, &setMotion);
+        runtime.registerFunction(0x002D0098u, &mapDamage);
 #endif
     }
 }
