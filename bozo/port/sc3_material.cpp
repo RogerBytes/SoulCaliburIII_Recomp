@@ -3699,7 +3699,8 @@ namespace sc3::draw
                 // texels: our width there validated); the character selection's names drawn 1.32 as wide by the game.
                 // A fight's titles also 1.1 as large (the selection's not: 827 by 100 pixels against the game's 744 by 91).
                 constexpr float kMenuAspect = (28.13f / 50.0f) / (32.19f / 46.0f);
-                const float kFightWider = (cells.front().perX / cells.front().perY) / kMenuAspect;
+                // Measured on the game's own place; here the 2D already narrowed for a wide screen (3/4: the menu read 0.75).
+                const float kFightWider = (cells.front().perX / cells.front().perY) / (kMenuAspect * (twoD::screenWide() ? 0.75f : 1.0f));
                 if (g_dumping)
                     std::fprintf(stderr, "[sc3:fonts] title %s: game's width %.3f of the menu's\n", fight ? "fight" : select ? "select" : "menu", kFightWider);
                 const float kFightLarger = fight ? 1.1f : 1.0f;
