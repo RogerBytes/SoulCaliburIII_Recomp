@@ -341,6 +341,16 @@ namespace sc3::settings
                     options::setCheatOwnForts(own);
                 help("Chronicles of the Sword's map: your fortresses' durability kept at its most (applies at once, off again at each "
                      "launch; on with Triche.bat).");
+                bool ownUnits = options::cheatOwnUnits();
+                if (ImGui::Checkbox("Chronicle: my units lose no health", &ownUnits))
+                    options::setCheatOwnUnits(ownUnits);
+                help("Chronicles of the Sword's map: your units' health kept at its most when enemies attack them on the map "
+                     "(applies at once, off again at each launch; on with Triche.bat).");
+                bool enemyUnits = options::cheatEnemyUnits();
+                if (ImGui::Checkbox("Chronicle: enemy units fall at a blow", &enemyUnits))
+                    options::setCheatEnemyUnits(enemyUnits);
+                help("Chronicles of the Sword's map: the enemy units' health kept at 1, they fall at the first blow (applies at "
+                     "once, off again at each launch; on with Triche.bat).");
                 if (options::cheatsUsed())
                     ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Cheats have been used with this game.");
             }

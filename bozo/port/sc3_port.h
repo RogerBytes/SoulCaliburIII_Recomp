@@ -225,6 +225,11 @@ namespace sc3
         // The player's own fortresses kept at their most durability (can't be taken).
         bool cheatOwnForts();
         void setCheatOwnForts(bool on);
+        // The Chronicle's units on the map: the player's keep their health; the enemy's fall at the first blow.
+        bool cheatOwnUnits();
+        void setCheatOwnUnits(bool on);
+        bool cheatEnemyUnits();
+        void setCheatEnemyUnits(bool on);
         // Marked for good (sc3.ini, cheats_used) as soon as a cheat has acted in a fight: the netplay and the like to come
         // read it (a game played with cheats refused).
         bool cheatsUsed();

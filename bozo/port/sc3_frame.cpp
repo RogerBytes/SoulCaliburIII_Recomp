@@ -662,9 +662,74 @@ namespace sc3::frame
             }
         }
 
+        // The Chronicle's units on the map (found in its code and memory, 09/12): the Chronicle's data at *(0x537E80); its
+        // player's units, 42 of 0x18 from +0x131B0 (the game's own accessors at 0x2C1D00 and 0x2C1D38): +0 its health (a
+        // float), +0x10 its slot (255: none); the enemy's units' health, floats 8 apart from +0x13868 (seen falling as one
+        // of the player's fought them). The player's kept at their most (seen on this map), the enemy's at 1: they fall
+        // at the first blow.
+        void cheatUnits(uint8_t *rdram)
+        {
+            constexpr uint32_t kChronicleMap = 0x2Cu, kData = 0x537E80u, kOwn = 0x131B0u, kOwnStride = 0x18u, kOwnCount = 42u;
+            constexpr uint32_t kEnemy = 0x13868u, kEnemyStride = 8u, kEnemyCount = 8u;
+            static float most[kOwnCount] = {};
+            static uint32_t lastScene = 0u;
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            if (scene != lastScene)
+            {
+                lastScene = scene;
+                for (float &m : most)
+                    m = 0.0f;
+            }
+            if (scene != kChronicleMap || !(options::cheatOwnUnits() || options::cheatEnemyUnits()))
+                return;
+            const uint32_t data = get<uint32_t>(rdram, kData);
+            if (data < 0x100000u || data >= 0x1F00000u)
+                return;
+            auto plausible = [](float h) { return h >= 1.0f && h <= 3000.0f && std::floor(h) == h; };
+            static bool toldOwn = false, toldEnemy = false;
+            if (options::cheatOwnUnits())
+                for (uint32_t i = 0; i < kOwnCount; ++i)
+                {
+                    const uint32_t at = data + kOwn + i * kOwnStride;
+                    if (get<uint32_t>(rdram, at + 0x10u) == 0xFFu)
+                        continue;
+                    const float now = get<float>(rdram, at);
+                    if (!plausible(now))
+                        continue;
+                    if (now > most[i])
+                        most[i] = now;
+                    else if (now < most[i])
+                    {
+                        put<float>(rdram, at, most[i]);
+                        options::noteCheatUsed();
+                        if (!toldOwn)
+                        {
+                            toldOwn = true;
+                            std::fprintf(stderr, "[sc3:cheat] chronicle: my unit %u kept at %.0f (it was at %.0f)\n", i, most[i], now);
+                        }
+                    }
+                }
+            if (options::cheatEnemyUnits())
+                for (uint32_t i = 0; i < kEnemyCount; ++i)
+                {
+                    const uint32_t at = data + kEnemy + i * kEnemyStride;
+                    const float now = get<float>(rdram, at);
+                    if (!plausible(now) || now <= 1.0f)
+                        continue;
+                    put<float>(rdram, at, 1.0f);
+                    options::noteCheatUsed();
+                    if (!toldEnemy)
+                    {
+                        toldEnemy = true;
+                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy unit %u at 1 (it was at %.0f)\n", i, now);
+                    }
+                }
+        }
+
         void cheats(uint8_t *rdram, PS2Runtime *runtime)
         {
             cheatForts(rdram);
+            cheatUnits(rdram);
             if (!options::cheats())
                 return;
             chronicleMemory(rdram);
