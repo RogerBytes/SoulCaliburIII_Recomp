@@ -151,6 +151,25 @@ Ce ne sont que de nouvelles valeurs pour des types déjà prévus :
 
 ---
 
+## La carte mémoire en ligne (09/12, vérifié)
+
+Les déblocages (personnages, arènes, armes), les options et les personnages créés sont sur la carte mémoire (les
+sauvegardes « tout débloqué + persos créés » qui circulent pour SC3 le montrent). Deux cartes différentes = deux jeux
+différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à désactiver, sinon désynchro immédiate).
+
+- **Une carte netplay standard, identique pour tous**, fournie par le portage (pas tirée de la sauvegarde du
+  joueur) : tout débloqué, options par défaut.
+- **Jamais écrite pour de bon** : le moteur n'a pas de carte en lecture seule ; chaque partie en ligne repart d'une
+  copie neuve de la carte netplay (comme `Determinisme.bat`), jetée à la fin. Le jeu la reçoit par `--card-dir`
+  (option déjà là). La vraie sauvegarde du joueur n'est jamais touchée (SC3 a en plus un bug connu de corruption de
+  sa sauvegarde quand on efface sur la carte une sauvegarde plus ancienne que la sienne).
+- **Les personnages créés** : chacun envoie les siens avant le combat, ajoutés à la copie de la carte netplay des
+  deux côtés (voir « Le contenu de l'adversaire en netplay »).
+- **Les réglages qui changent le combat** (durée et nombre de rounds, règle Libre / Standard…) : fixés par celui qui
+  crée la partie, envoyés à l'autre, dans le handshake.
+
+---
+
 ## Modes en ligne
 
 - **Aucune limite d'arènes ni de modes de jeu.**
