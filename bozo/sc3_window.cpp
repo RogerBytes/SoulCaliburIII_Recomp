@@ -24,9 +24,6 @@
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
 
-#if defined(__x86_64__) || defined(__i386__)
-#include <cpuid.h>
-#endif
 #include <algorithm>
 #include <cmath>
 #include <csignal>
@@ -514,11 +511,16 @@ int main(int argc, char **argv)
     {
         char brand[49] = {};
 #if defined(__x86_64__) || defined(__i386__)
+        // The cpuid instruction itself: <cpuid.h> clashes with MinGW's <intrin.h> (both declare __cpuid).
+        const auto cpuid = [](unsigned int leaf, unsigned int r[4]) {
+            __asm__ __volatile__("cpuid" : "=a"(r[0]), "=b"(r[1]), "=c"(r[2]), "=d"(r[3]) : "a"(leaf), "c"(0u));
+        };
         unsigned int r[4] = {};
-        if (__get_cpuid(0x80000000u, &r[0], &r[1], &r[2], &r[3]) && r[0] >= 0x80000004u)
+        cpuid(0x80000000u, r);
+        if (r[0] >= 0x80000004u)
             for (unsigned int i = 0; i < 3; ++i)
             {
-                __get_cpuid(0x80000002u + i, &r[0], &r[1], &r[2], &r[3]);
+                cpuid(0x80000002u + i, r);
                 std::memcpy(brand + i * 16, r, 16);
             }
 #endif
