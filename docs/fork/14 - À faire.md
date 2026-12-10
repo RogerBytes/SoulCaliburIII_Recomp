@@ -404,3 +404,16 @@ le code d'origine en MIT, nos ajouts sous la licence choisie). On garde quand m�
 pour y mettre du code GPL comme tetsuken-lib) empêcherait le projet d'origine de reprendre nos changements sans passer
 lui-même en GPL, et les pull requests qu'on leur envoie régulièrement deviendraient impossibles. Les outils sous une
 autre licence restent donc à côté du portage (utilisés, pas intégrés).
+
+## À faire : le journal en arrière-plan dans BozoEngine même (pull request, 10/12)
+
+Sous Wine, une ligne écrite directement sur stderr depuis le fil du jeu coûte presque une image (les pics de 2 s du
+10/12, doc 16). Réglé pour SC3 seulement : les lignes du portage passent par `sc3::log`, et `[frame]`, `[latency]`,
+`[audio]` par `bozo::app::debug::print` (nos patches). Le moteur écrit encore directement ailleurs (`[window]` toutes
+les 2 s, `[render]`, etc.), et tous les jeux sur BozoEngine ont le même problème.
+
+La vraie solution, pour tout le moteur : dans `startLogging` (runtime/app/app.cpp), rendre les écritures sur
+stdout/stderr non bloquantes pour le fil qui écrit (un tampon en mémoire vidé par un fil à part, au lieu de l'écriture
+directe dans le tuyau), et un vidage à la sortie et dans le rapport de plantage. Ainsi aucune ligne de personne ne
+bloque plus le jeu, sans rien changer aux appels existants. À proposer en pull request à BozoEngine ; une fois
+fusionné, retirer `sc3::log` et `bozoengine-log-sink.patch` (ou les garder s'ils ne coûtent rien).
