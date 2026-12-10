@@ -17,6 +17,22 @@ Version upscalée corrigée à la main, puis remise dans `texture_pack` à la pl
 | `fe3870246d82ebd8` | Petit rond orange cerclé d'or (marque ronde) | 64 × 64 | corrigée à la main (détail non retrouvé) |
 | `8cec30bd92fa7140` | Page de la grande police des titres (A, B, C…) : son gros point « · », qui sert aussi de repère des arènes sur la carte de la sélection d'arène | 2048 × 3584 | 6 déc. 2026 : le point, devenu un octogone irrégulier à l'upscale, redessiné en vrai cercle (contour sombre de 4 px, moitié haute-gauche claire, moitié basse-droite grise) aux pixels x 272..342, y 1720..1790. Original et version retouchée dans `outils/retouches/` |
 
+### Les ronds redessinés par programme (10/12)
+
+Les retouches à la main de `fe3870246d82ebd8`, `f8ee1bc78d819edf` et `8cec30bd92fa7140` avaient été perdues le 09/12 (le
+pack régénéré en DDS depuis les PNG de l'IA). Elles sont refaites par `outils/sc3_ronds.py` (sphères ombrées, anneau,
+bord adouci, au pixel près, seuls les blocs BC7 touchés recompressés à chaque niveau) et gardées dans
+`outils/retouches/ronds/` (avec `planche.png`, avant/après). Repérées au relevé F12 du 10/12 :
+- `fe3870246d82ebd8` : les points de la sélection d'arme (rangée de ronds orange sous l'arme) ;
+- `f8ee1bc78d819edf` : les ronds des rounds en combat (les deux perles du cadre du haut : violette = round gagné,
+  grise = non) ;
+- `8cec30bd92fa7140` : les repères des arènes sur la carte (le gros point de la police des titres ; la retouche plate du
+  6 déc. dans `outils/retouches/`, la sphère du 10 déc. dans `outils/retouches/ronds/`).
+
+**Pour ne plus les perdre** : après toute régénération du pack, recopier `outils/retouches/ronds/*.dds` dans
+`texture_pack` (ou relancer `sc3_ronds.py` sur le pack, qui les refait). Idée de Harry : les dessiner par le code, comme
+les polices modernes, pour ne plus dépendre du pack (voir 14).
+
 ## 2. Examinées, sans retouche retrouvée
 
 Sorties du pack pour être regardées ; aucune version corrigée retrouvée.
