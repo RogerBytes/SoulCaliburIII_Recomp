@@ -76,6 +76,16 @@ def peindre(img, rond):
         t = np.clip(0.5 - (dx + dy) / (2.0 * bord), 0, 1)
         col = np.array(sombre, float) * (1 - t)[..., None] + np.array(clair, float) * t[..., None]
         # Un filet clair au milieu de l'anneau (le reflet du métal) ; plus marqué sur un anneau épais.
+        if rond.get('verre'):
+            # Métal brossé en rond : de fines stries qui tournent avec l'anneau (le grain varie avec le rayon) et les
+            # deux reflets en cône du brossage circulaire, en diagonale.
+            angle = np.arctan2(dy, dx)
+            rng = np.random.default_rng(3)
+            stries = np.interp(d, np.linspace(bord - epaisseur - 1, bord + 1, 200), rng.normal(0, 1, 200))
+            stries = stries + 0.5 * np.interp(angle, np.linspace(-np.pi, np.pi, 720), rng.normal(0, 1, 720))
+            cone = np.abs(np.cos(angle - np.pi / 4)) ** 6
+            col = col * (1 + 0.12 * stries)[..., None]
+            col = col + (0.30 * cone)[..., None] * (255 - col)
         if epaisseur >= 3.5:
             u = np.abs(d - (bord - epaisseur * 0.45)) / (epaisseur * 0.22)
             col = col + (np.clip(1 - u, 0, 1) * 0.35 * t)[..., None] * (255 - col)
