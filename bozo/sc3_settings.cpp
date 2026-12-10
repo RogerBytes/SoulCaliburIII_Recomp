@@ -37,7 +37,6 @@ namespace sc3::settings
             bool quickSaves = true;
             int movieVolume = 100; // percent
             bool ttfFonts = false;
-            bool lowLatency = true;
         };
         Saved g_saved;
         std::string g_status;
@@ -68,7 +67,6 @@ namespace sc3::settings
         constexpr const char *kMoviePack = "SC3_MOVIE_PACK";
         constexpr const char *kLogoFilm = "SC3_LOGO_FILM";
         constexpr const char *kQuickSaves = "SC3_QUICK_SAVES";
-        constexpr const char *kLowLatency = "BOZO_LOW_LATENCY";
         constexpr const char *kMovieVolume = "SC3_MOVIE_VOLUME";
         constexpr const char *kTtfFonts = "SC3_TTF_FONTS";
 
@@ -151,8 +149,6 @@ namespace sc3::settings
                     g_saved.movieVolume = std::clamp(std::atoi(value.c_str()), 0, 100);
                 else if (name == "ttf_fonts")
                     parseOnOff(value, g_saved.ttfFonts);
-                else if (name == "low_latency")
-                    parseOnOff(value, g_saved.lowLatency);
             }
         }
 
@@ -178,7 +174,6 @@ namespace sc3::settings
                     "# logo_film: on (the publisher's logo film played at start-up) or off (left out).\n"
                     "# quick_saves: on (the memory card's messages that only tell not shown, not waited on, silent) or off.\n"
                     "# movie_volume: the films' sound, 0 to 100 (percent; 100 as the game has it).\n"
-                    "# low_latency: on (each frame started as late as the screen allows: a press shows sooner) or off.\n"
                     "\n[sc3]\n"
                  << "deflicker = " << (g_saved.deflicker ? "on" : "off") << "\n"
                  << "mipmaps = " << (g_saved.mipmaps ? "on" : "off") << "\n"
@@ -192,8 +187,7 @@ namespace sc3::settings
                  << "logo_film = " << (g_saved.logoFilm ? "on" : "off") << "\n"
                  << "quick_saves = " << (g_saved.quickSaves ? "on" : "off") << "\n"
                  << "movie_volume = " << g_saved.movieVolume << "\n"
-                 << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n"
-                 << "low_latency = " << (g_saved.lowLatency ? "on" : "off") << "\n";
+                 << "ttf_fonts = " << (g_saved.ttfFonts ? "on" : "off") << "\n";
             return static_cast<bool>(file);
         }
 
@@ -418,19 +412,6 @@ namespace sc3::settings
                 help("The films' sound (the intro, the endings, the Chronicles'), against the rest of the game's (applies at "
                      "once). 100: as the game has it.");
             }
-            ImGui::SeparatorText("Controls");
-            {
-                bool on = bozo::app::debug::lowLatencyOn();
-                if (ImGui::Checkbox("Low latency", &on))
-                {
-                    bozo::app::debug::lowLatency.store(on ? 1 : 0);
-                    g_saved.lowLatency = on;
-                    saved();
-                }
-                launchValue(kLowLatency);
-                help("Each frame started as late as the screen allows, so a press reaches the screen sooner (applies at once). "
-                     "The game itself is unchanged. Off: frames on the game's own schedule.");
-            }
             ImGui::SeparatorText("Memory card");
             option("Quick saves", kQuickSaves, &options::quickSaves, &options::setQuickSaves, &Saved::quickSaves,
                    "The memory card's messages that only tell (checking, loading, saving) not shown, their waits and sounds "
@@ -645,8 +626,6 @@ namespace sc3::settings
             options::setMovieVolume(g_saved.movieVolume);
         if (!environment(kTtfFonts))
             sc3::fonts::setOn(g_saved.ttfFonts);
-        if (!environment(kLowLatency))
-            bozo::app::debug::lowLatency.store(g_saved.lowLatency ? 1 : 0);
         bozo::app::ui::registerTab("Game", &draw);
         bozo::app::ui::registerTab("Cheats", &drawCheats);
         bozo::app::ui::registerTab("Debug", &drawDebug);
