@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
 ### Fixed
 - The heat haze over Burning Gallery's fire was not drawn: the stage's distortion now warps the picture as on a PS2.
 
