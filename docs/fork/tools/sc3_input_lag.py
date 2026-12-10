@@ -3,8 +3,8 @@
 
 How: the match replayed once as recorded (the baseline), then once per probe with one extra button press added at a
 frame where player 1 holds nothing. Deterministic runs give the same pictures until the extra press changes something:
-the first frame whose picture differs from the baseline's, minus the frame the press is read in, is the game's own
-lag in frames (0: the press shows in the picture of the very frame that read it). The PC's own delays (the pad's
+the first frame whose picture differs from the baseline's, minus the frame that reads the press (the script's frame
+N is read by the (N+1)th frame, whose picture is frame_{N+1}), is the game's own lag in frames (0: the press shows in the picture of the very frame that read it). The PC's own delays (the pad's
 read, the window, the screen) come on top: [latency] press to picture measures those.
 
   sc3_input_lag.py prepare <frozen folder>   probes in <frozen>/input_lag (probe_N.txt, probes.txt)
@@ -71,11 +71,18 @@ def prepare(frozen):
     print(f"{len(probes)} probes ({BUTTON} held {HOLD} frames) at frames {', '.join(map(str, probes))}")
 
 
+THRESHOLD = 24  # a pixel counts as changed past this (0-255): the runs' pictures carry a faint noise (seen 10/12)
+
+
 def same(a, b):
+    """True when no pixel differs past THRESHOLD, None when a capture is missing."""
     if not (os.path.exists(a) and os.path.exists(b)):
         return None
-    with open(a, "rb") as fa, open(b, "rb") as fb:
-        return fa.read() == fb.read()
+    from PIL import Image  # pip install pillow
+    import numpy as np
+    x = np.asarray(Image.open(a).convert("RGB"), dtype=np.int16)
+    y = np.asarray(Image.open(b).convert("RGB"), dtype=np.int16)
+    return not (np.abs(x - y).max(axis=2) > THRESHOLD).any()
 
 
 def compare(bench):
@@ -97,13 +104,15 @@ def compare(bench):
                 first = f
                 break
         if first is None:
-            report.append(f"probe {number} (press read at frame {frame}): no change within {WINDOW[1]} frames "
+            report.append(f"probe {number} (press at script frame {frame}): no change within {WINDOW[1]} frames "
                           "(the character could not act then: not counted)")
         elif first != "missing":
-            lag = first - frame
+            # The script's frame N is applied while N frames have ended: the frame that reads it is the (N+1)th, and
+            # its picture is frame_{N+1}.png. 0: the press shows in the picture of the frame that read it.
+            lag = first - (frame + 1)
             results.append(lag)
             note = " (before the press: the runs differ, the measure is not valid)" if lag < 0 else ""
-            report.append(f"probe {number} (press read at frame {frame}): first different picture at frame {first}: "
+            report.append(f"probe {number} (press at script frame {frame}, read by frame {frame + 1}): first different picture at frame {first}: "
                           f"{lag} frame(s) of the game's own{note}")
     valid = [r for r in results if r >= 0]
     if valid:

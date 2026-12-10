@@ -319,3 +319,16 @@ press to picture` mesure le reste). Sur le combat figé (`Record.bat`) :
    changement (le personnage ne pouvait pas agir : coup reçu, fin de manche) n'est pas comptée ; le plus petit
    résultat est le retard du jeu.
 `--lockstep` est une option du portage (`sc3_window.cpp`) ajoutée pour cet outil.
+
+**Résultat (10/12, combat figé, 6 sondes, `SQUARE` 4 images)** : SC3 **montre l'appui dès l'image qui le lit**
+(0 image de retard propre) quand le personnage peut agir : sondes 1 et 3, la pose de Siegfried change dans l'image
+suivant la lecture (vérifié sur capture). Sondes 2 et 6 : 2 images (le personnage finissait un mouvement, l'appui
+pris en mémoire). Sondes 4 et 5 : aucun changement en 10 images (il ne pouvait pas agir). Comptage : la ligne `N` du
+rejeu est appliquée quand N images sont finies, donc lue par la (N+1)e image, dont la capture est `frame_{N+1}` ;
+le script en tient compte. Les captures de deux rejeux identiques gardent un léger bruit (différences de quelques
+niveaux sur quelques pixels, même avant l'appui) : seuil de 24 sur 255 pour compter un pixel changé.
+
+Conséquence : **le run-ahead n'apporterait rien à SC3** (il ne retire que le retard propre au jeu, nul ici). Les
+34 ms de l'appui à l'image viennent toutes du PC : attendre que le jeu lise la manette (une demi-image en moyenne),
+calculer l'image (~13 à 16 ms, attente du rythme comprise), l'afficher. Ce qui les réduit : calculer plus vite (3b,
+3D) puis lire la manette plus tard (« retard d'image »).

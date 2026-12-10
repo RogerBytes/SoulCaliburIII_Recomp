@@ -357,6 +357,14 @@ Calcul par image 14,6 à 17,8 ms en combat (pour 16,7) :
   `chainPart`) et le passage au rendu sont du calcul que la carte graphique fait presque gratuitement (shaders). Plus
   long à faire que la 3D sur plusieurs cœurs, gain possiblement plus grand ; à étudier quand la 3D sera la priorité.
 
+### Résultat de la mesure du point 1 (10/12)
+
+SC3 montre l'appui **dès l'image qui le lit** (0 image de retard propre, doc 10). Le run-ahead n'a donc rien à
+retirer : écarté. La latence restante (34 ms) est entièrement côté PC : la lecture (une demi-image en moyenne), le
+calcul et l'affichage. D'où l'ordre retenu ci-dessous (cas « 0 ou 1 image »), après les deux bugs à corriger d'abord
+(une arène qui ne charge pas après plusieurs chargements, la musique de la sélection des personnages qui s'arrête :
+les joueurs les verront avant 1 ou 2 ms ; et une base sans bug connu avant que la 3b retraduise tout le code).
+
 ### Ordre proposé (à valider après la mesure du point 1)
 
 1. Mesurer la latence propre au jeu (`InputLag.bat`).
