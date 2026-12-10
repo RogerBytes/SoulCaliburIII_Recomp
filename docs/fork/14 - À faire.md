@@ -595,3 +595,42 @@ est validé en jeu (rendu des arènes, déterminisme). Fusion annulée, rien de 
 Ordre retenu : d'abord les PR, une par sujet, chacune partant de `master` à jour (petits conflits, vérifiés un par
 un) ; puis, quand l'essentiel de nos changements sera chez eux, la fusion de `master` dans `rae-support` deviendra
 simple (la plupart de nos passages y seront déjà). `rae-support` reste la branche de jeu en attendant.
+
+## Inventaire pour les pull requests (11/12)
+
+Ce que `rae-support` a et que `master` d'origine n'a pas, par sujet (comparaison des deux arbres). Ordre proposé :
+d'abord le moteur (petits correctifs utiles à tous les jeux), puis le jeu ; les options modernes en dernier, en
+expérimental.
+
+**Moteur (BozoEngine)** :
+1. `reverb` : la réverbération débordait sur 32 bits (un changement de signe, un clic) : le mélangeur borne (correctif).
+2. `speed` : le contrôle CRC-32 des packs huit octets à la fois (environ 4 fois plus rapide ; un à-coup de ~17 ms à
+   chaque chargement en moins).
+3. `unused-textures` : les textures que plus aucune image n'affiche libérées (mémoire de la carte graphique).
+4. Journal non bloquant (`startLogging`, `log-sink`) : les lignes écrites par un fil à part (les à-coups de 17 ms
+   toutes les 2 s sous Wine).
+5. `vsync-option` : la case VSync de l'onglet Video, coupée par défaut sous Linux et sous Wine/Proton.
+6. `call-cache`, `scratchpad`, `restrict` : le code traduit plus rapide (chacun vérifié au déterminisme).
+7. Outils de déterminisme et d'état (`determinism`, `state-dump`, `state-reference`, `measures`) : utiles à tout
+   netplay.
+8. `live-debug`, `press-latency` : mesures réglables en jeu, latence de l'appui à l'image.
+9. `video-options`, `upscale-pack`, `recolour` : ce qu'un portage peut ajouter à l'onglet Video, l'agrandissement
+   des textures grisé quand un pack HD couvre tout, les remplacements recolorés.
+Plus à proposer : `quit-button` (fait chez eux, 0.7.52), `cursor-hide`, `dds-textures`, `mapped-packs` (intégrés).
+Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces), `music-trace`.
+
+**Jeu (SoulCaliburIII_Recomp)** :
+1. Le choix de la langue du disque européen dans F2 (`pr/language-setting`, déjà prête).
+2. Les boutons HD selon la manette (`pr/buttons` à mettre à jour : `sc3_buttons*`, `bozo/buttons/`, scripts).
+3. Les correctifs R-AE : le costume 8 d'Astaroth (appel laissé de côté au lieu du plantage), le pack de modèles de la
+   v0.3a (`sc3_mesh_pack.py` : un objet par décalage).
+4. Les films HD (`movie_pack`, volume des films, `sc3_movies_extract.py`).
+5. Les textures : recolorées, liste des textures en plus (`sc3_texture_extra.txt`), outils de détection (pages
+   introuvables, textures sans HD).
+6. Les sauvegardes rapides (messages de la carte mémoire) et le reste de l'écran de chargement.
+7. L'horloge et le journal du portage (calage des images, `sc3_log`).
+8. L'onglet Debug et les outils de mesure (Bench, Determinism, Record, InputLag, surveillance des bugs) : à proposer
+   si les mainteneurs le veulent, sinon chez nous.
+9. En dernier, **expérimental, coupé par défaut** : l'interface Moderne (la 2D en 16:9 à ses proportions, nos règles),
+   les polices modernes et les repères dessinés par le code, avec la mention « expérimental, ne pas signaler de bugs
+   pour l'instant ».
