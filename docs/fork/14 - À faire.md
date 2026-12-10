@@ -521,6 +521,9 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   texture d'origine (identiques : rien de perdu ; une copie nettement différente : un effet voulu, à garder).
   Anti-scintillement : captures avec et sans, sur quelques arènes et menus (seul un léger flou partout attendu). Tests
   courts et automatiques (captures, journal) : pas de longue session à jouer.
+- Relevé pendant la partie de surveillance (10/12) : l'arène du labyrinthe, version de nuit, semble manquer d'un
+  effet de flou. À vérifier en même temps que l'anti-scintillement et les mip levels (comparer avec le rendu
+  d'origine, par exemple sous PCSX2).
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
