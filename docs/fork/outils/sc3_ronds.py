@@ -36,10 +36,10 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.5, anneau=(7.0, (0xC0, 0xCA, 0xD0), (0x3C, 0x44, 0x4C)), trait=(2.2, (0x10, 0x0C, 0x16)),
-             bille=((0x36, 0x0C, 0x9C), (0x6C, 0x40, 0xE8), (0xD8, 0xCC, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.5, anneau=(7.0, (0xC0, 0xCA, 0xD0), (0x3C, 0x44, 0x4C)), trait=(2.2, (0x10, 0x10, 0x12)),
-             bille=((0x1E, 0x20, 0x24), (0x50, 0x54, 0x5C), (0xC8, 0xCC, 0xD4))),
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.0, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x0C, 0x16)), verre=True,
+             bille=((0x22, 0x04, 0x66), (0x9A, 0x6C, 0xFF), (0xF4, 0xF0, 0xFF))),
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.0, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x10, 0x12)), verre=True,
+             bille=((0x0A, 0x0C, 0x10), (0x5C, 0x64, 0x70), (0xEC, 0xF0, 0xF4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
         dict(c=(306.5, 1753.5), r=26.8, anneau=None, trait=(3.5, (0x30, 0x30, 0x30)),
@@ -74,7 +74,7 @@ def peindre(img, rond):
         t = np.clip(0.5 - (dx + dy) / (2.0 * bord), 0, 1)
         col = np.array(sombre, float) * (1 - t)[..., None] + np.array(clair, float) * t[..., None]
         # Un filet clair au milieu de l'anneau (le reflet du métal) ; plus marqué sur un anneau épais.
-        if epaisseur >= 6:
+        if epaisseur >= 3.5:
             u = np.abs(d - (bord - epaisseur * 0.45)) / (epaisseur * 0.22)
             col = col + (np.clip(1 - u, 0, 1) * 0.35 * t)[..., None] * (255 - col)
         rgb[zone] = col[zone]
@@ -95,6 +95,18 @@ def peindre(img, rond):
     ex, ey = (nx + 0.12) / 0.46, (ny + 0.46) / 0.30
     tache = np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 1.2
     col = col * (1 - tache[..., None]) + reflet * tache[..., None]
+    if rond.get('verre'):
+        # Une gemme : sombre en haut, la lumière qui la traverse ressort en bas (plus claire, plus saturée), un bord
+        # assombri, un reflet net en haut à gauche et un second, faible, en bas à droite.
+        t = np.clip(0.5 + ny * 0.55, 0, 1) ** 1.3
+        col = bas * (1 - t)[..., None] + haut * t[..., None]
+        col *= (1 - 0.45 * np.clip((rr - 0.6) / 0.4, 0, 1) ** 1.5)[..., None]
+        ex, ey = (nx + 0.30) / 0.30, (ny + 0.42) / 0.20
+        net = np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 0.6
+        col = col * (1 - net[..., None]) + reflet * net[..., None]
+        ex, ey = (nx - 0.38) / 0.18, (ny - 0.45) / 0.14
+        doux = 0.45 * np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1)
+        col = col * (1 - doux[..., None]) + reflet * doux[..., None]
     rgb[s] = col[s]
     couv = (d <= r).astype(float)
     k = SS
