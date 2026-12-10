@@ -392,6 +392,16 @@ namespace sc3::ot
         else if (sinceMovie < kNoMovie)
             ++sinceMovie;
         std::shared_ptr<const bozo::render::Texture> film = movies::fullScreenPicture();
+        // A frame the decoder had no picture for while a film plays: its last picture again, for up to 4 frames (the
+        // frame showed its backdrop then, the subtitles over the frame hidden by it: they flickered).
+        static std::shared_ptr<const bozo::render::Texture> lastFilm;
+        static int missed = 0;
+        if (film)
+            lastFilm = film, missed = 0;
+        else if (lastFilm && ++missed <= 4 && movies::fullScreenPlaying())
+            film = lastFilm;
+        else
+            lastFilm.reset();
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they
         // come, not made up between two of them (the frame-rate setting's smoothing mixed two pictures of the film).
         if (s.presentsAlone != !film)
@@ -400,17 +410,22 @@ namespace sc3::ot
             renderer.setPresentsAlone(s.presentsAlone);
         }
         if (sinceMovie > kMovieGap)
-            film.reset();
+            film.reset(), lastFilm.reset();
         frame.movie = false;
-        // What the frame put off to its end (the gallery's help band, its words and buttons).
-        draw::drawLate(renderer);
+        draw::setFilm(film != nullptr);
+        // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
+        if (!film)
+            draw::drawLate(renderer);
         galleryFadeIn(rdram);
         // Under the copy to the display, which fades the screen. The window shows the film's backdrop (movies.cpp) under the
         // frame and showed one or the other from frame to frame; the frame's picture and the backdrop are now the same, cut
         // and placed alike, so which one shows no longer matters (the film jumped and its letterbox blinked: issue #45).
         const bool filmShown = film != nullptr;
         if (film)
+        {
             drawPicture(renderer, lastRect, std::move(film));
+            draw::drawLate(renderer);
+        }
         if (frame.displayCopy)
             offscreen::displayCopy(rdram, renderer);
         frame.displayCopy = false;
