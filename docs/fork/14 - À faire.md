@@ -641,3 +641,13 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   à jour, tests audio du moteur passés (`bozo-audio-tests`). Jeu n°1 (langue) : branche `pr/language-setting-v2`,
   reprise sur `master` à jour (conflits avec leurs options 16:9 et démarrage moderne réglés en gardant les deux).
   Liens de PR pré-remplis donnés à Harry.
+- 11/12 : vérifications automatiques (CI) : celle du jeu a échoué sur la PR de la langue : leur test
+  `test_settings_are_keys_the_game_reads` liste les clés de `sc3.ini` et n'attendait que `deflicker` et `mipmaps` ;
+  test mis à jour (`language` en plus), les 76 tests passent ici, poussé sur la branche (la PR se met à jour seule).
+  À retenir pour les prochaines PR du jeu : lancer leurs tests Python avant d'envoyer
+  (`cmake -P cmake/bozo_engine_fetch.cmake`, puis `python -m unittest discover -s tests`). Moteur : construit et
+  testé ici comme leur CI Linux (`-DBOZO_PS1=ON`, `ctest`) : 84 tests sur 84 passés pour la réverbération.
+- Ordre des PR du moteur : réverbération (envoyée), CRC des packs, textures inutilisées, journal non bloquant, VSync,
+  cache des appels, scratchpad, `__restrict`, outils de déterminisme, mesures en jeu, options de l'onglet Video ; deux
+  ou trois ouvertes à la fois au plus, pour ne pas noyer les mainteneurs. Les PR du jeu qui ne dépendent pas du moteur
+  avancent en parallèle.
