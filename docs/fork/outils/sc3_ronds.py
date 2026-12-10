@@ -106,6 +106,9 @@ def peindre(img, rond):
         cote = np.clip(0.5 + (nx * 0.6 + ny * 0.8) * 0.75, 0, 1)
         profondeur = np.clip((d2 - rayon) / 0.10, 0, 1) * (0.35 + 0.35 * cote)
         col = col * (1 - profondeur)[..., None]
+        # Un peu de noir au milieu du cercle (le fond de la lentille).
+        milieu = 0.30 * np.clip(1 - d2 / (rayon * 0.85), 0, 1) ** 1.2
+        col = col * (1 - milieu)[..., None]
         cercle = np.clip(1 - np.abs(d2 - rayon) / (0.05 + 0.07 * cote), 0, 1) * (0.25 + 0.75 * cote)
         lumiere = haut + 0.30 * (reflet - haut)
         col = col * (1 - cercle[..., None]) + lumiere * cercle[..., None]
