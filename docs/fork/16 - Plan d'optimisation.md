@@ -285,3 +285,8 @@ romprait la promesse. Vérifié dans le moteur : seul `bozo_memory_slow` ne reç
 scratchpad n'est pas dans `ctx`. La compilation refait le traducteur puis tout le code du jeu (l'empreinte de
 `recompiler/` change). À vérifier : `DeterminismeCombat.bat` (Measures décoché) contre la référence du 10/12, puis
 un combat avec Measures (calcul et « code du jeu » à comparer à 14,1 et 5,7-6,0 ms).
+
+**3a vérifiée (10/12)** : `DeterminismeCombat.bat` (carte et réglages figés, référence de l'enregistrement du 09/12) :
+**OK**, les deux rejeux 116/116 identiques à l'enregistrement, avec scratchpad, cache des appels, journal non bloquant
+et `__restrict`. (Lancé depuis Lutris, la fenêtre de commande ne s'affiche pas : le verdict est dans
+`debug/banc/verdict.txt`.) Reste à mesurer le gain en combat.
