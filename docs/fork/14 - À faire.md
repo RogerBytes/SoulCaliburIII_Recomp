@@ -666,3 +666,11 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   mesurer (`[latency] press to picture`) quand on passera à leur version.
 - Les vérifications automatiques (CI) se voient sur la page de chaque PR (coche verte ou croix rouge) : pas
   d'accès à leur état depuis ici ; les mêmes tests sont lancés ici avant chaque envoi.
+- 11/12, troisième série du moteur (84 tests sur 84 ici) : cache des appels (`runtime/call-cache`, adapté au
+  `runtime.h` d'aujourd'hui, avec la question aux mainteneurs : beaucoup de petites PR ou moins de grosses ?),
+  journal non bloquant (`app/log-later` : `logLater`, en-tête seul, un fil d'écriture ; la ligne `[frame]` du
+  rythmeur l'utilise), outils de déterminisme et de rollback (`host/state-tools` : `BOZO_STATE_HASH`,
+  `BOZO_STATE_REFERENCE`, `BOZO_STATE_DUMP`, `BOZO_STATE_BENCH`, `BOZO_LATENCY`). Liens donnés.
+- Restent pour le moteur : les mesures réglables en jeu (`live-debug`) et la latence de l'appui à l'image
+  (`press-latency`, qui en dépend) ; les options de l'onglet Video (`video-options`, `upscale-pack`) ; les textures
+  recolorées (`recolour`). Ensuite, les PR du jeu.
