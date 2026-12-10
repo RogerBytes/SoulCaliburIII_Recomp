@@ -328,9 +328,17 @@ def link_or_copy(src, dst):
         shutil.copy2(src, dst)
 
 
+def frozen_folder(game):
+    # Enregistrer.bat (10/12) freezes the card and the settings of the recording's day in debug/banc/fige, with the
+    # match (replay.txt) and its journal: the package takes them from there (never the player's card of the moment).
+    folder = os.path.join(record_folder(game), 'fige')
+    return folder if os.path.exists(os.path.join(folder, 'journal.txt')) else None
+
+
 def package(game, out):
-    record = os.path.join(record_folder(game), 'enregistrement.txt')
-    journal = os.path.join(record_folder(game), 'enregistrement_journal.txt')
+    frozen = frozen_folder(game)
+    record = os.path.join(frozen, 'replay.txt') if frozen else os.path.join(record_folder(game), 'enregistrement.txt')
+    journal = os.path.join(frozen, 'journal.txt') if frozen else os.path.join(record_folder(game), 'enregistrement_journal.txt')
     if not os.path.exists(record) or not os.path.exists(journal):
         sys.exit('pas de partie enregistrée (Enregistrer.bat : enregistrement.txt et enregistrement_journal.txt)')
     hashes = state_hashes(journal)
@@ -343,7 +351,7 @@ def package(game, out):
             if m:
                 frames = int(m.group(1))
     quit_after = max(frames, max(hashes)) + 3
-    card = card_folder(game)
+    card = os.path.join(frozen, 'card') if frozen else card_folder(game)
     if not card:
         sys.exit('carte mémoire introuvable dans le préfixe')
     if os.path.exists(out):
@@ -359,7 +367,7 @@ def package(game, out):
     # change what the game keeps in memory, so the test runs with the recording's. Not the HD packs.
     os.makedirs(os.path.join(out, 'user'))
     for name in ('sc3.ini', 'video.ini', 'input.ini'):
-        src = os.path.join(os.path.dirname(card), name)
+        src = os.path.join(frozen, 'user', name) if frozen else os.path.join(os.path.dirname(card), name)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(out, 'user', name))
             print(f'réglages : {name}')

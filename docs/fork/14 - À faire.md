@@ -463,3 +463,10 @@ sans que le jeu se déroule autrement. D'où, le 10/12, des rejeux identiques en
 dès l'image 180, et l'écart avec l'enregistrement (attribué à tort aux horloges du temps réel). Le paquet de test, lui,
 garde la carte et les réglages du jour de l'enregistrement (c'est pour ça qu'il donne OK). À faire : une carte et des
 réglages figés pour `DeterminismeCombat.bat` (copiés une fois, à l'enregistrement), comme le paquet.
+
+**Fait (10/12)** : `Enregistrer.bat` fige, avant de jouer, la carte et les réglages (`sc3.ini`, `video.ini`,
+`input.ini`) dans `debug/banc/fige` (`card`, `user`), y écrit le match (`replay.txt`), son journal (`journal.txt`) et
+la référence (`reference.txt` : `frames` et les lignes `state`) ; `DeterminismeCombat.bat` rejoue depuis une copie
+neuve de ces fichiers (son propre dossier utilisateur, `PS2X_USER_DIR`), le jeu compare lui-même à la référence
+(`BOZO_STATE_REFERENCE`) et le verdict s'affiche (`debug/banc/verdict.txt`) ; `sc3_verification.py package` prend
+aussi `fige`. Pour le match du 09/12 : `fige` rempli depuis le paquet de test (sa carte, ses réglages, sa référence).
