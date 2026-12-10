@@ -69,7 +69,7 @@ How each layer of the game is answered:
 | The frame's kick, ordering table and packet API in C++: no DMA chain, GIF or VIF packet is built for a device or read | ✅ |
 | 2D (menus, text, the fight HUD) built in C++ from the game's variables, textured from a 2D pack of your disc | ✅ |
 | Meshes and textures from packs converted from your disc, drawn at the game's own hooks; skinning in C++ | ✅ |
-| Glow, shadow volumes, the sun flare's depth probe, the display copy, mip levels: native passes | ✅ |
+| Glow, heat haze, shadow volumes, the sun flare's depth probe, the display copy, mip levels: native passes | ✅ |
 | Movies decoded with FFmpeg from your disc image, pictures on the renderer, soundtracks in the mixer | ✅ |
 | Frame timing from the EE clock (no timer registers); frames paced by the PC's clock | ✅ |
 | Windows and Linux builds, the build kit and the launcher | ✅ |
