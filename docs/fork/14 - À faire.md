@@ -654,3 +654,15 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
 - 11/12 : moteur n°1 (réverbération) et jeu n°1 (langue) : vérifications passées. Moteur n°2 (CRC des packs) :
   branche `render/crc-slicing`, même valeur que zlib vérifiée sur des tampons de 0 à 4,5 Mo, 84 tests sur 84 ;
   lien de PR donné.
+- 11/12, deuxième série du moteur (chacune partie de `master` à jour, 84 tests sur 84 ici) : VSync
+  (`app/vsync-option`), scratchpad (`runtime/scratchpad-direct`), `__restrict` (`recompiler/ctx-restrict`). Liens
+  donnés. La libération des textures inutilisées était déjà intégrée chez eux (`render/drop-unused-textures`).
+  Restent : le cache des appels (à adapter : `runtime.h` a changé chez eux), le journal non bloquant (à concevoir
+  dans `startLogging` : chez eux, stderr va dans un tube lu par un fil, l'écriture du jeu peut encore attendre), les
+  outils de déterminisme, les mesures en jeu, les options de l'onglet Video.
+- Vu en route : le moteur à jour (0.7.56) attend la fin de chaque affichage (`glFinish` après l'échange) et cale les
+  images du jeu sur les rafraîchissements de l'écran (« refresh lock ») : c'est ce que notre essai de rythme à faible
+  latence visait. Le jeu utilise encore le moteur 0.7.52 : passer au moteur à jour pourrait baisser la latence ; à
+  mesurer (`[latency] press to picture`) quand on passera à leur version.
+- Les vérifications automatiques (CI) se voient sur la page de chaque PR (coche verte ou croix rouge) : pas
+  d'accès à leur état depuis ici ; les mêmes tests sont lancés ici avant chaque envoi.
