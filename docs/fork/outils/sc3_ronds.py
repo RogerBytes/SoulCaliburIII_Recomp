@@ -36,9 +36,9 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.0, anneau=None, trait=(2.6, (0x10, 0x0C, 0x16)),
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(7.0, (0xC0, 0xCA, 0xD0), (0x3C, 0x44, 0x4C)), trait=(2.2, (0x10, 0x0C, 0x16)),
              bille=((0x36, 0x0C, 0x9C), (0x6C, 0x40, 0xE8), (0xD8, 0xCC, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.0, anneau=None, trait=(2.6, (0x10, 0x10, 0x12)),
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(7.0, (0xC0, 0xCA, 0xD0), (0x3C, 0x44, 0x4C)), trait=(2.2, (0x10, 0x10, 0x12)),
              bille=((0x1E, 0x20, 0x24), (0x50, 0x54, 0x5C), (0xC8, 0xCC, 0xD4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
@@ -73,6 +73,10 @@ def peindre(img, rond):
         # Plat, juste un peu plus clair en haut à gauche.
         t = np.clip(0.5 - (dx + dy) / (2.0 * bord), 0, 1)
         col = np.array(sombre, float) * (1 - t)[..., None] + np.array(clair, float) * t[..., None]
+        # Un filet clair au milieu de l'anneau (le reflet du métal) ; plus marqué sur un anneau épais.
+        if epaisseur >= 6:
+            u = np.abs(d - (bord - epaisseur * 0.45)) / (epaisseur * 0.22)
+            col = col + (np.clip(1 - u, 0, 1) * 0.35 * t)[..., None] * (255 - col)
         rgb[zone] = col[zone]
         bord -= epaisseur
     epaisseur, couleur = rond['trait']

@@ -158,7 +158,7 @@ namespace sc3::fonts
             U"klmnopqrst",
             U"uvwxyzÇ\1ç\1",
             U"\1\1\1\1\1Œœß¡¿",
-            U"ı·\1\1\1\1\1\1\1\1",
+            U"ı\1\1\1\1\1\1\1\1\1", // its · is the arena marker on the map (a picture): left to the game
         };
         // Each cell's ink (its letter with its outline), its first and last columns in the cell, measured on the page
         // (-1: empty).
