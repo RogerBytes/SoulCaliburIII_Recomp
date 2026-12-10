@@ -499,8 +499,10 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 
 - Fait : la mesure de l'appui à l'image (doc 10, 34 ms) ; le rythme calé sur l'écran essayé puis **retiré** (pire
   sous Wine, doc 10).
-- À faire : partie avec Measures, case « No game vsync » cochée (onglet Debug, au lancement suivant) : comparer
-  `[latency] press to picture` aux 34 ms.
+- Fait : case **VSync** dans l'onglet Video (moteur, `bozoengine-vsync-option.patch`, doc 10), pour les
+  utilisateurs Linux (le compositeur synchronise déjà).
+- À faire : partie avec Measures, combats avec puis sans VSync : comparer `[latency] press to picture` aux 34 ms ;
+  choisir le défaut sous Linux selon le résultat ; proposer l'option à BozoEngine (pull request).
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.

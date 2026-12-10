@@ -282,7 +282,12 @@ cœurs), puis lire la manette plus tard (« retard d'image », dans la marge lai
 
 ### Test : sans la synchronisation verticale du jeu (10/12)
 
-Sous Linux, la synchro verticale du jeu plus celle du bureau (compositeur) peut ajouter une image d'attente. Case
-**No game vsync (next launch)** de l'onglet Debug (`no_vsync` dans `debug.ini`, comme `--no-vsync`) : au lancement
-suivant, le jeu n'attend plus l'écran, le bureau seul synchronise. Comparer `[latency] press to picture` avec et
-sans (« frame done to present » surtout). Sans compositeur, l'image peut se déchirer.
+Sous Linux, le bureau (son compositeur : Muffin pour Cinnamon, et toujours sous Wayland) synchronise déjà l'image
+avec l'écran ; la synchro du jeu en plus peut ajouter une attente. D'où une vraie option, pour tous les utilisateurs
+Linux et dans le moteur (pour tous ses jeux) : case **VSync** de l'onglet Video de F2 (`vsync` dans `video.ini`,
+`PS2X_VSYNC` ; `bozoengine-vsync-option.patch`), appliquée avec Apply, sans relancer (ligne `[window] vsync on/off`
+dans le journal). Nuance : en plein écran, certains bureaux laissent le jeu afficher directement, sans le
+compositeur ; sans la synchro du jeu, l'image peut alors se déchirer : un choix, pas une synchro supprimée d'office.
+Défaut : activée, jusqu'à la mesure. Mesure : une partie avec Measures, des combats VSync cochée puis décochée ;
+comparer `[latency] press to picture` (surtout « frame done to present ») et les images de plus de 20 ms de
+`[window]`. Si c'est nettement mieux sans, la couper par défaut sous Linux.

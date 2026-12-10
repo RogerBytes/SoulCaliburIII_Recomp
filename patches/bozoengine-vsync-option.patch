@@ -1,0 +1,104 @@
+diff --git a/BozoEngine/runtime/app/panel.cpp b/BozoEngine/runtime/app/panel.cpp
+index 2d3cac7..3120bd8 100644
+--- a/BozoEngine/runtime/app/panel.cpp
++++ b/BozoEngine/runtime/app/panel.cpp
+@@ -650,6 +650,11 @@ namespace bozo::app
+         envNote("PS2X_ANTI_ALIASING");
+         ImGui::TextDisabled("The 3D's jagged edges smoothed, several samples a pixel (applies at once).");
+ 
++        ImGui::Checkbox("VSync", &edited.vsync);
++        envNote("PS2X_VSYNC");
++        ImGui::TextDisabled("Each picture waits for the monitor's refresh. Off: the desktop's compositor alone syncs it (on Linux, "
++                            "one wait fewer: a press shows sooner); may tear without a compositor.");
++
+         ImGui::Checkbox("Pause in the background", &edited.pauseInBackground);
+         envNote("PS2X_PAUSE_IN_BACKGROUND");
+         ImGui::TextDisabled("The game holds while another window has the focus or this one is minimised.");
+diff --git a/BozoEngine/runtime/app/video_settings.cpp b/BozoEngine/runtime/app/video_settings.cpp
+index 061042a..1ae6089 100644
+--- a/BozoEngine/runtime/app/video_settings.cpp
++++ b/BozoEngine/runtime/app/video_settings.cpp
+@@ -161,6 +161,8 @@ namespace bozo::app::video
+                     parseSwitch(value, settings.pauseInBackground);
+                 else if (name == "fast_forward")
+                     parseFastForward(value, settings.fastForward);
++                else if (name == "vsync")
++                    parseSwitch(value, settings.vsync);
+             }
+         }
+ 
+@@ -365,6 +367,8 @@ namespace bozo::app::video
+             parseSwitch(pause, settings.pauseInBackground);
+         if (const char *fast = std::getenv("PS2X_FAST_FORWARD"); fast && *fast)
+             parseFastForward(fast, settings.fastForward);
++        if (const char *vsync = std::getenv("PS2X_VSYNC"); vsync && *vsync)
++            parseSwitch(vsync, settings.vsync);
+         sanitize(settings);
+         g_current = settings;
+         g_current.mode = WindowMode::Windowed; // the window opens as a window; applyAtStartup goes on from there
+@@ -554,6 +558,8 @@ namespace bozo::app::video
+                 "# a pixel, MSAA; PS2X_ANTI_ALIASING). pause_in_background: on (the game held while another window has the focus or\n"
+                 "# this one is minimised) or off (it runs on; PS2X_PAUSE_IN_BACKGROUND). fast_forward: the game's speed while\n"
+                 "# fast forward is held (input.ini fast_forward; ` by default): 2x .. 10x or unlimited (as fast as the PC goes; PS2X_FAST_FORWARD).\n"
++                "# vsync: on (each picture waits for the monitor's refresh) or off (the desktop's compositor alone syncs it: on\n"
++                "# Linux a wait fewer, a picture sooner; may tear without a compositor; PS2X_VSYNC).\n"
+                 "\n[video]\n"
+              << "size = " << s.width << "x" << s.height << "\n"
+              << "mode = " << modeName(s.mode) << "\n"
+@@ -565,7 +571,8 @@ namespace bozo::app::video
+              << "texture_smoothing = " << textureSmoothingName(s.textureSmoothing) << "\n"
+              << "anti_aliasing = " << antiAliasingName(s.antiAliasing) << "\n"
+              << "pause_in_background = " << (s.pauseInBackground ? "on" : "off") << "\n"
+-             << "fast_forward = " << fastForwardName(s.fastForward) << "\n";
++             << "fast_forward = " << fastForwardName(s.fastForward) << "\n"
++             << "vsync = " << (s.vsync ? "on" : "off") << "\n";
+         if (!s.texturePack.empty())
+             file << "texture_pack = " << s.texturePack << "\n";
+         return static_cast<bool>(file);
+diff --git a/BozoEngine/runtime/app/window.cpp b/BozoEngine/runtime/app/window.cpp
+index 03e9f45..9035d2f 100644
+--- a/BozoEngine/runtime/app/window.cpp
++++ b/BozoEngine/runtime/app/window.cpp
+@@ -252,7 +252,10 @@ namespace bozo::app
+             SDL_Quit();
+             return 3;
+         }
+-        SDL_GL_SetSwapInterval(options.vsync ? 1 : 0);
++        // The game's own vsync: the window's option (--no-vsync turns it off) and the Video tab's (video.ini's vsync, live).
++        const auto vsyncWanted = [&] { return options.vsync && (!videoSettings || video::current().vsync); };
++        bool swapVsync = vsyncWanted();
++        SDL_GL_SetSwapInterval(swapVsync ? 1 : 0);
+         const render::gl::Api &g = render::gl::api();
+         std::fprintf(stderr, "[window] OpenGL %s, %s (%s)\n", reinterpret_cast<const char *>(g.GetString(render::gl::kVersion)),
+                      reinterpret_cast<const char *>(g.GetString(render::gl::kRenderer)),
+@@ -569,9 +572,12 @@ namespace bozo::app
+             // presented at each vsync; n a second, presented on that schedule without vsync. Above the game's, the
+             // renderer draws the frames between the game's (interpolation).
+             const int rate = renderer.interpolating() ? renderer.frameRate() : 0;
+-            if (rate != swapRate)
++            if (const bool vsync = vsyncWanted(); rate != swapRate || vsync != swapVsync)
+             {
+-                SDL_GL_SetSwapInterval(rate > 0 ? 0 : rate < 0 ? 1 : (options.vsync ? 1 : 0));
++                SDL_GL_SetSwapInterval(rate > 0 ? 0 : rate < 0 ? 1 : (vsync ? 1 : 0));
++                if (vsync != swapVsync)
++                    std::fprintf(stderr, "[window] vsync %s\n", vsync ? "on" : "off");
++                swapVsync = vsync;
+                 swapRate = rate;
+                 nextPresent = Clock::now();
+             }
+diff --git a/BozoEngine/runtime/include/bozo/app/video_settings.h b/BozoEngine/runtime/include/bozo/app/video_settings.h
+index 4969943..ff9538b 100644
+--- a/BozoEngine/runtime/include/bozo/app/video_settings.h
++++ b/BozoEngine/runtime/include/bozo/app/video_settings.h
+@@ -62,6 +62,11 @@ namespace bozo::app::video
+         // Fast forward (FramePacer::speedPercent while a FastForward binding is held, ` by default): the game's speed in
+         // percent, 200 to 1000, or 0 as fast as the PC goes (live). 300 by default.
+         int fastForward = 300;
++        // The game's own vsync (live): on (the default) each picture waits for the monitor's refresh; off, the desktop's
++        // compositor alone syncs it (Linux: KWin, Mutter, Muffin, Wayland's), one wait fewer, a picture sooner; without a
++        // compositor (or one that lets a full-screen game present directly), the picture may tear. --no-vsync turns it off
++        // whatever this says. The monitor's frame rate (frame_rate = monitor) always syncs.
++        bool vsync = true;
+     };
+ 
+     // The texture replacements' folder a texture_pack setting names ("" when off or when there is none).
