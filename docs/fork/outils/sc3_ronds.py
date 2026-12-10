@@ -36,9 +36,9 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True,
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True, miroir=True,
              bille=((0x24, 0x06, 0x8C), (0xA0, 0x78, 0xFF), (0xF4, 0xF0, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True,
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True, miroir=True,
              bille=((0x10, 0x12, 0x16), (0x9C, 0xA4, 0xB0), (0xEC, 0xF0, 0xF4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
@@ -64,6 +64,8 @@ def peindre(img, rond):
     xs = (np.arange((x1 - x0) * SS) + 0.5) / SS + x0
     X, Y = np.meshgrid(xs, ys)
     dx, dy = X - cx, Y - cy
+    if rond.get('miroir'):
+        dx = -dx  # le dessin retourné gauche-droite
     d = np.sqrt(dx * dx + dy * dy)
     rgb = np.zeros(X.shape + (3,))
     bord = r
@@ -108,7 +110,7 @@ def peindre(img, rond):
         col = col * (1 - profondeur)[..., None]
         # Un peu de noir au milieu du cercle (le fond de la lentille).
         dm = np.sqrt((nx + 0.04) ** 2 + (ny + 0.22) ** 2)
-        milieu = 0.48 * np.clip(1 - dm / (rayon * 0.80), 0, 1) ** 1.1
+        milieu = 0.62 * np.clip(1 - dm / (rayon * 0.80), 0, 1) ** 1.1
         col = col * (1 - milieu)[..., None]
         cercle = np.clip(1 - np.abs(d2 - rayon) / (0.05 + 0.07 * cote), 0, 1) * (0.25 + 0.75 * cote)
         lumiere = haut + 0.30 * (reflet - haut)
