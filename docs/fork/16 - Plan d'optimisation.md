@@ -144,11 +144,11 @@ on retire le retard que le PC ajoute. Repère : PS2 sur télé cathodique ~2-3 i
 Chaque gain vérifié au banc, avec la non-régression et le déterminisme. Dans le moteur : sert à tous ses jeux.
 
 **Fait le 10/12 (avant l'étape 3b, la latence passant en premier)** : la mesure de l'appui à l'image (doc 10 : 34 ms
-en moyenne, dont 4,6 à 14,2 ms d'attente de l'écran), puis le **rythme à faible latence** (doc 10, en essai) : le
-calendrier des images calé juste avant le rafraîchissement de l'écran, au lieu d'un calendrier qui l'ignore. À
-valider : la mesure en jeu (« frame done to present » plus court, pas plus d'images ratées), puis
-`DeterminismFight.bat`. Ensuite, selon les chiffres : le « retard d'image » (lire la manette encore plus tard, dans la
-marge que le calcul laisse : ~2 à 3 ms en combat, plus dans les menus), puis l'étape 3b.
+en moyenne, dont 4,6 à 14,2 ms d'attente de l'écran). Le rythme calé sur le rafraîchissement de l'écran, essayé, a
+été **retiré** : sous Wine l'affichage ne dit pas où tombe le rafraîchissement, le résultat était pire (doc 10).
+Reste : le test sans la synchro du jeu (case « No game vsync », doc 10), puis l'étape 3b (calculer plus vite), puis
+le « retard d'image » (lire la manette plus tard, dans la marge que le calcul laisse : ~2 à 3 ms en combat, plus dans
+les menus).
 
 ### La décompilation, revue (09/12)
 

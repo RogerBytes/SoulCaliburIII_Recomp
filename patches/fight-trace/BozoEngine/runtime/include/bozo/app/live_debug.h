@@ -47,22 +47,6 @@ namespace bozo::app::debug
     inline std::atomic<int64_t> pressNs{0};
     inline std::atomic<uint64_t> pressFrame{0}; // the game frame that read it; 0: not read yet
     inline std::atomic<int64_t> pressReadNs{0}, pressDoneNs{0};
-    // Low latency pacing (on unless BOZO_LOW_LATENCY=0 or a game's settings turn it off): a game moves its frames' schedule
-    // so that each picture is done just before the screen's refresh instead of waiting for it. The window, after
-    // presenting a new picture, notes how long it took from the picture's arrival to the present's end (presentLagNs, -1
-    // when none since the game last read it).
-    inline std::atomic<int> lowLatency{-1};
-    inline std::atomic<int64_t> presentLagNs{-1};
-    inline bool lowLatencyOn()
-    {
-        static const bool fromEnvironment = [] {
-            const char *e = std::getenv("BOZO_LOW_LATENCY");
-            return !(e && *e == '0');
-        }();
-        const int value = lowLatency.load(std::memory_order_relaxed);
-        return value < 0 ? fromEnvironment : value != 0;
-    }
-
     inline int64_t nowNs()
     {
         return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();

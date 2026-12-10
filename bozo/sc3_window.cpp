@@ -353,6 +353,7 @@ int main(int argc, char **argv)
     opt.realTime = !(deterministic && *deterministic == '1');
     opt.quiet = true;
     bozo::app::WindowOptions window;
+    window.vsync = !sc3::settings::noVsync(); // the Debug tab's latency test (debug.ini's no_vsync)
     window.title = "Soulcalibur III (BozoEngine)";
     bozo::app::AudioOptions audio;
     // A slow disc read on the host (50 ms seen when the character select loads a fighter) stalls a frame; the frame after

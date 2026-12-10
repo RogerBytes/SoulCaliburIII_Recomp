@@ -260,30 +260,29 @@ si le jeu ne montre l'action qu'à l'image suivante, la vraie latence est plus g
 capture). Pistes : lancer le calcul de l'image plus tard (lire la manette au dernier moment, pour qu'elle finisse juste
 avant l'affichage) ; afficher l'image dès qu'elle est prête (moins d'attente de la synchronisation verticale).
 
-### Le rythme à faible latence (10/12, en essai)
+### Le rythme à faible latence (10/12) : essayé, retiré
 
-Constat : SC3 attend son tour d'image (son « champ ») sur l'horloge de l'EE, recalée sur celle du PC à chaque fin
-d'image (`sc3_clock.cpp`, `anchor`). Ce calendrier ignore le rafraîchissement de l'écran : une image finie juste après
-un rafraîchissement attend le suivant, jusqu'à une image entière (les 4,6 à 14,2 ms de « frame done to present »).
-Le rythmeur du moteur (`FramePacer`) n'attend presque jamais : c'est l'attente du jeu qui cadence.
+Constat : SC3 attend son tour d'image sur l'horloge de l'EE, recalée sur celle du PC à chaque fin d'image
+(`sc3_clock.cpp`, `anchor`). Ce calendrier ignore le rafraîchissement de l'écran : une image finie juste après un
+rafraîchissement attend le suivant (les 4,6 à 14,2 ms de « frame done to present »).
 
-Ce qui change (option **Low latency** de l'onglet Game de F2, `low_latency` dans `sc3.ini`, `BOZO_LOW_LATENCY=0`
-pour couper ; activée par défaut) :
-- l'image est remise à la fenêtre avant l'attente du rythmeur, plus après (`sc3_frame.cpp`, `endOfFrame`) ;
-- la fenêtre note, pour chaque nouvelle image, le temps entre son arrivée et la fin de son affichage
-  (`bozoengine-low-latency.patch`) ;
-- le portage décale tout le calendrier (celui de l'horloge de l'EE, `clock::shift`, et celui du rythmeur,
-  `FramePacer::shift`) : plus tard tant que ce temps dépasse une marge de 3 ms (15 % de l'écart par image, 1 ms au
-  plus), 3 ms plus tôt d'un coup quand une image a raté son rafraîchissement (le temps saute d'environ une image).
-  Décalé plus tard, le jeu lit la manette plus tard et finit son image plus près du rafraîchissement : la même image
-  sur le même rafraîchissement, d'un appui plus tardif. Le décalage reste entre un quart d'image plus tôt et une
-  demi-image plus tard que le calendrier de départ : la vitesse du jeu reste la même en moyenne, quel que soit l'écran
-  (60 Hz, 144 Hz…). Seulement en temps réel et hors écran de chargement.
-- Le jeu ne change pas : en mode déterministe (`DeterminismFight.bat`), rien n'attend, rien ne bouge ; à vérifier
-  quand même au banc.
+Essai : la fenêtre notait, pour chaque nouvelle image, le temps entre son arrivée et la fin de son affichage, et le
+portage décalait tout le calendrier (horloge de l'EE et rythmeur) pour finir chaque image ~3 ms avant le
+rafraîchissement (option « Low latency », `bozoengine-low-latency.patch`, commit ce1d054).
 
-Avec Measures, une ligne toutes les 600 images : `[latency] low latency pacing: frames moved … ms later, picture to
-present … ms on average, … refreshes missed (600 frames)`. À relever : « frame done to present » de `[latency] press
-to picture` (attendu : ~3 à 5 ms au lieu de 4,6 à 14,2), « refreshes missed » (doit rester rare), et les images de
-plus de 20 ms de `[window]` (ne doivent pas augmenter). Limite connue : si la synchronisation verticale ne bloque pas
-l'affichage (pilote, Proton), le temps mesuré ne dit plus l'attente de l'écran ; le décalage reste alors borné.
+Résultat (partie avec Measures, 10/12) : **pire**. De l'appui à l'image 33 à 49,6 ms (34 avant) ; « frame done to
+present » 7 à 27,7 ms ; jusqu'à 560 rafraîchissements « ratés » sur 600 images dans les menus, le décalage faisant
+le yo-yo. Cause : sous Wine (Proton), l'affichage (`SDL_GL_SwapWindow`) ne bloque pas régulièrement jusqu'au
+rafraîchissement : il rend la main tantôt tout de suite, tantôt une image plus tard (images en file avant l'écran).
+Le temps mesuré ne dit donc pas où tombe le rafraîchissement, et le réglage visait au mauvais endroit. **Retiré**
+(code, option et patch) : retour au rythme d'avant (34 ms). La mesure de l'appui à l'image, elle, reste valable.
+
+Ce n'est pas un mur : les autres leviers ne dépendent pas de l'écran. Calculer l'image plus vite (étape 3b, plusieurs
+cœurs), puis lire la manette plus tard (« retard d'image », dans la marge laissée par le calcul).
+
+### Test : sans la synchronisation verticale du jeu (10/12)
+
+Sous Linux, la synchro verticale du jeu plus celle du bureau (compositeur) peut ajouter une image d'attente. Case
+**No game vsync (next launch)** de l'onglet Debug (`no_vsync` dans `debug.ini`, comme `--no-vsync`) : au lancement
+suivant, le jeu n'attend plus l'écran, le bureau seul synchronise. Comparer `[latency] press to picture` avec et
+sans (« frame done to present » surtout). Sans compositeur, l'image peut se déchirer.

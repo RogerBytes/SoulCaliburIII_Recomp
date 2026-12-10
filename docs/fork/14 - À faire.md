@@ -497,9 +497,10 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 
 ## En cours : la latence (10/12, avant l'étape 3b)
 
-- Fait : la mesure de l'appui à l'image (doc 10) ; le **rythme à faible latence** (doc 10, option « Low latency » de
-  l'onglet Game, activée par défaut) : le calendrier des images calé juste avant le rafraîchissement de l'écran.
-- À faire : partie avec Measures, relever « frame done to present », « refreshes missed » et `[window]` ; comparer
-  avec l'option coupée ; puis `DeterminismFight.bat`.
-- Ensuite : vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou dans la suivante ;
-  le « retard d'image » (lire la manette dans la marge du calcul) ; puis l'étape 3b (plan 16).
+- Fait : la mesure de l'appui à l'image (doc 10, 34 ms) ; le rythme calé sur l'écran essayé puis **retiré** (pire
+  sous Wine, doc 10).
+- À faire : partie avec Measures, case « No game vsync » cochée (onglet Debug, au lancement suivant) : comparer
+  `[latency] press to picture` aux 34 ms.
+- Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
+  puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
+  dans la suivante.
