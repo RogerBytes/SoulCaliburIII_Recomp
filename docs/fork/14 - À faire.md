@@ -429,7 +429,11 @@ et après, la preuve de déterminisme (`DeterminismFight.bat`, identique à la r
 - `__restrict` dans le code traduit (`bozoengine-restrict.patch`), puis les registres en variables locales (plan 16,
   étape 3b) ;
 - les outils de déterminisme et d'état (`determinism`, `state-dump`, `state-reference`) : utiles à tout netplay ;
-- les réglages en direct des mesures (`live-debug`, `log-sink`).
+- les réglages en direct des mesures (`live-debug`, `log-sink`) ;
+- la case **VSync** de l'onglet Video, coupée par défaut sous Linux, y compris pour l'exécutable Windows sous
+  Wine/Proton (`bozoengine-vsync-option.patch`, mesures du 10/12 en doc 10). Beaucoup d'utilisateurs Linux préfèrent
+  l'exécutable Windows sous Proton même quand une version Linux existe : la détection de Wine compte autant que la
+  version native.
 Restent chez nous : ce qui est propre à SC3 (relevés, traces de combat, `fight-trace`, polices, ronds, recoloration).
 Les auteurs décident : ne rien présumer, proposer.
 
@@ -501,8 +505,10 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   sous Wine, doc 10).
 - Fait : case **VSync** dans l'onglet Video (moteur, `bozoengine-vsync-option.patch`, doc 10), pour les
   utilisateurs Linux (le compositeur synchronise déjà).
-- À faire : partie avec Measures, combats avec puis sans VSync : comparer `[latency] press to picture` aux 34 ms ;
-  choisir le défaut sous Linux selon le résultat ; proposer l'option à BozoEngine (pull request).
+- Mesuré (10/12, deux combats avec, deux sans) : sans VSync, de l'appui à l'image 34,4 ms en moyenne contre 37,7,
+  et plus régulier (attente de l'écran 6,8 ms contre 11,9 ; plus de pics à 40-48 ms). **VSync coupée par défaut
+  sous Linux** (version native, ou exécutable Windows sous Wine/Proton) ; activée ailleurs. À proposer à BozoEngine
+  (passe des pull requests).
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.

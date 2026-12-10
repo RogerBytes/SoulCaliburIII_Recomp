@@ -288,6 +288,16 @@ Linux et dans le moteur (pour tous ses jeux) : case **VSync** de l'onglet Video 
 `PS2X_VSYNC` ; `bozoengine-vsync-option.patch`), appliquée avec Apply, sans relancer (ligne `[window] vsync on/off`
 dans le journal). Nuance : en plein écran, certains bureaux laissent le jeu afficher directement, sans le
 compositeur ; sans la synchro du jeu, l'image peut alors se déchirer : un choix, pas une synchro supprimée d'office.
-Défaut : activée, jusqu'à la mesure. Mesure : une partie avec Measures, des combats VSync cochée puis décochée ;
-comparer `[latency] press to picture` (surtout « frame done to present ») et les images de plus de 20 ms de
-`[window]`. Si c'est nettement mieux sans, la couper par défaut sous Linux.
+
+**Mesure (10/12, deux combats avec, deux sans, Proton, 2560x1440 sans bordure)** :
+
+| | Avec VSync | Sans VSync |
+|---|---|---|
+| De l'appui à l'image (moyenne des lignes) | ~37,7 ms (33,7 à 47,9) | **~34,4 ms** (33,1 à 35,6) |
+| Fin de l'image → affichage | ~11,9 ms (5,9 à 22,2) | **~6,8 ms** (4,9 à 10,7) |
+
+Sans VSync : ~3 ms de moins en moyenne, et surtout plus régulier (plus de pics à 40-48 ms). Pas de déchirure
+signalée. **Défaut : coupée sous Linux** (version native, ou exécutable Windows sous Wine/Proton, reconnu par
+`wine_get_version` dans `ntdll.dll` : `video::defaultVsync`), activée ailleurs. `video.ini` n'écrit `vsync` que
+quand il diffère de ce défaut (absent : le défaut du système). Beaucoup d'utilisateurs Linux préfèrent l'exécutable
+Windows sous Proton même quand une version Linux existe : la détection de Wine compte autant que la version native.
