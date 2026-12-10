@@ -189,7 +189,10 @@ namespace sc3::loads
                 const uint32_t lbn = getRegU32(&arguments, 4), n = getRegU32(&arguments, 5), to = getRegU32(&arguments, 6) & 0x01FFFFFFu;
                 const size_t bytes = static_cast<size_t>(n) * 2048u;
                 const char *text = nullptr;
-                if (to + bytes <= 0x02000000u)
+                // The search only in a fight (the test's): outside fights the bug watch keeps the trace on (sc3_frame.cpp),
+                // and a search of every read made the menus' loads slower.
+                const bool fight = *reinterpret_cast<const uint32_t *>(rdram + addr::Scene) == 0x8u;
+                if (fight && to + bytes <= 0x02000000u)
                     for (size_t i = 0; i + 5 <= bytes && !text; ++i)
                         if (std::memcmp(rdram + to + i, "waouh", 5) == 0)
                             text = reinterpret_cast<const char *>(rdram + to + i);

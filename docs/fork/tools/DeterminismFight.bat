@@ -15,6 +15,8 @@ set PS2X_DETERMINISTIC=1
 set BOZO_STATE_HASH=60
 set BOZO_STATE_REFERENCE=%F%\reference.txt
 set SC3_TRACE_SCENE=1
+rem The bug watch on too (scene and disc read log, music trace): the match must stay the same bit for bit with it.
+set SC3_BUG_WATCH=1
 for %%P in (1 2) do (
   echo Replay %%P of 2...
   if exist "%B%\cards" rmdir /s /q "%B%\cards"

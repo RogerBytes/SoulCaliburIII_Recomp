@@ -347,3 +347,9 @@ Measures (onglet Debug de F2, ou `SC3_BUG_WATCH=1`), écrite au fil du jeu, sans
   6 s, une ligne dans le journal et les 40 dernières secondes de la trace dans `debug/music/silence_<image>.txt` (ce
   que le pilote son a fait en dernier avant le silence). Les combats gardent leur propre trace (`[sc3:fight]`).
 - Les pages et textures introuvables restent signalées par `[sc3:missing]`.
+
+Sans effet sur le jeu : la surveillance lit l'état du jeu sans rien y écrire, son journal passe par le fil du journal.
+Vérification : `DeterminismFight.bat` la met en marche (`SC3_BUG_WATCH=1`) : son verdict « OK » (le combat identique
+bit pour bit à l'enregistrement) prouve qu'elle ne change rien. La recherche du texte « waouh » dans chaque lecture
+du disque (un ancien test du son des combats) reste limitée aux combats : la trace du son étant maintenant active
+dans les menus, elle aurait ralenti leurs chargements.
