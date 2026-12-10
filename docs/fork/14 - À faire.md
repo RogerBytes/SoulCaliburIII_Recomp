@@ -530,6 +530,9 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   apparaît ; en revenant en arrière pour changer de personnage, tout remarche. Piste : le chargement du modèle de
   l'aperçu (lectures du disque de l'écran 0xb dans `[sc3:watch]`, `[sc3:missing]`). À chercher dans le journal.
 - Même partie : l'arène qui ne chargeait pas ne s'est pas reproduite (plusieurs changements d'arène en Entraînement).
+- Même partie : costume 6 de Voldo (costume bonus de R-AE, repris d'un autre Soulcalibur) : le brassard au-dessus du
+  coude scintille ou se déforme (glitch). À vérifier sous PCSX2 avec R-AE : si le défaut y est aussi, il vient du
+  costume (à signaler au créateur de R-AE) ; sinon, c'est le portage.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
