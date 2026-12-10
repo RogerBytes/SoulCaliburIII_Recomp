@@ -77,15 +77,23 @@ def peindre(img, rond):
         col = np.array(sombre, float) * (1 - t)[..., None] + np.array(clair, float) * t[..., None]
         # Un filet clair au milieu de l'anneau (le reflet du métal) ; plus marqué sur un anneau épais.
         if rond.get('verre'):
-            # Métal brossé en rond : de fines stries qui tournent avec l'anneau (le grain varie avec le rayon) et les
-            # deux reflets en cône du brossage circulaire, en diagonale.
-            angle = np.arctan2(dy, dx)
-            rng = np.random.default_rng(3)
-            stries = np.interp(d, np.linspace(bord - epaisseur - 1, bord + 1, 200), rng.normal(0, 1, 200))
-            stries = stries + 0.5 * np.interp(angle, np.linspace(-np.pi, np.pi, 720), rng.normal(0, 1, 720))
-            cone = np.abs(np.cos(angle - np.pi / 4)) ** 6
-            col = col * (1 + 0.12 * stries)[..., None]
-            col = col + (0.30 * cone)[..., None] * (255 - col)
+            # Du métal poli (chrome) : l'anneau est un tube arrondi éclairé d'en haut à droite (biseau), et son
+            # éclairage passe par une courbe en anneau (le « contour brillant » des logiciels de dessin) qui crée les
+            # bandes claires et sombres très contrastées des reflets du métal. Teinte froide, comme l'interface.
+            u = (bord - d) / epaisseur  # 0 au bord extérieur, 1 au bord intérieur
+            pente = np.cos(np.pi * u)  # le tube : penche vers l'extérieur dehors, vers l'intérieur dedans
+            rx, ry = dx / np.maximum(d, 1e-6), dy / np.maximum(d, 1e-6)
+            nx_, ny_ = rx * pente * 0.85, ry * pente * 0.85
+            nz = np.sqrt(np.clip(1 - nx_ ** 2 - ny_ ** 2, 0, 1))
+            lx, ly, lz = 0.45, -0.55, 0.70  # la lumière : en haut à droite, devant
+            eclaire = np.clip(nx_ * lx + ny_ * ly + nz * lz, 0, 1)
+            v = 0.5 - 0.5 * np.cos(1.7 * np.pi * eclaire)  # la courbe en anneau : les bandes du chrome
+            v = 0.25 + 0.75 * v
+            fonce, clair_m = np.array((0x1E, 0x24, 0x2A), float), np.array((0xF6, 0xF9, 0xFC), float)
+            col = fonce * (1 - v)[..., None] + clair_m * v[..., None]
+            rgb[zone] = col[zone]
+            bord -= epaisseur
+            epaisseur = 0  # déjà peint
         if epaisseur >= 3.5:
             u = np.abs(d - (bord - epaisseur * 0.45)) / (epaisseur * 0.22)
             col = col + (np.clip(1 - u, 0, 1) * 0.35 * t)[..., None] * (255 - col)
