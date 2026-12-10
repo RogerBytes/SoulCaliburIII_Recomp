@@ -557,3 +557,28 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
+
+## État des pull requests (11/12, relevé dans l'historique des deux dépôts d'origine)
+
+Relevé par les branches des pull requests et l'historique de `master` (le jeu : TheBozos/SoulCaliburIII_Recomp ; le
+moteur : TheBozos/BozoEngine). Aucune refusée.
+- **Jeu, intégrées** (souvent retouchées par les mainteneurs avant la fusion) : #49 support de R-AE (fusionnée le
+  10/12 au soir : R-AE v0.2 et v0.3a acceptées, R-AE construit depuis `recomp/pal`), #69 sous-titres des films (le
+  10/12 au soir), et avant : #50 dump des textures, #51 16:9, #52 sans anti-scintillement, #53 PAL60, #58 conteneur
+  de modèles (personnages invisibles), #59 textures des modèles copiés, #60 lectures du disque du son, #61 horloge des
+  cinématiques, #62 cache des textures, #63 fondu de la 2D, #64 rapport de plantage, #65 décalages du pack de
+  modèles, #66 décalage du contexte 2, #67 bandes des films, #68 fondu de la galerie, #70 images de la galerie, #71
+  décalage des modèles triés, #72 profondeur du lointain, #74 films sans blocage, #78 logos passés, #79 film THX en
+  option, #80 16:9 au démarrage, #81 temple sombre, #82 bip du Perfect, #83 démarrage moderne.
+- **Jeu, pas intégrée** : #73 (le 16:9 de R-AE v0.3a dans `recomp/rae03`) : rendue inutile par #49 (R-AE v0.3a passe
+  maintenant par les correctifs de la PAL, `recomp/rae03` n'existe plus).
+- **Moteur, intégrées** : #212 packs lus par projection en mémoire, #213 textures BC7 DDS envoyées telles quelles,
+  #243 curseur caché.
+- **Jamais proposées** (branches locales) : `pr/buttons` (boutons HD selon la manette), `pr/language-setting` (la
+  langue du disque européen dans F2). `pr/quit-button` : le bouton Quitter existe maintenant chez eux (0.4.0), à
+  comparer avant de proposer quoi que ce soit.
+- Branches locales dépassées (remplacées par une version intégrée) : `pr/far-depth`, `pr/widescreen-new`,
+  `pr/widescreen-v3`, `pr/film-subtitles(-v2)`, `pr/rae-support`, `pr/rae03-widescreen`.
+
+Suite : faire la passe des PR à partir de `master` à jour (toutes ces fusions y sont), en reprenant d'abord dans
+`rae-support` ce que les mainteneurs ont changé en fusionnant.
