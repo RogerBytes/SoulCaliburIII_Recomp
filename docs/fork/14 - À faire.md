@@ -470,3 +470,13 @@ la référence (`reference.txt` : `frames` et les lignes `state`) ; `Determinism
 neuve de ces fichiers (son propre dossier utilisateur, `PS2X_USER_DIR`), le jeu compare lui-même à la référence
 (`BOZO_STATE_REFERENCE`) et le verdict s'affiche (`debug/banc/verdict.txt`) ; `sc3_verification.py package` prend
 aussi `fige`. Pour le match du 09/12 : `fige` rempli depuis le paquet de test (sa carte, ses réglages, sa référence).
+
+## À faire : passer en anglais tout ce qui touche au débogage (10/12)
+
+Pour les pull requests et pour quiconque teste depuis le fork : noms de dossiers (`debug/banc` → `debug/bench`,
+`fige` → `frozen`, `cartes` → `cards`, `utilisateur` → `user`...), noms des lanceurs (`Banc.bat`, `Enregistrer.bat`,
+`DeterminismeCombat.bat`, `Determinisme.bat`, `Robot.bat`, `Export.bat`), fichiers qu'ils écrivent
+(`enregistrement.txt`, `verdict.txt`...), lignes du journal encore en français (`[sc3:releve]` : « police »,
+« remplacé », « cellule »...), textes de l'onglet Debug de F2 et des scripts d'outils. En une seule passe, juste après
+la vérification de l'étape 3a (pour ne pas casser le test en cours), avec la doc mise à jour (09, 10, 12, 14, 16) et
+les anciens noms encore lus une fois (dossiers `banc`/`fige` existants renommés au premier lancement).
