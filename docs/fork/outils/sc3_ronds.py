@@ -36,10 +36,10 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.0, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x0C, 0x16)), verre=True,
-             bille=((0x22, 0x04, 0x66), (0x9A, 0x6C, 0xFF), (0xF4, 0xF0, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.0, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x10, 0x12)), verre=True,
-             bille=((0x0A, 0x0C, 0x10), (0x5C, 0x64, 0x70), (0xEC, 0xF0, 0xF4))),
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x0C, 0x16)), verre=True,
+             bille=((0x24, 0x06, 0x8C), (0xA0, 0x78, 0xFF), (0xF4, 0xF0, 0xFF))),
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.8, (0x10, 0x10, 0x12)), verre=True,
+             bille=((0x10, 0x12, 0x16), (0x9C, 0xA4, 0xB0), (0xEC, 0xF0, 0xF4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
         dict(c=(306.5, 1753.5), r=26.8, anneau=None, trait=(3.5, (0x30, 0x30, 0x30)),
@@ -96,17 +96,20 @@ def peindre(img, rond):
     tache = np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 1.2
     col = col * (1 - tache[..., None]) + reflet * tache[..., None]
     if rond.get('verre'):
-        # Une gemme : sombre en haut, la lumière qui la traverse ressort en bas (plus claire, plus saturée), un bord
-        # assombri, un reflet net en haut à gauche et un second, faible, en bas à droite.
-        t = np.clip(0.5 + ny * 0.55, 0, 1) ** 1.3
-        col = bas * (1 - t)[..., None] + haut * t[..., None]
-        col *= (1 - 0.45 * np.clip((rr - 0.6) / 0.4, 0, 1) ** 1.5)[..., None]
+        # Une gemme en verre, de couleur uniforme (pas d'ombre au bord), qui fait loupe : un croissant de lumière suit
+        # le bord intérieur en bas à droite, une zone plus sombre juste au-dessus de lui, un reflet net en haut à gauche.
+        col = np.broadcast_to(bas * 0.72 + haut * 0.28, X.shape + (3,)).copy()
+        # Le croissant : entre le bord et un cercle décalé vers le haut à gauche, du côté bas-droite.
+        d2 = np.sqrt((nx + 0.16) ** 2 + (ny + 0.20) ** 2)
+        croissant = np.clip((d2 - 0.80) / 0.16, 0, 1) * np.clip((0.97 - rr) / 0.06, 0, 1)
+        croissant *= np.clip((nx * 0.6 + ny * 0.8 + 0.15) / 0.5, 0, 1)
+        sombre = np.clip(1 - np.abs(d2 - 0.74) / 0.10, 0, 1) * np.clip((nx * 0.6 + ny * 0.8) / 0.5, 0, 1)
+        col = col * (1 - 0.45 * sombre)[..., None]
+        col = col * (1 - croissant[..., None]) + haut * croissant[..., None]
+        col = col + (0.35 * croissant)[..., None] * (reflet - col)
         ex, ey = (nx + 0.30) / 0.30, (ny + 0.42) / 0.20
         net = np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 0.6
         col = col * (1 - net[..., None]) + reflet * net[..., None]
-        ex, ey = (nx - 0.38) / 0.18, (ny - 0.45) / 0.14
-        doux = 0.45 * np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1)
-        col = col * (1 - doux[..., None]) + reflet * doux[..., None]
     rgb[s] = col[s]
     couv = (d <= r).astype(float)
     k = SS
