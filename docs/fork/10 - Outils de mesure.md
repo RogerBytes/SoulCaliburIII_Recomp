@@ -248,3 +248,14 @@ suivie à la fois. Les trois étapes disent où part le temps : attendre la lect
 une fois par image), calculer l'image, la remettre à l'écran (le passage au fil de la fenêtre, la synchronisation
 verticale). Si « to the game's read » dépasse régulièrement une image, la manette arrive en retard (le cas de SC3 sous
 PCSX2, vu sur le Discord RA-E). Moteur : `bozoengine-press-latency.patch`.
+
+**Premier relevé (10/12, quelques combats, 24 lignes de 20 appuis)** : de l'appui à l'image, **34 ms en moyenne** (33 à
+38,6 selon la ligne ; pires 33 à 64 ms), soit environ deux images. Découpage moyen : attendre la lecture du jeu 4,7 à
+11,9 ms (attendu : ~8,3, une demi-image en moyenne) ; de cette lecture à la fin de l'image **16,4 à 17,1 ms, toujours
+une image entière** (le jeu lit la manette tout au début de son image, puis l'image se calcule, ~13 ms, et attend son
+tour au rythme de 60 images/s) ; de la fin de l'image à l'affichage 4,6 à 14,2 ms (le passage au fil de la fenêtre et
+l'attente de la synchronisation verticale). À comparer : SC3 sous PCSX2 36 ms, 13,8 avec le correctif du développeur
+du Discord RA-E. Limite de la mesure : elle suppose que l'appui se voit dans l'image calculée juste après la lecture ;
+si le jeu ne montre l'action qu'à l'image suivante, la vraie latence est plus grande d'une image (à vérifier sur
+capture). Pistes : lancer le calcul de l'image plus tard (lire la manette au dernier moment, pour qu'elle finisse juste
+avant l'affichage) ; afficher l'image dès qu'elle est prête (moins d'attente de la synchronisation verticale).
