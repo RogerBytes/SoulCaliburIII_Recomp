@@ -516,6 +516,11 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   la sélection des personnages qui s'arrête au bout d'un moment), avant la 3b. Surveillance en place (doc 10, « La
   surveillance des bugs ») : une partie avec Measures, Entraînement en changeant d'arène plusieurs fois, et la
   sélection des personnages laissée tourner quelques minutes ; puis lire le journal et `debug/music`.
+- Après les deux bugs : vérifier qu'aucun effet graphique ne dépend des deux réglages PS2 coupés (anti-scintillement
+  et mip levels du jeu). Mip levels : un outil compare chaque copie lointaine du jeu à une simple réduction de sa
+  texture d'origine (identiques : rien de perdu ; une copie nettement différente : un effet voulu, à garder).
+  Anti-scintillement : captures avec et sans, sur quelques arènes et menus (seul un léger flou partout attendu). Tests
+  courts et automatiques (captures, journal) : pas de longue session à jouer.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
