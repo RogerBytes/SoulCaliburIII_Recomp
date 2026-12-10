@@ -533,6 +533,9 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 - Même partie : costume 6 de Voldo (costume bonus de R-AE, repris d'un autre Soulcalibur) : le brassard au-dessus du
   coude scintille ou se déforme (glitch). À vérifier sous PCSX2 avec R-AE : si le défaut y est aussi, il vient du
   costume (à signaler au créateur de R-AE) ; sinon, c'est le portage.
+- Même partie : costume 5 de Maxi : des éléments de sa robe (petites pièces décoratives) mal dessinés au niveau des
+  transparences ; une pièce de son équipement sous l'aisselle (une sangle ou un brassard de ceinture) clignote. Même
+  vérification sous PCSX2.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
