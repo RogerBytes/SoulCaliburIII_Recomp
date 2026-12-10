@@ -226,3 +226,11 @@ morceaux de 64 Ko avec une courte pause (la trace d'un combat ne remplit plus le
 de basse priorité du portage (films, recoloration, relevé des textures) passent par lui. À vérifier : une partie avec
 Measures, les pics réguliers de 2 s doivent disparaître (et sans Measures, ils ne touchaient que peu le jeu : peu de
 lignes).
+
+Vérifié le 10/12 au soir (partie rapide + un combat, Measures) : les pics de 2 s **toujours là** (219 des 302 gros pics
+espacés de 2,0 s ; en combat « game » ~23 ms au lieu de ~6, à 2,02 s d'écart). Ce n'était donc pas (seulement) le fil
+du journal. Écart de 2,02 s : le rythme des lignes de mesure écrites depuis le fil du jeu (`[frame]` du régulateur, toutes
+les 2 s ; `[latency]`, toutes les 120 images) : chacune écrite directement sur stderr (sous Wine, un tuyau vers le
+journal et la sortie de Lutris) coûtait l'image ~17 ms. Corrigé : `bozo::app::debug::print` (live_debug.h) envoie
+`[frame]`, `[latency]` et `[audio]` au fil du journal du portage (`sink`, posé au démarrage par `sc3_window.cpp`) ;
+`bozoengine-log-sink.patch` pour `[latency]`. À revérifier de la même façon.

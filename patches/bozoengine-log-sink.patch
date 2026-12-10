@@ -1,0 +1,13 @@
+diff --git a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
+index 61f2a64..7e9ac20 100644
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -643,7 +643,7 @@ namespace bozo::host
+                     sum += ms, worst = std::max(worst, ms), ++counted;
+                 if (counted >= 120u)
+                 {
+-                    std::fprintf(stderr, "[latency] pad read to frame done: mean %.2f ms, worst %.2f ms (120 frames)\n", sum / counted, worst);
++                    bozo::app::debug::print("[latency] pad read to frame done: mean %.2f ms, worst %.2f ms (120 frames)\n", sum / counted, worst);
+                     sum = worst = 0.0;
+                     counted = 0;
+                 }

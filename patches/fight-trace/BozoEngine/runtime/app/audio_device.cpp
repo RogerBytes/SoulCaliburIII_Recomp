@@ -150,7 +150,7 @@ namespace bozo::app
         {
             s.nextStats += std::chrono::seconds(2);
             const uint64_t underruns = s.underruns.load(std::memory_order_relaxed);
-            std::fprintf(stderr,
+            bozo::app::debug::print(
                          "[audio] queue %.1f ms (%.1f-%.1f), device %.1f ms, ratio %.4f, underruns %llu (+%llu), dropped %llu "
                          "frames (+%llu)\n",
                          ms(s.level), s.minQueueMs, s.maxQueueMs, s.deviceMs, s.ratio, static_cast<unsigned long long>(underruns),

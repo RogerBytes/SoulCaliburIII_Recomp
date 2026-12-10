@@ -148,7 +148,7 @@ private:
         size_t bin = 0u;
         while (bin + 1u < kHistogramBins && (seen += m_workHistogram[bin]) * 100u < m_workFrames * 95u)
             ++bin;
-        std::fprintf(stderr, "[frame] %llu frames: work %.2f ms avg, %.2f p95, %.2f max; %llu over %.1f ms\n",
+        bozo::app::debug::print("[frame] %llu frames: work %.2f ms avg, %.2f p95, %.2f max; %llu over %.1f ms\n",
                      static_cast<unsigned long long>(m_workFrames), m_workSum / m_workFrames, (bin + 1u) / 4.0, m_workMax,
                      static_cast<unsigned long long>(m_workOver), cap ? 1000.0 / cap : 0.0);
         m_workSum = m_workMax = 0.0;

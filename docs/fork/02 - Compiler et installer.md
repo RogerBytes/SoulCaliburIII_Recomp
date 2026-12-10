@@ -26,6 +26,7 @@ git apply --reverse --check patches/bozoengine-speed.patch 2>/dev/null || git ap
 git apply --reverse --check patches/bozoengine-reverb.patch 2>/dev/null || git apply patches/bozoengine-reverb.patch
 git apply --reverse --check patches/bozoengine-state-reference.patch 2>/dev/null || git apply patches/bozoengine-state-reference.patch
 git apply --reverse --check patches/bozoengine-live-debug.patch 2>/dev/null || git apply patches/bozoengine-live-debug.patch
+git apply --reverse --check patches/bozoengine-log-sink.patch 2>/dev/null || git apply patches/bozoengine-log-sink.patch
 git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null || git apply patches/bozoengine-upscale-pack.patch
 git apply --reverse --check patches/bozoengine-scratchpad.patch 2>/dev/null || git apply patches/bozoengine-scratchpad.patch
 git apply --reverse --check patches/bozoengine-call-cache.patch 2>/dev/null || git apply patches/bozoengine-call-cache.patch
@@ -56,6 +57,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-upscale-pack.patch` | Onglet Video : « Texture upscaling » coupé et grisé quand un pack de textures est actif, si le portage le demande (`ui::setUpscaleOffWithTexturePack`, SC3 : oui, son pack a tout en HD). Après `bozoengine-live-debug.patch` |
 | `bozoengine-scratchpad.patch` | Le scratchpad de la PS2 lu et écrit sans détour (environ 1 ms de moins par image en combat, deux fois moins de coupures du son). Remis le 10/12 : `DeterminismeCombat.bat` identique avec et sans lui (116 empreintes sur 116, mêmes écrans, même combat) |
 | `bozoengine-call-cache.patch` | Les appels du jeu par pointeur de fonction gardent leur cible dans un petit cache (au lieu de la chercher à chaque appel dans deux tables). En essai depuis le 10/12 : à garder si `DeterminismeCombat.bat` est identique à la référence et si les mesures en combat le montrent utile ; sinon le retirer du bloc et `git apply --reverse patches/bozoengine-call-cache.patch` dans la VM |
+| `bozoengine-log-sink.patch` | La ligne `[latency]` du moteur écrite par `bozo::app::debug::print` (live_debug.h, dans `fight-trace`) : comme `[frame]` et `[audio]`, elle passe par le fil du journal du portage au lieu d'écrire sur stderr depuis le fil du jeu (une image de ~17 ms de plus toutes les 2 s, 10/12) |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |

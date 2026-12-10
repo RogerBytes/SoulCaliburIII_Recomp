@@ -9,6 +9,8 @@
 //
 // The user folder is SoulCaliburIII_Recomp (PS2X_USER_DIR overrides it): input.ini, video.ini, sc3.ini (the settings'
 // Game tab, bozo/sc3_settings.h), the memory cards (mc0, mc1) and the logs.
+#include "bozo/app/live_debug.h"
+#include "sc3_log.h"
 #include "sc3_main.h"
 #include "sc3_settings.h"
 // Built with the window here (rae-support: cmake/bozo.cmake left as it was, the packs not made again).
@@ -326,6 +328,8 @@ int main(int argc, char **argv)
     identity.dataFolder = "game";
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
+    // The engine's measures lines ([frame], [latency], [audio]) through the port's log thread, out of the game's way.
+    bozo::app::debug::sink.store(&sc3::log::text, std::memory_order_release);
     // The Debug tab's measures and detection (debug.ini): their variables set before anything reads them.
     sc3::settings::applyDebug();
     bozo::app::installCrashHandler();
