@@ -445,3 +445,21 @@ En plus des pistes venues d'ailleurs (un développeur du Discord RA-E, doc 12), 
   instructions des processeurs récents (à tester, sans rien changer au code) ;
 - les registres (plan 16, étape 3) et la 3D sur plusieurs cœurs.
 Les chiffres des autres sont une cible, pas une limite.
+
+## À faire : refaire le paquet du test de déterminisme (10/12)
+
+Le paquet « SC3 Determinism Test » date du 09/12, d'avant les correctifs du journal (les écritures qui bloquaient le jeu
+touchaient ce test, qui écrit beaucoup) : sur un petit PC (Intel Core i3-7020U), 5 minutes. Le refaire avec le
+`sc3.exe` du jour (`sc3_verification.py package`, doc 12) en gardant les deux rejeux (ils vérifient aussi que le même PC
+redonne le même résultat) et l'affichage (une vitrine pour les testeurs). Si c'est encore lourd sur un petit PC :
+baisser seulement l'échelle de rendu pendant le test. Le bon moment : quand les étapes d'optimisation en cours (3a,
+puis 3b si on la fait) sont validées, pour envoyer aux testeurs la version qui servira de base.
+
+## À corriger : `DeterminismeCombat.bat` utilise la carte mémoire du moment (10/12)
+
+Il copie à chaque fois la carte mémoire actuelle de Harry (et lit ses réglages actuels) : dès qu'une partie a été jouée
+depuis la référence (records, options sauvés), la mémoire du jeu diffère dès le chargement de la carte (image ~180)
+sans que le jeu se déroule autrement. D'où, le 10/12, des rejeux identiques entre eux mais différents de la référence
+dès l'image 180, et l'écart avec l'enregistrement (attribué à tort aux horloges du temps réel). Le paquet de test, lui,
+garde la carte et les réglages du jour de l'enregistrement (c'est pour ça qu'il donne OK). À faire : une carte et des
+réglages figés pour `DeterminismeCombat.bat` (copiés une fois, à l'enregistrement), comme le paquet.
