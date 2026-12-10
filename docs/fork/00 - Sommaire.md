@@ -26,5 +26,5 @@ dans les branches de PR vers le projet principal (TheBozos/SoulCaliburIII_Recomp
 | 15 - Textures repêchées et recolorées | Comment le portage trouve une texture absente du pack, recolore une HD, et ce qu'il note |
 | `tools/` | Copies des scripts et lanceurs (upscale, polices, DDS, pack léger, vérification du déterminisme, `Export.bat`, `Bench.bat`, `Determinism.bat`, `DeterminismFight.bat`, `Record.bat`, `Robot.bat` et `robot_menus.txt`) |
 
-Les fichiers 06 à 11 viennent de `SC3 RAE 03/outils` (dossier du jeu), où ils ont été écrits au fil du travail. **Le
+Les fichiers 06 à 11 viennent de `SC3 RAE 03/outils` (renommé `tools` le 10/12) (dossier du jeu), où ils ont été écrits au fil du travail. **Le
 dépôt est désormais la référence** : on modifie ici, puis on recopie dans `tools/` si besoin.
