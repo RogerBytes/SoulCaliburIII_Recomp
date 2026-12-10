@@ -330,6 +330,18 @@ class BuildTests(unittest.TestCase):
                 self.assertTrue(build.wanted('SCES_533.12'))
                 self.assertFalse(build.wanted('SLUS_212.16'))
 
+    def test_verify_takes_a_disc_booting_sces_533_13_as_its_sces_533_12(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = self.disc_folder(folder, 'SCES_533.13')
+            digest = sc3_build.hashlib.sha1(b'elf').hexdigest()
+            releases = self.releases_with('Resurrected Arcade Edition v0.2 (SCES-53312, a fan mod)', digest)
+            with patch.object(sc3_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
+                self.assertEqual(build.step_verify(), 'SCES_533.12')
+                self.assertEqual(build.release().what, 'Resurrected Arcade Edition v0.2 (SCES-53312, a fan mod)')
+                self.assertEqual(build.elf(), str(Path(folder) / 'work' / 'SCES_533.12'))
+                self.assertTrue(build.wanted('SCES_533.13'))
+                self.assertTrue(build.wanted('SCES_533.12'))
+
     def test_verify_takes_the_korean_disc_and_its_recomp_inputs(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'SCKA_200.59')
