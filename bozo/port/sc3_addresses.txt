@@ -130,6 +130,7 @@ SunFlare               0x00163650 0x00163730 0x001638D0  # reads an 8 x 8 block 
 GlowBufferBuild        0x001705B0 0x00170658 0x001707F8
 GlowLayerEnd           0x001725C0 0x00172678 0x00172818
 GlowBufferDraw         0x00172E90 0x00172F58 0x001730F8
+HazeDraw               0x001730F8 0x001731C0 0x00173360  # the heat haze object's draw: its +0x50 buffer is a frame-warping grid CALLing a copy back onto the frame
 FighterInput           0x001D6470 0x001D6BB0 0x001D6A48  # a fighter's input words for the frame: a pad's copied in (+ 0x2118 below 2), a computer's left as its AI wrote them
 ShadowDarken           0x001F6C48 0x001F73E0 0x001F7500
 ShadowSetup            0x001F70E0 0x001F7878 0x001F7998

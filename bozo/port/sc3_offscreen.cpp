@@ -12,6 +12,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <map>
+#include <memory>
 
 namespace sc3::offscreen
 {
@@ -225,6 +226,148 @@ namespace sc3::offscreen
             const Glow glow = it->second;
             ++g_glows;
             ot::linkLayerBucket(rdram, static_cast<int>(peek32(addr::Renderer + 0x64u)) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); });
+            returnFrom(ctx);
+        }
+
+        // ---- the heat haze: 0x1730F8 (object) CALLs its +0x50 buffer through 0x104350's batch list. The buffer is a TRISTRIP
+        // grid drawing the frame (TBP 0, 1024 x 512) warped into FBP 0x162, then CALLs sprites copying that back onto the frame:
+        // drawn here as the grid straight onto the frame, sampling it.
+
+        uint64_t g_hazes = 0;
+
+        struct Haze
+        {
+            std::vector<bozo::render::Vertex> triangles;
+            uint32_t alpha = 0x64u, fix = 0x80u;
+        };
+
+        uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
+
+        // The GIF stream of a DMA packet's qwords: each register write handed to put (register, value), REGLIST and A+D unpacked.
+        template <typename Put>
+        bool walkGif(uint32_t at, uint32_t qwords, Put put)
+        {
+            const uint32_t end = at + qwords * 16u;
+            while (at < end)
+            {
+                const uint64_t tag = peek64(at), regs = peek64(at + 8u);
+                at += 16u;
+                const uint32_t nloop = static_cast<uint32_t>(tag & 0x7FFFu), flg = static_cast<uint32_t>(tag >> 58) & 3u;
+                const uint32_t nreg = ((static_cast<uint32_t>(tag >> 60) & 0xFu) + 15u) % 16u + 1u;
+                if ((tag >> 46) & 1u)
+                    put(0x00u, (tag >> 47) & 0x7FFu);
+                if (flg == 0u)
+                {
+                    for (uint32_t i = 0; i < nloop * nreg; ++i, at += 16u)
+                    {
+                        const uint32_t reg = static_cast<uint32_t>(regs >> ((i % nreg) * 4u)) & 0xFu;
+                        if (reg != 0xEu || at >= end)
+                            return false;
+                        put(peek<uint8_t>(at + 8u), peek64(at));
+                    }
+                }
+                else if (flg == 1u)
+                {
+                    for (uint32_t i = 0; i < nloop * nreg; ++i)
+                        put(static_cast<uint32_t>(regs >> ((i % nreg) * 4u)) & 0xFu, peek64(at + i * 8u));
+                    at += (nloop * nreg + 1u) / 2u * 16u;
+                }
+                else
+                    return false;
+            }
+            return true;
+        }
+
+        bool readHaze(uint32_t buffer, Haze &haze)
+        {
+            const uint64_t dma = peek64(buffer);
+            const uint32_t qwords = static_cast<uint32_t>(dma & 0xFFFFu), id = static_cast<uint32_t>(dma >> 28) & 7u;
+            const uint32_t back = static_cast<uint32_t>(dma >> 32) & 0x7FFFFFF0u;
+            if (id != 5u || qwords == 0u || qwords > 0x1000u)
+                return false;
+            uint32_t s = 0, t = 0, queued = 0;
+            bozo::render::Vertex last[2];
+            const bool grid = walkGif(buffer + 16u, qwords, [&](uint32_t reg, uint64_t value) {
+                if (reg == 0x00u)
+                    queued = 0;
+                else if (reg == 0x02u)
+                {
+                    s = static_cast<uint32_t>(value);
+                    t = static_cast<uint32_t>(value >> 32);
+                }
+                else if (reg == 0x05u || reg == 0x0Du)
+                {
+                    bozo::render::Vertex v;
+                    v.x = static_cast<float>(value & 0xFFFFu) / 16.0f - 0.5f;
+                    v.y = static_cast<float>((value >> 16) & 0xFFFFu) / 16.0f - 0.5f;
+                    float fs, ft;
+                    std::memcpy(&fs, &s, 4);
+                    std::memcpy(&ft, &t, 4);
+                    v.u = fs * 1024.0f;
+                    v.v = ft * 512.0f;
+                    v.rgba = 0x80808080u;
+                    if (reg == 0x05u && queued >= 2u)
+                    {
+                        haze.triangles.push_back(last[0]);
+                        haze.triangles.push_back(last[1]);
+                        haze.triangles.push_back(v);
+                    }
+                    last[0] = last[1];
+                    last[1] = v;
+                    ++queued;
+                }
+            });
+            if (!grid || haze.triangles.empty() || haze.triangles.size() > 0x4000u)
+                return false;
+            const uint64_t copy = peek64(back);
+            if ((static_cast<uint32_t>(copy >> 28) & 7u) == 6u && (copy & 0xFFFFu) <= 0x100u)
+                walkGif(back + 16u, static_cast<uint32_t>(copy & 0xFFFFu), [&](uint32_t reg, uint64_t value) {
+                    if (reg == 0x43u)
+                    {
+                        haze.alpha = static_cast<uint32_t>(value & 0xFFu);
+                        haze.fix = static_cast<uint32_t>(value >> 32) & 0xFFu;
+                    }
+                });
+            return true;
+        }
+
+        void drawHaze(bozo::render::Renderer &renderer, const Haze &haze)
+        {
+            bozo::render::Material m;
+            m.textured = true;
+            m.blend = bozo::render::Material::Blend::Opaque;
+            m.depthTest = m.depthWrite = false;
+            m.clampU = m.clampV = true;
+            m.sampleTarget = true;
+            if (haze.alpha != 0x64u || haze.fix < 0x80u)
+            {
+                m.blend = bozo::render::Material::Blend::Alpha;
+                m.gsBlend = true;
+                m.blendA = static_cast<uint8_t>(haze.alpha & 3u);
+                m.blendB = static_cast<uint8_t>((haze.alpha >> 2) & 3u);
+                m.blendC = static_cast<uint8_t>((haze.alpha >> 4) & 3u);
+                m.blendD = static_cast<uint8_t>((haze.alpha >> 6) & 3u);
+                m.blendFix = static_cast<uint8_t>(haze.fix);
+            }
+            m.colourMask = 7u;
+            renderer.draw(m, draw::kIdentity, haze.triangles.data(), static_cast<uint32_t>(haze.triangles.size()));
+        }
+
+        void hazeDraw(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+        {
+            if (ot::hidden(addr::HazeDraw))
+            {
+                returnFrom(ctx);
+                return;
+            }
+            auto haze = std::make_shared<Haze>();
+            if (!readHaze(peek32(getRegU32(ctx, 4) + 0x50u), *haze))
+            {
+                fn::HazeDraw(rdram, ctx, runtime);
+                return;
+            }
+            ++g_hazes;
+            ot::linkLayerBucket(rdram, static_cast<int>(peek32(addr::Renderer + 0x64u)) - 1, [haze](bozo::render::Renderer &renderer) { drawHaze(renderer, *haze); });
             returnFrom(ctx);
         }
 
@@ -530,10 +673,10 @@ namespace sc3::offscreen
     {
         if (++g_frames % 250u != 0u)
             return;
-        statsLine("[sc3:offscreen] 250 frames: glows %llu; shadows: set up %llu, volumes %llu (%llu triangles, %llu dropped), darkened %llu\n", static_cast<unsigned long long>(g_glows),
+        statsLine("[sc3:offscreen] 250 frames: glows %llu, hazes %llu; shadows: set up %llu, volumes %llu (%llu triangles, %llu dropped), darkened %llu\n", static_cast<unsigned long long>(g_glows), static_cast<unsigned long long>(g_hazes),
                   static_cast<unsigned long long>(g_setups), static_cast<unsigned long long>(g_volumes), static_cast<unsigned long long>(g_triangles), static_cast<unsigned long long>(g_volumesDropped),
                   static_cast<unsigned long long>(g_darkens));
-        g_glows = g_setups = g_volumes = g_triangles = g_volumesDropped = g_darkens = 0;
+        g_glows = g_hazes = g_setups = g_volumes = g_triangles = g_volumesDropped = g_darkens = 0;
     }
 
     void state(bozo::state::Archive &a) { bozo::state::fields(a, g_glowBuffers, g_frames); }
@@ -548,6 +691,7 @@ namespace sc3::offscreen
         runtime.registerFunction(addr::GlowLayerEnd, &hooked<glowLayerEnd>);
         runtime.registerFunction(addr::GlowBufferBuild, &hooked<glowBufferBuild>);
         runtime.registerFunction(addr::GlowBufferDraw, &hooked<glowBufferDraw>);
+        runtime.registerFunction(addr::HazeDraw, &hooked<hazeDraw>);
         runtime.registerFunction(addr::SunFlare, &hooked<sunFlare>);
     }
 }
