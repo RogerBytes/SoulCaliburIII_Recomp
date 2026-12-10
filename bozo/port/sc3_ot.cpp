@@ -398,7 +398,7 @@ namespace sc3::ot
         static int missed = 0;
         if (film)
             lastFilm = film, missed = 0;
-        else if (lastFilm && ++missed <= 4)
+        else if (lastFilm && ++missed <= 4 && movies::fullScreenPlaying())
             film = lastFilm;
         else
             lastFilm.reset();

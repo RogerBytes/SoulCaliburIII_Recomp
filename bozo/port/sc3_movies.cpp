@@ -254,6 +254,12 @@ namespace sc3::movies
                 return m_active && m_fullScreen && m_backdropShown ? m_picture : nullptr;
             }
 
+            bool fullScreenPlaying()
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                return m_active && m_fullScreen;
+            }
+
             // RGBA rows, alpha 0x80 = 1.0 or a mask movie's luma from the picture's bottom half. Nothing is copied while `known` is
             // still the current picture's number.
             bool picture(bool alphaMovie, uint32_t known, std::vector<uint32_t> &rgba, uint32_t &width, uint32_t &height, uint32_t &number)
@@ -845,6 +851,16 @@ namespace sc3::movies
         std::lock_guard<std::mutex> lock(g_filmMutex);
         g_film.view(view, g_filmWide);
 #endif
+    }
+
+    bool fullScreenPlaying()
+    {
+#ifdef SC3_HAVE_FFMPEG
+        for (const auto &entry : g_players)
+            if (entry.second->fullScreenPlaying())
+                return true;
+#endif
+        return false;
     }
 
     std::shared_ptr<const bozo::render::Texture> fullScreenPicture()
