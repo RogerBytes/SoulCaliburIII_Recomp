@@ -634,3 +634,10 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
 9. En dernier, **expérimental, coupé par défaut** : l'interface Moderne (la 2D en 16:9 à ses proportions, nos règles),
    les polices modernes et les repères dessinés par le code, avec la mention « expérimental, ne pas signaler de bugs
    pour l'instant ».
+
+### Passe des PR : avancement
+
+- 11/12 : moteur n°1 (réverbération) : branche `audio/reverb-overflow` sur RogerBytes/BozoEngine, partie de `master`
+  à jour, tests audio du moteur passés (`bozo-audio-tests`). Jeu n°1 (langue) : branche `pr/language-setting-v2`,
+  reprise sur `master` à jour (conflits avec leurs options 16:9 et démarrage moderne réglés en gardant les deux).
+  Liens de PR pré-remplis donnés à Harry.
