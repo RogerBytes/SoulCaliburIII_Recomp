@@ -32,7 +32,7 @@ bord adouci, au pixel près, seuls les blocs BC7 touchés recompressés à chaqu
 **Dessinés par le jeu (10/12)** : avec les polices modernes, le portage dessine lui-même ces trois ronds
 (`bozo/port/sc3_markers.cpp`, le même dessin que `sc3_ronds.py`, validé en jeu par Harry) à la place de la texture du jeu
 ou du pack : ils ne dépendent plus du pack ni de l'upscale. Le style retenu :
-- sélection d'arme : anneau kaki plat, fin cercle sombre, bille orange éclairée d'en haut avec un reflet doux (le look du
+- sélection d'arme : fin contour noir (1,0), anneau kaki plat, fin cercle sombre, bille orange éclairée d'en haut avec un reflet doux (le look du
   jeu d'origine, capture du 04/12) ;
 - rounds : fin contour noir (1,5), écrin gris uni (#A0A8AE), gemme en verre qui fait loupe (cercle de lumière plus marqué
   en bas à droite, verre sombre entre lui et l'écrin, un peu de noir au milieu, reflet net en haut à gauche à 42 %) ;

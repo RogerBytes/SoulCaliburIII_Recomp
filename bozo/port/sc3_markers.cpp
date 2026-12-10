@@ -1,7 +1,7 @@
 // The game's round markers drawn by the port (sc3_markers.h): painted here once, in the texture pack's own units (its
 // HD page, 3 or 4 of its texels a game texel), the same drawing as docs/fork/outils/sc3_ronds.py (validated in game by
 // Harry, 10/12): perfect circles, their edge smoothed (4 x 4 samples a pixel).
-//  - the weapon select's points (16 x 16, fe3870246d82ebd8): a flat khaki ring, a thin dark ring, an orange ball lit
+//  - the weapon select's points (16 x 16, fe3870246d82ebd8): a thin black outline, a flat khaki ring, a thin dark ring, an orange ball lit
 //    from above with a soft glint (the game's own look, 04/12);
 //  - a fight's round pearls (512 x 32, f8ee1bc78d819edf; the won one purple, the others dark): a thin black outline, a
 //    plain grey setting, a glass gem that works as a lens (a ring of light, stronger low on the right, dark glass
@@ -162,7 +162,7 @@ namespace sc3::markers
             if (kind == Kind::Weapon)
             {
                 // 16 x 16, drawn whole (texels -0.2 to 16.2); the pack's 4 a texel.
-                const Marker m{32.0f, 32.0f, 24.0f, 0.0f, 4.5f, hex(0xA69C74), hex(0x766E50), 2.6f, hex(0x2C2215),
+                const Marker m{32.0f, 32.0f, 24.0f, 1.0f, 4.5f, hex(0xA69C74), hex(0x766E50), 2.6f, hex(0x2C2215),
                                hex(0xD86C2C), hex(0xF89C4C), hex(0xFFE698), false};
                 p.u0 = 0.0f, p.v0 = 0.0f, p.u1 = 16.0f, p.v1 = 16.0f;
                 p.texture = paint({m}, 0.0f, 0.0f, 64.0f, 64.0f, 2.0f, 0x524E440000000001ull);

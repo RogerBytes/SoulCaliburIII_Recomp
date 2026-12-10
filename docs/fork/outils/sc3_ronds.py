@@ -33,7 +33,7 @@ SS = 4  # suréchantillonnage du dessin (bord net et doux)
 # couleur), la bille (bas, haut, reflet). `vider` : les boîtes remises transparentes avant de peindre (le halo de l'IA).
 RONDS = {
     'fe3870246d82ebd8': dict(vider=[(0, 0, 64, 64)], ronds=[
-        dict(c=(32.0, 32.0), r=24.0, anneau=(4.5, (0xA6, 0x9C, 0x74), (0x76, 0x6E, 0x50)), trait=(2.6, (0x2C, 0x22, 0x15)),
+        dict(c=(32.0, 32.0), r=24.0, contour=(1.0, (0x08, 0x08, 0x0A)), anneau=(4.5, (0xA6, 0x9C, 0x74), (0x76, 0x6E, 0x50)), trait=(2.6, (0x2C, 0x22, 0x15)),
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
