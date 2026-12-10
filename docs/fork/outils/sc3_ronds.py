@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Soulcalibur III (portage) : redessine en vrais cercles les ronds que l'upscale par IA a rendus octogonaux.
     python3 sc3_ronds.py <dossier texture_pack> <dossier de sortie>
-- Lit chaque DDS concerné du pack, peint ses ronds (sphère ombrée, anneau, bord adouci) à leur place, et écrit le
+- Lit chaque DDS concerné du pack, efface la zone, peint ses ronds (le style des points d'origine du jeu) à leur place,
+  et écrit le
   nouveau DDS dans le dossier de sortie (le pack n'est pas touché : on copie ensuite).
 - Seuls les blocs BC7 qui touchent un rond sont recompressés, à chaque niveau de mipmap ; le reste de la texture garde
   ses octets d'origine.
@@ -25,71 +26,73 @@ from PIL import Image
 
 SS = 4  # suréchantillonnage du dessin (bord net et doux)
 
-# Chaque rond : centre (x, y), rayon extérieur, et ses couches de l'extérieur vers l'intérieur.
-# anneau : (épaisseur, couleur claire, couleur sombre) ; puis la sphère : (couleur de base, reflet, lueur du bas).
+# Le style : celui des points d'origine du jeu (capture du 04/12, avant le pack HD) : un anneau plat kaki (ou aucun), un
+# fin cercle sombre, une bille de couleur éclaircie vers le haut avec un reflet doux, sans relief marqué ni métal.
+# Chaque rond : centre (x, y), rayon extérieur, l'anneau (épaisseur, clair, sombre) ou None, le cercle sombre (épaisseur,
+# couleur), la bille (bas, haut, reflet). `vider` : les boîtes remises transparentes avant de peindre (le halo de l'IA).
 RONDS = {
-    'fe3870246d82ebd8': [
-        dict(c=(32.0, 32.0), r=24.0,
-             anneaux=[(4.5, (0xC8, 0xB0, 0x78), (0x6A, 0x58, 0x38)), (2.5, (0x2A, 0x1C, 0x10), (0x18, 0x10, 0x08))],
-             sphere=((0xE2, 0x6E, 0x2E), (0xFF, 0xE6, 0xA0), (0xF0, 0x96, 0x50)), reflet=0.42),
-    ],
-    'f8ee1bc78d819edf': [
-        dict(c=(1396.5, 40.5), r=29.0,
-             anneaux=[(3.5, (0xC4, 0xD4, 0xD8), (0x5A, 0x64, 0x6A)), (2.0, (0x08, 0x06, 0x0C), (0x04, 0x02, 0x06))],
-             sphere=((0x34, 0x04, 0x8C), (0xB0, 0x8C, 0xFF), (0x86, 0x75, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.0,
-             anneaux=[(3.5, (0xC4, 0xD4, 0xD8), (0x5A, 0x64, 0x6A)), (2.0, (0x08, 0x06, 0x0C), (0x04, 0x02, 0x06))],
-             sphere=((0x22, 0x24, 0x28), (0x9A, 0x9E, 0xA6), (0x80, 0x88, 0x90))),
-    ],
-    '8cec30bd92fa7140': [
-        dict(c=(306.5, 1753.5), r=26.8,
-             anneaux=[(4.0, (0x50, 0x50, 0x50), (0x30, 0x30, 0x30))],
-             sphere=((0xB4, 0xB4, 0xB4), (0xFF, 0xFF, 0xFF), (0xD8, 0xD8, 0xD8))),
-    ],
+    'fe3870246d82ebd8': dict(vider=[(0, 0, 64, 64)], ronds=[
+        dict(c=(32.0, 32.0), r=24.0, anneau=(4.5, (0xA6, 0x9C, 0x74), (0x76, 0x6E, 0x50)), trait=(2.6, (0x2C, 0x22, 0x15)),
+             bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
+    ]),
+    'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
+        dict(c=(1396.5, 40.5), r=29.0, anneau=None, trait=(2.6, (0x10, 0x0C, 0x16)),
+             bille=((0x36, 0x0C, 0x9C), (0x6C, 0x40, 0xE8), (0xD8, 0xCC, 0xFF))),
+        dict(c=(1466.5, 40.5), r=29.0, anneau=None, trait=(2.6, (0x10, 0x10, 0x12)),
+             bille=((0x1E, 0x20, 0x24), (0x50, 0x54, 0x5C), (0xC8, 0xCC, 0xD4))),
+    ]),
+    '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
+        dict(c=(306.5, 1753.5), r=26.8, anneau=None, trait=(3.5, (0x30, 0x30, 0x30)),
+             bille=((0xA8, 0xA8, 0xA8), (0xDC, 0xDC, 0xDC), (0xFF, 0xFF, 0xFF))),
+    ]),
 }
+
+
+def vider(img, boite):
+    x0, y0, x1, y1 = boite
+    img[y0:y1, x0:x1] = 0
 
 
 def peindre(img, rond):
     """Peint un rond sur img (H x W x 4, uint8, alpha PS2) ; renvoie la boîte (x0, y0, x1, y1) touchée."""
     cx, cy = rond['c']
     r = rond['r']
-    x0, y0 = int(np.floor(cx - r - 2)), int(np.floor(cy - r - 2))
-    x1, y1 = int(np.ceil(cx + r + 2)), int(np.ceil(cy + r + 2))
     h, w = img.shape[:2]
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    x0, y0 = max(0, int(np.floor(cx - r - 2))), max(0, int(np.floor(cy - r - 2)))
+    x1, y1 = min(w, int(np.ceil(cx + r + 2))), min(h, int(np.ceil(cy + r + 2)))
     ys = (np.arange((y1 - y0) * SS) + 0.5) / SS + y0
     xs = (np.arange((x1 - x0) * SS) + 0.5) / SS + x0
     X, Y = np.meshgrid(xs, ys)
     dx, dy = X - cx, Y - cy
     d = np.sqrt(dx * dx + dy * dy)
     rgb = np.zeros(X.shape + (3,))
-    # Lumière venue du haut à gauche, un peu de face.
-    lum = np.array([-0.45, -0.6, 0.66])
-    lum /= np.linalg.norm(lum)
     bord = r
-    for epaisseur, clair, sombre in rond['anneaux']:
-        dedans = bord - epaisseur
-        zone = (d <= bord) & (d > dedans)
-        # Anneau : clair en haut à gauche, sombre en bas à droite.
-        t = np.clip(0.5 - (dx * lum[0] + dy * lum[1]) / max(bord, 1e-6) * 0.9, 0, 1)
-        col = np.array(sombre) * (1 - t)[..., None] + np.array(clair) * t[..., None]
+    if rond['anneau']:
+        epaisseur, clair, sombre = rond['anneau']
+        zone = (d <= bord) & (d > bord - epaisseur)
+        # Plat, juste un peu plus clair en haut à gauche.
+        t = np.clip(0.5 - (dx + dy) / (2.0 * bord), 0, 1)
+        col = np.array(sombre, float) * (1 - t)[..., None] + np.array(clair, float) * t[..., None]
         rgb[zone] = col[zone]
-        bord = dedans
-    base, reflet, lueur = (np.array(v, dtype=float) for v in rond['sphere'])
+        bord -= epaisseur
+    epaisseur, couleur = rond['trait']
+    zone = (d <= bord) & (d > bord - epaisseur)
+    rgb[zone] = np.array(couleur, float)
+    bord -= epaisseur
+    bas, haut, reflet = (np.array(v, float) for v in rond['bille'])
     s = d <= bord
     nx, ny = dx / bord, dy / bord
-    nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
-    diffus = np.clip(nx * lum[0] + ny * lum[1] + nz * lum[2], 0, 1)
-    col = base * (0.45 + 0.75 * diffus)[..., None]
-    # Lueur du bas (la lumière renvoyée dans la bille), puis le reflet net en haut à gauche.
-    bas = np.clip((ny - 0.35) / 0.65, 0, 1) * np.clip(1 - np.abs(nx) * 1.4, 0, 1)
-    col = col * (1 - 0.6 * bas[..., None]) + lueur * (0.6 * bas)[..., None]
-    hx, hy = nx + 0.38, ny + 0.45
-    spec = np.clip(1 - np.sqrt(hx * hx + hy * hy) / rond.get('reflet', 0.32), 0, 1) ** 1.3
-    col = col * (1 - spec[..., None]) + reflet * spec[..., None]
+    # Du bas (sombre) au haut (clair), le bord à peine assombri.
+    t = np.clip(0.5 - ny * 0.6, 0, 1)
+    col = bas * (1 - t)[..., None] + haut * t[..., None]
+    rr = np.sqrt(nx * nx + ny * ny)
+    col *= (1 - 0.18 * np.clip((rr - 0.75) / 0.25, 0, 1))[..., None]
+    # Le reflet : une tache douce, allongée, au-dessus du centre.
+    ex, ey = (nx + 0.12) / 0.46, (ny + 0.46) / 0.30
+    tache = np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 1.2
+    col = col * (1 - tache[..., None]) + reflet * tache[..., None]
     rgb[s] = col[s]
     couv = (d <= r).astype(float)
-    # Moyenne des sous-pixels : couleur pondérée par la couverture, couverture -> alpha.
     k = SS
     hh, ww = (y1 - y0), (x1 - x0)
     cov = couv.reshape(hh, k, ww, k).mean(axis=(1, 3))
@@ -158,14 +161,17 @@ def recompresser(img, blocs, lw, lh, boite, params):
             blocs[dst:dst + 16] = neufs[src:src + 16]
 
 
-def traiter(pack, sortie, ident, ronds):
+def traiter(pack, sortie, ident, texture):
+    ronds = texture['ronds']
     src = os.path.join(pack, ident + '.dds')
     entete, niveaux = lire_dds(src)
     params = etcpak.BC7CompressBlockParams()
     lw, lh, blocs = niveaux[0]
     avant = decoder(lw, lh, blocs)
     img = avant.copy()
-    boites = [peindre(img, rond) for rond in ronds]
+    for b in texture['vider']:
+        vider(img, b)
+    boites = list(texture['vider']) + [peindre(img, rond) for rond in ronds]
     for b in boites:
         recompresser(img, blocs, lw, lh, b, params)
     precedent = img
@@ -215,8 +221,8 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         sys.exit(1)
-    for ident, ronds in RONDS.items():
-        traiter(sys.argv[1], sys.argv[2], ident, ronds)
+    for ident, texture in RONDS.items():
+        traiter(sys.argv[1], sys.argv[2], ident, texture)
 
 
 if __name__ == '__main__':
