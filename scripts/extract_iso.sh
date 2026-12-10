@@ -6,9 +6,10 @@ source "$(dirname "$0")/common.sh"
 [ $# -eq 1 ] && [ -f "$1" ] || { echo "usage: $0 <image.iso>"; exit 1; }
 command -v bsdtar >/dev/null || { echo "bsdtar not found (libarchive)"; exit 1; }
 mkdir -p "$GAME_DIR"
-rm -f "$GAME_DIR/SLUS_212.16" "$GAME_DIR/SCES_533.12" "$GAME_DIR/SCKA_200.59"
+rm -f "$GAME_DIR/SLUS_212.16" "$GAME_DIR/SCES_533.12" "$GAME_DIR/SCES_533.13" "$GAME_DIR/SCKA_200.59"
 bsdtar -xf "$1" -C "$GAME_DIR" --exclude PAD_0.DAT
 chmod -R u+w "$GAME_DIR"
+[ -f "$GAME_DIR/SCES_533.13" ] && mv "$GAME_DIR/SCES_533.13" "$GAME_DIR/SCES_533.12"
 if [ -f "$GAME_DIR/SLUS_212.16" ]; then
     ELF="$GAME_DIR/SLUS_212.16" expected=9bbb67a70137052931bc245855eedeee6bbe5b49
 elif [ -f "$GAME_DIR/SCES_533.12" ]; then

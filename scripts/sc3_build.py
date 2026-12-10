@@ -117,8 +117,16 @@ DISC_FILES = ('ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX
 STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'packs', 'compile', 'stage']
 
 
+# A disc that boots another name for a release's ELF (R-AE v0.2's SCES_533.13): the build takes it under the release's.
+BOOT_ALIASES = {'SCES_533.13': 'SCES_533.12'}
+
+
 def boots():
     return list(dict.fromkeys(r.boot for r in RELEASES))
+
+
+def boot_name(name):
+    return BOOT_ALIASES.get(name, name)
 
 
 def release_of(boot, sha1=None):
@@ -530,21 +538,23 @@ class Build:
         """The supported release of the disc the player gave: its boot ELF, by its SHA-1."""
         src = self.disc_input()
         if os.path.isdir(src):
-            boot = next((n for n in boots() if os.path.isfile(os.path.join(src, n))), None)
-            if not boot:
+            found = next((n for n in boots() + list(BOOT_ALIASES) if os.path.isfile(os.path.join(src, n))), None)
+            if not found:
                 others = [n for n in os.listdir(src) if re.match(r'S[CL][A-Z]{2}_\d{3}\.\d{2}$', n, re.I)]
                 raise BuildError(self.wrong_disc(others[0] if others else None, src))
-            digest = sha1_file(os.path.join(src, boot))
+            boot = boot_name(found)
+            digest = sha1_file(os.path.join(src, found))
         else:
             try:
                 disc = ps2_disc.Disc(src)
             except ps2_disc.DiscError as e:
                 raise BuildError('%s: %s' % (os.path.basename(src), e))
             try:
-                boot = (disc.boot_elf() or '').upper()
+                found = (disc.boot_elf() or '').upper()
+                boot = boot_name(found)
                 if boot not in boots():
-                    raise BuildError(self.wrong_disc(boot, src))
-                digest = hashlib.sha1(disc.read(boot)).hexdigest()
+                    raise BuildError(self.wrong_disc(found, src))
+                digest = hashlib.sha1(disc.read(found)).hexdigest()
             finally:
                 disc.close()
         release = release_of(boot, digest)
@@ -576,6 +586,9 @@ class Build:
         if os.path.exists(marker):
             os.remove(marker)
         self.extract_files(src)
+        for alias, boot in BOOT_ALIASES.items():
+            if boot == self.boot() and os.path.exists(os.path.join(self.disc_dir, alias)):
+                os.replace(os.path.join(self.disc_dir, alias), self.elf())
         for other in boots():
             if other != self.boot() and os.path.exists(os.path.join(self.disc_dir, other)):
                 os.remove(os.path.join(self.disc_dir, other))
@@ -598,9 +611,9 @@ class Build:
                 except ps2_disc.DiscError:
                     continue
                 try:
-                    boot = self.boot()
-                    if (disc.boot_elf() or '').upper() == boot and \
-                            hashlib.sha1(disc.read(boot)).hexdigest() == self.release().sha1:
+                    found = (disc.boot_elf() or '').upper()
+                    if boot_name(found) == self.boot() and \
+                            hashlib.sha1(disc.read(found)).hexdigest() == self.release().sha1:
                         return os.path.join(d, name)
                 finally:
                     disc.close()
@@ -647,7 +660,7 @@ class Build:
 
     def wanted(self, rel):
         rel = rel.replace('\\', '/')
-        return rel.upper() == self.boot() or rel.upper() in DISC_FILES
+        return boot_name(rel.upper()) == self.boot() or rel.upper() in DISC_FILES
 
     def extract_files(self, src):
         """Only what the build reads: the ELF, ROOT.OLK and the sound modules (resumable: finished files stay)."""
