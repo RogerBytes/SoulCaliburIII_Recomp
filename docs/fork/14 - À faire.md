@@ -524,6 +524,8 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 - Relevé pendant la partie de surveillance (10/12) : l'arène du labyrinthe, version de nuit, semble manquer d'un
   effet de flou. Testé en jeu : réactiver l'anti-scintillement et les mip levels ne le fait pas revenir (ce ne sont
   pas eux). Effet manquant à identifier en comparant avec la version PS2 (PCSX2), puis à corriger.
+- Bug relevé pendant la même partie (10/12) : un brouillard apparaît avec le costume 5 de Siegfried, puis sur tous les
+  personnages (déjà vu une fois avant). À chercher dans le journal de cette partie (heure, écran, `[sc3:missing]`).
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
