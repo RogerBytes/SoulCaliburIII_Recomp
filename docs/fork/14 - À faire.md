@@ -380,3 +380,18 @@ Les ronds sont dessinés par le jeu avec les polices modernes (`sc3_markers.cpp`
 est gardé (rejeux identiques). En cours : le cache des appels (compiler, `DeterminismeCombat.bat`, un combat avec
 Measures). Ensuite : la 3D sur plusieurs cœurs, puis les registres (16). À noter aussi : la case « Screenshots
 in debug/captures » n'a pas pris (les captures du 10/12 sont allées dans `screenshots`) : à vérifier.
+
+## Piste possible (10/12) : tetsuken-lib pour les modèles 3D
+
+Proposée sur le Discord RA-E par un membre du serveur : **tetsuken-lib** (projet public sur GitHub, GPL-3.0, avec son
+module complémentaire tetsuken-addon) convertit les modèles des différents Soulcalibur entre leurs formats,
+scriptable (déjà utilisée sur le projet Soulcalibur 2+, entre ses trois formats), et doit servir à leurs modèles
+personnalisés. Son idée : s'en servir pour passer les modèles de SC3 à un format « prêt pour le PC » (pour lui, celui de
+la Xbox ou « vmx » le sont autant qu'un autre), et refaire le rendu 3D sur cette base.
+
+Pas prévu : aujourd'hui le portage convertit déjà les modèles de la PS2 une fois (`sc3_meshes.pack`), et un nouveau
+format, c'est refaire le rendu 3D (gros chantier, après l'optimisation, ou pour les modèles personnalisés). Licence :
+le projet d'origine et BozoEngine sont en MIT ; ne pas mettre son code dans le portage (leur choix, ils refuseraient
+sans doute), seulement s'en servir comme outil à côté, pour convertir une fois. Ce membre propose aussi son aide
+sur la mémoire du jeu (les pools, qu'ils connaissent pour les assets de RA-E) : à solliciter avec une question précise
+si on bloque dessus.
