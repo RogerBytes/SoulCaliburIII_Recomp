@@ -31,6 +31,7 @@ git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null ||
 git apply --reverse --check patches/bozoengine-scratchpad.patch 2>/dev/null || git apply patches/bozoengine-scratchpad.patch
 git apply --reverse --check patches/bozoengine-call-cache.patch 2>/dev/null || git apply patches/bozoengine-call-cache.patch
 git apply --reverse --check patches/bozoengine-restrict.patch 2>/dev/null || git apply patches/bozoengine-restrict.patch
+git apply --reverse --check patches/bozoengine-press-latency.patch 2>/dev/null || git apply patches/bozoengine-press-latency.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -60,6 +61,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-call-cache.patch` | Les appels du jeu par pointeur de fonction gardent leur cible dans un petit cache (au lieu de la chercher à chaque appel dans deux tables). En essai depuis le 10/12 : à garder si `DeterminismFight.bat` est identique à la référence et si les mesures en combat le montrent utile ; sinon le retirer du bloc et `git apply --reverse patches/bozoengine-call-cache.patch` dans la VM |
 | `bozoengine-log-sink.patch` | La ligne `[latency]` du moteur écrite par `bozo::app::debug::print` (live_debug.h, dans `fight-trace`) : comme `[frame]` et `[audio]`, elle passe par le fil du journal du portage au lieu d'écrire sur stderr depuis le fil du jeu (une image de ~17 ms de plus toutes les 2 s, 10/12) |
 | `bozoengine-restrict.patch` | Le traducteur écrit les fonctions traduites avec `R5900Context *__restrict ctx` : le compilateur garde les registres de la PS2 dans ceux du PC entre deux écritures du jeu en mémoire (étape 3a du plan 16). Gardé le 10/12 : déterminisme identique à l'enregistrement, code du jeu ~0,3 à 0,5 ms plus rapide en combat |
+| `bozoengine-press-latency.patch` | La latence de l'appui à l'image (avec Measures, ligne `[latency] press to picture`) : l'appui vu par la fenêtre (à l'heure de l'événement), la première lecture de la manette par le jeu qui le voit, la fin de cette image, son premier affichage (window.cpp, pad.cpp, free_host.cpp ; les compteurs dans `live_debug.h`, `fight-trace`). Ne change rien au jeu |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |

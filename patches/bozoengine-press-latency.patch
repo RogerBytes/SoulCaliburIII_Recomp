@@ -1,0 +1,106 @@
+diff --git a/BozoEngine/runtime/app/window.cpp b/BozoEngine/runtime/app/window.cpp
+index 70d5d17..03e9f45 100644
+--- a/BozoEngine/runtime/app/window.cpp
++++ b/BozoEngine/runtime/app/window.cpp
+@@ -9,6 +9,7 @@
+ #include "bozo/app/device_pad.h"
+ #include "bozo/app/frame_pacer.h"
+ #include "bozo/app/input_bindings.h"
++#include "bozo/app/live_debug.h"
+ #include "bozo/app/panel.h"
+ #include "bozo/app/png.h"
+ #include "bozo/app/video_settings.h"
+@@ -386,6 +387,14 @@ namespace bozo::app
+                     video::handleEvent(event);
+                 if (pad)
+                     pad->handle(event);
++                // The press to picture latency: a press's own time (the event's, put on the steady clock), unless one is on
++                // its way to the screen already.
++                if (((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) || (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)) &&
++                    debug::latencyOn() && debug::pressFrame.load(std::memory_order_relaxed) == 0)
++                {
++                    const int64_t late = static_cast<int64_t>(SDL_GetTicksNS()) - static_cast<int64_t>(event.common.timestamp);
++                    debug::pressNs.store(debug::nowNs() - std::max<int64_t>(late, 0), std::memory_order_relaxed);
++                }
+                 if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                     quit = true;
+                 else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+@@ -792,6 +801,30 @@ namespace bozo::app
+                 g.BindFramebuffer(render::gl::kFramebuffer, 0);
+             }
+             SDL_GL_SwapWindow(window);
++            // The press to picture latency: the first present of the frame that read the press.
++            if (const uint64_t pressed = debug::pressFrame.load(std::memory_order_acquire); pressed != 0 && framesBefore >= pressed)
++            {
++                const int64_t shown = debug::nowNs(), at = debug::pressNs.load(std::memory_order_relaxed);
++                const int64_t read = debug::pressReadNs.load(std::memory_order_relaxed), done = debug::pressDoneNs.load(std::memory_order_relaxed);
++                static double sum = 0.0, worst = 0.0, toRead = 0.0, toDone = 0.0, toShow = 0.0;
++                static uint32_t counted = 0;
++                const double ms = (shown - at) / 1e6;
++                if (at != 0 && done != 0 && ms >= 0.0 && ms < 1000.0)
++                {
++                    sum += ms, worst = std::max(worst, ms), ++counted;
++                    toRead += (read - at) / 1e6, toDone += (done - read) / 1e6, toShow += (shown - done) / 1e6;
++                }
++                if (counted >= 20u)
++                {
++                    debug::print("[latency] press to picture: mean %.1f ms, worst %.1f ms (%u presses): to the game's read %.1f, read to "
++                                 "frame done %.1f, frame done to present %.1f\n",
++                                 sum / counted, worst, counted, toRead / counted, toDone / counted, toShow / counted);
++                    sum = worst = toRead = toDone = toShow = 0.0;
++                    counted = 0;
++                }
++                debug::pressNs.store(0, std::memory_order_relaxed);
++                debug::pressFrame.store(0, std::memory_order_release);
++            }
+ 
+             if (options.stats && seconds(statsSince, now) >= 2.0)
+             {
+diff --git a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
+index 7e9ac20..b17798d 100644
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -652,6 +652,9 @@ namespace bozo::host
+         soundDue_.store(false, std::memory_order_relaxed);
+         ++stats_.frames;
+         framesEnded_.store(stats_.frames, std::memory_order_relaxed);
++        // The press to picture latency: the frame that read the press, done.
++        if (bozo::app::debug::pressFrame.load(std::memory_order_acquire) == stats_.frames)
++            bozo::app::debug::pressDoneNs.store(frameEndNs_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+         libs_.framesEnded = static_cast<uint32_t>(stats_.frames);
+         det::frameCounter().store(stats_.frames, std::memory_order_relaxed);
+         d_->frameCompleted();
+diff --git a/BozoEngine/runtime/libs/pad.cpp b/BozoEngine/runtime/libs/pad.cpp
+index 47dcf17..8002467 100644
+--- a/BozoEngine/runtime/libs/pad.cpp
++++ b/BozoEngine/runtime/libs/pad.cpp
+@@ -2,6 +2,7 @@
+ // reference does in its deterministic runs, their buttons from a PadInput (a frame-keyed script in the checks, the PC's
+ // devices in a window).
+ #include "bozo/libs/libraries.h"
++#include "bozo/app/live_debug.h"
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -371,6 +372,21 @@ namespace bozo::libs
+             ++l.pad.socketReads[g.arg(0)][g.arg(1)];
+             if (g.arg(0) == 0u && g.arg(1) == 0u)
+                 l.pad.lastReadNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++            // The press to picture latency: the first read that sees a new button down takes the press waiting (the frame
++            // being built: the one after the last ended).
++            if (g.arg(0) == 0u && g.arg(1) == 0u)
++            {
++                static uint16_t before = 0;
++                namespace debug = bozo::app::debug;
++                if ((st.buttons & ~before) != 0 && debug::pressNs.load(std::memory_order_relaxed) != 0 &&
++                    debug::pressFrame.load(std::memory_order_relaxed) == 0 && debug::latencyOn())
++                {
++                    debug::pressReadNs.store(debug::nowNs(), std::memory_order_relaxed);
++                    debug::pressDoneNs.store(0, std::memory_order_relaxed);
++                    debug::pressFrame.store(static_cast<uint64_t>(l.framesEnded) + 1u, std::memory_order_release);
++                }
++                before = static_cast<uint16_t>(st.buttons);
++            }
+             uint8_t d[20] = {};
+             const uint16_t released = static_cast<uint16_t>(~st.buttons);
+             d[0] = 0;
