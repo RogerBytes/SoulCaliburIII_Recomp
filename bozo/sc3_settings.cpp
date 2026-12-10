@@ -575,6 +575,7 @@ namespace sc3::settings
             move(bench / "robot_captures" / "precedente", bench / "robot_captures" / "previous");
             move(bench / "robot_captures" / "derniere", bench / "robot_captures" / "latest");
             move(bench / "robot_precedent.txt", bench / "robot_previous.txt");
+            move(debug / "no_hd" / "autres", debug / "no_hd" / "other");
         }
     }
 

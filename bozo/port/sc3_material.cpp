@@ -225,7 +225,7 @@ namespace sc3::draw
             out->key = (image->key * 0x9E3779B97F4A7C15ull) ^ clamp;
             out->asset = image->asset;
             texture_dump::write(*out);
-            texture_dump::checkHd(*out, "autres");
+            texture_dump::checkHd(*out, "other");
             // Past 4096 (a recoloured texture's windows: a new one at each colour), those nothing holds any more dropped.
             if (windows.size() >= 4096u)
                 for (auto w = windows.begin(); w != windows.end();)

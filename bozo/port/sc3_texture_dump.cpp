@@ -464,7 +464,7 @@ namespace sc3::texture_dump
                 // The textures earlier sessions found (their images already in the folder): not written again, so each
                 // journal lists only what its session found new.
                 size_t earlier = 0u;
-                for (const char *sub : {"2d", "3d", "autres"})
+                for (const char *sub : {"2d", "3d", "other"})
                 {
                     std::filesystem::create_directories(std::filesystem::path(folder) / sub, error);
                     for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))

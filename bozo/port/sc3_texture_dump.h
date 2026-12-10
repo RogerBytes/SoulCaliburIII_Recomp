@@ -37,7 +37,7 @@ namespace sc3::texture_dump
     void stopExports();
 
     // SC3_DETECT=<folder> (Detection.bat): the detectors, off otherwise (nothing done, nothing written). Each 2D page
-    // (kind "2d"), 3D texture ("3d") and cut-out part of one (a window of it, "autres") the port decodes for the game that has no replacement in the texture pack folder
+    // (kind "2d"), 3D texture ("3d") and cut-out part of one (a window of it, "other") the port decodes for the game that has no replacement in the texture pack folder
     // (BozoEngine's texture replacements: not upscaled) written once in erreur.txt ([sc3:nohd], with the screen it was
     // first used on) and as <identity>.png in <folder>/<kind>, ready for the upscaler.
     void checkHd(const bozo::render::Texture &texture, const char *kind);

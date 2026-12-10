@@ -493,4 +493,4 @@ anglais (la doc, elle, reste en français) :
 - onglet Debug de F2 : « Draw list » (au lieu de « Relevé of the draws ») ; `debug.ini` : `draws` (l'ancien
   `releve` encore lu).
 Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers de `debug/banc`
-(`renameOldDebugNames`, sc3_settings.cpp) ; sur le PC, le dossier `outils` du jeu est à renommer en `tools`.
+(`renameOldDebugNames`, sc3_settings.cpp ; aussi `no_hd/autres` → `no_hd/other`) ; sur le PC, le dossier `outils` du jeu est à renommer en `tools`.
