@@ -37,9 +37,9 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True,
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True, contour=(1.5, (0x08, 0x08, 0x0A)),
              bille=((0x24, 0x06, 0x8C), (0xA0, 0x78, 0xFF), (0xF4, 0xF0, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True,
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True, contour=(1.5, (0x08, 0x08, 0x0A)),
              bille=((0x10, 0x12, 0x16), (0x9C, 0xA4, 0xB0), (0xEC, 0xF0, 0xF4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
@@ -70,8 +70,17 @@ def peindre(img, rond):
     d = np.sqrt(dx * dx + dy * dy)
     rgb = np.zeros(X.shape + (3,))
     bord = r
+    echelle = 1.0
+    if rond.get('contour'):
+        # Un fin trait noir tout autour ; le reste est réduit sur son centre pour lui faire la place (mêmes proportions).
+        ep_c, coul_c = rond['contour']
+        zone = (d <= bord) & (d > bord - ep_c)
+        rgb[zone] = np.array(coul_c, float)
+        echelle = (bord - ep_c) / bord
+        bord -= ep_c
     if rond['anneau']:
         epaisseur, clair, sombre = rond['anneau']
+        epaisseur *= echelle
         zone = (d <= bord) & (d > bord - epaisseur)
         # Plat, juste un peu plus clair en haut à gauche.
         t = np.clip(0.5 - (dx + dy) / (2.0 * bord), 0, 1)
