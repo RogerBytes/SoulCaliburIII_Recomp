@@ -31,6 +31,7 @@ git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null ||
 git apply --reverse --check patches/bozoengine-scratchpad.patch 2>/dev/null || git apply patches/bozoengine-scratchpad.patch
 git apply --reverse --check patches/bozoengine-call-cache.patch 2>/dev/null || git apply patches/bozoengine-call-cache.patch
 git apply --reverse --check patches/bozoengine-restrict.patch 2>/dev/null || git apply patches/bozoengine-restrict.patch
+git show ce1d054:patches/bozoengine-low-latency.patch > /tmp/ll.patch && { git apply --reverse --check /tmp/ll.patch 2>/dev/null && git apply --reverse /tmp/ll.patch; true; }
 git apply --reverse --check patches/bozoengine-press-latency.patch 2>/dev/null || git apply patches/bozoengine-press-latency.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
