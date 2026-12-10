@@ -536,6 +536,21 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
 - Même partie : costume 5 de Maxi : des éléments de sa robe (petites pièces décoratives) mal dessinés au niveau des
   transparences ; une pièce de son équipement sous l'aisselle (une sangle ou un brassard de ceinture) clignote. Même
   vérification sous PCSX2.
+- Même partie, revue de tous les costumes (à vérifier sous PCSX2 en une fois, comme Voldo et Maxi) :
+  - Siegfried : costume 4 glitche un peu ; costume 5, des textures de ses cheveux clignotent en passant devant ou
+    derrière d'autres mèches ; costumes 6 et 7, un aplat de texture flou, rectangulaire, sur le visage (au-dessus du
+    nez, entre les sourcils, qui remonte).
+  - Yun-seong : costumes 3 et 4, bouche grande ouverte.
+  - Yoshimitsu : costume 5, une partie d'une épaulette clignote avec l'ombre (probablement les deux épaulettes).
+  - Sophitia : costume 5, une texture passe devant l'iris et la pupille (le reflet des yeux).
+  - Cervantes : costume 5, les cheveux traversent le modèle (devant, derrière) ; même défaut, moins marqué, au costume 6.
+  - « Grid » (nom à confirmer, personnage bonus du jeu ou de R-AE) : costumes 1 et 2, les cheveux traversent.
+  - Abelia : les deux costumes, les cheveux traversent.
+  - Inferno : le choisir fait sauter la barre d'aide du bas (sursaut, interface : pour nous) ; costume 3 très beau ;
+    costumes 4 et 5, textures étranges (probablement glitchées).
+- Même partie : la musique de la sélection ne s'est pas arrêtée (revue complète des costumes, bonus compris), et
+  l'arène ne s'est pas reproduite : peut-être corrigés en route (textures 2D et 3D maintenant toutes chargées, autres
+  correctifs) ; à garder à l'œil.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
