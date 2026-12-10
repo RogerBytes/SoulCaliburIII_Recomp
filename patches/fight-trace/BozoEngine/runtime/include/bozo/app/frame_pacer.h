@@ -65,6 +65,10 @@ public:
         return speed;
     }
 
+    // Moves the cap's schedule by `by` (a game's low latency pacing: its frames end nearer the screen's refresh). From
+    // the game's thread, as frameEnd.
+    void shift(std::chrono::steady_clock::duration by) { m_previous += by; }
+
     // Waits until the cap allows the next frame to start, then returns the time since the previous frame end.
     double frameEnd()
     {

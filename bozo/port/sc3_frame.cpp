@@ -980,6 +980,56 @@ namespace sc3::frame
             }
         }
 
+        // Low latency pacing (the Game tab's "Low latency", sc3.ini's low_latency, BOZO_LOW_LATENCY; on by default). The
+        // game waits for its field on the EE clock's schedule (sc3_clock.cpp's anchor), a schedule on the host's clock
+        // that knows nothing of the screen's refresh: a picture done just after a refresh waited for the next, up to a
+        // whole field (the press to picture latency's "frame done to present", 5 to 14 ms). The window tells how long
+        // each new picture took from its arrival to the end of its present (debug::presentLagNs); the schedule, the
+        // pacer's with it, is moved later while that stays above a small margin, earlier at once when a picture missed
+        // its refresh (the time jumps by about a field). A schedule moved later reads the pad later and ends its frame
+        // nearer the refresh: the same picture on the same refresh, from a later press. The moves stay within half a
+        // field later and a quarter earlier than where the schedule started, so the game's speed is the same on average
+        // whatever the screen's rate. Only in real time (the deterministic runs never wait) and off the loading screens.
+        void lowLatency(PS2Runtime *runtime)
+        {
+            namespace debug = bozo::app::debug;
+            static double offsetNs = 0.0, lagSum = 0.0;
+            static uint32_t lags = 0u, misses = 0u;
+            const int64_t lag = debug::presentLagNs.exchange(-1, std::memory_order_relaxed);
+            if (!debug::lowLatencyOn() || !bozo::port::realTime(runtime) || loading::active())
+            {
+                offsetNs = 0.0;
+                return;
+            }
+            const double fieldNs = clock::fieldSeconds(runtime) * 1e9;
+            if (lag < 0 || static_cast<double>(lag) > fieldNs * 3.0)
+                return;
+            constexpr double kMarginNs = 3.0e6;
+            const double lagNs = static_cast<double>(lag);
+            double by;
+            if (lagNs > fieldNs * 0.85)
+            {
+                by = -3.0e6; // missed its refresh
+                ++misses;
+            }
+            else
+                by = std::clamp(0.15 * (lagNs - kMarginNs), -1.0e6, 1.0e6);
+            const double next = std::clamp(offsetNs + by, -0.25 * fieldNs, 0.5 * fieldNs);
+            const auto step = std::chrono::nanoseconds(static_cast<int64_t>(next - offsetNs));
+            offsetNs = next;
+            clock::shift(step);
+            g_pacer.shift(std::chrono::duration_cast<std::chrono::steady_clock::duration>(step));
+            lagSum += lagNs, ++lags;
+            if (lags >= 600u)
+            {
+                if (debug::latencyOn())
+                    sc3::log::printf("[latency] low latency pacing: frames moved %.1f ms later, picture to present %.1f ms on "
+                                     "average, %u refreshes missed (%u frames)\n",
+                                     offsetNs / 1e6, lagSum / lags / 1e6, misses, lags);
+                lagSum = 0.0, lags = 0u, misses = 0u;
+            }
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
@@ -1003,10 +1053,8 @@ namespace sc3::frame
                 return e && *e == '1';
             }();
             g_pacer.setPaced((bozo::port::realTime(runtime) || pacedAnyway) && !loading::active());
-            const auto paceStart = std::chrono::steady_clock::now();
-            g_pacer.frameEnd();
-            const double paced = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count();
-            loads::addTime(loads::Work::Pace, paced);
+            // The frame handed over (its picture to the window) before the pacer's wait, not after (10/12): the picture
+            // no longer sits out that wait. Nothing the game computes changes: the wait is the host's time only.
             fightFrame(rdram, workEnd, field);
             g_fight.paceEnd = workEnd; // frame to frame: what a frame took, its waits included (a late one is a frame missed)
             ot::holdStill();
@@ -1020,9 +1068,14 @@ namespace sc3::frame
             bozo::port::frameEnd(runtime, ctx);
             const double handed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - handStart).count();
             loads::addTime(loads::Work::Hand, handed);
+            const auto paceStart = std::chrono::steady_clock::now();
+            g_pacer.frameEnd();
+            const double paced = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count();
+            loads::addTime(loads::Work::Pace, paced);
             clock::anchor(runtime);
+            lowLatency(runtime);
             loads::addTime(loads::Work::FrameEnd,
-                           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - paceStart).count() - paced - handed);
+                           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - handStart).count() - paced - handed);
             noteField(rdram, runtime);
         }
 

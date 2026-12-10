@@ -1,0 +1,32 @@
+diff --git a/BozoEngine/runtime/app/window.cpp b/BozoEngine/runtime/app/window.cpp
+index 03e9f45..a3a7476 100644
+--- a/BozoEngine/runtime/app/window.cpp
++++ b/BozoEngine/runtime/app/window.cpp
+@@ -365,6 +365,7 @@ namespace bozo::app
+         uint64_t runFirstFrames = 0;
+         Clock::time_point runFirst{};
+         uint64_t seen = 0;
++        int64_t freshNs = 0; // when the window got the game's last new picture (the low latency pacing)
+         uint64_t lockstepFrames = 0; // lockstep: the frames ended at the last present
+         int swapRate = 0; // the frame rate the swap interval was set for
+         Clock::time_point nextPresent{};
+@@ -614,6 +615,7 @@ namespace bozo::app
+             const Clock::time_point now = Clock::now();
+             if (isFresh)
+             {
++                freshNs = debug::nowNs();
+                 ++fresh;
+                 ++ratesFresh;
+                 if (lastFresh != Clock::time_point{})
+@@ -801,6 +803,11 @@ namespace bozo::app
+                 g.BindFramebuffer(render::gl::kFramebuffer, 0);
+             }
+             SDL_GL_SwapWindow(window);
++            // For a game's low latency pacing (debug::presentLagNs): how long a new picture took from its arrival to the
++            // present's end, the game's frames moved later while this stays above a small margin. Only one present a game
++            // frame (the frame rate the game's), and not in lockstep.
++            if (isFresh && rate == 0 && !options.lockstep && freshNs != 0)
++                debug::presentLagNs.store(debug::nowNs() - freshNs, std::memory_order_relaxed);
+             // The press to picture latency: the first present of the frame that read the press.
+             if (const uint64_t pressed = debug::pressFrame.load(std::memory_order_acquire); pressed != 0 && framesBefore >= pressed)
+             {

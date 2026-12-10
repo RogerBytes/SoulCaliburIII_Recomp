@@ -10,6 +10,7 @@
 #include "sc3_functions.h"
 #include "sc3_region.h"
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -42,6 +43,8 @@ namespace sc3
         // In real time, the frame's start on the EE clock and on the host's (each frame end): the polls of the lines
         // and of the frame clock keep the EE no further ahead of the host than it is here.
         void anchor(PS2Runtime *runtime);
+        // The EE clock's schedule on the host's moved by `by` (the low latency pacing, sc3_frame.cpp).
+        void shift(std::chrono::nanoseconds by);
         // A field in EE cycles and in seconds, at the rate the game set the display to (PAL 50 Hz, NTSC and PAL60
         // 59.94 Hz).
         constexpr uint64_t kNtscFieldCycles = bozo::port::kEeClockHz * 1001u / 60000u;

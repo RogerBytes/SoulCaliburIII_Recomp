@@ -149,6 +149,12 @@ namespace sc3::clock
         g_anchored = true;
     }
 
+    void shift(std::chrono::nanoseconds by)
+    {
+        if (g_anchored)
+            g_anchorTime += by;
+    }
+
     uint64_t fieldCycles(PS2Runtime *runtime)
     {
         return bozo::port::kernel(runtime).field();

@@ -494,3 +494,12 @@ anglais (la doc, elle, reste en français) :
   `releve` encore lu).
 Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers de `debug/banc`
 (`renameOldDebugNames`, sc3_settings.cpp ; aussi `no_hd/autres` → `no_hd/other`) ; sur le PC, le dossier `outils` du jeu est à renommer en `tools`.
+
+## En cours : la latence (10/12, avant l'étape 3b)
+
+- Fait : la mesure de l'appui à l'image (doc 10) ; le **rythme à faible latence** (doc 10, option « Low latency » de
+  l'onglet Game, activée par défaut) : le calendrier des images calé juste avant le rafraîchissement de l'écran.
+- À faire : partie avec Measures, relever « frame done to present », « refreshes missed » et `[window]` ; comparer
+  avec l'option coupée ; puis `DeterminismFight.bat`.
+- Ensuite : vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou dans la suivante ;
+  le « retard d'image » (lire la manette dans la marge du calcul) ; puis l'étape 3b (plan 16).

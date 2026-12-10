@@ -259,3 +259,31 @@ du Discord RA-E. Limite de la mesure : elle suppose que l'appui se voit dans l'i
 si le jeu ne montre l'action qu'à l'image suivante, la vraie latence est plus grande d'une image (à vérifier sur
 capture). Pistes : lancer le calcul de l'image plus tard (lire la manette au dernier moment, pour qu'elle finisse juste
 avant l'affichage) ; afficher l'image dès qu'elle est prête (moins d'attente de la synchronisation verticale).
+
+### Le rythme à faible latence (10/12, en essai)
+
+Constat : SC3 attend son tour d'image (son « champ ») sur l'horloge de l'EE, recalée sur celle du PC à chaque fin
+d'image (`sc3_clock.cpp`, `anchor`). Ce calendrier ignore le rafraîchissement de l'écran : une image finie juste après
+un rafraîchissement attend le suivant, jusqu'à une image entière (les 4,6 à 14,2 ms de « frame done to present »).
+Le rythmeur du moteur (`FramePacer`) n'attend presque jamais : c'est l'attente du jeu qui cadence.
+
+Ce qui change (option **Low latency** de l'onglet Game de F2, `low_latency` dans `sc3.ini`, `BOZO_LOW_LATENCY=0`
+pour couper ; activée par défaut) :
+- l'image est remise à la fenêtre avant l'attente du rythmeur, plus après (`sc3_frame.cpp`, `endOfFrame`) ;
+- la fenêtre note, pour chaque nouvelle image, le temps entre son arrivée et la fin de son affichage
+  (`bozoengine-low-latency.patch`) ;
+- le portage décale tout le calendrier (celui de l'horloge de l'EE, `clock::shift`, et celui du rythmeur,
+  `FramePacer::shift`) : plus tard tant que ce temps dépasse une marge de 3 ms (15 % de l'écart par image, 1 ms au
+  plus), 3 ms plus tôt d'un coup quand une image a raté son rafraîchissement (le temps saute d'environ une image).
+  Décalé plus tard, le jeu lit la manette plus tard et finit son image plus près du rafraîchissement : la même image
+  sur le même rafraîchissement, d'un appui plus tardif. Le décalage reste entre un quart d'image plus tôt et une
+  demi-image plus tard que le calendrier de départ : la vitesse du jeu reste la même en moyenne, quel que soit l'écran
+  (60 Hz, 144 Hz…). Seulement en temps réel et hors écran de chargement.
+- Le jeu ne change pas : en mode déterministe (`DeterminismFight.bat`), rien n'attend, rien ne bouge ; à vérifier
+  quand même au banc.
+
+Avec Measures, une ligne toutes les 600 images : `[latency] low latency pacing: frames moved … ms later, picture to
+present … ms on average, … refreshes missed (600 frames)`. À relever : « frame done to present » de `[latency] press
+to picture` (attendu : ~3 à 5 ms au lieu de 4,6 à 14,2), « refreshes missed » (doit rester rare), et les images de
+plus de 20 ms de `[window]` (ne doivent pas augmenter). Limite connue : si la synchronisation verticale ne bloque pas
+l'affichage (pilote, Proton), le temps mesuré ne dit plus l'attente de l'écran ; le décalage reste alors borné.
