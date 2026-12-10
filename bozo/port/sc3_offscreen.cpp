@@ -268,9 +268,12 @@ namespace sc3::offscreen
                 }
                 else if (flg == 1u)
                 {
+                    const uint32_t bytes = (nloop * nreg + 1u) / 2u * 16u;
+                    if (bytes > end - at)
+                        return false;
                     for (uint32_t i = 0; i < nloop * nreg; ++i)
                         put(static_cast<uint32_t>(regs >> ((i % nreg) * 4u)) & 0xFu, peek64(at + i * 8u));
-                    at += (nloop * nreg + 1u) / 2u * 16u;
+                    at += bytes;
                 }
                 else
                     return false;
