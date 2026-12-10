@@ -19,18 +19,31 @@ if exist "%C%" rmdir /s /q "%C%"
 mkdir "%C%"
 set BASE=
 set QUIT=0
-for /f "tokens=1,2" %%A in ('findstr /b /c:"baseline " "%L%\probes.txt"') do set BASE=%%B
-for /f "tokens=3" %%A in ('findstr /v /b /c:"baseline " "%L%\probes.txt"') do set QUIT=%%A
-echo Baseline (the match as recorded)...
-call :run baseline "%F%\replay.txt" %BASE% %QUIT%
-for /f "tokens=1,3,4" %%A in ('findstr /v /b /c:"baseline " "%L%\probes.txt"') do (
-  echo Probe %%A...
-  call :run probe_%%A "%L%\probe_%%A.txt" %%C %%B
+rem (Values passed in variables, not as call arguments: cmd splits arguments at commas.)
+for /f "usebackq tokens=1,2,3" %%A in ("%L%\probes.txt") do (
+  if "%%A"=="baseline" (set BASE=%%B) else (set QUIT=%%C)
 )
+echo Baseline (the match as recorded)...
+set RUN=baseline
+set REPLAY=%F%\replay.txt
+set FRAMES=%BASE%
+set QUITAT=%QUIT%
+call :run
+for /f "usebackq tokens=1,2,3,4" %%A in ("%L%\probes.txt") do if not "%%A"=="baseline" call :probe %%A %%C %%D
 echo.
 echo Done: the captures are in %C%.
 echo Done> "%C%\done.txt"
 pause
+exit /b 0
+
+:probe
+echo Probe %1...
+set RUN=probe_%1
+set REPLAY=%L%\probe_%1.txt
+set QUITAT=%2
+rem %3 is cut at the first comma: the frames come from the probe's line again.
+for /f "usebackq tokens=1,4" %%A in ("%L%\probes.txt") do if "%%A"=="%1" set FRAMES=%%B
+call :run
 exit /b 0
 
 :run
@@ -39,6 +52,6 @@ xcopy /e /i /q /y "%F%\card" "%B%\cards" >nul
 if exist "%B%\user_run" rmdir /s /q "%B%\user_run"
 xcopy /e /i /q /y "%F%\user" "%B%\user_run" >nul
 set PS2X_USER_DIR=%B%\user_run
-mkdir "%C%\%1"
-"%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%B%\cards" --pad-script %2 --capture-dir "%C%\%1" --capture-frames %3 --quit-after %4 --lockstep 2> "%C%\%1.txt"
+mkdir "%C%\%RUN%"
+"%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%B%\cards" --pad-script "%REPLAY%" --capture-dir "%C%\%RUN%" --capture-frames %FRAMES% --quit-after %QUITAT% --lockstep 2> "%C%\%RUN%.txt"
 exit /b 0
