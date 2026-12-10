@@ -91,7 +91,7 @@ def peindre(img, rond):
             v = 0.5 - 0.5 * np.cos(1.7 * np.pi * eclaire)  # la courbe en anneau : les bandes du chrome
             v = 0.25 + 0.75 * v
             fonce, clair_m = np.array((0x1E, 0x24, 0x2A), float), np.array((0xF6, 0xF9, 0xFC), float)
-            col = 0.70 * (fonce * (1 - v)[..., None] + clair_m * v[..., None])  # assombri (10/12)
+            col = 0.85 * (fonce * (1 - v)[..., None] + clair_m * v[..., None])  # un peu assombri (10/12)
             rgb[zone] = col[zone]
             bord -= epaisseur
             epaisseur = 0  # déjà peint
