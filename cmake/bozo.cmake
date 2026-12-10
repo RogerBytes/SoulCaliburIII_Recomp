@@ -83,10 +83,10 @@ elseif(sc3_region STREQUAL "KOR")
 elseif(sc3_region STREQUAL "RAE" OR sc3_region STREQUAL "RAE03")
     # Resurrected Arcade Edition v0.2 (PAL): the European disc's layout, its own saves. v0.3a (RAE03) the same, with the
     # mod's code at 0x654000 besides (a segment of its own: scripts/sc3_rae_code.py makes it code) and the PAL patches
-    # less those its changes left without their words (recomp/rae03/).
+    # less the PAL50 / PAL60 dialog's: the mod rewrote that dialog's start, the words those lines expect are gone.
     set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp/pal")
     if(sc3_region STREQUAL "RAE03")
-        set(sc3_recomp_dir "${CMAKE_SOURCE_DIR}/recomp/rae03")
+        set(sc3_dropped_patches 0x203b78 0x2042bc 0x2042d0)
     endif()
     set(sc3_title "Soulcalibur III: Resurrected Arcade Edition")
     set(sc3_boot SCES_533.12)
@@ -117,8 +117,7 @@ else()
 endif()
 message(STATUS "SC3: ${sc3_title}, ${sc3_boot}")
 if(SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/sc3_symbols.txt" OR SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/pal/sc3_symbols.txt"
-   OR SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/kor/sc3_symbols.txt"
-   OR SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/rae03/sc3_symbols.txt")
+   OR SC3_SYMBOL_MAP STREQUAL "${CMAKE_SOURCE_DIR}/recomp/kor/sc3_symbols.txt")
     set(SC3_SYMBOL_MAP "" CACHE FILEPATH "" FORCE)
 endif()
 if(NOT SC3_SYMBOL_MAP)
@@ -227,8 +226,12 @@ foreach(i RANGE ${last})
 endforeach()
 set(sc3_patches "${sc3_recomp_dir}/sc3_patches.txt")
 if(sc3_extra_patches)
-    # The release's patches after its disc's: one file for bozo-recomp, written again when either changes.
+    # The release's patches after its disc's, less the disc's it drops: one file for bozo-recomp, written again when either
+    # changes.
     file(READ "${sc3_patches}" sc3_patches_base)
+    foreach(address IN LISTS sc3_dropped_patches)
+        string(REGEX REPLACE "\n${address} [^\n]*" "" sc3_patches_base "${sc3_patches_base}")
+    endforeach()
     file(READ "${sc3_extra_patches}" sc3_patches_extra)
     set(sc3_patches_all "${CMAKE_BINARY_DIR}/sc3_patches_${sc3_region}.txt")
     file(CONFIGURE OUTPUT "${sc3_patches_all}" CONTENT "${sc3_patches_base}\n${sc3_patches_extra}" @ONLY)
