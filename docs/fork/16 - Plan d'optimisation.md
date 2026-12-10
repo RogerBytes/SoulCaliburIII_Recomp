@@ -251,7 +251,7 @@ lignes du portage s'écrivaient aussi directement, le jeu normal (sans Measures)
 
 ## Nouvel ordre (10/12 au soir) : les registres d'abord
 
-Après les chiffres de un développeur du Discord RA-E (rollback de SC3 sur PCSX2 : sauvegarde de l'état du combat 0,2 ms, rechargement
+Après les chiffres d’un développeur du Discord RA-E (rollback de SC3 sur PCSX2 : sauvegarde de l'état du combat 0,2 ms, rechargement
 0,7-0,8 ms, une image rejouée 1,5 ms ; doc 12), le levier qui compte est la vitesse du code du jeu lui-même (le jeu
 normal et le rejeu d'un rollback) : les registres (étape 3) passent avant la 3D sur plusieurs cœurs, qui n'aide que
 l'affichage (et que PCSX2 a déjà : MTVU, MTGS). Le jeu tourne déjà bien (calcul ~14 ms en combat, presque plus de

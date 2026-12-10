@@ -367,9 +367,9 @@ selon les pays. Le plus sûr :
 Préparer les questions pour le dev de R-AE : ce qu'il aimerait voir (contenu, netplay, menus), en lui précisant de
 rester raisonnable : même si les bonus ne sont pas faits tout de suite, le squelette les prévoit dès le départ.
 
-## un développeur du Discord RA-E : le rollback de SC3 sur PCSX2 (10/12, Discord RA-E, salon #recomp-decomp)
+## Le rollback de SC3 sur PCSX2 : les conseils d’un développeur (10/12, Discord RA-E, salon #recomp-decomp)
 
-un développeur du Discord RA-E a ajouté un netplay avec rollback (8 images) à SC3 (AE/PAL) sur **PCSX2** (pas en natif : son code ne se
+Un développeur du Discord RA-E (qui préfère ne pas être cité) a ajouté un netplay avec rollback (8 images) à SC3 (AE/PAL) sur **PCSX2** (pas en natif : son code ne se
 reprend pas, ses solutions oui). Il propose de partager ses problèmes et solutions. Ce qu'il a dit :
 - le déterminisme est tout : trouver tous les générateurs de nombres aléatoires et les remettre où ils en étaient après
   un rollback (chez nous : leur état est dans la mémoire du jeu, que nos états couvrent ; 4 PC identiques bit à bit) ;
@@ -387,7 +387,7 @@ ses pistes s'ajoutent aux nôtres, elles ne les remplacent pas. Ce qu'il faut vi
 et rechargement sous la milliseconde, 7-8 images rejouées dans une seule, retard d'entrée réglable ; puis la connexion
 (NAT, relais), la robustesse (paquets perdus, désynchronisation détectée), le confort (salons, ping, spectateurs).
 
-**Réponse de un développeur du Discord RA-E (10/12, 19:36)** :
+**Sa deuxième réponse (10/12)** :
 - il sauvegarde et recharge **toute** la PS2 émulée (RAM de l'EE, de l'IOP, du SPU2, état du GS, des VU, du VIF, des
   timers), mais **seulement les pages qui ont changé** : « le plus gros gain ». Chez nous : ~0,8 Mo changés par image
   sur 32 Mo (banc du 09/12), soit environ 200 pages de 4 Ko. Piste propre au natif : marquer les pages écrites dans

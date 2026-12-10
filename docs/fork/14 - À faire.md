@@ -435,7 +435,7 @@ Les auteurs décident : ne rien présumer, proposer.
 
 ## Les leviers d'un portage natif (10/12)
 
-En plus des pistes venues d'ailleurs (un développeur du Discord RA-E, doc 12), ce qu'un émulateur ne peut pas faire facilement et nous si :
+En plus des pistes venues d'ailleurs (le Discord RA-E, doc 12), ce qu'un émulateur ne peut pas faire facilement et nous si :
 - réécrire en C++ les fonctions du jeu les plus coûteuses (le portage en remplace déjà plus de 130) : `0x153ef0`,
   ~3 000 appels par image, est la première candidate ;
 - ne sauvegarder pour le rollback que les pages de mémoire modifiées (~0,8 Mo par image au lieu de 32 Mo), ou

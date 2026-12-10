@@ -243,8 +243,8 @@ Avec Measures (ou `BOZO_LATENCY=1`), une ligne toutes les 20 pressions de bouton
 to present …`. L'appui est daté à l'heure de l'événement (manette ou clavier, `SDL_EVENT_GAMEPAD_BUTTON_DOWN` /
 `SDL_EVENT_KEY_DOWN`), puis suivi : la première lecture de la manette par le jeu qui voit un nouveau bouton enfoncé,
 la fin de l'image qu'il calcule alors, et le premier affichage de cette image (après `SDL_GL_SwapWindow` : l'image
-quitte le PC, comme dans le graphique de un développeur du Discord RA-E ; le temps de l'écran lui-même n'est pas compté). Une pression
+quitte le PC, comme dans le graphique partagé sur le Discord RA-E ; le temps de l'écran lui-même n'est pas compté). Une pression
 suivie à la fois. Les trois étapes disent où part le temps : attendre la lecture du jeu (0 à une image : le jeu lit
 une fois par image), calculer l'image, la remettre à l'écran (le passage au fil de la fenêtre, la synchronisation
 verticale). Si « to the game's read » dépasse régulièrement une image, la manette arrive en retard (le cas de SC3 sous
-PCSX2 vu par un développeur du Discord RA-E). Moteur : `bozoengine-press-latency.patch`.
+PCSX2, vu sur le Discord RA-E). Moteur : `bozoengine-press-latency.patch`.
