@@ -301,3 +301,21 @@ signalée. **Défaut : coupée sous Linux** (version native, ou exécutable Wind
 `wine_get_version` dans `ntdll.dll` : `video::defaultVsync`), activée ailleurs. `video.ini` n'écrit `vsync` que
 quand il diffère de ce défaut (absent : le défaut du système). Beaucoup d'utilisateurs Linux préfèrent l'exécutable
 Windows sous Proton même quand une version Linux existe : la détection de Wine compte autant que la version native.
+
+## La latence propre au jeu : `InputLag.bat` (10/12)
+
+Combien d'images SC3 met entre l'image qui lit un appui et la première image qui le montre (sans le PC : `[latency]
+press to picture` mesure le reste). Sur le combat figé (`Record.bat`) :
+1. `tools/sc3_input_lag.py prepare <debug/bench/frozen>` : choisit jusqu'à 6 moments du combat où le joueur 1 ne
+   tient rien depuis 6 images et pendant 16 (après l'intro du combat, espacés de 400 images), et écrit dans
+   `frozen/input_lag` un rejeu par sonde (`probe_N.txt` : le rejeu avec `SQUARE` tenu 4 images en plus) et
+   `probes.txt` (les images à capturer).
+2. `InputLag.bat` (dossier du jeu, ~8 minutes, ne rien toucher) : le rejeu tel quel (`baseline`) puis chaque sonde, en
+   mode déterministe à vitesse normale (`SC3_PACED=1`), fenêtre 960x540, `--lockstep` (chaque image présentée une
+   fois : chaque capture porte le numéro de sa propre image), les images de -1 à +10 autour de chaque appui
+   capturées dans `debug/bench/input_lag_captures`.
+3. `tools/sc3_input_lag.py compare <debug/bench>` : pour chaque sonde, la première image différente de la `baseline`
+   ; le retard en images (0 : visible dès l'image qui lit l'appui) ; écrit `input_lag_result.txt`. Une sonde sans
+   changement (le personnage ne pouvait pas agir : coup reçu, fin de manche) n'est pas comptée ; le plus petit
+   résultat est le retard du jeu.
+`--lockstep` est une option du portage (`sc3_window.cpp`) ajoutée pour cet outil.

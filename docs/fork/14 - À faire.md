@@ -509,6 +509,9 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   et plus régulier (attente de l'écran 6,8 ms contre 11,9 ; plus de pics à 40-48 ms). **VSync coupée par défaut
   sous Linux** (version native, ou exécutable Windows sous Wine/Proton) ; activée ailleurs. À proposer à BozoEngine
   (passe des pull requests).
+- En cours (10/12 au soir) : l'étude des pistes avant la 3b (plan 16, dernière section) : mesurer la latence
+  propre au jeu (`InputLag.bat`, doc 10), puis choisir l'ordre (run-ahead si 2 images ou plus). Pistes notées : run-ahead,
+  hooks 2D à alléger (0,9 à 2,5 ms en combat), 3D sur la carte graphique, `0x1B4460` pour suivre la latence en jeu.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.

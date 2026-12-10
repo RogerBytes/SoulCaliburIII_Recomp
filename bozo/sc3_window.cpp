@@ -3,7 +3,7 @@
 // through input.ini (bozo::app::DevicePad), or the frame-keyed scripts given.
 //
 //   sc3 [--iso image] [--elf SLUS_212.16] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
-//       [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--pad-script [n=]file]...
+//       [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--lockstep] [--pad-script [n=]file]...
 //       [--print] [--no-sound] [--audio-latency ms] [--wav file] [--save-state file --save-state-at n]
 //       [--load-state file [--load-state-at n]]  F5 saves, F7 loads, F6 / Shift+F6 pick the slot
 //
@@ -412,6 +412,8 @@ int main(int argc, char **argv)
         }
         else if (a == "--quit-after")
             window.quitAfterFrames = std::stoull(value());
+        else if (a == "--lockstep")
+            window.lockstep = true; // each game frame presented once, in order: --capture-frames named by the picture's own frame
         else if (a == "--print")
             opt.printGameOutput = true;
         else if (a == "--no-sound")
@@ -423,7 +425,7 @@ int main(int argc, char **argv)
         else if (!sc3::stateOption(a, value, opt))
         {
             std::fprintf(stderr, "usage: sc3 [--iso image] [--elf path] [--card-dir dir] [--width w] [--height h] [--fullscreen] "
-                                 "[--no-vsync] [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] "
+                                 "[--no-vsync] [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--lockstep] "
                                  "[--pad-script [n=]file]... [--print] [--no-sound] [--audio-latency ms] [--wav file] "
                                  "[--save-state file --save-state-at n] [--load-state file [--load-state-at n]]\n");
             return 2;

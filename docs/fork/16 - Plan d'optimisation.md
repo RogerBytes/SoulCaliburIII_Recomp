@@ -304,3 +304,63 @@ environ 0,3 à 0,5 ms (5 à 8 % du code du jeu), dans le bruit d'un combat à l'
 ni risque (déterminisme identique) : **gardé**. Son : 5 manques sur 46 relevés. Le gros du gain des registres reste
 à aller chercher avec 3b (les sauvegardes dans `ctx` à chaque instruction restent, `__restrict` n'enlève que les
 relectures).
+
+## Étude des pistes avant l'étape 3b (10/12 au soir)
+
+But : ne pas passer à côté d'une piste bien plus rentable que la 3b avant d'engager ce gros chantier. Trois volets :
+la latence propre au jeu, le détail du coût par image, et ce que font les meilleurs portages et émulateurs.
+
+### 1. La latence propre au jeu (à mesurer)
+
+Ce que la mesure de l'appui à l'image (doc 10) ne voit pas : combien d'images le jeu lui-même met entre l'image qui lit
+l'appui et la première image où il se voit. Repères publics : beaucoup de jeux de combat ont un retard interne de
+plusieurs images (Guilty Gear XX AC sur PS2 : 4 images ; Street Fighter III 3rd Strike : ~4 ; Street Fighter V à sa
+sortie : 8 ; Tekken 7 : 6 à 8, puis 4-5 ; Soulcalibur VI jugé du même ordre) ; sur PCSX2, les jeux 3D de la PS2
+dépassent rarement moins de 6 images, émulation comprise. Aucune mesure publique trouvée pour SC3.
+
+Outil (doc 10, `InputLag.bat`, `sc3_input_lag.py`) : le combat figé rejoué tel quel, puis une fois par sonde avec un
+appui en plus là où le joueur 1 ne tient rien ; les images autour de chaque appui capturées et comparées. Mode
+déterministe : les images sont identiques jusqu'à ce que l'appui change quelque chose.
+
+Pourquoi c'est la mesure qui décide de la suite : si SC3 a 3 ou 4 images de retard interne, le **run-ahead** (point 3)
+peut en retirer une à trois (17 à 50 ms), bien plus que tout le reste réuni (les 34 ms de l'appui à l'image sont en
+grande partie ce retard).
+
+Piste en plus, trouvée en route : la fonction du jeu `0x1B4460` (déjà interceptée pour R-AE, `setMotion` dans
+sc3_frame.cpp) lance un mouvement d'un combattant. L'image où le mouvement du joueur 1 commence, après l'image qui
+lit l'appui, donne la même mesure en partie normale (sans rejeu), pour vérifier l'outil et suivre la latence en jeu.
+
+### 2. Le détail du coût par image en combat (journaux du 10/12)
+
+Calcul par image 14,6 à 17,8 ms en combat (pour 16,7) :
+- **hooks 3D 6,4 à 8,7 ms** : `chainPart` ~2,9 ms (156 appels), `strandPart`/`rawPartTail` ~1,45 ms chacun,
+  `otInsertFixed` 0,6 ms (528 appels). Étapes mesurées dans `chainPart` : le travail du VU (transformation,
+  éclairage) 1,0 à 1,2 ms, le passage au rendu 1,1 à 1,4 ms, les recherches de textures 0,6 ms, les triangles 0,5 ms.
+  Le reste (~3 ms) : lecture des paquets et préparation, hors étapes mesurées.
+- **code du jeu ~6,3 ms** (cible de la 3b) ; la fonction `0x153ef0` seule ~1,1 à 1,7 ms (2 000 à 3 200 appels par
+  image).
+- **hooks 2D 0,9 à 2,5 ms** : plus que prévu (le HUD, les polices modernes, les ronds). **Piste nouvelle, peu
+  coûteuse** : mesurer quels hooks 2D coûtent, et les alléger (cache par image du texte inchangé, par exemple).
+- chargements 0,35 à 0,45 ms, passage au rendu ~0,45 ms.
+
+### 3. Ce que font les meilleurs portages et émulateurs
+
+- **Run-ahead** (RetroArch, auteur Dwedit) : à chaque image, le jeu calcule en cachette quelques images d'avance avec
+  l'entrée du moment (sans son ni image), garde l'état, n'affiche que la dernière, puis revient en arrière. Il retire
+  le retard interne du jeu (« mieux que la vraie console »). Conditions : des sauvegardes d'état propres et rapides
+  (c'est le travail du rollback : pages modifiées seulement, ~0,8 Mo par image chez nous) et un PC assez rapide pour
+  calculer 1 + N images par image affichée. Chez nous, une image cachée n'a pas besoin de la 3D ni de la 2D (~7 à
+  10 ms épargnées) : il resterait le code du jeu, ~6 ms. Run-ahead de 1 image : ~6 ms de plus par image, donc la 3b
+  et la 3D allégée d'abord. Variante « deux instances » : les images cachées sur un autre cœur.
+- **Frame delay** (RetroArch, aussi automatique) : lire la manette le plus tard possible dans l'image. Cumulable.
+- **3D sur la carte graphique** : le travail du VU (transformation des sommets, éclairage, 1 à 1,2 ms mesurées dans
+  `chainPart`) et le passage au rendu sont du calcul que la carte graphique fait presque gratuitement (shaders). Plus
+  long à faire que la 3D sur plusieurs cœurs, gain possiblement plus grand ; à étudier quand la 3D sera la priorité.
+
+### Ordre proposé (à valider après la mesure du point 1)
+
+1. Mesurer la latence propre au jeu (`InputLag.bat`).
+2. Si elle est de 2 images ou plus : le run-ahead devient le but principal de la réactivité. Le chemin : la 3b
+   (calcul plus rapide), les hooks 2D allégés, les sauvegardes d'état rapides (déjà prévues pour le rollback), puis
+   le run-ahead d'une image, en option.
+3. Si elle est de 0 ou 1 image : la 3b, puis la 3D (plusieurs cœurs ou carte graphique), puis le frame delay.
