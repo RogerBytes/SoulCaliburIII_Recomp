@@ -96,12 +96,27 @@ namespace sc3::loads
     {
         std::atomic<uint64_t> g_reads{0}, g_sectors{0}, g_failed{0};
 
+        // The bug watch (sc3_frame.cpp, 10/12): on the character select (scene 0xb), each file the game asks for and each
+        // disc read written ([sc3:selectload]), for the preview that stays a fog: which request never got its data.
+        bool selectTrace(const uint8_t *rdram)
+        {
+            static const bool fromEnvironment = std::getenv("SC3_BUG_WATCH") != nullptr;
+            return *reinterpret_cast<const uint32_t *>(rdram + addr::Scene) == 0xBu &&
+                   bozo::app::debug::on(bozo::app::debug::measures, fromEnvironment);
+        }
+
         void fileRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
+            const R5900Context arguments = *ctx;
             textures::noteRequest(ctx);
             meshes::noteRequest(ctx);
             twoD::noteRequest(rdram, ctx, runtime);
             fn::FileRequest(rdram, ctx, runtime);
+            if (selectTrace(rdram))
+                sc3::log::printf("[sc3:selectload] frame %u request a0 %#x a1 %#x a2 %#x a3 %#x t0 %#x -> %#x\n",
+                                 *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(&arguments, 4),
+                                 getRegU32(&arguments, 5), getRegU32(&arguments, 6), getRegU32(&arguments, 7),
+                                 getRegU32(&arguments, 8), getRegU32(ctx, 2));
         }
 
         // sceCdRead(lbn, sectors, buffer, mode) with no drive time (SC3_CD_INSTANT): 1, 0 when the disc cannot be read.
@@ -158,6 +173,10 @@ namespace sc3::loads
             const auto t0 = clock::now();
             ++g_reads;
             g_sectors += getRegU32(ctx, 5);
+            if (selectTrace(rdram))
+                sc3::log::printf("[sc3:selectload] frame %u disc read lbn %#x, %u sectors to %#x\n",
+                                 *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(ctx, 4), getRegU32(ctx, 5),
+                                 getRegU32(ctx, 6) & 0x01FFFFFFu);
             textures::noteReadBefore(rdram, ctx);
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);

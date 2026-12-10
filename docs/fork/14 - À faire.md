@@ -550,7 +550,10 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
     costumes 4 et 5, textures étranges (probablement glitchées).
 - Même partie : la musique de la sélection ne s'est pas arrêtée (revue complète des costumes, bonus compris), et
   l'arène ne s'est pas reproduite : peut-être corrigés en route (textures 2D et 3D maintenant toutes chargées, autres
-  correctifs) ; à garder à l'œil.
+  correctifs) ; à garder à l'œil. Journal : aucune lecture ratée ; 5 alertes de silence fausses (le détecteur regardait
+  les notes, pas la musique) : détecteur refait sur le niveau du son, et trace des chargements de la sélection
+  (`[sc3:selectload]`) pour le brouillard (doc 10). Ces outils restent actifs avec Measures : le jour où un de ces
+  bugs revient, le journal de la partie suffit.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.

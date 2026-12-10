@@ -991,15 +991,20 @@ namespace sc3::frame
         //   every 10 s in a scene that lasts, the reads in those 10 s (a load that never ends keeps reading, or stops).
         //   A failed disc read is always written ([sc3:cd] read FAILED, sc3_loads.cpp).
         // - [sc3:music] outside fights (their own trace, fightFrame), the sound trace kept in memory (the driver's
-        //   commands, the voices keyed on, the streams' chunks, bozoengine-music-trace.patch); when a scene that played
-        //   sound has played none for 6 s, written once: the line in the log and the last 40 s of the trace in
-        //   debug/music/silence_<frame>.txt (what was the last thing the sound driver did before the silence).
+        //   commands, the voices keyed on, the transfers to the sound processor, bozoengine-music-trace.patch), and the
+        //   sound meter: the loudest sample the mixer wrote, all the sound and the music alone (SC3 streams its music as
+        //   the cores' PCM input: the voices keyed on are the menus' sounds, the first watch of 10/12 took them for the
+        //   music and warned of silences that were none). Written once a scene: when its music has been silent 4 s after
+        //   playing, and when all its sound has been silent 6 s after playing; the line in the log and the last 40 s of the
+        //   trace in debug/music/silence_<frame>.txt. The 10 s lines give the music's and all the sound's peaks.
         struct BugWatch
         {
             uint32_t scene = 0xFFFFFFFFu;
             std::chrono::steady_clock::time_point since{}, lastTick{}, lastActive{};
             loads::DiscTotals atScene{}, atTick{};
-            bool played = false, told = false;
+            bool played = false, told = false, musicPlayed = false, musicTold = false;
+            std::chrono::steady_clock::time_point lastMusic{};
+            int musicPeak = 0, soundPeak = 0; // over the 10 s since the last line
             std::deque<std::pair<double, std::string>> recent; // the trace's last 40 s (seconds since the trace began)
         };
         BugWatch g_watch;
@@ -1042,7 +1047,8 @@ namespace sc3::frame
                 w.scene = scene;
                 w.since = w.lastTick = w.lastActive = now;
                 w.atScene = w.atTick = disc;
-                w.played = w.told = false;
+                w.played = w.told = w.musicPlayed = w.musicTold = false;
+                w.lastMusic = now;
                 w.recent.clear();
                 // Outside fights, a new trace for each scene (a fight's is fightFrame's: left to it).
                 if (!fight)
@@ -1050,20 +1056,26 @@ namespace sc3::frame
             }
             else if (now - w.lastTick >= std::chrono::seconds(10))
             {
-                sc3::log::printf("[sc3:watch] frame %u: scene 0x%x for %.0f s, %llu disc reads (%llu sectors) in the last 10 s\n", frame,
+                sc3::log::printf("[sc3:watch] frame %u: scene 0x%x for %.0f s, %llu disc reads (%llu sectors) in the last 10 s; "
+                                 "peaks: music %d, all the sound %d (of 32767)\n", frame,
                                  scene, std::chrono::duration<double>(now - w.since).count(),
                                  static_cast<unsigned long long>(disc.reads - w.atTick.reads),
-                                 static_cast<unsigned long long>(disc.sectors - w.atTick.sectors));
+                                 static_cast<unsigned long long>(disc.sectors - w.atTick.sectors), w.musicPeak, w.soundPeak);
                 w.lastTick = now;
                 w.atTick = disc;
+                w.musicPeak = w.soundPeak = 0;
             }
+            // The sound meter (the mixer's peaks since the last frame).
+            const int music = bozo::audio::meter::take(bozo::audio::meter::g_input);
+            const int sound = bozo::audio::meter::take(bozo::audio::meter::g_output);
+            w.musicPeak = std::max(w.musicPeak, music);
+            w.soundPeak = std::max(w.soundPeak, sound);
             if (fight)
                 return;
             if (!trace::on())
                 trace::start(); // after a fight's trace stopped
-            // The notes since the last frame: kept 40 s; a voice keyed on or a stream's chunk read is sound playing.
+            // The notes since the last frame, kept 40 s (what the driver did before a silence).
             std::string text = trace::take("");
-            bool active = false;
             double last = 0.0;
             for (size_t at = 0; at < text.size();)
             {
@@ -1077,24 +1089,37 @@ namespace sc3::frame
                 std::string note = rest ? std::string(rest) : std::string();
                 while (!note.empty() && note.front() == ' ')
                     note.erase(note.begin());
-                if (note.rfind("on ", 0) == 0 || note.rfind("stream", 0) == 0 || note.rfind("input", 0) == 0)
-                    active = true;
                 w.recent.emplace_back(seconds, std::move(note));
                 last = seconds;
             }
             while (!w.recent.empty() && last - w.recent.front().first > 40.0)
                 w.recent.pop_front();
-            if (active)
+            // Silent: peaks under 64 (of 32767, -54 dB): what a quiet passage of the music never goes under for long.
+            constexpr int kHeard = 64;
+            if (sound >= kHeard)
             {
                 w.played = true;
                 w.lastActive = now;
             }
+            if (music >= kHeard)
+            {
+                w.musicPlayed = true;
+                w.lastMusic = now;
+            }
+            if (w.musicPlayed && !w.musicTold && now - w.lastMusic >= std::chrono::seconds(4))
+            {
+                w.musicTold = true;
+                sc3::log::printf("[sc3:music] frame %u: scene 0x%x: its music stopped (silent 4 s, %.0f s into the scene)\n", frame,
+                                 scene, std::chrono::duration<double>(now - w.since).count());
+                flushSilence(frame);
+            }
             if (w.played && !w.told && now - w.lastActive >= std::chrono::seconds(6))
             {
                 w.told = true;
-                sc3::log::printf("[sc3:music] frame %u: scene 0x%x played sound, then none for 6 s (%.0f s into the scene)\n", frame,
+                sc3::log::printf("[sc3:music] frame %u: scene 0x%x: all its sound stopped (silent 6 s, %.0f s into the scene)\n", frame,
                                  scene, std::chrono::duration<double>(now - w.since).count());
-                flushSilence(frame);
+                if (!w.musicTold)
+                    flushSilence(frame);
             }
         }
 

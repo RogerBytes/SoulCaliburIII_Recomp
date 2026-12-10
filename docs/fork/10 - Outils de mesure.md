@@ -342,10 +342,18 @@ Measures (onglet Debug de F2, ou `SC3_BUG_WATCH=1`), écrite au fil du jeu, sans
   (nombre et secteurs), les lectures ratées ; toutes les 10 s dans un écran qui dure, les lectures de ces 10 s (un
   chargement qui ne finit pas lit sans fin, ou plus du tout).
 - `[sc3:cd] read FAILED` : toute lecture du disque ratée, toujours écrite (rare), avec l'endroit.
-- `[sc3:music]` : hors combat, la trace du son gardée en mémoire (commandes du pilote son, notes jouées, morceaux lus
-  par les flux de musique : `bozoengine-music-trace.patch`) ; quand un écran qui jouait du son n'en joue plus depuis
-  6 s, une ligne dans le journal et les 40 dernières secondes de la trace dans `debug/music/silence_<image>.txt` (ce
-  que le pilote son a fait en dernier avant le silence). Les combats gardent leur propre trace (`[sc3:fight]`).
+- `[sc3:music]` : hors combat, la trace du son gardée en mémoire (commandes du pilote son, notes jouées, transferts
+  vers le processeur son) et l'indicateur de niveau du mélangeur (`bozoengine-music-trace.patch`) : le plus fort
+  échantillon, pour tout le son et pour la musique seule. SC3 joue sa musique par l'entrée PCM des cœurs du son (le
+  jeu l'envoie par morceaux de 512 octets par côté) : les notes jouées ne sont que les bruitages des menus. Une fois par
+  écran : quand sa musique se tait 4 s après avoir joué (« its music stopped »), et quand tout le son se tait 6 s ;
+  la ligne dans le journal et les 40 dernières secondes de la trace dans `debug/music/silence_<image>.txt`. Les
+  lignes de 10 s donnent les pics de la musique et de tout le son (sur 32767). Les combats gardent leur propre trace
+  (`[sc3:fight]`). Premier essai (10/12) : le détecteur regardait les notes jouées et a donné 5 fausses alertes (la
+  musique continuait : ses transferts arrivaient jusqu'au bout) ; d'où l'indicateur de niveau.
+- `[sc3:selectload]` : sur la sélection des personnages (écran 0xb), chaque fichier demandé par le jeu (ses arguments
+  et la réponse) et chaque lecture du disque, avec les modèles affichés (`[sc3:select]`) : pour l'aperçu qui reste du
+  brouillard, quelle demande n'a jamais reçu ses données.
 - Les pages et textures introuvables restent signalées par `[sc3:missing]`.
 
 Sans effet sur le jeu : la surveillance lit l'état du jeu sans rien y écrire, son journal passe par le fil du journal.
