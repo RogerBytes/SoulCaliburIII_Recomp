@@ -3,6 +3,7 @@
 
 #include "bozo/render/worker_priority.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
@@ -11,10 +12,50 @@
 #include <string>
 #include <thread>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace sc3::log
 {
     namespace
     {
+        // Straight to the error output's handle, never through stderr's FILE: this thread runs at a low priority, and holding
+        // the C runtime's lock on stderr while the system lets it wait (one scheduler tick, about 16 ms under Windows), it
+        // held up every other thread's fprintf(stderr) as long: the engine's measures lines, every 2 s, on the game and the
+        // window's threads (a frame of 30 to 35 ms every 2 s, 10/12). In pieces of 64 KB, a short pause between them: a big
+        // batch (a fight's trace) never fills the log's pipe, which the engine's own lines need too.
+        void writeOut(const char *data, size_t size)
+        {
+            constexpr size_t kPiece = 64u * 1024u;
+            while (size > 0u)
+            {
+                const size_t n = size < kPiece ? size : kPiece;
+#if defined(_WIN32)
+                DWORD written = 0;
+                const HANDLE out = GetStdHandle(STD_ERROR_HANDLE);
+                if (out == nullptr || out == INVALID_HANDLE_VALUE || !WriteFile(out, data, static_cast<DWORD>(n), &written, nullptr) || written == 0)
+                    return;
+#else
+                const ssize_t w = ::write(2, data, n);
+                if (w <= 0)
+                    return;
+                const size_t written = static_cast<size_t>(w);
+#endif
+                data += written, size -= written;
+                if (size > 0u)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+
         // Never destroyed: its thread may still be writing when the program ends.
         struct Writer
         {
@@ -38,7 +79,7 @@ namespace sc3::log
                         std::string all;
                         for (const std::string &line : batch)
                             all += line;
-                        std::fwrite(all.data(), 1, all.size(), stderr);
+                        writeOut(all.data(), all.size());
                     }
                 }).detach();
             }

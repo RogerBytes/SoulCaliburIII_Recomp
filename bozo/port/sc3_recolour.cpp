@@ -1,4 +1,5 @@
 // HD textures for the textures SC3 recolours as it plays (sc3_recolour.h).
+#include "sc3_log.h"
 #include "sc3_recolour.h"
 
 #include "bozo/render/png_read.h"
@@ -293,7 +294,7 @@ namespace sc3::recolour
                             r.bytes = copy ? bozo::render::textureBytes(*copy) : 0u;
                             globals().bytes += r.bytes;
                             if (copy && ++globals().made <= 20u)
-                                std::fprintf(stderr, "[sc3:recolour] %016llx: its HD texture recoloured (%ux%u)\n",
+                                sc3::log::printf("[sc3:recolour] %016llx: its HD texture recoloured (%ux%u)\n",
                                              static_cast<unsigned long long>(bozo::render::textureIdentity(*job.base)), copy->width, copy->height);
                             trim();
                         })

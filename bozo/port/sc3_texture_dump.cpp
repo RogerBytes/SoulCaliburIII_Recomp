@@ -1,3 +1,4 @@
+#include "sc3_log.h"
 #include "sc3_texture_dump.h"
 
 #include "bozo/render/worker_priority.h"
@@ -301,7 +302,7 @@ namespace sc3::texture_dump
                         if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
                             seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
                     }
-                std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
+                sc3::log::printf("[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
                              exportAll ? ", every texture of the packs exported" : "");
                 // A worker per core but one (at least one): the export decodes faster than one thread compresses.
                 const unsigned workers = std::max(1u, std::thread::hardware_concurrency() > 1u ? std::thread::hardware_concurrency() - 1u : 1u);
@@ -337,7 +338,7 @@ namespace sc3::texture_dump
                             count = ok && !error ? ++written : 0u;
                         }
                         if (count && count % 1000u == 0u)
-                            std::fprintf(stderr, "[sc3:dump] %llu textures written\n", static_cast<unsigned long long>(count));
+                            sc3::log::printf("[sc3:dump] %llu textures written\n", static_cast<unsigned long long>(count));
                     }
                 }
             }
@@ -379,7 +380,7 @@ namespace sc3::texture_dump
         if (!on)
         {
             d.active.store(false, std::memory_order_release);
-            std::fprintf(stderr, "[sc3:dump] off (the Debug tab)\n");
+            sc3::log::printf("[sc3:dump] off (the Debug tab)\n");
             return;
         }
         std::lock_guard<std::mutex> lock(d.mutex);
@@ -405,9 +406,9 @@ namespace sc3::texture_dump
         {
             t_exporting = true;
             t_subfolder = sub;
-            std::fprintf(stderr, "[sc3:dump] export of %s started\n", name.c_str());
+            sc3::log::printf("[sc3:dump] export of %s started\n", name.c_str());
             work();
-            std::fprintf(stderr, "[sc3:dump] export of %s %s\n", name.c_str(), g_stopping.load() ? "stopped" : "done");
+            sc3::log::printf("[sc3:dump] export of %s %s\n", name.c_str(), g_stopping.load() ? "stopped" : "done");
         });
     }
 
@@ -476,8 +477,8 @@ namespace sc3::texture_dump
                         }
                     }
                 }
-                std::fprintf(stderr, "[sc3:detect] %zu textures found by earlier sessions (in %s): only new ones written\n", earlier, folder.c_str());
-                std::fprintf(stderr, "[sc3:detect] on: pages not found ([sc3:missing]), 2D and 3D textures with no HD replacement ([sc3:nohd], in %s)\n",
+                sc3::log::printf("[sc3:detect] %zu textures found by earlier sessions (in %s): only new ones written\n", earlier, folder.c_str());
+                sc3::log::printf("[sc3:detect] on: pages not found ([sc3:missing]), 2D and 3D textures with no HD replacement ([sc3:nohd], in %s)\n",
                              folder.c_str());
                 // Its writer at a low priority: the PNGs never take a core from the game's threads (the micro-freezes
                 // of Detection.bat).
@@ -501,7 +502,7 @@ namespace sc3::texture_dump
                         if (name.size() == 20 && (name.compare(16, 4, ".png") == 0 || name.compare(16, 4, ".dds") == 0))
                             replaced.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
                     }
-                std::fprintf(stderr, "[sc3:detect] texture pack folder %s: %zu replacements\n", now.empty() ? "(none)" : now.c_str(),
+                sc3::log::printf("[sc3:detect] texture pack folder %s: %zu replacements\n", now.empty() ? "(none)" : now.c_str(),
                              replaced.size());
             }
 
@@ -541,7 +542,7 @@ namespace sc3::texture_dump
         if (!on)
         {
             d.active.store(false, std::memory_order_release);
-            std::fprintf(stderr, "[sc3:detect] off (the Debug tab)\n");
+            sc3::log::printf("[sc3:detect] off (the Debug tab)\n");
             return;
         }
         std::lock_guard<std::mutex> lock(d.mutex);
@@ -585,7 +586,7 @@ namespace sc3::texture_dump
             return;
         const int which = kind[0] == '3' ? 1 : kind[0] == '2' ? 0 : 2;
         ++d.found[which];
-        std::fprintf(stderr, "[sc3:nohd] %s %016llx %ux%u scene 0x%x (%llu %s so far)\n", kind, static_cast<unsigned long long>(identity),
+        sc3::log::printf("[sc3:nohd] %s %016llx %ux%u scene 0x%x (%llu %s so far)\n", kind, static_cast<unsigned long long>(identity),
                      texture.width, texture.height, sc3::twoD::scene(), static_cast<unsigned long long>(d.found[which]), kind);
         char name[24];
         std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));

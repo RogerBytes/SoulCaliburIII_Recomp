@@ -7,6 +7,7 @@
 // full-screen one any size, a texture one (the menus' previews, a mask movie's alpha in its bottom half) a whole number of
 // times the disc's size each way, the 2D drawing it where the game's texture is (twoD's scale).
 #include "bozo/render/worker_priority.h"
+#include "sc3_log.h"
 #include "sc3_draw.h"
 
 #include "bozo/app/app.h"
@@ -353,7 +354,7 @@ namespace sc3::movies
                                                       static_cast<uint8_t>(size >> 24)};
                         const uint32_t key = crc32(crc32(0u, start.data() + skip, static_cast<size_t>(first)), sizeBytes, 4u);
                         m_pack = moviePackFile(file, key);
-                        std::fprintf(stderr, "[sc3:movies] file %u key %08x%s%s\n", file, key, m_pack.empty() ? "" : ": ",
+                        sc3::log::printf("[sc3:movies] file %u key %08x%s%s\n", file, key, m_pack.empty() ? "" : ": ",
                                      m_pack.empty() ? "" : m_pack.string().c_str());
                     }
                 }
@@ -493,7 +494,7 @@ namespace sc3::movies
                 if (m_reported)
                     return;
                 m_reported = true;
-                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s)\n", m_file, m_width, m_height,
+                sc3::log::printf("[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s)\n", m_file, m_width, m_height,
                              m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
                              m_now > 0.0 ? m_number / m_now : 0.0);
             }
@@ -681,7 +682,7 @@ namespace sc3::movies
                         bozo::render::lowerWorkerPriority();
                     if (!pack->open(m_pack, m_loop ? 2 : 0))
                     {
-                        std::fprintf(stderr, "[sc3:movies] file %u: cannot read %s, the disc's pictures shown\n", m_file, m_pack.string().c_str());
+                        sc3::log::printf("[sc3:movies] file %u: cannot read %s, the disc's pictures shown\n", m_file, m_pack.string().c_str());
                         pack.reset();
                     }
                 }
@@ -708,7 +709,7 @@ namespace sc3::movies
                             (packFrame->width % frame->width != 0 || packFrame->height % frame->height != 0 ||
                              packFrame->width / frame->width != packFrame->height / frame->height || packFrame->width / frame->width > 8))
                         {
-                            std::fprintf(stderr, "[sc3:movies] file %u: %dx%d is not a whole multiple of the disc's %dx%d, the disc's pictures shown\n",
+                            sc3::log::printf("[sc3:movies] file %u: %dx%d is not a whole multiple of the disc's %dx%d, the disc's pictures shown\n",
                                          m_file, packFrame->width, packFrame->height, frame->width, frame->height);
                             pack.reset();
                         }
@@ -764,7 +765,7 @@ namespace sc3::movies
                     drainVideo();
                 }
                 if (!video)
-                    std::fprintf(stderr, "[sc3:movies] file %u: cannot decode the SFD\n", m_file);
+                    sc3::log::printf("[sc3:movies] file %u: cannot decode the SFD\n", m_file);
                 av_frame_free(&frame);
                 av_frame_free(&packFrame);
                 pack.reset();
@@ -908,7 +909,7 @@ namespace sc3::movies
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
                 {
                     g_players[handle] = std::move(player);
-                    std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
+                    sc3::log::printf("[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
             }
             ctx->pc = getRegU32(ctx, 31);

@@ -212,3 +212,17 @@ l'attente) 16,82 ms, donc 60 images/s tenues. Son : 448 manques en tout sur 255 
 60 toutes les 2 s à 17-18 ms de calcul). Environ 3 ms de calcul gagnés en combat par rapport aux mesures du 09/12 (15
 à 18) ; prudence : pas les mêmes combats (le contenu des arènes compte), à confirmer au fil des parties. Restent des
 pics (pire image d'un relevé : médiane 29,6 ms) : la prochaine cible avec le multicœur.
+
+### Le pic toutes les 2 secondes (10/12)
+
+Dans la partie du 10/12 (Measures) : une image de 30 à 35 ms toutes les 120 images dans les menus, et en combat 211
+des 291 gros pics (24 ms et plus, « game » ~20 ms) séparés d'exactement 2,0 s. Cause probable : le fil qui écrit le
+journal du portage (`sc3_log.cpp`) tourne en basse priorité et écrivait par `fwrite(stderr)` : il gardait le verrou
+de `stderr` du runtime C pendant que le système le faisait attendre (un tic d'ordonnanceur, ~16 ms sous Windows), et
+les lignes de mesure du moteur (`[frame]`, `[latency]`, `[window]`, écrites par `fprintf(stderr)` toutes les 2 s sur
+les fils du jeu et de la fenêtre, au même moment que les relevés du portage) attendaient autant (inversion de
+priorité). Corrigé : il écrit directement sur la sortie d'erreur (WriteFile / write, sans le verrou de `stderr`), par
+morceaux de 64 Ko avec une courte pause (la trace d'un combat ne remplit plus le tuyau du journal) ; les autres fils
+de basse priorité du portage (films, recoloration, relevé des textures) passent par lui. À vérifier : une partie avec
+Measures, les pics réguliers de 2 s doivent disparaître (et sans Measures, ils ne touchaient que peu le jeu : peu de
+lignes).
