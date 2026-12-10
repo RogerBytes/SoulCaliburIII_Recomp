@@ -91,7 +91,7 @@ def peindre(img, rond):
             v = 0.5 - 0.5 * np.cos(1.7 * np.pi * eclaire)  # la courbe en anneau : les bandes du chrome
             v = 0.25 + 0.75 * v
             fonce, clair_m = np.array((0x1E, 0x24, 0x2A), float), np.array((0xF6, 0xF9, 0xFC), float)
-            col = 0.85 * (fonce * (1 - v)[..., None] + clair_m * v[..., None])  # un peu assombri (10/12)
+            col = 0.925 * (fonce * (1 - v)[..., None] + clair_m * v[..., None])  # un peu assombri (10/12)
             rgb[zone] = col[zone]
             bord -= epaisseur
             epaisseur = 0  # déjà peint
@@ -131,11 +131,11 @@ def peindre(img, rond):
         dm = np.sqrt((nx + 0.04) ** 2 + (ny + 0.22) ** 2)
         milieu = 0.62 * np.clip(1 - dm / (rayon * 0.80), 0, 1) ** 1.1
         col = col * (1 - milieu)[..., None]
-        cercle = 0.65 * np.clip(1 - np.abs(d2 - rayon) / (0.05 + 0.07 * cote), 0, 1) * (0.25 + 0.75 * cote)
+        cercle = 0.55 * np.clip(1 - np.abs(d2 - rayon) / (0.05 + 0.07 * cote), 0, 1) * (0.25 + 0.75 * cote)
         lumiere = haut + 0.30 * (reflet - haut)
         col = col * (1 - cercle[..., None]) + lumiere * cercle[..., None]
         ex, ey = (nx + 0.28) / 0.28, (ny + 0.38) / 0.18
-        net = 0.5 * np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 0.6  # le reflet à 50 % d'opacité
+        net = 0.42 * np.clip(1 - np.sqrt(ex * ex + ey * ey), 0, 1) ** 0.6  # le reflet à 42 % d’opacité
         col = col * (1 - net[..., None]) + reflet * net[..., None]
     rgb[s] = col[s]
     couv = (d <= r).astype(float)
