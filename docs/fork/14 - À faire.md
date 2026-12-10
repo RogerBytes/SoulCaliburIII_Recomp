@@ -374,9 +374,9 @@ jour, dans quel ordre, les pièges), à écrire par Harry dans ses documents, po
 **Règle tirée du soir** : toute optimisation passe par `DeterminismeCombat.bat` avant d'être gardée (le rejeu du
 match enregistré doit retomber sur la même fin), en plus des mesures. C'est elle qui a attrapé le scratchpad.
 
-## Idée (Harry, 10/12) : les ronds dessinés par le code
+## Fait (10/12) : les ronds dessinés par le code
 
-Les points de la sélection d'arme, les ronds des rounds et les repères des arènes, dessinés par le portage (comme les
-polices modernes, avec la même case) plutôt que pris dans le pack : plus de dépendance au pack, ronds parfaits à toute
-taille. En attendant : `outils/sc3_ronds.py` et `outils/retouches/ronds/` (07). À noter aussi : la case « Screenshots
+Les ronds sont dessinés par le jeu avec les polices modernes (`sc3_markers.cpp`, 07), validés par Harry. Le scratchpad
+est gardé (rejeux identiques). En cours : le cache des appels (compiler, `DeterminismeCombat.bat`, un combat avec
+Measures). Ensuite : la 3D sur plusieurs cœurs, puis les registres (16). À noter aussi : la case « Screenshots
 in debug/captures » n'a pas pris (les captures du 10/12 sont allées dans `screenshots`) : à vérifier.

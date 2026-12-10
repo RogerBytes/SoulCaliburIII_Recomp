@@ -189,8 +189,8 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 | Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
 | Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
 | 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
-| 2. Scratchpad | essayé le 09/12 : −1 ms par image, deux fois moins de manques de son, mais le match enregistré ne se rejoue plus (le combat diverge). Retiré du bloc ; à vérifier sans lui, puis à réparer (voir l'étape 2) |
-| 2 bis. Cache des appels indirects | patch prêt et testé (09/12), à mesurer après le scratchpad |
+| 2. Scratchpad | **gardé (10/12)** : −1 ms par image en combat, deux fois moins de manques de son ; rejeux identiques avec et sans lui (116/116). Dans le bloc (02) |
+| 2 bis. Cache des appels indirects | **en essai (10/12)** : dans le bloc ; à vérifier (`DeterminismeCombat.bat` contre la référence du 10/12) et à mesurer en combat (Measures) |
 | 3. Registres | à faire, priorité juste après les bancs |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |

@@ -28,6 +28,7 @@ git apply --reverse --check patches/bozoengine-state-reference.patch 2>/dev/null
 git apply --reverse --check patches/bozoengine-live-debug.patch 2>/dev/null || git apply patches/bozoengine-live-debug.patch
 git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null || git apply patches/bozoengine-upscale-pack.patch
 git apply --reverse --check patches/bozoengine-scratchpad.patch 2>/dev/null || git apply patches/bozoengine-scratchpad.patch
+git apply --reverse --check patches/bozoengine-call-cache.patch 2>/dev/null || git apply patches/bozoengine-call-cache.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -54,6 +55,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-live-debug.patch` | L'onglet Debug de F2 en direct : la mesure de réactivité (`[latency]`) suit `bozo/app/live_debug.h` (dans le calque `fight-trace`, avec `frame_pacer.h` et `audio_device.cpp` pour `[frame]` et `[audio]`). Après `bozoengine-state-reference.patch` |
 | `bozoengine-upscale-pack.patch` | Onglet Video : « Texture upscaling » coupé et grisé quand un pack de textures est actif, si le portage le demande (`ui::setUpscaleOffWithTexturePack`, SC3 : oui, son pack a tout en HD). Après `bozoengine-live-debug.patch` |
 | `bozoengine-scratchpad.patch` | Le scratchpad de la PS2 lu et écrit sans détour (environ 1 ms de moins par image en combat, deux fois moins de coupures du son). Remis le 10/12 : `DeterminismeCombat.bat` identique avec et sans lui (116 empreintes sur 116, mêmes écrans, même combat) |
+| `bozoengine-call-cache.patch` | Les appels du jeu par pointeur de fonction gardent leur cible dans un petit cache (au lieu de la chercher à chaque appel dans deux tables). En essai depuis le 10/12 : à garder si `DeterminismeCombat.bat` est identique à la référence et si les mesures en combat le montrent utile ; sinon le retirer du bloc et `git apply --reverse patches/bozoengine-call-cache.patch` dans la VM |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |
