@@ -194,3 +194,12 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 | 3. Registres | à faire, priorité juste après les bancs |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
+
+### Le scratchpad remis (10/12)
+
+`DeterminismeCombat.bat` sans le scratchpad : les deux rejeux identiques (116/116), le combat comme l'enregistrement
+(mêmes écrans aux mêmes images ; Combat 1 K.O., Combat 2 sortie, Combat 3, Combat 4). Les empreintes diffèrent de
+l'enregistrement dès l'image 180 parce que `Enregistrer.bat` joue en temps réel (les horloges du moteur dans
+l'état) : on compare donc les rejeux entre eux, pas à l'enregistrement. La manette n'y était pour rien (le PC de la
+mère de Harry, sans manette Xbox : OK). Avec le scratchpad : 116/116 identiques aux rejeux sans lui. Il est dans le
+bloc de compilation (02). Référence : les `combat_1.txt` / `combat_2.txt` du 10/12.
