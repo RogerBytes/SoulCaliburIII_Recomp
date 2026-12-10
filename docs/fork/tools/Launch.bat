@@ -1,5 +1,5 @@
 @echo off
-rem Soulcalibur III (portage) : lance le jeu avec son ELF et son ISO, en francais, image nette (sans filtre anti-scintillement)
+rem Soulcalibur III (port): starts the game with its ELF and its ISO, in French, sharp picture (no anti-flicker filter).
 cd /d "%~dp0"
 set SC3_LANGUAGE=fr
 set SC3_NO_DEFLICKER=1

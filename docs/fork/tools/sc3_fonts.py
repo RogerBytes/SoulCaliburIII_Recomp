@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Soulcalibur III (portage) : repère les textures de police et met leur version AnimeSharp dans texture_pack.
+"""Soulcalibur III (port): finds the font textures and puts their AnimeSharp version in texture_pack.
 
-    python sc3_polices.py <textures> <interface_hd> <texture_pack> <planche.png>          # repère, fait la planche
-    python sc3_polices.py <textures> <interface_hd> <texture_pack> <planche.png> copier   # puis copie
+    python sc3_fonts.py <textures> <interface_hd> <texture_pack> <sheet.png>          # finds them, makes the sheet
+    python sc3_fonts.py <textures> <interface_hd> <texture_pack> <sheet.png> copy     # then copies them
 
-Une police : une bonne part de l'image transparente, tout ce qui est visible d'une seule couleur claire (le jeu colore
-les lettres à l'affichage), et des dizaines de formes séparées de la taille d'un caractère. Seules ces textures sont copiées ; tout le reste du pack ne bouge pas.
+A font: a good part of the picture transparent, everything visible of one light colour (the game colours the letters
+when it draws them), and dozens of separate shapes the size of a character. Only those textures are copied; the rest
+of the pack is left as it is.
 """
 import os
 import shutil
@@ -15,8 +16,8 @@ import numpy as np
 from PIL import Image
 
 MIN_SIDE = 16
-MIN_TRANSPARENT = 0.30   # part des pixels totalement transparents
-MAX_SPREAD = 8.0         # écart type des couleurs visibles (sur 255)
+MIN_TRANSPARENT = 0.30   # share of the fully transparent pixels
+MAX_SPREAD = 8.0         # standard deviation of the visible colours (out of 255)
 
 
 def components(mask):
@@ -70,7 +71,7 @@ def is_font(path):
     visible = rgba[..., :3][alpha > 16]
     if len(visible) < 64 or float(visible.std(axis=0).max()) > MAX_SPREAD:
         return False
-    # Lettres : beaucoup de formes séparées, de taille de caractère (ni poussière, ni grande silhouette), claires.
+    # Letters: many separate shapes, the size of a character (neither specks nor large silhouettes), light.
     if float(visible.max(axis=1).mean()) < 100:
         return False
     count, sizes = components(alpha > 16)
@@ -82,7 +83,7 @@ def is_font(path):
 
 def thumbnail(path, size=128):
     img = np.asarray(Image.open(path).convert('RGBA')).astype(np.float32)
-    img[..., 3] = np.clip(img[..., 3] * 2, 0, 255)          # opacité PS2 (128 = opaque) pour l'affichage
+    img[..., 3] = np.clip(img[..., 3] * 2, 0, 255)          # the PS2's opacity (128 = opaque) for showing
     im = Image.fromarray(img.astype(np.uint8), 'RGBA')
     im.thumbnail((size, size))
     tile = Image.new('RGBA', (size, size), (60, 60, 90, 255))
@@ -91,7 +92,7 @@ def thumbnail(path, size=128):
 
 
 def main():
-    if len(sys.argv) not in (5, 6) or (len(sys.argv) == 6 and sys.argv[5] != 'copier'):
+    if len(sys.argv) not in (5, 6) or (len(sys.argv) == 6 and sys.argv[5] not in ('copy', 'copier')):
         print(__doc__)
         sys.exit(1)
     src, hd, pack, sheet = sys.argv[1:5]
@@ -102,7 +103,7 @@ def main():
             if len(name) == 20 and name.endswith('.png') and os.path.exists(os.path.join(hd, name)):
                 if is_font(os.path.join(folder, name)):
                     fonts.append((os.path.join(folder, name), name))
-    print(f'{len(fonts)} textures de police repérées')
+    print(f'{len(fonts)} font textures found')
     if not fonts:
         return
     cols = 12
@@ -111,13 +112,13 @@ def main():
     for i, (path, _) in enumerate(fonts):
         board.paste(thumbnail(path), ((i % cols) * 130 + 1, (i // cols) * 130 + 1))
     board.save(sheet)
-    print(f'planche : {sheet}')
+    print(f'sheet: {sheet}')
     with open(os.path.splitext(sheet)[0] + '.txt', 'w') as out:
         out.write('\n'.join(n for _, n in fonts) + '\n')
     if len(sys.argv) == 6:
         for _, name in fonts:
             shutil.copy2(os.path.join(hd, name), os.path.join(pack, name))
-        print(f'{len(fonts)} textures copiées dans {pack}')
+        print(f'{len(fonts)} textures copied into {pack}')
 
 
 if __name__ == '__main__':

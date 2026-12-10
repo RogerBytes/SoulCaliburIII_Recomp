@@ -36,11 +36,11 @@ python scripts/sc3_movies_extract.py "$ISO" C:/sc3/movies
 Sortie : 22 fichiers `<numéro>_<empreinte>.sfd` (Sofdec : MPEG-2 + son ADX) et `movies.txt` (taille, image, images par
 seconde), en quelques secondes. Copier les `.sfd` dans `~/sc3-movies` sur le PC.
 
-Le script est aussi dans `outils/sc3_movies_extract.py` : il ne demande que Python (rien à installer) et marche aussi
+Le script est aussi dans `tools/sc3_movies_extract.py` : il ne demande que Python (rien à installer) et marche aussi
 sur le PC, directement sur l'ISO du dossier du jeu :
 
 ```bash
-python3 "$HOME/Games/soul-calibur-3/drive_c/Games/SC3 RAE 03/outils/sc3_movies_extract.py" "$HOME/Games/soul-calibur-3/drive_c/Games/SC3 RAE 03/disc.iso" ~/sc3-movies
+python3 "$HOME/Games/soul-calibur-3/drive_c/Games/SC3 RAE 03/tools/sc3_movies_extract.py" "$HOME/Games/soul-calibur-3/drive_c/Games/SC3 RAE 03/disc.iso" ~/sc3-movies
 ```
 
 **Pour un futur upscale, toujours repartir de ces `.sfd`, jamais des .mp4** (qui sont déjà upscalés et recompressés).

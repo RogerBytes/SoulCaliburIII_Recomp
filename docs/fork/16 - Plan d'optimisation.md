@@ -8,10 +8,10 @@ dans « 10 - Outils de mesure », le rollback dans « 14 - À faire » (« Viser
 
 - **Rien ne change le gameplay ni les graphismes.** Le combat se calcule exactement comme sur PS2 (le rollback
   l'exige aussi) ; aucun détail graphique n'est baissé.
-- **Chaque optimisation est mesurée** : un `Banc.bat` avant, un après. Ce qui ne fait rien gagner est retiré.
+- **Chaque optimisation est mesurée** : un `Bench.bat` avant, un après. Ce qui ne fait rien gagner est retiré.
 - **Chaque optimisation est vérifiée** :
-  - le test de non-régression (`Robot.bat` puis `outils/sc3_regression.py`) : les mêmes images ;
-  - la preuve du déterminisme (`Determinisme.bat`) : les mêmes empreintes de l'état du jeu.
+  - le test de non-régression (`Robot.bat` puis `tools/sc3_regression.py`) : les mêmes images ;
+  - la preuve du déterminisme (`Determinism.bat`) : les mêmes empreintes de l'état du jeu.
 - **Le banc se lance sur un PC qui ne fait rien d'autre** (pas pendant un upscale).
 
 ## Les étapes, dans l'ordre
@@ -21,9 +21,9 @@ dans « 10 - Outils de mesure », le rollback dans « 14 - À faire » (« Viser
 Le jeu tel qu'il est (le bloc de compilation de « 02 », sans `bozoengine-scratchpad.patch` ni `bozoengine-call-cache.patch`).
 
 1. `Robot.bat` une fois (son parcours calé, ses captures de référence).
-2. `Determinisme.bat` (les deux listes d'empreintes identiques ? sinon, la première différence est à corriger avant
+2. `Determinism.bat` (les deux listes d'empreintes identiques ? sinon, la première différence est à corriger avant
    tout le reste).
-3. `Banc.bat` (1 h) : les chiffres de départ. Avant (leçon du 09/12) : une partie complète avec la case Measures (F2 →
+3. `Bench.bat` (1 h) : les chiffres de départ. Avant (leçon du 09/12) : une partie complète avec la case Measures (F2 →
    Debug), corriger ce qu'elle montre (le banc ne passe ni par les menus ni par une vraie partie), puis le banc.
 
 Ce qu’on en tire : où part le temps d'une image (`[sc3:cost]`, `[sc3:costloop]` : la part de la logique du
@@ -36,20 +36,20 @@ sauvegardes d'état (`[state] bench` : temps, taille, ce qui change d'une image 
 - Mesuré en combats joués (6 combats, Measures, même réglages) : calcul 15,7 → **14,7 ms** par image (code du jeu
   6,6 → 6,3 ; hooks 3D 7,3 → 6,8), 58,0 → 58,7 images/s, manques de son 13,8 → **6,8** toutes les 2 s, images en
   retard 4,8 → 3,9 toutes les 2 s.
-- `DeterminismeCombat.bat` (le match de Harry rejoué deux fois) : les deux rejeux identiques entre eux (116 empreintes
+- `DeterminismFight.bat` (le match de Harry rejoué deux fois) : les deux rejeux identiques entre eux (116 empreintes
   sur 116), mais **différents de l'enregistrement dès la première empreinte (image 60)**. Les écrans s'enchaînent aux
   mêmes images jusqu'au combat (1 039), puis le combat diverge : à 7 050, Siegfried au sol, 33 s au chrono, au lieu de
   la sortie de ring et du début de l'animation de victoire de l'enregistrement.
 - **Pas encore prouvé que c'est le scratchpad** : d'autres changements du jour (films d'aperçu, polices, mesures,
   `Timed`, recherche du chrono) sont dans le même build. Prochain pas : le build sans scratchpad (bloc de 02 tel
-  quel), `DeterminismeCombat.bat` ; s'il retombe sur la sortie de ring, c'est le scratchpad.
+  quel), `DeterminismFight.bat` ; s'il retombe sur la sortie de ring, c'est le scratchpad.
 
 **Si c'est le scratchpad, comment le réparer** (dans l'ordre, du moins cher au plus cher) :
 1. **L'empreinte de l'image 60** : elle diffère dès la première, bien avant le combat. Soit l'empreinte compte
    désormais la mémoire autrement (le patch met la RAM et le scratchpad d'un seul tenant : si l'empreinte ou la
    sauvegarde d'état couvre aussi le scratchpad, ou plus de RAM, elle change sans que le jeu change), soit le jeu
    diffère déjà au démarrage. Lire comment `BOZO_STATE_HASH` parcourt la mémoire avec et sans le patch.
-2. **Comparer l'état octet par octet** (`BOZO_STATE_DUMP`, `Ecart.bat` refait dans `debug/banc`) entre un rejeu avec
+2. **Comparer l'état octet par octet** (`BOZO_STATE_DUMP`, `Ecart.bat` refait dans `debug/bench`) entre un rejeu avec
    et un rejeu sans le patch, aux premières images où les combats divergent (bissection : 1 040, 2 000, 4 000…), en
    ignorant le scratchpad lui-même : la première adresse qui diffère dit quelle donnée du jeu est touchée.
 3. **Les cas limites du patch** : un accès du jeu qui chevauche la fin du scratchpad, un accès non aligné, une adresse
@@ -68,7 +68,7 @@ sauvegardes d'état (`[state] bench` : temps, taille, ce qui change d'une image 
    git apply --reverse --check patches/bozoengine-scratchpad.patch 2>/dev/null || git apply patches/bozoengine-scratchpad.patch
    ```
    (cette compilation recompile tout le code traduit du jeu : plus longue).
-2. `Banc.bat`, comparé à la référence ; `Robot.bat` + `sc3_regression.py` ; `Determinisme.bat`.
+2. `Bench.bat`, comparé à la référence ; `Robot.bat` + `sc3_regression.py` ; `Determinism.bat`.
 3. Gagnant et identique : la ligne reste dans le bloc (« 02 » mis à jour). Sinon : retirée.
 
 ### 2 bis. Le cache des appels indirects (le second A/B)
@@ -186,23 +186,23 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 |---|---|
 | Accélérations sans risque (CRC des chargements, liste des images chargées, mémoire plafonnée) | faites (09/12) |
 | Vérifications du moteur sous sanitizers (ASan/UBSan, TSan) : 58 tests sur 58 | faites (09/12) : un vrai bug (réverbération), un test à adapter (scratchpad) |
-| Outils : `Banc.bat`, `Robot.bat`, `sc3_regression.py`, `Determinisme.bat`, mesures du moteur | prêts (09/12) |
+| Outils : `Bench.bat`, `Robot.bat`, `sc3_regression.py`, `Determinism.bat`, mesures du moteur | prêts (09/12) |
 | Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
 | 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
 | 2. Scratchpad | **gardé (10/12)** : −1 ms par image en combat, deux fois moins de manques de son ; rejeux identiques avec et sans lui (116/116). Dans le bloc (02) |
-| 2 bis. Cache des appels indirects | **gardé (10/12)** : `DeterminismeCombat.bat` identique à la référence (116/116) ; partie rapide avec Measures (scratchpad + cache) : calcul médian en combat 13,0 ms (95 % : 15,1), au lieu de 15 à 18 ; son : 448 manques sur 255 relevés (la plupart à 0), au lieu de 30 à 60 toutes les 2 s |
+| 2 bis. Cache des appels indirects | **gardé (10/12)** : `DeterminismFight.bat` identique à la référence (116/116) ; partie rapide avec Measures (scratchpad + cache) : calcul médian en combat 13,0 ms (95 % : 15,1), au lieu de 15 à 18 ; son : 448 manques sur 255 relevés (la plupart à 0), au lieu de 30 à 60 toutes les 2 s |
 | 3. Registres | **en cours (10/12)**, passé avant la 3D sur plusieurs cœurs ; étude faite, plan en deux temps (3a `__restrict`, 3b variables locales) en fin de document |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
 
 ### Le scratchpad remis (10/12)
 
-`DeterminismeCombat.bat` sans le scratchpad : les deux rejeux identiques (116/116), le combat comme l'enregistrement
+`DeterminismFight.bat` sans le scratchpad : les deux rejeux identiques (116/116), le combat comme l'enregistrement
 (mêmes écrans aux mêmes images ; Combat 1 K.O., Combat 2 sortie, Combat 3, Combat 4). Les empreintes diffèrent de
-l'enregistrement dès l'image 180 parce que `Enregistrer.bat` joue en temps réel (les horloges du moteur dans
+l'enregistrement dès l'image 180 parce que `Record.bat` joue en temps réel (les horloges du moteur dans
 l'état) : on compare donc les rejeux entre eux, pas à l'enregistrement. La manette n'y était pour rien (le PC de la
 mère de Harry, sans manette Xbox : OK). Avec le scratchpad : 116/116 identiques aux rejeux sans lui. Il est dans le
-bloc de compilation (02). Référence : les `combat_1.txt` / `combat_2.txt` du 10/12.
+bloc de compilation (02). Référence : les `fight_1.txt` / `fight_2.txt` du 10/12.
 
 ### Scratchpad + cache des appels, en partie jouée (10/12)
 
@@ -266,7 +266,7 @@ compilateur une écriture par un `uint8_t *` peut toucher n'importe quoi, `ctx` 
 registres après chaque écriture en mémoire. Essai sur un bout de code du même genre (GCC -O2) : 7 lectures de `ctx`
 dans la boucle sans rien, 3 avec `__restrict`.
 
-Le plan, en deux temps, chaque temps vérifié par `DeterminismeCombat.bat` (référence du 10/12) et mesuré en combat :
+Le plan, en deux temps, chaque temps vérifié par `DeterminismFight.bat` (référence du 10/12) et mesuré en combat :
 - **3a, `__restrict`** : dans la signature des fonctions traduites (`body_0x...(uint8_t *__restrict rdram,
   R5900Context *__restrict ctx, ...)`), dire au compilateur que la mémoire du jeu et le contexte ne se chevauchent
   jamais (c'est vrai). Une ligne dans le traducteur (`bozoengine-restrict.patch`), tout le code traduit à refaire.
@@ -283,13 +283,13 @@ Les deux à proposer ensuite à BozoEngine (ils servent à tous ses jeux).
 `rdram` : `bozo_memory_slow` peut rendre un pointeur dans la mémoire du jeu par une autre adresse (ses alias), ce qui
 romprait la promesse. Vérifié dans le moteur : seul `bozo_memory_slow` ne reçoit pas `ctx` (et ne le touche pas) ; le
 scratchpad n'est pas dans `ctx`. La compilation refait le traducteur puis tout le code du jeu (l'empreinte de
-`recompiler/` change). À vérifier : `DeterminismeCombat.bat` (Measures décoché) contre la référence du 10/12, puis
+`recompiler/` change). À vérifier : `DeterminismFight.bat` (Measures décoché) contre la référence du 10/12, puis
 un combat avec Measures (calcul et « code du jeu » à comparer à 14,1 et 5,7-6,0 ms).
 
-**3a vérifiée (10/12)** : `DeterminismeCombat.bat` (carte et réglages figés, référence de l'enregistrement du 09/12) :
+**3a vérifiée (10/12)** : `DeterminismFight.bat` (carte et réglages figés, référence de l'enregistrement du 09/12) :
 **OK**, les deux rejeux 116/116 identiques à l'enregistrement, avec scratchpad, cache des appels, journal non bloquant
 et `__restrict`. (Lancé depuis Lutris, la fenêtre de commande ne s'affiche pas : le verdict est dans
-`debug/banc/verdict.txt`.) Reste à mesurer le gain en combat.
+`debug/bench/verdict.txt`.) Reste à mesurer le gain en combat.
 
 **3a mesurée (10/12, un combat, Measures)** : code du jeu 5,50 ms en médiane (5,54 en moyenne), contre 5,63 à 6,01
 dans les parties précédentes de la journée ; calcul 14,0 ms (la 3D, 6,9 ms, varie avec l'arène). Gain modeste,

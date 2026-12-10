@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Soulcalibur III (portage) : un pack HD léger, pour le télécharger plus vite.
+"""Soulcalibur III (port): a light HD pack, quicker to download.
 
-    python3 sc3_pack_leger.py <texture_pack> <textures (l'export)> <dossier du pack léger>
+    python3 sc3_light_pack.py <texture_pack> <textures (the export)> <light pack folder>
 
-Chaque DDS du pack garde toutes ses tailles (4x, puis la moitié, ... jusqu'à 1x1). Le pack léger est le même, sans
-la plus grande taille des textures upscalées en 4x : elles y sont en 2x (deux fois moins fines, quatre fois plus
-légères ; le portage accepte 1x, 2x, 4x et 8x avec la chaîne complète jusqu'à 1x1). Les textures qui ne sont pas en
-4x par rapport à leur original (les très grandes, en 2x ; les retouches à la main à une autre taille) sont copiées
-telles quelles, comme celles dont l'original n'est pas retrouvé dans l'export.
+Each DDS of the pack keeps all its sizes (4x, then half, ... down to 1x1). The light pack is the same without the
+largest size of the textures upscaled 4x: they are 2x there (half as sharp, four times lighter; the port takes 1x,
+2x, 4x and 8x with the whole chain down to 1x1). The textures that are not 4x their original (the very large ones,
+2x; the ones retouched by hand at another size) are copied as they are, as are those whose original is not found
+in the export.
 
-- Le pack complet n'est pas touché : le léger est écrit dans un autre dossier.
-- La taille d'origine de chaque texture est lue dans l'export (textures, textures/2d, textures/3d : <identité>.png).
-- Ne refait rien : relancer le script recopie tout (quelques minutes).
+- The full pack is not touched: the light one is written in another folder.
+- Each texture's original size is read in the export (textures, textures/2d, textures/3d: <identity>.png).
+- Keeps nothing from a previous run: running it again copies everything again (a few minutes).
 """
 import os
 import shutil
@@ -41,7 +41,7 @@ def level_bytes(width, height, n):
 
 
 def halve_dds(src, dst):
-    """Le DDS sans son niveau 0 (la plus grande taille) ; False s'il n'est pas un BC7 complet."""
+    """The DDS without its level 0 (the largest size); False if it is not a whole BC7 chain."""
     with open(src, 'rb') as f:
         data = f.read()
     if len(data) < 148 or data[:4] != b'DDS ' or data[84:88] != b'DX10' or struct.unpack_from('<I', data, 128)[0] not in (98, 99):
@@ -56,9 +56,9 @@ def halve_dds(src, dst):
         return False
     nw, nh = max(1, width >> 1), max(1, height >> 1)
     head = bytearray(data[:148])
-    struct.pack_into('<II', head, 12, nh, nw)                       # hauteur, largeur
-    struct.pack_into('<I', head, 20, level_bytes(nw, nh, 0))        # taille du premier niveau
-    struct.pack_into('<I', head, 28, count - 1)                     # niveaux
+    struct.pack_into('<II', head, 12, nh, nw)                       # height, width
+    struct.pack_into('<I', head, 20, level_bytes(nw, nh, 0))        # the first level's size
+    struct.pack_into('<I', head, 28, count - 1)                     # levels
     tmp = dst + '.tmp'
     with open(tmp, 'wb') as out:
         out.write(head)
@@ -103,8 +103,8 @@ def main():
         after += os.path.getsize(dst)
         if i % 2000 == 0:
             print(f'{i}/{len(names)}', flush=True)
-    print(f'terminé : {halved} textures passées en 2x, {copied} copiées telles quelles ; '
-          f'{before / 1e9:.1f} Go -> {after / 1e9:.1f} Go, dans {out}')
+    print(f'done: {halved} textures made 2x, {copied} copied as they are; '
+          f'{before / 1e9:.1f} GB -> {after / 1e9:.1f} GB, in {out}')
 
 
 if __name__ == '__main__':

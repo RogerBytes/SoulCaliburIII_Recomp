@@ -21,7 +21,7 @@ Le journal : `logs/SoulCaliburIII_Recomp.log` du dossier utilisateur (les deux d
 quel que soit le lanceur. Méthode : cocher Measures, jouer normalement (dire à peu près où un défaut s'est vu ou
 entendu), quitter, puis lire le journal.
 
-**Les mesures ne ralentissent plus le jeu (09/12)** : leurs lignes (et le relevé des polices, `[sc3:releve]`,
+**Les mesures ne ralentissent plus le jeu (09/12)** : leurs lignes (et le relevé des polices, `[sc3:letters]`,
 `[sc3:place]`) passent par une file (`bozo/port/sc3_log.h`) écrite par un fil à basse priorité, en lots. Le fil du
 jeu ne fait que mettre la ligne en forme (0,5 µs, testé sur 20 000 lignes, ordre gardé). Avant, chaque ligne était
 une écriture dans le tuyau du journal sur le fil du jeu (lent sous Wine, la sortie d'erreur sans tampon) : curseur
@@ -84,7 +84,7 @@ Exemple (combat, après la correction de l'horloge) :
   plus aucune partie n'était chronométrée. À vérifier au prochain build (les hooks 3D doivent revenir à 6,5-9 ms en
   combat) ; si toujours 0.00, chercher encore.
 
-## Le banc de mesure : `Banc.bat` (09/12)
+## Le banc de mesure : `Bench.bat` (09/12)
 
 Rien à faire : le jeu reste à l'écran titre et joue ses démonstrations (des combats CPU contre CPU dans des arènes
 différentes, avec leurs chargements), mesure chaque image, quatre passages de 15 minutes à la suite
@@ -97,9 +97,9 @@ après. À lancer quand le PC ne fait rien d'autre (pas pendant un upscale).
 l'écran titre, qui alternaient avec les démos (un coup sur deux la cinématique de 2 à 3 minutes) : que des démos de
 combat (vérifié : de l'écran titre au chargement d'une démo en 4 s).
 
-**Où il écrit** : `debug/banc/banc_N.txt` du dossier utilisateur (`%APPDATA%\SoulCaliburIII_Recomp\debug\banc`), un
-fichier par passage, numérotés à la suite (le premier passage commence par `[banc] passage 1 sur 4`). Rien à côté du
-jeu. Avant un nouveau banc, effacer les anciens (`rm …/debug/banc/banc_*.txt`) pour repartir de `banc_1`.
+**Où il écrit** : `debug/bench/bench_N.txt` du dossier utilisateur (`%APPDATA%\SoulCaliburIII_Recomp\debug\bench`), un
+fichier par passage, numérotés à la suite (le premier passage commence par `[bench] run 1 of 4`). Rien à côté du
+jeu. Avant un nouveau banc, effacer les anciens (`rm …/debug/bench/bench_*.txt`) pour repartir de `bench_1`.
 
 **L'arrêter** : sous Lutris, le .bat tourne caché, sans fenêtre noire ; fermer le jeu relance le passage suivant.
 Pour tout arrêter : le bouton **Arrêter** de Lutris (il ferme tout le préfixe). Un essai d'une minute avant l'heure
@@ -119,11 +119,11 @@ fait ; l'attente du rafraîchissement de l'écran et l'écran lui-même s'y ajou
 là). Pour ça : la case Measures pendant une partie normale (voir plus haut). Le bon ordre : une partie complète avec
 Measures, corriger ce qu'elle montre, puis le banc comme référence.
 
-## La preuve du déterminisme : `Determinisme.bat` (09/12)
+## La preuve du déterminisme : `Determinism.bat` (09/12)
 
 Le robot joue deux fois le début de son parcours (5 minutes chacune, sur une copie neuve de la carte, en mode
 déterministe), et le moteur note une empreinte de l'état du jeu toutes les 60 images (`BOZO_STATE_HASH=60`,
-`[state] hash frame N guest <empreinte>`) dans `debug/banc/determinisme_1.txt` et `determinisme_2.txt` (dossier utilisateur ; à côté du jeu avant le 09/12). Identiques du début à la
+`[state] hash frame N guest <empreinte>`) dans `debug/bench/determinism_1.txt` et `determinism_2.txt` (dossier utilisateur ; à côté du jeu avant le 09/12). Identiques du début à la
 fin : deux PC qui reçoivent les mêmes appuis calculent la même partie (la 3e condition du rollback). La première
 image où elles diffèrent dit où chercher. Moteur : `bozoengine-determinism.patch`.
 
@@ -149,13 +149,13 @@ Troisième passage (09/12, soleil corrigé) : **identiques du début à la fin**
 `state_<image>.bin` (dossier du jeu), pour comparer deux passages octet par octet là où leurs empreintes se séparent
 (un état qu'on ne peut pas sauver est retenté aux images suivantes).
 
-## Enregistrer un parcours : `Enregistrer.bat` (09/12)
+## Enregistrer un parcours : `Record.bat` (09/12)
 
 **Résultat (09/12)** : la partie de Harry (menus, Versus contre l'ordinateur, combat) rejouée par
-`DeterminismeCombat.bat` est identique à sa partie à chaque empreinte (107 sur 107, jusqu'à l'image 6 540), et les
+`DeterminismFight.bat` est identique à sa partie à chaque empreinte (107 sur 107, jusqu'à l'image 6 540), et les
 deux rejeux entre eux (108 sur 108) : **SC3 est déterministe sur le portage, combat et IA compris.** Puis sur toute
 la durée (rejeu réglé jusqu'au Alt+F4 de Harry, image 7 060) : partie et rejeux identiques, 116 empreintes sur 116 ;
-captures du rejeu (`combat_captures_1`) : le dernier round fini sur une sortie de ring, l'animation de victoire
+captures du rejeu (`fight_captures_1`) : le dernier round fini sur une sortie de ring, l'animation de victoire
 commencée là où Harry a fermé. Pour voir un replay jusqu'à l'écran de victoire, attendre 5 à 10 s avant de fermer. Trois pièges
 corrigés en route : la manette lue une fois par image, le jeu ne recevant que ce que le script redonnera (sticks et
 pressions), l'éclat du soleil sans la carte graphique.
@@ -164,8 +164,8 @@ pressions), l'éclat du soleil sans la carte graphique.
 Harry joue le parcours lui-même (le chemin jusqu'à un Versus contre l'ordinateur, puis le combat), à vitesse normale
 mais en mode déterministe (`PS2X_DETERMINISTIC=1`, `SC3_PACED=1` : freiné à l'écran malgré tout), sur une copie
 neuve de la carte du robot. Ses boutons (croix directionnelle et boutons, pas les sticks) sont notés image par image
-dans `enregistrement.txt` (`SC3_PAD_RECORD=<fichier>`, au format `--pad-script`), puis rejoués à l'identique par
-`Determinisme.bat` : pas d'attente à deviner, un vrai combat dans le test.
+dans `recording.txt` (`SC3_PAD_RECORD=<fichier>`, au format `--pad-script`), puis rejoués à l'identique par
+`Determinism.bat` : pas d'attente à deviner, un vrai combat dans le test.
 
 Pendant l'enregistrement, le jeu ne voit que ce que le rejeu lui redonnera : les boutons du joueur 1, pris une fois par image, sticks centrés (la croix directionnelle pousse le stick gauche au bout) et pressions pleines, comme le script ; le stick n'est donc pas utilisable pour jouer pendant un enregistrement.
 
@@ -196,7 +196,7 @@ le même journal.
 ## Le banc de référence (09/12 au soir)
 
 Build du 09/12 au soir (polices en arrière-plan, films d'aperçu corrigés, mesures asynchrones), render scale 2,
-anti-aliasing 8x, pack HD ; `Banc.bat` sans films : 4 passages complets (54 000 images chacun, arrêt propre), **64 démos
+anti-aliasing 8x, pack HD ; `Bench.bat` sans films : 4 passages complets (54 000 images chacun, arrêt propre), **64 démos
 de combat**, 126 000 images de combat.
 
 | Mesure | Résultat |

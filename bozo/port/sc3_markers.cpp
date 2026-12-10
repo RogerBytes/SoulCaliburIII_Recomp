@@ -1,5 +1,5 @@
 // The game's round markers drawn by the port (sc3_markers.h): painted here once, in the texture pack's own units (its
-// HD page, 3 or 4 of its texels a game texel), the same drawing as docs/fork/outils/sc3_ronds.py (validated in game by
+// HD page, 3 or 4 of its texels a game texel), the same drawing as docs/fork/tools/sc3_markers.py (validated in game by
 // Harry, 10/12): perfect circles, their edge smoothed (4 x 4 samples a pixel).
 //  - the weapon select's points (16 x 16, fe3870246d82ebd8): a thin black outline, a flat khaki ring, a thin dark ring, an orange ball lit
 //    from above with a soft glint (the game's own look, 04/12);

@@ -57,7 +57,7 @@ Conséquences :
 
 (09/12) La cible est le rollback directement : le plan, les trois conditions et les estimations sont dans « 14 - À
 faire », section « Viser directement le rollback » ; les mesures (réactivité, sauvegarde d'état en mémoire, part de
-la logique du combat) dans « 10 - Outils de mesure », `Banc.bat`. La recompilation n'est pas un obstacle (l'état du
+la logique du combat) dans « 10 - Outils de mesure », `Bench.bat`. La recompilation n'est pas un obstacle (l'état du
 jeu est entier dans la mémoire PS2 et les registres, le code est déterministe) ; plan de secours si la logique du
 combat est trop lente à rejouer : la décompiler, elle seule.
 
@@ -83,10 +83,10 @@ La procédure (n'importe qui qui possède le jeu, de préférence avec un proces
 Intel ; la VM Windows de Harry ne compte pas, elle utilise son processeur) :
 1. Même version des deux côtés : le même commit du fork, compilé depuis la même ISO (vérifier l'empreinte SHA-256
    du fichier ISO des deux côtés).
-2. Harry lui envoie `enregistrement.txt` (sa partie, 5 Ko), la carte mémoire de départ du test (le dossier
-   `resurrected-arcade-edition` de sa carte) et `DeterminismeCombat.bat` (régler `--quit-after` sur la partie).
-3. Il lance `DeterminismeCombat.bat` sans rien jouer et renvoie `combat_1.txt`.
-4. Comparer ses empreintes `[state] hash` à celles de `enregistrement_journal.txt` : identiques → prouvé sur deux
+2. Harry lui envoie `recording.txt` (sa partie, 5 Ko), la carte mémoire de départ du test (le dossier
+   `resurrected-arcade-edition` de sa carte) et `DeterminismFight.bat` (régler `--quit-after` sur la partie).
+3. Il lance `DeterminismFight.bat` sans rien jouer et renvoie `fight_1.txt`.
+4. Comparer ses empreintes `[state] hash` à celles de `recording_log.txt` : identiques → prouvé sur deux
    PC ; sinon la première image différente, puis `BOZO_STATE_DUMP` à cette image des deux côtés pour voir quels
    octets diffèrent (`Ecart.bat`).
 5. Vérifie en même temps si deux compilations faites sur deux PC donnent le même jeu (sinon : compilation
@@ -103,7 +103,7 @@ où ils se séparent ; le `.bat` lit ces lignes (`find`), affiche « VERDICT OK 
 `RESULT.txt`, le seul fichier à renvoyer (verdict, processeur `[sc3] cpu`, lignes de comparaison, empreintes des
 deux rejeux). Pas de PowerShell (absent sous Wine, et Harry n'en veut pas) : marche sous Windows comme sous Wine.
 Commande, sur le PC de Harry :
-`cd ~/Games/soul-calibur-3/drive_c/Games && python3 "SC3 RAE 03/outils/sc3_verification.py" package "SC3 RAE 03" "SC3 Determinism Test"`.
+`cd ~/Games/soul-calibur-3/drive_c/Games && python3 "SC3 RAE 03/tools/sc3_verification.py" package "SC3 RAE 03" "SC3 Determinism Test"`.
 Contrôle chez Harry avant l'envoi : lancer `Verification.bat` dans le dossier de test ; il vérifie en plus que la
 partie ne dépend pas des réglages graphiques ni du pack HD (le dossier de test a son propre dossier utilisateur).
 
@@ -117,27 +117,27 @@ AMD Ryzen 7 3800X. Le paquet est prêt : refaire `package` (dossier propre), le 
 | Processeur | Système | Verdict |
 |---|---|---|
 | AMD Ryzen 7 3800X (Harry) | Linux, Proton | OK (116/116) |
-| Intel Core i7-10750H (autre PC, `determinisme/RESULT1.txt`) | — | OK (116/116, les deux rejeux) |
+| Intel Core i7-10750H (autre PC, `determinism/RESULT1.txt`) | — | OK (116/116, les deux rejeux) |
 | Intel Core i3-7020U (PC de la tante de Harry, 10/12) | Windows | OK (116/116, les deux rejeux) |
 
 **09/12 : prouvé entre AMD et Intel** — la même partie, au bit près, sur deux PC de marques de processeur
-différentes. Les résultats suivants s'ajoutent dans `docs/fork/determinisme/` (`LISEZMOI.md`).
+différentes. Les résultats suivants s'ajoutent dans `docs/fork/determinism/` (`README.md`).
 
-**L'outil (09/12) : `outils/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
-1. Chez Harry, après une partie enregistrée (`Enregistrer.bat`, attendre 5-10 s après la fin du match avant
-   Alt+F4) : `python3 outils/sc3_verification.py prepare "<dossier du jeu>"`. Il écrit dans le dossier du jeu :
+**L'outil (09/12) : `tools/sc3_verification.py`** — le paquet et le verdict, sans rien comparer à la main.
+1. Chez Harry, après une partie enregistrée (`Record.bat`, attendre 5-10 s après la fin du match avant
+   Alt+F4) : `python3 tools/sc3_verification.py prepare "<dossier du jeu>"`. Il écrit dans le dossier du jeu :
    - `verification_carte\` : la carte mémoire de départ, copiée du préfixe ;
    - `verification_reference.txt` : la référence (SHA-256 de `sc3.exe`, `SCES_533.12`, `disc.iso`,
-     `enregistrement.txt` ; durée de la partie ; les empreintes de l'état du jeu notées pendant la partie) ;
+     `recording.txt` ; durée de la partie ; les empreintes de l'état du jeu notées pendant la partie) ;
    - `Verification.bat` : le seul lanceur pour l'autre personne (deux rejeux sur une copie neuve de la carte, son
      processeur, son système et les SHA-256 de ses fichiers notés par PowerShell dans
      `verification_resultat.txt`) ;
    - `VERIFICATION_README.txt` : ses consignes, en anglais et en français.
 2. Contrôle du paquet chez Harry : lancer `Verification.bat` une fois, puis
-   `python3 outils/sc3_verification.py check "<dossier du jeu>"` doit dire OK (sous Wine, pas de PowerShell : la
+   `python3 tools/sc3_verification.py check "<dossier du jeu>"` doit dire OK (sous Wine, pas de PowerShell : la
    version est « non vérifiée », c'est normal ici).
 3. Envoyer tout le dossier du jeu (sauf `disc.iso` : l'autre met la sienne, même version).
-4. L'autre lance `Verification.bat` et renvoie `verification_resultat.txt`, `combat_1.txt`, `combat_2.txt`.
+4. L'autre lance `Verification.bat` et renvoie `verification_resultat.txt`, `fight_1.txt`, `fight_2.txt`.
 5. Harry les pose dans un dossier avec `verification_reference.txt`, puis `check` sur ce dossier : même version ?
    ses deux rejeux identiques entre eux ? identiques à la partie de référence d'ici ? → « VERDICT : OK — même
    partie, au bit près, sur ce PC », ou la première image différente (puis `BOZO_STATE_DUMP` à cette image des
@@ -147,7 +147,7 @@ différentes. Les résultats suivants s'ajoutent dans `docs/fork/determinisme/` 
 Variante plus simple, et meilleure pour commencer (idée de Harry, 09/12) : **le même exécutable des deux côtés**.
 Harry envoie son dossier de jeu compilé (sans `disc.iso` ni le pack HD : environ 4 Go, surtout `packs/`) à quelqu'un
 qui possède le jeu (Zephix) ; celui-ci y met sa propre ISO de la même version (`disc.iso`, même empreinte SHA-256)
-et lance `DeterminismeCombat.bat`. Seule différence alors : le PC (le processeur) — une divergence vient de là, pas
+et lance `DeterminismFight.bat`. Seule différence alors : le PC (le processeur) — une divergence vient de là, pas
 de la compilation. En privé seulement (l'exécutable et les packs contiennent le jeu traduit), jamais en public. La
 question « deux compilations donnent-elles le même jeu » se teste ensuite à part (procédure ci-dessus).
 
@@ -161,7 +161,7 @@ jeu en temps réel dont ce que le jeu voit ne dépend pas de l'horloge du PC : l
 l'éclat du soleil lisait la profondeur de l'image affichée — différente selon le moment et les réglages graphiques
 de chaque joueur ; coupé en mode déterministe, le soleil compté visible. Plus tard, si besoin, un test de
 visibilité calculé par le portage sur les positions des personnages, le même chez les deux joueurs) et dans la traduction (calculs à
-virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinisme.bat` vérifie
+virgule à la manière de la PS2, `ps2f` ; pas d'options du compilateur qui les changent). `Determinism.bat` vérifie
 les deux.
 
 ### Les réglages du portage qui touchent la mémoire du jeu (09/12, à régler avant le netplay)
@@ -256,7 +256,7 @@ différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à 
 - **Une carte netplay standard, identique pour tous**, fournie par le portage (pas tirée de la sauvegarde du
   joueur) : tout débloqué, options par défaut.
 - **Jamais écrite pour de bon** (le jeu peut quand même écrire, ses options par exemple) : le moteur n'a pas de carte en lecture seule ; chaque partie en ligne repart d'une
-  copie neuve de la carte netplay (comme `Determinisme.bat`), jetée à la fin. Le jeu la reçoit par `--card-dir`
+  copie neuve de la carte netplay (comme `Determinism.bat`), jetée à la fin. Le jeu la reçoit par `--card-dir`
   (option déjà là). La vraie sauvegarde du joueur n'est jamais touchée (SC3 a en plus un bug connu de corruption de
   sa sauvegarde quand on efface sur la carte une sauvegarde plus ancienne que la sienne).
 - **La carte netplay ne contient que ce qui vient du disque R-AE** (déblocages, options par défaut) : elle ne
@@ -277,7 +277,7 @@ différents = désynchro (même leçon que SC2 en ligne sur Dolphin : cartes à 
 ## Replays et spectateurs (09/12, après le netplay)
 
 Le déterminisme est prouvé (09/12 : une partie de Harry, menus et combat contre l'ordinateur, rejouée depuis ses
-seuls appuis, identique à chaque empreinte), et l'enregistreur existe (`SC3_PAD_RECORD`, `Enregistrer.bat`). D'où :
+seuls appuis, identique à chaque empreinte), et l'enregistreur existe (`SC3_PAD_RECORD`, `Record.bat`). D'où :
 - **Replays** : un match entier tient dans les appuis (environ 5 Ko) ; rejoué à l'identique pour le revoir,
   l'analyser, l'archiver (tournois).
 - **Spectateurs et direct** : les appuis des deux joueurs envoyés aux spectateurs avec quelques secondes de délai ;

@@ -44,9 +44,9 @@ namespace sc3::settings
         // The Debug tab (debug.ini): applied at once while the game runs, and at the next launch.
         struct Debug
         {
-            bool measures = false; // Banc.bat's measures
+            bool measures = false; // Bench.bat's measures
             bool detect = false;   // Detection.bat's detectors
-            bool releve = false;   // F12's relevé of the draws (Stats.bat's SC3_2D_DUMP)
+            bool draws = false;    // F12's draw list (Stats.bat's SC3_2D_DUMP)
             bool dump = false;     // the textures missing from the export written (Stats.bat's SC3_TEXTURE_DUMP)
             bool captures = false; // F12's screenshots in the game's captures folder (PS2X_SCREENSHOT_DIR)
         };
@@ -215,8 +215,8 @@ namespace sc3::settings
                     parseOnOff(value, g_debug.measures);
                 else if (name == "detect")
                     parseOnOff(value, g_debug.detect);
-                else if (name == "releve")
-                    parseOnOff(value, g_debug.releve);
+                else if (name == "draws" || name == "releve") // releve: its name before 10/12
+                    parseOnOff(value, g_debug.draws);
                 else if (name == "dump")
                     parseOnOff(value, g_debug.dump);
                 else if (name == "captures")
@@ -232,16 +232,16 @@ namespace sc3::settings
             {
                 std::ofstream file(path, std::ios::trunc);
                 file << "# Soulcalibur III's debug settings: the Debug tab of the settings window (F2) writes this file (applied at once,\n"
-                        "# and at each launch). measures: on (Banc.bat's measures in the log: the frames, where their time goes, the fights'\n"
+                        "# and at each launch). measures: on (Bench.bat's measures in the log: the frames, where their time goes, the fights'\n"
                         "# slow frames, the sound queue, the screens and their loads, the reactivity) or off. detect: on (Detection.bat's\n"
                         "# detectors: the pages not found and the textures with no HD replacement, written in debug/no_hd;\n"
-                        "# they slow the game) or off. releve: on (F12 also writes every draw of its frame in the log) or off. dump: on\n"
+                        "# they slow the game) or off. draws: on (F12 also writes every draw of its frame in the log) or off. dump: on\n"
                         "# (each texture the game decodes written once in debug/dump) or off.\n"
                         "# captures: on (F12's screenshots in debug/captures) or off (the user folder's screenshots).\n"
                         "\n[debug]\n"
                      << "measures = " << (g_debug.measures ? "on" : "off") << "\n"
                      << "detect = " << (g_debug.detect ? "on" : "off") << "\n"
-                     << "releve = " << (g_debug.releve ? "on" : "off") << "\n"
+                     << "draws = " << (g_debug.draws ? "on" : "off") << "\n"
                      << "dump = " << (g_debug.dump ? "on" : "off") << "\n"
                      << "captures = " << (g_debug.captures ? "on" : "off") << "\n";
                 written = static_cast<bool>(file);
@@ -262,7 +262,7 @@ namespace sc3::settings
         }
 
         // What the Debug tab's options write: the user folder's debug folder (beside logs and screenshots; nothing written
-        // beside the game). Its launchers (Banc.bat, Determinisme.bat, Robot.bat) write theirs in debug/banc.
+        // beside the game). Its launchers (Bench.bat, Determinism.bat, Robot.bat) write theirs in debug/bench.
         std::filesystem::path debugFolder() { return bozo::app::userDirectory() / "debug"; }
         std::string detectFolder() { return (debugFolder() / "no_hd").string(); }
         std::string dumpFolder() { return (debugFolder() / "dump").string(); }
@@ -434,10 +434,10 @@ namespace sc3::settings
             ImGui::TextDisabled("Each option applies at once and is kept for the next launches (debug.ini). Off, it costs nothing.");
 
             ImGui::SeparatorText("Measures");
-            // On: the tab's, or a launcher's (Banc.bat's variables) until the tab says otherwise.
+            // On: the tab's, or a launcher's (Bench.bat's variables) until the tab says otherwise.
             static const bool launcher = environment("PS2X_FRAME_STATS") != nullptr;
             bool measures = bozo::app::debug::on(bozo::app::debug::frameStats, launcher);
-            if (ImGui::Checkbox("Measures (as Banc.bat)", &measures))
+            if (ImGui::Checkbox("Measures (as Bench.bat)", &measures))
             {
                 applyMeasures(measures);
                 g_debug.measures = measures;
@@ -480,11 +480,11 @@ namespace sc3::settings
                  "texture pack's names; those already there are not written again). The textures already on screen: when the game loads them again.");
 
             ImGui::SeparatorText("F12");
-            bool releve = twoD::dump2d();
-            if (ImGui::Checkbox("Relev\xc3\xa9 of the draws", &releve))
+            bool draws = twoD::dump2d();
+            if (ImGui::Checkbox("Draw list", &draws))
             {
-                twoD::setDump2d(releve);
-                g_debug.releve = releve;
+                twoD::setDump2d(draws);
+                g_debug.draws = draws;
                 saveDebug();
             }
             help("F12 (or F10) also writes in the log every 2D draw and 3D part of its frame and the next (place, size, texture): "
@@ -504,8 +504,8 @@ namespace sc3::settings
             help("This session's log is SoulCaliburIII_Recomp.log, the two before it .1.log and .2.log (written as the game "
                  "plays, whatever launched it).");
             copyablePath("Copy the debug folder's path", debugFolder().string());
-            help("no_hd (the detection), dump (the textures dumped), captures (F12), banc (Banc.bat's, "
-                 "Determinisme.bat's and Robot.bat's logs and pictures).");
+            help("no_hd (the detection), dump (the textures dumped), captures (F12), bench (Bench.bat's, "
+                 "Determinism.bat's and Robot.bat's logs and pictures).");
             if (!g_debugStatus.empty())
                 ImGui::TextDisabled("%s", g_debugStatus.c_str());
         }
@@ -524,35 +524,70 @@ namespace sc3::settings
                 if (ImGui::Checkbox("Chronicle: enemy fortresses fall at a blow", &forts))
                     options::setCheatForts(forts);
                 help("Chronicles of the Sword's map: every enemy fortress's durability kept at 1, it falls at the first blow "
-                     "(applies at once, off again at each launch; on with Triche.bat).");
+                     "(applies at once, off again at each launch; on with Cheats.bat).");
                 bool own = options::cheatOwnForts();
                 if (ImGui::Checkbox("Chronicle: my fortresses can't be taken", &own))
                     options::setCheatOwnForts(own);
                 help("Chronicles of the Sword's map: your fortresses' durability kept at its most (applies at once, off again at each "
-                     "launch; on with Triche.bat).");
+                     "launch; on with Cheats.bat).");
                 bool ownUnits = options::cheatOwnUnits();
                 if (ImGui::Checkbox("Chronicle: my units lose no health", &ownUnits))
                     options::setCheatOwnUnits(ownUnits);
                 help("Chronicles of the Sword's map: your units' health kept at its most when enemies attack them on the map "
-                     "(applies at once, off again at each launch; on with Triche.bat).");
+                     "(applies at once, off again at each launch; on with Cheats.bat).");
                 bool enemyUnits = options::cheatEnemyUnits();
                 if (ImGui::Checkbox("Chronicle: enemy units fall at a blow", &enemyUnits))
                     options::setCheatEnemyUnits(enemyUnits);
                 help("Chronicles of the Sword's map: the enemy units' health kept at 1, they fall at the first blow (applies at "
-                     "once, off again at each launch; on with Triche.bat).");
+                     "once, off again at each launch; on with Cheats.bat).");
             }
+        }
+    }
+
+    namespace
+    {
+        // The debugging's folders and files had French names before 10/12: renamed once to the English ones (nothing
+        // lost; a name already taken is left alone).
+        void renameOldDebugNames()
+        {
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const auto move = [&ec](const fs::path &from, const fs::path &to) {
+                if (fs::exists(from, ec) && !fs::exists(to, ec))
+                    fs::rename(from, to, ec);
+            };
+            const fs::path debug = debugFolder(), bench = debug / "bench";
+            move(debug / "banc", bench);
+            for (int i = 1; i <= 64; ++i)
+                move(bench / ("banc_" + std::to_string(i) + ".txt"), bench / ("bench_" + std::to_string(i) + ".txt"));
+            move(bench / "fige", bench / "frozen");
+            move(bench / "frozen" / "journal.txt", bench / "frozen" / "log.txt");
+            move(bench / "cartes", bench / "cards");
+            move(bench / "utilisateur", bench / "user_run");
+            move(bench / "enregistrement.txt", bench / "recording.txt");
+            move(bench / "enregistrement_journal.txt", bench / "recording_log.txt");
+            for (const char *n : {"1", "2"})
+            {
+                move(bench / (std::string("combat_") + n + ".txt"), bench / (std::string("fight_") + n + ".txt"));
+                move(bench / (std::string("combat_captures_") + n), bench / (std::string("fight_captures_") + n));
+                move(bench / (std::string("determinisme_") + n + ".txt"), bench / (std::string("determinism_") + n + ".txt"));
+            }
+            move(bench / "robot_captures" / "precedente", bench / "robot_captures" / "previous");
+            move(bench / "robot_captures" / "derniere", bench / "robot_captures" / "latest");
+            move(bench / "robot_precedent.txt", bench / "robot_previous.txt");
         }
     }
 
     void applyDebug()
     {
+        renameOldDebugNames();
         loadDebug();
-        // debug.ini's choices at the launch; a launcher's own variables (Banc.bat, Detection.bat) when it says off.
+        // debug.ini's choices at the launch; a launcher's own variables (Bench.bat, Detection.bat) when it says off.
         if (g_debug.measures)
             applyMeasures(true);
         if (g_debug.detect)
             sc3::texture_dump::setDetecting(true, detectFolder());
-        if (g_debug.releve)
+        if (g_debug.draws)
             twoD::setDump2d(true);
         if (g_debug.dump)
             sc3::texture_dump::setDumping(true, dumpFolder());

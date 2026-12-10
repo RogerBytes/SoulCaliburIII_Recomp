@@ -13,9 +13,9 @@ Les prochaines missions, dans l'ordre. Une ligne cochée quand c'est fait (et no
 
 ## Triche
 
-- [x] Toutes les triches éteintes par défaut, même lancé avec Triche.bat (09/12).
+- [x] Toutes les triches éteintes par défaut, même lancé avec Cheats.bat (09/12).
 
-- [x] Faire de la triche de `Triche.bat` (gauche invincible, droite en un coup) une vraie option dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12) ; sa case renommée « Fights: I can't lose, the opponent falls at a blow » (09/12).
+- [x] Faire de la triche de `Cheats.bat` (gauche invincible, droite en un coup) une vraie option dans un onglet Cheats du menu F2, éteinte à chaque lancement (07/12) ; sa case renommée « Fights: I can't lose, the opponent falls at a blow » (09/12).
 - [x] Combats : un coup reçu par le combattant de gauche met celui de droite KO, un ring out de la gauche devient celui de la droite (09/12, vérifié en jeu) : la sortie d'un combattant à son adresse + 0x37CC (0 en jeu, 1 KO, 3 ring out).
 - [x] Chronique de l'Épée, sur la carte (09/12, vérifié en jeu) : forteresses ennemies au premier coup, les miennes imprenables (table à 0x539394, 0x4C chacune : solidité +8, maximum +0xC, camp +0x28 ; le camp du joueur change d'une chronique à l'autre : pris à l'arrivée sur la carte, le camp qui tient le moins de forteresses) ; mes unités sans perte de vie (*(0x537E80) + 0x131B0, 0x18 chacune), les ennemies au premier coup (*(0x537E80) + 0x135A0, 8 par personnage).
 - [x] Retiré : la marque permanente `cheats_used` (sc3.ini) (09/12). Règle retenue pour le multi : personne n'est refusé, les triches se coupent d'elles-mêmes pendant une partie en ligne (cases grisées), et reviennent en solo.
@@ -94,7 +94,7 @@ Idée :
 Pour Soul Calibur III, c'est fait : rien à faire ici. Si un jour on porte un autre jeu PS2, deux mécanismes peuvent être sortis de SC3 et rendus génériques (BozoEngine ou un module commun) :
 
 - [ ] Polices TrueType : la mécanique (repérer un texte dessiné lettre par lettre, relire chaque lettre dans la page de police, reconstituer la ligne, la redessiner avec une vraie police : ombre douce, taillé 3D, centrage, pas de sursaut). Propre à chaque jeu : la carte de sa page de police (case → lettre, encres) et le choix des polices et réglages.
-- [ ] Boîte noire F12 (`[sc3:sursaut]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
+- [ ] Boîte noire F12 (`[sc3:jolt]`) : les déplacements des 3 dernières secondes, avec les allers-retours signalés.
 
 ## Netplay : prochaine vérification avant de le concevoir (09/12)
 
@@ -126,8 +126,8 @@ le jeu, de préférence avec un processeur d'une autre marque. Avant de concevoi
 - [ ] Compiler (bloc de 02, avec `bozoengine-recolour`, `-measures`, `-speed`), copier `sc3.exe`.
 - [ ] `Export.bat` (liste des variantes 2D), puis les ranger (06, « Compléter le pack », étape 3).
 - [ ] `Robot.bat` une fois : caler son parcours sur son journal.
-- [ ] `Banc.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
-- [ ] `Determinisme.bat` (2 × 5 min) : la preuve du déterminisme (10).
+- [ ] `Bench.bat` (1 h, PC libre) : les chiffres de l'optimisation et du rollback.
+- [ ] `Determinism.bat` (2 × 5 min) : la preuve du déterminisme (10).
 - [ ] Après chaque compilation : `Robot.bat` puis `sc3_regression.py` (le test de non-régression, 09).
 - [ ] **Priorité juste après les bancs** (décidé le 09/12) : les registres du processeur de la PS2 gardés dans ceux du
   PC dans le code traduit (le traducteur du moteur, `recompiler/src/emitter.cpp` ; détail : « Le grand levier du
@@ -186,7 +186,7 @@ Quatre axes :
 - [ ] **Temps de chargement** : arènes, menus, entrées en combat.
 - [ ] **Légèreté** : ce que le jeu demande au processeur et à la carte graphique (PC modestes, netplay plus tard).
 
-Méthode : une fois l'upscale fini, `Banc.bat` (15 min seul, les démonstrations de l'écran titre, mêmes mesures à chaque version ; « 10 - Outils de mesure ») ; une partie normale avec `Stats.bat` (pas pendant l'upscale :
+Méthode : une fois l'upscale fini, `Bench.bat` (15 min seul, les démonstrations de l'écran titre, mêmes mesures à chaque version ; « 10 - Outils de mesure ») ; une partie normale avec `Stats.bat` (pas pendant l'upscale :
 la carte graphique occupée fausse les mesures) ; on analyse les mesures et on optimise ensuite. Règle : aucune
 optimisation ne doit baisser la qualité graphique.
 
@@ -206,7 +206,7 @@ Les trois conditions, dans l'ordre :
 
 Estimation (09/12) : netplay avec délai d'entrée ~80 % ; rollback léger (2-3 images) ~60 % ; rollback complet
 (7 images et plus) ~40 %, selon les trois points ci-dessus. Plan : le netplay avec délai d'abord (solide), le
-rollback ajouté par-dessus à mesure que l'optimisation libère du temps ; chaque gain vérifié par `Banc.bat`.
+rollback ajouté par-dessus à mesure que l'optimisation libère du temps ; chaque gain vérifié par `Bench.bat`.
 
 Ce qui joue pour nous : GGPO (la bibliothèque de référence du rollback, 2006) en open source depuis 2019 ; Slippi
 (le rollback ajouté à Super Smash Bros. Melee, un jeu GameCube jamais prévu pour ça) comme modèle proche ; des
@@ -218,9 +218,9 @@ après le scratchpad (« 16 », étape 2 bis).
 
 Prête, pas encore dans le bloc de compilation (09/12) : `patches/bozoengine-scratchpad.patch` — les accès du code du
 jeu à la mémoire rapide de la PS2 (le scratchpad, 16 Ko à 0x70000000) faits sur place comme ceux de la RAM, au lieu de
-deux appels de fonction par accès (mêmes octets ; testé hors du jeu). À mesurer en A/B : un `Banc.bat` sans (la
+deux appels de fonction par accès (mêmes octets ; testé hors du jeu). À mesurer en A/B : un `Bench.bat` sans (la
 référence), puis la ligne ajoutée au bloc (`git apply --reverse --check patches/bozoengine-scratchpad.patch
-2>/dev/null || git apply patches/bozoengine-scratchpad.patch`), un `Banc.bat` avec. Elle touche `ops_mem.h`, que tout
+2>/dev/null || git apply patches/bozoengine-scratchpad.patch`), un `Bench.bat` avec. Elle touche `ops_mem.h`, que tout
 le code traduit du jeu inclut : cette compilation-là recompile tout le code du jeu (plus longue).
 
 Le grand levier du moteur (09/12, lu dans le code traduit) : chaque registre du processeur de la PS2 vit dans la
@@ -232,7 +232,7 @@ la preuve du déterminisme (les mêmes empreintes avant et après). Les appels e
 
 Le son (09/12, relu dans le moteur, `app/audio_device.cpp`) : une file de 64 ms devant la carte son ; quand le jeu
 pousse trop d'un coup (après une saccade : un chargement), ce qui dépasse 64 ms est jeté — un claquement ; quand il
-pousse trop peu, la carte son tombe à sec — un craquement. `Banc.bat` relève les deux (`[audio] queue … underruns …
+pousse trop peu, la carte son tombe à sec — un craquement. `Bench.bat` relève les deux (`[audio] queue … underruns …
 dropped …`, `SC3_AUDIO_STATS`) : à lire avec les craquements des crédits ; les saccades des chargements, déjà
 réduites (`bozoengine-speed.patch`), en étaient une cause.
 
@@ -309,7 +309,7 @@ Déjà là : MSAA (Harry joue en x16), suréchantillonnage, filtrage anisotrope.
 
 **Fait ce soir** (détails : 09, 10, 13) : l'onglet Debug de F2 (mesures, détection, relevé F12, dump des textures,
 captures ; en direct, gardé dans `debug.ini`, sans coût décoché) ; tout le débogage dans `debug/` du dossier
-utilisateur (`no_hd`, `dump`, `captures`, `banc`), les journaux dans `logs/`, plus rien à côté du jeu ; les .bat
+utilisateur (`no_hd`, `dump`, `captures`, `bench`), les journaux dans `logs/`, plus rien à côté du jeu ; les .bat
 remplacés par l'onglet retirés (Detection, Triche, Stats, Test2D, TestVideo, Surveillance, FonduVanilla, Ecart,
 Chemin, Dump) ; polices modernes en arrière-plan ; films d'aperçu du menu des modes sans blocage ; upscale des textures
 coupé et grisé avec un pack ; mesures écrites par un fil à part ; banc sans les films de l'écran titre ; pack HD léger
@@ -345,11 +345,11 @@ jour, dans quel ordre, les pièges), à écrire par Harry dans ses documents, po
 ## Où on en est à la fin du 09/12 (pour reprendre)
 
 **À faire en premier, dans l'ordre :**
-1. **Lutris lance `Banc.bat` au lieu de `Launch.bat`** (les parties du soir sont dans `debug/banc`) : remettre
+1. **Lutris lance `Bench.bat` au lieu de `Launch.bat`** (les parties du soir sont dans `debug/bench`) : remettre
    `Launch.bat` dans Lutris (Configurer, Options du jeu, Exécutable).
 2. **Le build sans scratchpad** (le bloc de 02 tel quel, avec la ligne qui retire le scratchpad déjà appliqué :
-   `git apply --reverse patches/bozoengine-scratchpad.patch` s'il l'est), puis `DeterminismeCombat.bat` : le rejeu
-   doit retomber sur la sortie de ring de l'enregistrement (capture `debug/banc/combat_captures_1/frame_007050.png`)
+   `git apply --reverse patches/bozoengine-scratchpad.patch` s'il l'est), puis `DeterminismFight.bat` : le rejeu
+   doit retomber sur la sortie de ring de l'enregistrement (capture `debug/bench/fight_captures_1/frame_007050.png`)
    et sur ses empreintes.
    - Oui : le scratchpad est en cause, le réparer (16, étape 2, « comment le réparer »).
    - Non : un autre changement du 09/12 casse le déterminisme : les retirer un à un (films d'aperçu :
@@ -366,18 +366,18 @@ jour, dans quel ordre, les pièges), à écrire par Harry dans ses documents, po
 **Ce qui pourrait marcher ensuite, pour gagner du temps en combat** :
 - le scratchpad réparé (−1 ms, mesuré) ;
 - le cache des appels indirects (prêt, à essayer après le scratchpad, une nouveauté à la fois, toujours suivie de
-  `DeterminismeCombat.bat`) ;
+  `DeterminismFight.bat`) ;
 - la 3D sur plusieurs cœurs (2 à 3,5 ms, étude dans 16) : une séance dédiée, vérifiée au robot ;
 - les registres (étape 3 du plan 16, le gros levier pour le code du jeu) ;
 - en attendant : une file son plus tolérante (10, « Pistes ouvertes »).
 
-**Règle tirée du soir** : toute optimisation passe par `DeterminismeCombat.bat` avant d'être gardée (le rejeu du
+**Règle tirée du soir** : toute optimisation passe par `DeterminismFight.bat` avant d'être gardée (le rejeu du
 match enregistré doit retomber sur la même fin), en plus des mesures. C'est elle qui a attrapé le scratchpad.
 
 ## Fait (10/12) : les ronds dessinés par le code
 
 Les ronds sont dessinés par le jeu avec les polices modernes (`sc3_markers.cpp`, 07), validés par Harry. Le scratchpad
-est gardé (rejeux identiques). En cours : le cache des appels (compiler, `DeterminismeCombat.bat`, un combat avec
+est gardé (rejeux identiques). En cours : le cache des appels (compiler, `DeterminismFight.bat`, un combat avec
 Measures). Ensuite : la 3D sur plusieurs cœurs, puis les registres (16). À noter aussi : la case « Screenshots
 in debug/captures » n'a pas pris (les captures du 10/12 sont allées dans `screenshots`) : à vérifier.
 
@@ -421,7 +421,7 @@ fusionné, retirer `sc3::log` et `bozoengine-log-sink.patch` (ou les garder s'il
 ## À faire : la passe des pull requests vers BozoEngine (10/12)
 
 Une séance dédiée, quand l'optimisation aura avancé. Une pull request par amélioration, petite, avec les mesures avant
-et après, la preuve de déterminisme (`DeterminismeCombat.bat`, identique à la référence) quand elle s'applique, et les
+et après, la preuve de déterminisme (`DeterminismFight.bat`, identique à la référence) quand elle s'applique, et les
 58 tests du moteur qui passent (un test ajouté si utile). Candidates, dans l'ordre de leur utilité pour tous les jeux :
 - le journal non bloquant dans `startLogging` (section plus haut) ;
 - le cache des appels indirects (`bozoengine-call-cache.patch`) ;
@@ -455,28 +455,42 @@ redonne le même résultat) et l'affichage (une vitrine pour les testeurs). Si c
 baisser seulement l'échelle de rendu pendant le test. Le bon moment : quand les étapes d'optimisation en cours (3a,
 puis 3b si on la fait) sont validées, pour envoyer aux testeurs la version qui servira de base.
 
-## À corriger : `DeterminismeCombat.bat` utilise la carte mémoire du moment (10/12)
+## À corriger : `DeterminismFight.bat` utilise la carte mémoire du moment (10/12)
 
 Il copie à chaque fois la carte mémoire actuelle de Harry (et lit ses réglages actuels) : dès qu'une partie a été jouée
 depuis la référence (records, options sauvés), la mémoire du jeu diffère dès le chargement de la carte (image ~180)
 sans que le jeu se déroule autrement. D'où, le 10/12, des rejeux identiques entre eux mais différents de la référence
 dès l'image 180, et l'écart avec l'enregistrement (attribué à tort aux horloges du temps réel). Le paquet de test, lui,
 garde la carte et les réglages du jour de l'enregistrement (c'est pour ça qu'il donne OK). À faire : une carte et des
-réglages figés pour `DeterminismeCombat.bat` (copiés une fois, à l'enregistrement), comme le paquet.
+réglages figés pour `DeterminismFight.bat` (copiés une fois, à l'enregistrement), comme le paquet.
 
-**Fait (10/12)** : `Enregistrer.bat` fige, avant de jouer, la carte et les réglages (`sc3.ini`, `video.ini`,
-`input.ini`) dans `debug/banc/fige` (`card`, `user`), y écrit le match (`replay.txt`), son journal (`journal.txt`) et
-la référence (`reference.txt` : `frames` et les lignes `state`) ; `DeterminismeCombat.bat` rejoue depuis une copie
+**Fait (10/12)** : `Record.bat` fige, avant de jouer, la carte et les réglages (`sc3.ini`, `video.ini`,
+`input.ini`) dans `debug/bench/frozen` (`card`, `user`), y écrit le match (`replay.txt`), son journal (`journal.txt`) et
+la référence (`reference.txt` : `frames` et les lignes `state`) ; `DeterminismFight.bat` rejoue depuis une copie
 neuve de ces fichiers (son propre dossier utilisateur, `PS2X_USER_DIR`), le jeu compare lui-même à la référence
-(`BOZO_STATE_REFERENCE`) et le verdict s'affiche (`debug/banc/verdict.txt`) ; `sc3_verification.py package` prend
-aussi `fige`. Pour le match du 09/12 : `fige` rempli depuis le paquet de test (sa carte, ses réglages, sa référence).
+(`BOZO_STATE_REFERENCE`) et le verdict s'affiche (`debug/bench/verdict.txt`) ; `sc3_verification.py package` prend
+aussi `frozen`. Pour le match du 09/12 : `frozen` rempli depuis le paquet de test (sa carte, ses réglages, sa référence).
 
-## À faire : passer en anglais tout ce qui touche au débogage (10/12)
+## Fait : tout ce qui touche au débogage en anglais (10/12)
 
-Pour les pull requests et pour quiconque teste depuis le fork : noms de dossiers (`debug/banc` → `debug/bench`,
-`fige` → `frozen`, `cartes` → `cards`, `utilisateur` → `user`...), noms des lanceurs (`Banc.bat`, `Enregistrer.bat`,
-`DeterminismeCombat.bat`, `Determinisme.bat`, `Robot.bat`, `Export.bat`), fichiers qu'ils écrivent
-(`enregistrement.txt`, `verdict.txt`...), lignes du journal encore en français (`[sc3:releve]` : « police »,
-« remplacé », « cellule »...), textes de l'onglet Debug de F2 et des scripts d'outils. En une seule passe, juste après
-la vérification de l'étape 3a (pour ne pas casser le test en cours), avec la doc mise à jour (09, 10, 12, 14, 16) et
-les anciens noms encore lus une fois (dossiers `banc`/`fige` existants renommés au premier lancement).
+Pour les pull requests et pour quiconque teste depuis le fork, tout ce qui sert au débogage et aux tests est en
+anglais (la doc, elle, reste en français) :
+- dossiers : `debug/banc` → `debug/bench` (`banc_N.txt` → `bench_N.txt`), `fige` → `frozen` (son `journal.txt` →
+  `log.txt`), `cartes` → `cards`, `utilisateur` → `user_run`, `robot_captures/precedente` et `derniere` → `previous`
+  et `latest` ; `docs/fork/outils` → `docs/fork/tools`, `outils/retouches/ronds` → `tools/retouched/markers`,
+  `docs/fork/determinisme` → `docs/fork/determinism` ;
+- lanceurs : `Banc.bat` → `Bench.bat`, `Determinisme.bat` → `Determinism.bat`, `DeterminismeCombat.bat` →
+  `DeterminismFight.bat`, `Enregistrer.bat` → `Record.bat` (`Triche.bat` → `Cheats.bat` dans les mentions) ; leurs
+  commentaires et messages en anglais ;
+- fichiers écrits : `enregistrement.txt` → `recording.txt`, `enregistrement_journal.txt` → `recording_log.txt`,
+  `combat_N.txt` → `fight_N.txt`, `combat_captures_N` → `fight_captures_N`, `determinisme_N.txt` →
+  `determinism_N.txt`, verdict en anglais (`verdict.txt`) ;
+- scripts : `sc3_ronds.py` → `sc3_markers.py`, `sc3_pack_leger.py` → `sc3_light_pack.py`, `sc3_polices.py` →
+  `sc3_fonts.py` (argument `copy`), sorties et commentaires en anglais (`sc3_markers.py` réécrit : même résultat
+  au bit près) ; `sc3_verification.py` ne garde que `package` (l'ancien `prepare`/`check` retiré) ;
+- journal : `[sc3:releve]` → `[sc3:letters]` (« font », « cell », « colour », « replaced » / « NOT replaced »,
+  polices « text », « small caps », « menus », « 3D »), `[sc3:sursaut]` → `[sc3:jolt]`, `[sc3:place]` « title » ;
+- onglet Debug de F2 : « Draw list » (au lieu de « Relevé of the draws ») ; `debug.ini` : `draws` (l'ancien
+  `releve` encore lu).
+Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers de `debug/banc`
+(`renameOldDebugNames`, sc3_settings.cpp) ; sur le PC, le dossier `outils` du jeu est à renommer en `tools`.

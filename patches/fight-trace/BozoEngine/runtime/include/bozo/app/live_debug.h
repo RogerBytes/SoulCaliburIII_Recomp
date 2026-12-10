@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The measures a port's settings window turns on and off while the game runs (Soulcalibur III's Debug tab, F2). Each
-// is -1 until the window sets it: the environment's variable then decides, read once (the launchers': Banc.bat...);
+// is -1 until the window sets it: the environment's variable then decides, read once (the launchers': Bench.bat...);
 // 0 off, 1 on. Off, a measure costs the test of its flag (an atomic load, a few nanoseconds a frame).
 #pragma once
 

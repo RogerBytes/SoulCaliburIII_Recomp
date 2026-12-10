@@ -651,7 +651,7 @@ namespace sc3::frame
         // Each fighter's health: three floats, at h, h+4 and h+0xC (h+0xC: the gauge's, going down after). In R-AE (seen in
         // a Chronicles fight): the left's at 0x4BB724 (the PAL code's 0x4BB6A4 moved), the right's at 0x4D8EA4. The left's kept
         // at its most (it can't lose), the right's at 1.0 (one blow fells him).
-        // The Chronicle's map (scene 0x2C) with the cheats (Triche.bat): the game's memory written every 2 seconds
+        // The Chronicle's map (scene 0x2C) with the cheats (Cheats.bat): the game's memory written every 2 seconds
         // (chronique_ram/<launch>/ram_<frame>.bin, 32 MB each, the first 180: 6 minutes), to find where it keeps its fortresses' durability and
         // its units' health (the cheats to come: fortresses at 0, enemies falling at a touch). Written in the background.
         [[maybe_unused]] void chronicleMemory(const uint8_t *rdram) // (off: replaced by chronicleUnits, 09/12)
@@ -835,7 +835,7 @@ namespace sc3::frame
                 }
         }
 
-        // A fight with the cheats (Triche.bat): the fighters' memory (0x4B0000..0x4F0000) written every 6 frames
+        // A fight with the cheats (Cheats.bat): the fighters' memory (0x4B0000..0x4F0000) written every 6 frames
         // (fight_ram/<launch>/f_<frame>.bin, 256 KB each, the first 3000): to find the ring out (who fell) and what a blow
         // sent back does, frame by frame ([sc3:cheat] hit lines give the frames).
         [[maybe_unused]] void fightMemory(const uint8_t *rdram) // (off: one fight recorded, 09/12)
@@ -869,7 +869,7 @@ namespace sc3::frame
                 .detach();
         }
 
-        // The Chronicle's map with the cheats (Triche.bat): its units' and fortresses' table (0x5380D0..0x539800) every 6
+        // The Chronicle's map with the cheats (Cheats.bat): its units' and fortresses' table (0x5380D0..0x539800) every 6
         // frames, appended to chronique_ram/<launch>/units.bin (the frame's number, then the 0x1730 bytes; 30 minutes of
         // map at most): to find each unit's side and its walking speed (a cheat for the player's units alone).
         [[maybe_unused]] void chronicleUnits(const uint8_t *rdram) // (off: the units' speed left aside, 09/12)
@@ -997,7 +997,7 @@ namespace sc3::frame
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
             // SC3_PACED=1: paced to the screen even off real time (PS2X_DETERMINISTIC=1), so a player can play a run that
-            // SC3_PAD_RECORD writes (Enregistrer.bat); the game's own frames are the same either way.
+            // SC3_PAD_RECORD writes (Record.bat); the game's own frames are the same either way.
             static const bool pacedAnyway = [] {
                 const char *e = std::getenv("SC3_PACED");
                 return e && *e == '1';

@@ -859,13 +859,13 @@ namespace sc3::draw
             }
         }
 
-        // F12: the jumps of the last 3 seconds ([sc3:sursaut]), a frame's together (its draws' count, its moves), each
+        // F12: the jumps of the last 3 seconds ([sc3:jolt]), a frame's together (its draws' count, its moves), each
         // draw that moved and came back (within 10 frames, about as much the other way) told as such.
         void blackBox()
         {
             const uint64_t from = g_frames > 180u ? g_frames - 180u : 0u;
             size_t told = 0;
-            sc3::log::printf("[sc3:sursaut] F12 at frame %llu: the last 3 s (Modern)\n", static_cast<unsigned long long>(g_frames));
+            sc3::log::printf("[sc3:jolt] F12 at frame %llu: the last 3 s (Modern)\n", static_cast<unsigned long long>(g_frames));
             for (size_t i = 0; i < g_jumps.size(); ++i)
             {
                 const Jump &j = g_jumps[i];
@@ -880,16 +880,16 @@ namespace sc3::draw
                            std::fabs(n.dy0 + j.dy0) < 2.0f && std::fabs(n.dx0 + j.dx0) < 2.0f;
                 }
                 if (told < 80u)
-                    sc3::log::printf("[sc3:sursaut]   frame %llu (-%.2f s, scene 0x%x)%s tex %016llx game x %.0f..%.0f y %.0f..%.0f moved x %+.1f y %+.1f (rule %d -> %d)\n",
+                    sc3::log::printf("[sc3:jolt]   frame %llu (-%.2f s, scene 0x%x)%s tex %016llx game x %.0f..%.0f y %.0f..%.0f moved x %+.1f y %+.1f (rule %d -> %d)\n",
                                  static_cast<unsigned long long>(j.frame), static_cast<double>(g_frames - j.frame) / 60.0, j.scene,
                                  back ? " MOVED AND CAME BACK" : "", static_cast<unsigned long long>(j.texture), j.gx0, j.gx1, j.gy0, j.gy1,
                                  (j.dx0 + j.dx1) * 0.5f, (j.dy0 + j.dy1) * 0.5f, j.ruleFrom, j.ruleTo);
                 ++told;
             }
             if (!told)
-                sc3::log::printf("[sc3:sursaut]   none\n");
+                sc3::log::printf("[sc3:jolt]   none\n");
             else if (told > 80u)
-                sc3::log::printf("[sc3:sursaut]   ... %zu in all\n", told);
+                sc3::log::printf("[sc3:jolt]   ... %zu in all\n", told);
         }
     }
 
@@ -3492,7 +3492,7 @@ namespace sc3::draw
             seen.erase(std::remove_if(seen.begin(), seen.end(), [](const T &t) { return t.frame + 1u < g_frames; }), seen.end());
         }
 
-        // The fonts' relevé ([sc3:releve], in both modes): each text the game draws from its font pages (the titles' big
+        // The fonts' relevé ([sc3:letters], in both modes): each text the game draws from its font pages (the titles' big
         // letters, the menus', the small capitals, the help's), once each (its screen, font, palette, colour and text),
         // and whether ours replaced it or why not: every screen's fonts found by just playing.
         const char *g_fontsWhy = nullptr;
@@ -3511,7 +3511,7 @@ namespace sc3::draw
             const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
             const float q0 = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, q1 = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
             const float v0 = std::min(vertices[0].t / q0, vertices[1].t / q1) * th, cellH = std::fabs(vertices[1].t / q1 - vertices[0].t / q0) * th;
-            const char *font = help ? "texte" : cellH >= 40.0f && v0 < 462.0f ? "3D" : v0 >= 694.0f ? "petites capitales" : "menus";
+            const char *font = help ? "text" : cellH >= 40.0f && v0 < 462.0f ? "3D" : v0 >= 694.0f ? "small caps" : "menus";
             std::string text;
             if (std::string(font) == "3D")
             {
@@ -3545,21 +3545,21 @@ namespace sc3::draw
                 }
             }
             else
-                text = std::to_string(count / 2u) + " lettres";
+                text = std::to_string(count / 2u) + " letters";
             static std::set<std::string> told;
             char line[512];
-            std::snprintf(line, sizeof(line), "scene 0x%x police %s page %016llx image %016llx cellule %.0f,%.0f couleur %06x : \"%s\" %s%s", twoD::scene(),
+            std::snprintf(line, sizeof(line), "scene 0x%x font %s page %016llx picture %016llx cell %.0f,%.0f colour %06x: \"%s\" %s%s", twoD::scene(),
                           font, static_cast<unsigned long long>(key), static_cast<unsigned long long>(bozo::render::textureIdentity(*gs.texture)),
                           std::min(vertices[0].s / q0, vertices[1].s / q1) * tw, v0, vertices[0].rgba & 0x00FFFFFFu, text.c_str(),
-                          replaced ? "remplacé" : "PAS remplacé", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
+                          replaced ? "replaced" : "NOT replaced", !replaced && g_fontsWhy ? (std::string(" (") + g_fontsWhy + ")").c_str() : "");
             // Once each, its colour left out of the key (a blinking or fading text, CHARGEMENT, made one line a frame: the
             // 4000 kept were spent before the end of a long game, the later texts not told; 09/12).
             std::string once = line;
-            const size_t at = once.find(" couleur ");
+            const size_t at = once.find(" colour ");
             if (at != std::string::npos)
-                once.erase(at, 16);
+                once.erase(at, 14);
             if (told.size() < 20000u && told.insert(once).second)
-                sc3::log::printf("[sc3:releve] %s%s\n", line, modernUi() && fonts::on() ? "" : " [polices modernes coupées]");
+                sc3::log::printf("[sc3:letters] %s%s\n", line, modernUi() && fonts::on() ? "" : " [modern fonts off]");
         }
 
         // Modern fonts: a menu's underline (and its shadow) under a line drawn in the TrueType font is not drawn: the line
@@ -3912,7 +3912,7 @@ namespace sc3::draw
             out.assign(2u, corner);
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
             out[1].x = left + width * drawnX, out[1].y = top + height * drawnY;
-            placeNote("titre", text, start, end, baseline, 38.5f * cells.front().perY, left + word->anchor * drawnX,
+            placeNote("title", text, start, end, baseline, 38.5f * cells.front().perY, left + word->anchor * drawnX,
                       left + (word->anchor + word->inkWidth) * drawnX, top + word->baseline * drawnY,
                       cap * squash * cells.front().perY * (drawnY / syDrawn));
             gs.texture = word->texture;
@@ -4117,7 +4117,7 @@ namespace sc3::draw
                 cells.push_back(c);
             }
             if (cells.empty())
-                return why(g_fontsIcons.empty() ? "no letter" : "icône du jeu seule (pas une lettre)");
+                return why(g_fontsIcons.empty() ? "no letter" : "a game icon alone (not a letter)");
             // Its lines (the help's paragraphs: tops within 8 of each other), top to bottom, each left to right.
             std::sort(cells.begin(), cells.end(), [](const Cell &l, const Cell &r) { return l.top < r.top; });
             std::vector<std::vector<Cell>> rows;
@@ -4331,7 +4331,7 @@ namespace sc3::draw
             out[0].x = left, out[0].y = top, out[0].s = 0.0f, out[0].t = 0.0f;
             out[1].x = left + width * sx, out[1].y = top + height * sy;
             if (!shadow)
-                placeNote(help ? "texte" : caps ? "petites capitales" : "menus", lines.front().text, lines.front().start, lines.front().end,
+                placeNote(help ? "text" : caps ? "small caps" : "menus", lines.front().text, lines.front().start, lines.front().end,
                           lines.front().baseline, help ? 15.0f * first.perY : 0.0f, left + word->anchor * sx, left + (word->anchor + word->inkWidth) * sx,
                           top + word->baseline * sy, fonts::capHeight(face) * first.perY);
             // The picture's own size: its texels counted in a page of 1024 (the GS's largest), clamped at its edges,

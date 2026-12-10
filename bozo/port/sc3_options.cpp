@@ -54,7 +54,7 @@ namespace sc3::options
 
     namespace
     {
-        // The cheats (the Cheats tab of F2): all off at each start, Triche.bat's SC3_CHEAT included (09/12: turned on by
+        // The cheats (the Cheats tab of F2): all off at each start, Cheats.bat's SC3_CHEAT included (09/12: turned on by
         // hand, never by the launcher).
         std::atomic<bool> g_cheats{false};
         std::atomic<bool> g_cheatOwnUnits{false};

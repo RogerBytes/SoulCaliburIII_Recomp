@@ -16,19 +16,19 @@ C'est le seul dossier de jeu (pas d'autres versions). Il se met à jour en rempl
 | `SCES_533.12` | irremplaçable | Le programme du jeu (ELF) de cette ISO, passé au lancement. |
 | `textures/` | long à refaire | Toutes les textures exportées du jeu : la base de tout le pack HD. Harry ne veut jamais les perdre. Contient aussi celles ajoutées en jouant (`Dump.bat`, `Stats.bat`), qu'un nouvel export ne redonne pas. |
 | `interface_hd/` | long à refaire | L'interface (2D) upscalée avec 4x-AnimeSharp, d'où viennent les polices du pack. Harry ne veut jamais perdre ses fichiers d'interface HD (le guide disait qu'on pouvait l'effacer : ne pas le faire). |
-| `outils/` | irremplaçable | Les scripts (`sc3_upscale.py`, `sc3_polices.py`, `sc3_dds.py`), les lanceurs d'export et toute la documentation du projet, dont le dictionnaire des textures. |
-| `outils/retouches/` | irremplaçable | Les textures retouchées à la main, chacune avec son original (`<empreinte>_original.dds`) : de quoi les remettre dans `texture_pack` après un nouvel upscale, ou revenir en arrière. |
+| `tools/` | irremplaçable | Les scripts (`sc3_upscale.py`, `sc3_fonts.py`, `sc3_dds.py`), les lanceurs d'export et toute la documentation du projet, dont le dictionnaire des textures. |
+| `tools/retouched/` | irremplaçable | Les textures retouchées à la main, chacune avec son original (`<empreinte>_original.dds`) : de quoi les remettre dans `texture_pack` après un nouvel upscale, ou revenir en arrière. |
 | `replacements/` | irremplaçable | Le pack de textures HD de Harry au format PCSX2 (dossiers CHARACTERS, MENU, STAGES…, fichiers de janvier 2025), copié ici. |
 | `packs/` | long à refaire | Les packs de modèles et de textures fabriqués par la compilation (environ 3,5 Go). Refaits par un build complet seulement. |
 | `sc3.exe`, `sc3_build.json`, `sc3_symbols.txt`, `built_from.ini` | à garder | Le jeu compilé et la trace du commit dont il vient (`built_from.ini`). |
-| `Launch.bat`, `Detection.bat`, `Triche.bat`, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Banc.bat`, `Determinisme.bat`, `Stats.bat`, `Surveillance.bat`, `Test2D.bat`, `TestVideo.bat`, `Play SC3.cmd` | à garder | Les lanceurs de jeu et de test, avec leurs réglages (voir « outils de capture » et « outils de mesure »). Ils ne font pas partie du build (copies dans le dépôt : `docs/fork/outils/`). |
+| `Launch.bat`, `Detection.bat`, `Cheats.bat`, `Export.bat`, `Robot.bat` et `robot_menus.txt`, `Bench.bat`, `Determinism.bat`, `Stats.bat`, `Surveillance.bat`, `Test2D.bat`, `TestVideo.bat`, `Play SC3.cmd` | à garder | Les lanceurs de jeu et de test, avec leurs réglages (voir « outils de capture » et « outils de mesure »). Ils ne font pas partie du build (copies dans le dépôt : `docs/fork/tools/`). |
 | `sans_hd/` | long à refaire | Les textures que le jeu a affichées sans HD, relevées en jouant (Detection.bat) : elles alimentent l'upscale. Ne se refait qu'en rejouant. |
 | `journaux/` | à garder | Les journaux des lancements précédents (`journal_N.txt`) : l'historique des relevés, des manques et des mesures. |
 | `textures/variantes_2d.txt`, `textures/variantes_2d/` | à garder | La liste des pages 2D dans leurs autres couleurs (export) et ces pages rangées à part : le portage les recolore, elles ne s'upscalent pas. |
 
 Se supprime sans risque : `erreur.txt` (journal du dernier lancement), `watch_*.bin` (relevés de test de
 `SC3_WATCH`), le contenu de `captures/` une fois les corrections faites, `robot_cartes/` (la copie de la carte du
-robot, refaite à chaque lancement), `determinisme_*.txt` une fois lus, `robot_captures/precedente`, `a_upscaler/` s'il reste (dossier temporaire de l'upscale), les relevés de mémoire
+robot, refaite à chaque lancement), `determinism_*.txt` une fois lus, `robot_captures/previous`, `a_upscaler/` s'il reste (dossier temporaire de l'upscale), les relevés de mémoire
 des tests de triche (`ram_*.bin`, `leaf__*.bin`, `chronique_ram/`, `fight_ram/`).
 
 ## 2. Dossier du portage dans le préfixe : `drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp`
@@ -55,7 +55,7 @@ Se supprime sans risque : `logs/`, `crashes/`, `screenshots/`, `captures/`.
 
 `~/sc3-movies` (le dossier de travail des vidéos) se supprime en entier une fois les vidéos HD faites : tout se refait
 avec l'ISO et les notes. Les vidéos d'origine se ressortent du disque en quelques secondes
-(`outils/sc3_movies_extract.py`, aussi dans le dépôt : `scripts/sc3_movies_extract.py`), l'outil d'upscale se
+(`tools/sc3_movies_extract.py`, aussi dans le dépôt : `scripts/sc3_movies_extract.py`), l'outil d'upscale se
 retélécharge, et les réglages, commandes et contrôles du nombre d'images sont dans « vidéos HD ». Le résultat, lui, est
 dans `movie_pack` (section 2).
 
@@ -91,5 +91,5 @@ Se supprime sans risque : `C:\sc3\movies` (copie des vidéos d'origine, déjà s
 
 **Depuis le 09/12** : les outils de débogage n'écrivent plus à côté du jeu (plus de `sans_hd/`, `journaux/`,
 `robot_cartes/`, `robot_captures/`, `captures/`, `erreur.txt` dans `SC3 RAE 03`) mais dans `debug/` du dossier
-utilisateur (voir 09). `debug/banc/enregistrement.txt` et son journal : à garder (le match enregistré, la preuve du
+utilisateur (voir 09). `debug/bench/recording.txt` et son journal : à garder (le match enregistré, la preuve du
 déterminisme, la base du paquet de vérification) ; le reste de `debug/` se supprime sans risque.

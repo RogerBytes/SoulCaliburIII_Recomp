@@ -281,7 +281,7 @@ namespace sc3::loads
         {
             const double total = std::chrono::duration<double, std::milli>(now - g_frameStart).count();
             // Frames at least this long written (SC3_SLOW_FRAME_MS, default 25 ms).
-            // (The Debug tab's measures: 18 ms, Banc.bat's.)
+            // (The Debug tab's measures: 18 ms, Bench.bat's.)
             static const double fromEnvironment = [] {
                 const char *v = std::getenv("SC3_SLOW_FRAME_MS");
                 return v && *v ? std::strtod(v, nullptr) : 0.0;

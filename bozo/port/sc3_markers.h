@@ -1,6 +1,6 @@
 // The game's round markers drawn by the port (with the modern fonts): the weapon select's points, a fight's round
 // pearls and the arena map's markers, painted here at run time in place of the game's small pictures, so that they no
-// longer depend on a texture pack (sc3_markers.cpp; the same drawing as docs/fork/outils/sc3_ronds.py).
+// longer depend on a texture pack (sc3_markers.cpp; the same drawing as docs/fork/tools/sc3_markers.py).
 #pragma once
 
 #include "bozo/render/texture.h"

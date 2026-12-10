@@ -3,7 +3,7 @@
 > **Chemins à jour (déc. 2026)** : le dossier du jeu est maintenant `drive_c/Games/SC3 RAE 03` (au lieu de
 > `drive_c/Games/SC3`), l'ISO est la R-AE v0.3 (`disc.iso` dans ce dossier ; dans la VM, `SoulCalibur III Arcade
 > Edition PS2 PAL v0.3.iso` sur le Bureau, build dans `C:\sc3\build-rae03`), et les scripts (`sc3_upscale.py`,
-> `sc3_polices.py`, `sc3_dds.py`) et lanceurs d'export sont dans `outils/`. Copies dans le dépôt : `docs/fork/outils/`.
+> `sc3_fonts.py`, `sc3_dds.py`) et lanceurs d'export sont dans `tools/`. Copies dans le dépôt : `docs/fork/tools/`.
 > Dans les commandes ci-dessous, remplacer les chemins en conséquence (entre guillemets : le nom contient des espaces).
 
 Méthode pour refaire de zéro le pack HD du portage Windows (SoulCaliburIII_Recomp) sous Lutris/Proton :
@@ -101,10 +101,10 @@ l'utilise que pour les polices, le reste du pack garde UltraSharp.
 3. Repérer les polices et faire la planche de contrôle (rien n'est copié) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/SC3 && ~/upscale-ia/bin/python sc3_polices.py textures interface_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack polices_planche.png
+   cd ~/Games/soul-calibur-3/drive_c/Games/SC3 && ~/upscale-ia/bin/python sc3_fonts.py textures interface_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack fonts_sheet.png
    ```
 
-   Ouvrir `polices_planche.png` : il ne doit y avoir que des lettres. La liste des noms est dans
+   Ouvrir `fonts_sheet.png` : il ne doit y avoir que des lettres. La liste des noms est dans
    `polices_planche.txt`.
 
 4. Si la planche est bonne, relancer la même commande avec `copier` à la fin : seules les polices sont remplacées
@@ -112,7 +112,7 @@ l'utilise que pour les polices, le reste du pack garde UltraSharp.
 
 5. `interface_hd` peut ensuite être supprimé.
 
-### Règle de repérage (`sc3_polices.py`)
+### Règle de repérage (`sc3_fonts.py`)
 
 Une texture est une police si tout est vrai :
 
@@ -229,7 +229,7 @@ textures manquantes sont traitées).
 - `texture_pack` est dans le préfixe (`AppData`) : il est inclus dans l'archive du préfixe.
 - Garder une copie privée ailleurs (disque externe, VPS). Ne pas le publier sur le dépôt du projet : il contient les
   images du jeu.
-- Avec l'ISO, la branche `rae-support`, `sc3_upscale.py`, `sc3_polices.py` et les deux modèles, le pack se refait à
+- Avec l'ISO, la branche `rae-support`, `sc3_upscale.py`, `sc3_fonts.py` et les deux modèles, le pack se refait à
   l'identique.
 
 
@@ -262,19 +262,19 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
    ne pointe que vers `textures/3d`, quand le 2D n'est pas encore rangé) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && ~/upscale-ia/bin/python outils/sc3_upscale.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/debug/no_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth 2d
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python tools/sc3_upscale.py textures ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && ~/upscale-ia/bin/python tools/sc3_upscale.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/debug/no_hd ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth 2d
    ```
 
    Le 3D seul (ce qui a été fait le 09/12, le 2D pas encore rangé) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && mkdir -p a_upscaler && ln -sfn ../textures/3d a_upscaler/3d && ~/upscale-ia/bin/python outils/sc3_upscale.py a_upscaler ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && rm a_upscaler/3d && rmdir a_upscaler
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && mkdir -p a_upscaler && ln -sfn ../textures/3d a_upscaler/3d && ~/upscale-ia/bin/python tools/sc3_upscale.py a_upscaler ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack ~/upscale-ia/4x-UltraSharp.pth && rm a_upscaler/3d && rmdir a_upscaler
    ```
 
 5. Les convertir en DDS (seules les nouvelles) :
 
    ```bash
-   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_dds.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack
+   cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python tools/sc3_dds.py ~/Games/soul-calibur-3/drive_c/users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack
    ```
 
    Depuis le 09/12, la recoloration (15) lit le DDS : les PNG qui ont leur DDS peuvent être supprimés (18 Go sur 31),
@@ -286,7 +286,7 @@ portraits, jauges, polices). Le portage recolore la HD de leurs premières coule
 
 ## Le pack léger, pour le téléchargement (09/12)
 
-`outils/sc3_pack_leger.py` écrit, à côté du pack complet (non touché), un pack où les textures upscalées en 4x
+`tools/sc3_light_pack.py` écrit, à côté du pack complet (non touché), un pack où les textures upscalées en 4x
 perdent leur plus grande taille : elles y sont en 2x (deux fois moins fines, quatre fois plus légères ; le portage
 accepte 1x, 2x, 4x et 8x avec la chaîne complète jusqu'à 1x1). Les autres (en 2x, retouchées à la main à une autre
 taille, ou sans original dans l'export) sont copiées telles quelles. Toutes les textures restent en HD, pièces
@@ -294,7 +294,7 @@ recolorées comprises. Estimation : environ 3 à 4 Go au lieu de 13. Testé le 0
 vérifiés avec les règles de lecture du moteur). Sur le PC de Harry :
 
 ```
-cd ~/Games/soul-calibur-3/drive_c && python3 "Games/SC3 RAE 03/outils/sc3_pack_leger.py" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack" "Games/SC3 RAE 03/textures" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack_leger"
+cd ~/Games/soul-calibur-3/drive_c && python3 "Games/SC3 RAE 03/tools/sc3_light_pack.py" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack" "Games/SC3 RAE 03/textures" "users/steamuser/AppData/Roaming/SoulCaliburIII_Recomp/texture_pack_leger"
 ```
 
 Deux versions à proposer : complète (4x) et légère (2x). Pour jouer avec la légère : la mettre à la place de

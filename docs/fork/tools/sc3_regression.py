@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Soulcalibur III (portage) : le test de non-régression. Compare les captures de deux passages du robot.
+"""Soulcalibur III (port): the regression test. Compares the screenshots of two robot runs.
 
-    python sc3_regression.py [dossier robot_captures] [seuil]
+    python sc3_regression.py [robot_captures folder] [threshold]
 
-- Lit robot_captures/precedente et robot_captures/derniere (Robot.bat range les captures du passage d'avant dans
-  « precedente »), les images de même nom (frame_NNNNNN.png : la même image du parcours, le jeu en mode déterministe).
-- Pour chaque paire : l'écart moyen (0 à 255) et la part des pixels qui ont changé de plus de 24.
-- Écrit robot_captures/regression.txt (toutes les paires, les plus changées d'abord) et robot_captures/regression.png
-  (les 12 plus changées au-delà du seuil : avant, après, et les pixels changés en rouge).
-- Seuil (défaut 2.0) : l'écart moyen au-delà duquel une image est signalée.
-- Besoin : numpy, pillow (l'environnement de l'upscale).
+- Reads robot_captures/previous and robot_captures/latest (Robot.bat moves the previous run's screenshots into
+  "previous"), the pictures of the same name (frame_NNNNNN.png: the same frame of the route, the game in deterministic
+  mode).
+- For each pair: the mean difference (0 to 255) and the share of pixels that changed by more than 24.
+- Writes robot_captures/regression.txt (every pair, the most changed first) and robot_captures/regression.png (the 12
+  most changed beyond the threshold: before, after, and the changed pixels in red).
+- Threshold (default 2.0): the mean difference beyond which a picture is flagged.
+- Needs numpy and pillow (the upscale's environment).
 """
 import os
 import sys
@@ -27,27 +28,27 @@ def load(path):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else 'robot_captures'
     limit = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0
-    before, after = os.path.join(root, 'precedente'), os.path.join(root, 'derniere')
+    before, after = os.path.join(root, 'previous'), os.path.join(root, 'latest')
     if not os.path.isdir(before) or not os.path.isdir(after):
-        sys.exit('il faut %s et %s (deux passages de Robot.bat)' % (before, after))
+        sys.exit('%s and %s are needed (two runs of Robot.bat)' % (before, after))
     names = sorted(set(os.listdir(before)) & set(os.listdir(after)))
     names = [n for n in names if n.endswith('.png')]
     if not names:
-        sys.exit('aucune capture commune')
+        sys.exit('no screenshot in common')
     rows = []
     for name in names:
         a, b = load(os.path.join(before, name)), load(os.path.join(after, name))
         if a.shape != b.shape:
-            rows.append((255.0, 1.0, name, 'tailles différentes'))
+            rows.append((255.0, 1.0, name, 'sizes differ'))
             continue
         d = np.abs(a - b).max(axis=2)
         rows.append((float(d.mean()), float((d > 24).mean()), name, ''))
     rows.sort(reverse=True)
     flagged = [r for r in rows if r[0] > limit]
     with open(os.path.join(root, 'regression.txt'), 'w') as f:
-        f.write('%d captures comparées, %d au-delà du seuil %.1f\n\n' % (len(rows), len(flagged), limit))
+        f.write('%d screenshots compared, %d beyond the threshold %.1f\n\n' % (len(rows), len(flagged), limit))
         for mean, part, name, note in rows:
-            f.write('%s  écart moyen %6.2f  pixels changés %5.1f %%  %s\n' % (name, mean, part * 100.0, note))
+            f.write('%s  mean difference %6.2f  pixels changed %5.1f %%  %s\n' % (name, mean, part * 100.0, note))
     if flagged:
         shown = flagged[:12]
         sheet = Image.new('RGB', (THUMB * 3, (THUMB * 9 // 16 + 20) * len(shown)), (30, 30, 30))
@@ -67,10 +68,10 @@ def main():
                 img = img.copy()
                 img.thumbnail((THUMB, THUMB * 9 // 16))
                 sheet.paste(img, (k * THUMB, y + 20))
-            draw.text((4, y + 4), '%s : écart %.2f, %.1f %% des pixels   (avant | après | changé en rouge) %s' % (name, mean, part * 100.0, note),
+            draw.text((4, y + 4), '%s: difference %.2f, %.1f %% of the pixels   (before | after | changed in red) %s' % (name, mean, part * 100.0, note),
                       fill=(255, 255, 255))
         sheet.save(os.path.join(root, 'regression.png'))
-    print('%d captures comparées, %d signalées (seuil %.1f) : %s' % (len(rows), len(flagged), limit, os.path.join(root, 'regression.txt')))
+    print('%d screenshots compared, %d flagged (threshold %.1f): %s' % (len(rows), len(flagged), limit, os.path.join(root, 'regression.txt')))
 
 
 if __name__ == '__main__':

@@ -11,13 +11,13 @@ Les variables `PS2X_…` viennent du moteur (BozoEngine) et marchent pour tout j
 | Fichier | À quoi il sert |
 |---|---|
 | `Launch.bat` | Jouer normalement. |
-| `Triche.bat` | Comme `Detection.bat` (détecteurs, journaux rangés), plus l'onglet Cheats de F2 (depuis le 09/12, **toutes les triches éteintes au lancement**, Triche.bat compris : les cocher dans F2 ; rien quand la manette 2 joue). **Combats** : le combattant de gauche ne perd pas de vie (sa vie : 0x4BB724, +4 et +0xC), celui de droite à 1.0, tombe en un coup (0x4D8EA4, +4 et +0xC) ; un coup reçu à gauche met la droite KO et un ring out de la gauche devient celui de la droite (la sortie à l'adresse du combattant + 0x37CC). **Chronique de l'Épée** (sur la carte) : forteresses ennemies au premier coup, les miennes imprenables, mes unités sans perte de vie, les ennemies au premier coup (adresses : 14 - À faire, Triche). Journal `[sc3:cheat]`. F12 y donne aussi le relevé des dessins (`SC3_2D_DUMP`, `SC3_TRACE_SCENE`), comme `Stats.bat`. |
+| `Cheats.bat` | Comme `Detection.bat` (détecteurs, journaux rangés), plus l'onglet Cheats de F2 (depuis le 09/12, **toutes les triches éteintes au lancement**, Cheats.bat compris : les cocher dans F2 ; rien quand la manette 2 joue). **Combats** : le combattant de gauche ne perd pas de vie (sa vie : 0x4BB724, +4 et +0xC), celui de droite à 1.0, tombe en un coup (0x4D8EA4, +4 et +0xC) ; un coup reçu à gauche met la droite KO et un ring out de la gauche devient celui de la droite (la sortie à l'adresse du combattant + 0x37CC). **Chronique de l'Épée** (sur la carte) : forteresses ennemies au premier coup, les miennes imprenables, mes unités sans perte de vie, les ennemies au premier coup (adresses : 14 - À faire, Triche). Journal `[sc3:cheat]`. F12 y donne aussi le relevé des dessins (`SC3_2D_DUMP`, `SC3_TRACE_SCENE`), comme `Stats.bat`. |
 | `Detection.bat` | Les trois détecteurs (`SC3_DETECT`) : images introuvables (`[sc3:missing]`), textures 2D et 3D sans version HD (`[sc3:nohd]`, images dans `sans_hd`). Jouer normalement, sans F12 ; journal dans `erreur.txt`, rangé à chaque lancement suivant dans `journaux\journal_N.txt` (rien de perdu). Rien de tout ça dans `Launch.bat`. |
 | `Stats.bat` | Version de test pour les corrections d'écran : relevés 2D avec F12, textures manquantes écrites dans `textures`, séquence de 40 images, journal dans `erreur.txt`. |
 | `Test2D.bat` | Comme `Stats.bat`, sans la séquence d'images ni les statistiques. |
 | `TestVideo.bat` | Comme `Test2D.bat`, sans interpolation d'images (`PS2X_FRAME_RATE=game`) : pour regarder les vidéos. |
-| `outils/Export.bat` | Exporter **toutes** les textures des packs au démarrage (laisser tourner à l'écran titre, environ 3 minutes). |
-| `outils/Dump.bat` | Jouer et écrire les textures affichées dans `dump`. |
+| `tools/Export.bat` | Exporter **toutes** les textures des packs au démarrage (laisser tourner à l'écran titre, environ 3 minutes). |
+| `tools/Dump.bat` | Jouer et écrire les textures affichées dans `dump`. |
 | `Surveillance.bat` | Mesures de fluidité en combat (voir « outils de mesure »). |
 
 Les réglages du jeu (langue, filtre anti-scintillement, mip levels, 16:9, boutons, démarrage) sont dans le menu F2,
@@ -84,20 +84,20 @@ La manette est ignorée pendant qu'il joue ; fermer le jeu à la fin. Le premier
 ### Le test de non-régression (09/12)
 
 `Robot.bat` joue en mode déterministe (`PS2X_DETERMINISTIC=1` : les mêmes images d'un passage à l'autre) et capture
-une image toutes les 15 s de son parcours dans `robot_captures\derniere` ; celles du passage d'avant passent dans
-`robot_captures\precedente`. `outils/sc3_regression.py` les compare (l'écart moyen de chaque paire, les pixels
+une image toutes les 15 s de son parcours dans `robot_captures\latest` ; celles du passage d'avant passent dans
+`robot_captures\previous`. `tools/sc3_regression.py` les compare (l'écart moyen de chaque paire, les pixels
 changés) : `robot_captures/regression.txt` et `regression.png` (les plus changées : avant, après, changé en rouge).
 Après chaque compilation, un passage du robot dit ce qui a bougé ailleurs que là où on a corrigé.
 
 ```bash
-cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python outils/sc3_regression.py robot_captures
+cd ~/Games/soul-calibur-3/drive_c/Games/"SC3 RAE 03" && ~/upscale-ia/bin/python tools/sc3_regression.py robot_captures
 ```
 
 ### L'onglet Debug de F2 (09/12, remplace l'onglet Detection)
 
 Sans lanceur spécial, depuis `Launch.bat` ou Lutris : deux cases, **actives tout de suite** (sans relancer) et gardées
 pour les lancements suivants (`debug.ini`, dossier utilisateur). Décochées, elles ne coûtent rien (un drapeau testé) :
-- **Measures (as Banc.bat)** : les mesures du banc dans le journal (`PS2X_FRAME_STATS`, `SC3_TRACE_SCENE`,
+- **Measures (as Bench.bat)** : les mesures du banc dans le journal (`PS2X_FRAME_STATS`, `SC3_TRACE_SCENE`,
   `SC3_FIGHT_TRACE`, `SC3_AUDIO_STATS`, `SC3_SLOW_FRAME_MS=18`, `BOZO_LATENCY`). Légères.
 - **Texture detection (as Detection.bat)** : les détecteurs (`SC3_DETECT`, images dans `sans_hd` à côté du jeu). Ralentit
   le jeu : jamais avec les mesures. Les textures déjà à l'écran quand on la coche ne sont vues qu'au prochain chargement.
@@ -112,11 +112,11 @@ Trois autres cases, actives tout de suite elles aussi (`debug.ini`) :
 
 **Où tout s'écrit (09/12)** : rien à côté du jeu. Dans le dossier utilisateur (`AppData/Roaming/SoulCaliburIII_Recomp`) :
 `logs/` (les journaux de toute partie, pour tout le monde), `screenshots/` (F12) et `debug/` : `no_hd` (la détection,
-l'ancien `sans_hd`), `dump` (les textures que le jeu décode), `captures` (F12, case cochée), `banc` (Banc.bat :
-`banc_N.txt` ; Determinisme.bat, DeterminismeCombat.bat : `determinisme_N.txt`, `combat_N.txt`, leurs captures ;
-Enregistrer.bat : `enregistrement.txt` et son journal ; Robot.bat : `robot.txt`, `robot_captures` ; la copie de la carte :
-`cartes`). Export.bat écrit toujours l'export dans `textures` à côté du jeu (la matière première du pack, pas du débogage) ;
-son journal : `logs/`. `sc3_verification.py` lit le match dans `debug/banc` (ou à côté du jeu, l'ancienne place).
+l'ancien `sans_hd`), `dump` (les textures que le jeu décode), `captures` (F12, case cochée), `bench` (Bench.bat :
+`bench_N.txt` ; Determinism.bat, DeterminismFight.bat : `determinism_N.txt`, `fight_N.txt`, leurs captures ;
+Record.bat : `recording.txt` et son journal ; Robot.bat : `robot.txt`, `robot_captures` ; la copie de la carte :
+`cards`). Export.bat écrit toujours l'export dans `textures` à côté du jeu (la matière première du pack, pas du débogage) ;
+son journal : `logs/`. `sc3_verification.py` lit le match dans `debug/bench` (ou à côté du jeu, l'ancienne place).
 
 Avec l'onglet, ces .bat ne servent plus : Detection, Triche (les triches sont dans l'onglet Cheats), Stats, Test2D,
 TestVideo (`PS2X_FRAME_RATE=game` : le réglage « frame rate » de l'onglet Video), Surveillance (ses `SC3_TIMER` et
@@ -125,5 +125,5 @@ TestVideo (`PS2X_FRAME_RATE=game` : le réglage « frame rate » de l'onglet Vid
 L'onglet montre aussi les compteurs de la détection en direct (rouge : il y en a ; vert :
 aucune), et le dossier des journaux (bouton pour copier son chemin). Le journal de la session est
 `logs/SoulCaliburIII_Recomp.log` (les deux d'avant : `.1.log`, `.2.log`), quel que soit le lanceur. Un lanceur qui pose
-lui-même ces variables (Banc.bat, Detection.bat…) les allume au lancement ; l'onglet peut ensuite les couper. Restent en .bat ce qui enchaîne des lancements tout seul :
+lui-même ces variables (Bench.bat, Detection.bat…) les allume au lancement ; l'onglet peut ensuite les couper. Restent en .bat ce qui enchaîne des lancements tout seul :
 le banc, le déterminisme, l'enregistrement d'un match.

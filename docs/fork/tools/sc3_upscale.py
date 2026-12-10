@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Soulcalibur III (portage) : upscale par IA des textures exportées vers le dossier texture_pack du jeu.
+"""Soulcalibur III (port): upscales the exported textures with an AI model into the game's texture_pack folder.
 
-    python sc3_upscale.py <dossier textures> <dossier texture_pack> <modèle .pth> [2d]
+    python sc3_upscale.py <textures folder> <texture_pack folder> <model .pth> [2d]
 
-- Avec 2d à la fin : seulement l'interface (la racine de <textures> et 2d/), pour la refaire avec un autre modèle.
+- With 2d at the end: only the interface (the root of <textures> and 2d/), to make it again with another model.
 
-- Lit <textures>/2d, <textures>/3d et les PNG à la racine ; écrit à plat dans texture_pack, sous le même nom.
-- Transparence : l'échelle PS2 (128 = opaque) est doublée avant l'IA, puis remise à l'échelle PS2.
-- Taille : 4x, ou 2x si 4x dépasserait 8192 pixels de côté (le portage refuse les autres tailles).
-- Bords : chaque texture est bordée avant l'IA, en mosaïque si ses bords opposés se raccordent (sols, murs),
-  en miroir sinon (planches d'éléments), puis recoupée : pas de couture aux raccords.
-- Petites textures (moins de 16 pixels de côté) : agrandies sans IA.
-- Reprend là où il s'est arrêté : un fichier déjà dans texture_pack n'est pas refait.
+- Reads <textures>/2d, <textures>/3d and the PNGs at the root; writes flat into texture_pack, under the same name.
+- Transparency: the PS2's scale (128 = opaque) is doubled before the model, then put back on the PS2's scale.
+- Size: 4x, or 2x if 4x would go past 8192 pixels a side (the port refuses other sizes).
+- Edges: each texture is padded before the model, tiled if its opposite edges join (floors, walls), mirrored
+  otherwise (sheets of parts), then cut back: no seams where they join.
+- Small textures (under 16 pixels a side): enlarged without the model.
+- Goes on where it stopped: a file already in texture_pack is not made again.
 """
 import os
 import sys
@@ -20,14 +20,14 @@ import time
 import numpy as np
 from PIL import Image
 
-PAD = 8          # pixels de bordure avant l'IA
-TILE = 256       # morceaux de 256 pixels pour les grandes textures (mémoire de la carte graphique)
+PAD = 8          # border pixels before the model
+TILE = 256       # 256-pixel pieces for the large textures (the graphics card's memory)
 MAX_SIDE = 8192
 SMALL = 16
 
 
 def border_mode(rgba):
-    """'wrap' si les bords opposés se raccordent comme l'intérieur de l'image, sinon 'reflect'."""
+    """'wrap' if the opposite edges join as the inside of the picture does, else 'reflect'."""
     img = rgba.astype(np.int32)
     h, w = img.shape[:2]
     if h < 4 or w < 4:
@@ -48,10 +48,10 @@ class Upscaler:
         if self.half:
             self.model.model.half()
         self.scale = self.model.scale
-        print(f'modèle {os.path.basename(model_path)} x{self.scale} sur {self.device}', flush=True)
+        print(f'model {os.path.basename(model_path)} x{self.scale} on {self.device}', flush=True)
 
     def _run(self, rgb):
-        """rgb float32 HxWx3 dans [0,1] -> HsxWsx3."""
+        """rgb float32 HxWx3 in [0,1] -> HsxWsx3."""
         t = self.torch.from_numpy(np.ascontiguousarray(rgb.transpose(2, 0, 1)))[None].to(self.device)
         t = t.half() if self.half else t
         with self.torch.inference_mode():
@@ -80,7 +80,7 @@ def upscale_texture(rgba, upscaler, factor):
     """rgba uint8 HxWx4 (alpha PS2) -> uint8 (H*factor)x(W*factor)x4 (alpha PS2)."""
     h, w = rgba.shape[:2]
     alpha = rgba[..., 3].astype(np.float32)
-    ps2_scale = alpha.max() <= 128          # au-delà de 128 : valeurs PS2 > 1.0, gardées telles quelles
+    ps2_scale = alpha.max() <= 128          # above 128: PS2 values > 1.0, kept as they are
     a = np.clip(alpha * 2, 0, 255) if ps2_scale else alpha
     img = np.dstack([rgba[..., :3].astype(np.float32), a]) / 255.0
 
@@ -130,7 +130,7 @@ def main():
         if n not in seen and not os.path.exists(os.path.join(dst, n)) and not os.path.exists(dds):
             seen.add(n)
             todo.append((p, n))
-    print(f'{len(todo)} textures à faire, vers {dst}', flush=True)
+    print(f'{len(todo)} textures to make, into {dst}', flush=True)
     upscaler = Upscaler(model) if model != '-' else None
     start, done, failed = time.time(), 0, 0
     for path, name in todo:
@@ -144,15 +144,15 @@ def main():
             tmp = os.path.join(dst, name + '.tmp')
             Image.fromarray(out, 'RGBA').save(tmp, format='PNG', compress_level=6)
             os.replace(tmp, os.path.join(dst, name))
-        except Exception as error:  # une texture illisible n'arrête pas les autres
+        except Exception as error:  # an unreadable texture does not stop the others
             failed += 1
             print(f'{name}: {error}', flush=True)
         done += 1
         if done % 200 == 0 or done == len(todo):
             spent = time.time() - start
             left = spent / done * (len(todo) - done)
-            print(f'{done}/{len(todo)}  ({failed} en échec)  reste environ {left / 60:.0f} min', flush=True)
-    print('terminé', flush=True)
+            print(f'{done}/{len(todo)}  ({failed} failed)  about {left / 60:.0f} min left', flush=True)
+    print('done', flush=True)
 
 
 if __name__ == '__main__':

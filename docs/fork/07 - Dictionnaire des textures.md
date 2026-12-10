@@ -15,22 +15,22 @@ Version upscalée corrigée à la main, puis remise dans `texture_pack` à la pl
 | `86db1d287a442a26` | Page des icônes de boutons PS2 (▶, ■, △ ○ ✕ □, R1, R2, L1, L2, R3, L3, sticks R et L, croix) | 512 × 256 | corrigée à la main (détail de la retouche non retrouvé) |
 | `f8ee1bc78d819edf` | Cadre ornemental fin en haut de l'écran de combat, avec deux petites perles | 1536 × 128 | corrigée à la main (détail non retrouvé) |
 | `fe3870246d82ebd8` | Petit rond orange cerclé d'or (marque ronde) | 64 × 64 | corrigée à la main (détail non retrouvé) |
-| `8cec30bd92fa7140` | Page de la grande police des titres (A, B, C…) : son gros point « · », qui sert aussi de repère des arènes sur la carte de la sélection d'arène | 2048 × 3584 | 6 déc. 2026 : le point, devenu un octogone irrégulier à l'upscale, redessiné en vrai cercle (contour sombre de 4 px, moitié haute-gauche claire, moitié basse-droite grise) aux pixels x 272..342, y 1720..1790. Original et version retouchée dans `outils/retouches/` |
+| `8cec30bd92fa7140` | Page de la grande police des titres (A, B, C…) : son gros point « · », qui sert aussi de repère des arènes sur la carte de la sélection d'arène | 2048 × 3584 | 6 déc. 2026 : le point, devenu un octogone irrégulier à l'upscale, redessiné en vrai cercle (contour sombre de 4 px, moitié haute-gauche claire, moitié basse-droite grise) aux pixels x 272..342, y 1720..1790. Original et version retouchée dans `tools/retouched/` |
 
 ### Les ronds redessinés par programme (10/12)
 
 Les retouches à la main de `fe3870246d82ebd8`, `f8ee1bc78d819edf` et `8cec30bd92fa7140` avaient été perdues le 09/12 (le
-pack régénéré en DDS depuis les PNG de l'IA). Elles sont refaites par `outils/sc3_ronds.py` (sphères ombrées, anneau,
+pack régénéré en DDS depuis les PNG de l'IA). Elles sont refaites par `tools/sc3_markers.py` (sphères ombrées, anneau,
 bord adouci, au pixel près, seuls les blocs BC7 touchés recompressés à chaque niveau) et gardées dans
-`outils/retouches/ronds/` (avec `planche.png`, avant/après). Repérées au relevé F12 du 10/12 :
+`tools/retouched/markers/` (avec `sheet.png`, avant/après). Repérées au relevé F12 du 10/12 :
 - `fe3870246d82ebd8` : les points de la sélection d'arme (rangée de ronds orange sous l'arme) ;
 - `f8ee1bc78d819edf` : les ronds des rounds en combat (les deux perles du cadre du haut : violette = round gagné,
   grise = non) ;
 - `8cec30bd92fa7140` : les repères des arènes sur la carte (le gros point de la police des titres ; la retouche plate du
-  6 déc. dans `outils/retouches/`, la sphère du 10 déc. dans `outils/retouches/ronds/`).
+  6 déc. dans `tools/retouched/`, la sphère du 10 déc. dans `tools/retouched/markers/`).
 
 **Dessinés par le jeu (10/12)** : avec les polices modernes, le portage dessine lui-même ces trois ronds
-(`bozo/port/sc3_markers.cpp`, le même dessin que `sc3_ronds.py`, validé en jeu par Harry) à la place de la texture du jeu
+(`bozo/port/sc3_markers.cpp`, le même dessin que `sc3_markers.py`, validé en jeu par Harry) à la place de la texture du jeu
 ou du pack : ils ne dépendent plus du pack ni de l'upscale. Le style retenu :
 - sélection d'arme : fin contour noir (1,0), anneau kaki plat, fin cercle sombre, bille orange éclairée d'en haut avec un reflet doux (le look du
   jeu d'origine, capture du 04/12) ;
@@ -39,8 +39,8 @@ ou du pack : ils ne dépendent plus du pack ni de l'upscale. Le style retenu :
 - carte des arènes : bille grise dans un cercle sombre (le « · » des titres, plus remplacé par la police moderne : il
   dessinait un octogone à encoche).
 
-Sans les polices modernes, c'est le pack qui compte : recopier `outils/retouches/ronds/*.dds` dans `texture_pack` après
-toute régénération (ou relancer `sc3_ronds.py`, qui garde aussi le bord net à la compression BC7 : couleur des pixels
+Sans les polices modernes, c'est le pack qui compte : recopier `tools/retouched/markers/*.dds` dans `texture_pack` après
+toute régénération (ou relancer `sc3_markers.py`, qui garde aussi le bord net à la compression BC7 : couleur des pixels
 transparents prolongée, alpha pesé 4 fois).
 
 ## 2. Examinées, sans retouche retrouvée
