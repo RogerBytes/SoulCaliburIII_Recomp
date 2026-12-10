@@ -113,8 +113,8 @@ le jeu, de préférence avec un processeur d'une autre marque. Avant de concevoi
   PCSX2 seulement comme référence). Premier pas peu coûteux : passer son exécutable dans `bozo-recomp --census`
   (le code se traduit-il entièrement, quelles bibliothèques manquent) pour une vraie estimation.
 - **Moins d'allers-retours** pour un nouveau jeu : un lanceur qui fait tout seul (comme `Robot.bat`), les
-  enregistrements du moteur (`bozo-run`, `bozo-replay` : enregistrer une fois, Claude rejoue et vérifie seul), la
-  comparaison automatique avec PCSX2 ; le plus gros gain : que Claude puisse lancer la compilation et le jeu sur le
+  enregistrements du moteur (`bozo-run`, `bozo-replay` : enregistrer une fois, rejouer et vérifier automatiquement), la
+  comparaison automatique avec PCSX2 ; le plus gros gain : pouvoir lancer la compilation et le jeu sur le
   PC de Harry (aujourd'hui, accès aux fichiers seulement).
 - **Les autres projets** (09/12) : PS2Recomp (ran-j, expérimental, remplacé par BozoEngine pour SC3),
   ps2-native-recomp (traduit le code, émule le reste : God of War II joué en entier, pas encore plus rapide que
@@ -187,7 +187,7 @@ Quatre axes :
 - [ ] **Légèreté** : ce que le jeu demande au processeur et à la carte graphique (PC modestes, netplay plus tard).
 
 Méthode : une fois l'upscale fini, `Banc.bat` (15 min seul, les démonstrations de l'écran titre, mêmes mesures à chaque version ; « 10 - Outils de mesure ») ; une partie normale avec `Stats.bat` (pas pendant l'upscale :
-la carte graphique occupée fausse les mesures) ; Claude analyse les mesures et optimise ensuite. Règle : aucune
+la carte graphique occupée fausse les mesures) ; on analyse les mesures et on optimise ensuite. Règle : aucune
 optimisation ne doit baisser la qualité graphique.
 
 ### Viser directement le rollback (09/12)
@@ -278,7 +278,7 @@ Déjà là : MSAA (Harry joue en x16), suréchantillonnage, filtrage anisotrope.
 
 - **Occlusion ambiante (SSAO)** : assombrit doucement creux et contacts (pieds au sol, plis, coins), avec la
   profondeur de l'image. Les arènes ont déjà leur éclairage peint : deux dosages internes (personnages, arènes),
-  réglés une fois par Claude avec les aperçus ; pour le joueur, une seule option. Après les ombres.
+  réglés une fois avec les aperçus ; pour le joueur, une seule option. Après les ombres.
 - **Éclairage par pixel sur les personnages** : le jeu calcule la lumière par sommet (reflets « par plaques ») ;
   par pixel, reflets plus propres sur armures et armes.
 - **Bords découpés** (cheveux, herbe, grillages) : le MSAA ne les lisse pas, même en x16 ; « alpha to coverage » les
@@ -417,3 +417,31 @@ stdout/stderr non bloquantes pour le fil qui écrit (un tampon en mémoire vidé
 directe dans le tuyau), et un vidage à la sortie et dans le rapport de plantage. Ainsi aucune ligne de personne ne
 bloque plus le jeu, sans rien changer aux appels existants. À proposer en pull request à BozoEngine ; une fois
 fusionné, retirer `sc3::log` et `bozoengine-log-sink.patch` (ou les garder s'ils ne coûtent rien).
+
+## À faire : la passe des pull requests vers BozoEngine (10/12)
+
+Une séance dédiée, quand l'optimisation aura avancé. Une pull request par amélioration, petite, avec les mesures avant
+et après, la preuve de déterminisme (`DeterminismeCombat.bat`, identique à la référence) quand elle s'applique, et les
+58 tests du moteur qui passent (un test ajouté si utile). Candidates, dans l'ordre de leur utilité pour tous les jeux :
+- le journal non bloquant dans `startLogging` (section plus haut) ;
+- le cache des appels indirects (`bozoengine-call-cache.patch`) ;
+- le scratchpad lu et écrit sans détour (`bozoengine-scratchpad.patch`) ;
+- `__restrict` dans le code traduit (`bozoengine-restrict.patch`), puis les registres en variables locales (plan 16,
+  étape 3b) ;
+- les outils de déterminisme et d'état (`determinism`, `state-dump`, `state-reference`) : utiles à tout netplay ;
+- les réglages en direct des mesures (`live-debug`, `log-sink`).
+Restent chez nous : ce qui est propre à SC3 (relevés, traces de combat, `fight-trace`, polices, ronds, recoloration).
+Les auteurs décident : ne rien présumer, proposer.
+
+## Les leviers d'un portage natif (10/12)
+
+En plus des pistes venues d'ailleurs (un développeur du Discord RA-E, doc 12), ce qu'un émulateur ne peut pas faire facilement et nous si :
+- réécrire en C++ les fonctions du jeu les plus coûteuses (le portage en remplace déjà plus de 130) : `0x153ef0`,
+  ~3 000 appels par image, est la première candidate ;
+- ne sauvegarder pour le rollback que les pages de mémoire modifiées (~0,8 Mo par image au lieu de 32 Mo), ou
+  seulement l'état du combat ;
+- ne rien dessiner ni jouer de son pendant les images rejouées d'un rollback ;
+- les options du compilateur : optimisation sur tout le programme (LTO), guidée par une vraie partie (PGO),
+  instructions des processeurs récents (à tester, sans rien changer au code) ;
+- les registres (plan 16, étape 3) et la 3D sur plusieurs cœurs.
+Les chiffres des autres sont une cible, pas une limite.

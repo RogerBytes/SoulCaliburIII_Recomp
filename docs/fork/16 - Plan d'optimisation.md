@@ -26,7 +26,7 @@ Le jeu tel qu'il est (le bloc de compilation de « 02 », sans `bozoengine-scrat
 3. `Banc.bat` (1 h) : les chiffres de départ. Avant (leçon du 09/12) : une partie complète avec la case Measures (F2 →
    Debug), corriger ce qu'elle montre (le banc ne passe ni par les menus ni par une vraie partie), puis le banc.
 
-Ce que Claude en tire : où part le temps d'une image (`[sc3:cost]`, `[sc3:costloop]` : la part de la logique du
+Ce qu’on en tire : où part le temps d'une image (`[sc3:cost]`, `[sc3:costloop]` : la part de la logique du
 combat), la réactivité (`[latency]`), les chargements, le son (`[audio]` : son jeté, son manquant), et les
 sauvegardes d'état (`[state] bench` : temps, taille, ce qui change d'une image à l'autre).
 
@@ -150,7 +150,7 @@ Plus faisable qu'estimé d'abord, mais toujours en dernier recours :
   prennent l'essentiel. Celles-là seulement, peut-être quelques heures à quelques jours (tout le combat : des
   semaines ou plus, taille inconnue).
 - **Vérification hors du jeu** : Harry enregistre une fois des combats (états d'entrée et de sortie des fonctions) ;
-  Claude compare ensuite, sans le jeu, la fonction recompilée et la version décompilée sur ces données (identiques
+  On compare ensuite, sans le jeu, la fonction recompilée et la version décompilée sur ces données (identiques
   au bit près). Peu d'allers-retours.
 - Le piège : les calculs à virgule de la PS2 n'arrondissent pas comme le PC ; la version décompilée doit garder ses
   règles (`ps2f`), sinon désynchro en ligne.

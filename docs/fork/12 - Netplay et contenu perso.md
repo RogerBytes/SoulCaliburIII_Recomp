@@ -366,3 +366,23 @@ selon les pays. Le plus sûr :
 
 Préparer les questions pour le dev de R-AE : ce qu'il aimerait voir (contenu, netplay, menus), en lui précisant de
 rester raisonnable : même si les bonus ne sont pas faits tout de suite, le squelette les prévoit dès le départ.
+
+## un développeur du Discord RA-E : le rollback de SC3 sur PCSX2 (10/12, Discord RA-E, salon #recomp-decomp)
+
+un développeur du Discord RA-E a ajouté un netplay avec rollback (8 images) à SC3 (AE/PAL) sur **PCSX2** (pas en natif : son code ne se
+reprend pas, ses solutions oui). Il propose de partager ses problèmes et solutions. Ce qu'il a dit :
+- le déterminisme est tout : trouver tous les générateurs de nombres aléatoires et les remettre où ils en étaient après
+  un rollback (chez nous : leur état est dans la mémoire du jeu, que nos états couvrent ; 4 PC identiques bit à bit) ;
+- ses chiffres pour SC3 : sauvegarde de l'état du combat 0,2 ms (médiane), rechargement 0,7-0,8 ms, une image
+  rejouée 1,5 ms. Nous : sauvegarde complète 40 ms (36 Mo) ; le code du jeu ~5,7 ms par image (plus la 3D) ;
+- son graphique « de l'appui à l'image » : SC3 sous PCSX2 36 ms aujourd'hui, dont une image entière de retard de la
+  manette (propre à SC3), 13,8 ms avec son correctif. Chez nous, `[latency]` (lecture de la manette à la fin de
+  l'image) : 3,5 à 3,9 ms.
+Questions posées (réponses à noter ici) : ce que couvre son « état du combat » (quelles zones, VU/GS/SPU ?), comment il
+rejoue une image en 1,5 ms (sans dessin ni son ?), d'où vient l'image de retard de la manette (le jeu lui-même, donc
+nous aussi, ou PCSX2) et comment il l'a corrigée.
+
+Le choix (Harry) : le netplay sera **intégré au portage, natif et open source**, sans passer par un outil extérieur ;
+ses pistes s'ajoutent aux nôtres, elles ne les remplacent pas. Ce qu'il faut viser pour un netplay « pro » : sauvegarde
+et rechargement sous la milliseconde, 7-8 images rejouées dans une seule, retard d'entrée réglable ; puis la connexion
+(NAT, relais), la robustesse (paquets perdus, désynchronisation détectée), le confort (salons, ping, spectateurs).

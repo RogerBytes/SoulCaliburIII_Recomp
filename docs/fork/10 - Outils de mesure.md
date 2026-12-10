@@ -19,7 +19,7 @@ décide), puis 0 ou 1.
 
 Le journal : `logs/SoulCaliburIII_Recomp.log` du dossier utilisateur (les deux d'avant : `.1.log`, `.2.log`),
 quel que soit le lanceur. Méthode : cocher Measures, jouer normalement (dire à peu près où un défaut s'est vu ou
-entendu), quitter, Claude lit le journal (il peut le lire lui-même sur le PC de Harry).
+entendu), quitter, puis lire le journal.
 
 **Les mesures ne ralentissent plus le jeu (09/12)** : leurs lignes (et le relevé des polices, `[sc3:releve]`,
 `[sc3:place]`) passent par une file (`bozo/port/sc3_log.h`) écrite par un fil à basse priorité, en lots. Le fil du
