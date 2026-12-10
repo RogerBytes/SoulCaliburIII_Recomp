@@ -582,3 +582,16 @@ moteur : TheBozos/BozoEngine). Aucune refusée.
 
 Suite : faire la passe des PR à partir de `master` à jour (toutes ces fusions y sont), en reprenant d'abord dans
 `rae-support` ce que les mainteneurs ont changé en fusionnant.
+
+### Essai de fusion de `master` dans `rae-support` (11/12) : arrêté, ordre revu
+
+La fusion directe donne 28 fichiers en conflit (environ 160 passages, dont `sc3_frame.cpp`, `sc3_material.cpp`,
+`sc3_2d.cpp`, `sc3_settings.cpp`, `sc3_window.cpp`, `sc3_clock.cpp`) : les mainteneurs ont retouché nos PR en les
+fusionnant (commentaires réécrits, fonctions refaites : l'horloge attend par `sleepUntil` au lieu d'une boucle,
+R-AE v0.3a construit depuis `recomp/pal` sans `recomp/rae03`), et ont ajouté les leurs (triche, tutoriel, brume de
+chaleur, lanceur). Fusionner tout d'un coup, c'est trancher 160 passages d'un bloc, avec le risque de casser ce qui
+est validé en jeu (rendu des arènes, déterminisme). Fusion annulée, rien de changé.
+
+Ordre retenu : d'abord les PR, une par sujet, chacune partant de `master` à jour (petits conflits, vérifiés un par
+un) ; puis, quand l'essentiel de nos changements sera chez eux, la fusion de `master` dans `rae-support` deviendra
+simple (la plupart de nos passages y seront déjà). `rae-support` reste la branche de jeu en attendant.
