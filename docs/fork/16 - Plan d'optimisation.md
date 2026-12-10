@@ -290,3 +290,10 @@ un combat avec Measures (calcul et « code du jeu » à comparer à 14,1 et 5,7-
 **OK**, les deux rejeux 116/116 identiques à l'enregistrement, avec scratchpad, cache des appels, journal non bloquant
 et `__restrict`. (Lancé depuis Lutris, la fenêtre de commande ne s'affiche pas : le verdict est dans
 `debug/banc/verdict.txt`.) Reste à mesurer le gain en combat.
+
+**3a mesurée (10/12, un combat, Measures)** : code du jeu 5,50 ms en médiane (5,54 en moyenne), contre 5,63 à 6,01
+dans les parties précédentes de la journée ; calcul 14,0 ms (la 3D, 6,9 ms, varie avec l'arène). Gain modeste,
+environ 0,3 à 0,5 ms (5 à 8 % du code du jeu), dans le bruit d'un combat à l'autre mais dans le bon sens ; sans coût
+ni risque (déterminisme identique) : **gardé**. Son : 5 manques sur 46 relevés. Le gros du gain des registres reste
+à aller chercher avec 3b (les sauvegardes dans `ctx` à chaque instruction restent, `__restrict` n'enlève que les
+relectures).
