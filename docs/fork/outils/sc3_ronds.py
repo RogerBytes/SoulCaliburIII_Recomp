@@ -21,6 +21,7 @@ import sys
 
 import etcpak
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 import texture2ddecoder
 from PIL import Image
 
@@ -36,9 +37,9 @@ RONDS = {
              bille=((0xD8, 0x6C, 0x2C), (0xF8, 0x9C, 0x4C), (0xFF, 0xE6, 0x98))),
     ]),
     'f8ee1bc78d819edf': dict(vider=[(1356, 0, 1508, 96)], ronds=[
-        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True, miroir=True,
+        dict(c=(1396.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x0C, 0x16)), verre=True,
              bille=((0x24, 0x06, 0x8C), (0xA0, 0x78, 0xFF), (0xF4, 0xF0, 0xFF))),
-        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True, miroir=True,
+        dict(c=(1466.5, 40.5), r=29.5, anneau=(4.5, (0xC8, 0xD2, 0xD8), (0x48, 0x50, 0x58)), trait=(0.0, (0x10, 0x10, 0x12)), verre=True,
              bille=((0x10, 0x12, 0x16), (0x9C, 0xA4, 0xB0), (0xEC, 0xF0, 0xF4))),
     ]),
     '8cec30bd92fa7140': dict(vider=[(270, 1716, 344, 1792)], ronds=[
@@ -85,7 +86,7 @@ def peindre(img, rond):
             rx, ry = dx / np.maximum(d, 1e-6), dy / np.maximum(d, 1e-6)
             nx_, ny_ = rx * pente * 0.85, ry * pente * 0.85
             nz = np.sqrt(np.clip(1 - nx_ ** 2 - ny_ ** 2, 0, 1))
-            lx, ly, lz = 0.45, -0.55, 0.70  # la lumière : en haut à droite, devant
+            lx, ly, lz = 0.14, -0.18, 0.97  # la lumière : surtout de face (l’anneau pareil partout), un peu en haut à droite
             eclaire = np.clip(nx_ * lx + ny_ * ly + nz * lz, 0, 1)
             v = 0.5 - 0.5 * np.cos(1.7 * np.pi * eclaire)  # la courbe en anneau : les bandes du chrome
             v = 0.25 + 0.75 * v
@@ -196,7 +197,13 @@ def recompresser(img, blocs, lw, lh, boite, params):
     largeur_blocs = max(1, (lw + 3) // 4)
     pw, ph = max(4, (lw + 3) // 4 * 4), max(4, (lh + 3) // 4 * 4)
     plein = np.pad(img, ((0, ph - lh), (0, pw - lw), (0, 0)), mode='edge')
-    sous = np.ascontiguousarray(plein[by0 * 4:by1 * 4, bx0 * 4:bx1 * 4])
+    sous = np.ascontiguousarray(plein[by0 * 4:by1 * 4, bx0 * 4:bx1 * 4]).copy()
+    # Les pixels transparents prennent la couleur du pixel visible le plus proche : sinon leur noir se mélange au
+    # bord dans le même bloc BC7 et le bord du rond se déforme (jusqu'à un pixel d'écart, mesuré le 10/12).
+    vide = sous[..., 3] == 0
+    if vide.any() and not vide.all():
+        _, (iy, ix) = distance_transform_edt(vide, return_indices=True)
+        sous[vide, :3] = sous[iy[vide], ix[vide], :3]
     neufs = etcpak.compress_bc7(sous.tobytes(), sous.shape[1], sous.shape[0], params)
     n = bx1 - bx0
     for j in range(by1 - by0):
@@ -211,6 +218,11 @@ def traiter(pack, sortie, ident, texture):
     src = os.path.join(pack, ident + '.dds')
     entete, niveaux = lire_dds(src)
     params = etcpak.BC7CompressBlockParams()
+    # Poids linéaires, l'alpha compté quatre fois : le contour du rond reste net et circulaire.
+    params.init_linear_weights()
+    params.m_weights = [1, 1, 1, 4]
+    params.m_perceptual = False
+    params.m_uber_level = 4
     lw, lh, blocs = niveaux[0]
     avant = decoder(lw, lh, blocs)
     img = avant.copy()
