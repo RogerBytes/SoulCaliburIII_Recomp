@@ -278,3 +278,10 @@ Le plan, en deux temps, chaque temps vérifié par `DeterminismeCombat.bat` (ré
   (appel, saut hors du bloc, point de contrôle, appel système, fonction du portage).
 
 Les deux à proposer ensuite à BozoEngine (ils servent à tous ses jeux).
+
+**3a fait (10/12), en essai** : `patches/bozoengine-restrict.patch`, `__restrict` sur `ctx` seulement. Pas sur
+`rdram` : `bozo_memory_slow` peut rendre un pointeur dans la mémoire du jeu par une autre adresse (ses alias), ce qui
+romprait la promesse. Vérifié dans le moteur : seul `bozo_memory_slow` ne reçoit pas `ctx` (et ne le touche pas) ; le
+scratchpad n'est pas dans `ctx`. La compilation refait le traducteur puis tout le code du jeu (l'empreinte de
+`recompiler/` change). À vérifier : `DeterminismeCombat.bat` (Measures décoché) contre la référence du 10/12, puis
+un combat avec Measures (calcul et « code du jeu » à comparer à 14,1 et 5,7-6,0 ms).
