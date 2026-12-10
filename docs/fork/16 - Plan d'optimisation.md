@@ -191,7 +191,7 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 | 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
 | 2. Scratchpad | **gardé (10/12)** : −1 ms par image en combat, deux fois moins de manques de son ; rejeux identiques avec et sans lui (116/116). Dans le bloc (02) |
 | 2 bis. Cache des appels indirects | **gardé (10/12)** : `DeterminismeCombat.bat` identique à la référence (116/116) ; partie rapide avec Measures (scratchpad + cache) : calcul médian en combat 13,0 ms (95 % : 15,1), au lieu de 15 à 18 ; son : 448 manques sur 255 relevés (la plupart à 0), au lieu de 30 à 60 toutes les 2 s |
-| 3. Registres | à faire, priorité juste après les bancs |
+| 3. Registres | **en cours (10/12)**, passé avant la 3D sur plusieurs cœurs ; étude faite, plan en deux temps (3a `__restrict`, 3b variables locales) en fin de document |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
 
@@ -248,3 +248,33 @@ images sous 18,9 et 21,7 ms (avant 23 à 25) ; images au-delà d'une image et de
 Calcul médian en combat 14,1 ms. Leçon : sous Wine, une écriture directe sur stderr depuis le fil du jeu coûte une
 image ; tout passe par le fil du journal (`sc3::log`, `bozo::app::debug::print`). Comme le relevé F12 et d'autres
 lignes du portage s'écrivaient aussi directement, le jeu normal (sans Measures) en profite aussi.
+
+## Nouvel ordre (10/12 au soir) : les registres d'abord
+
+Après les chiffres de un développeur du Discord RA-E (rollback de SC3 sur PCSX2 : sauvegarde de l'état du combat 0,2 ms, rechargement
+0,7-0,8 ms, une image rejouée 1,5 ms ; doc 12), le levier qui compte est la vitesse du code du jeu lui-même (le jeu
+normal et le rejeu d'un rollback) : les registres (étape 3) passent avant la 3D sur plusieurs cœurs, qui n'aide que
+l'affichage (et que PCSX2 a déjà : MTVU, MTGS). Le jeu tourne déjà bien (calcul ~14 ms en combat, presque plus de
+manques de son).
+
+### Étape 3, l'étude du traducteur (10/12)
+
+Le code traduit (`BozoEngine/recompiler/src/emitter.cpp`, compilé par GCC -O2) lit et écrit chaque registre de la
+PS2 dans `ctx` (`BZ_D(n)` = `ctx->r[n].ud[0]`). Le compilateur pourrait les garder dans les registres du PC, mais il
+ne le peut pas : chaque écriture du jeu en mémoire passe par `memcpy` dans `rdram` (un `uint8_t *`), et pour le
+compilateur une écriture par un `uint8_t *` peut toucher n'importe quoi, `ctx` compris. Il relit donc tous les
+registres après chaque écriture en mémoire. Essai sur un bout de code du même genre (GCC -O2) : 7 lectures de `ctx`
+dans la boucle sans rien, 3 avec `__restrict`.
+
+Le plan, en deux temps, chaque temps vérifié par `DeterminismeCombat.bat` (référence du 10/12) et mesuré en combat :
+- **3a, `__restrict`** : dans la signature des fonctions traduites (`body_0x...(uint8_t *__restrict rdram,
+  R5900Context *__restrict ctx, ...)`), dire au compilateur que la mémoire du jeu et le contexte ne se chevauchent
+  jamais (c'est vrai). Une ligne dans le traducteur (`bozoengine-restrict.patch`), tout le code traduit à refaire.
+  Condition : rien ne doit changer les registres de `ctx` sans passer par `ctx` pendant une fonction traduite (les
+  appels qui reçoivent `ctx`, comme `bozo_yield`, restent sûrs : le compilateur relit après eux). À vérifier dans le
+  runtime avant : `bozo_memory_slow` (reçoit `rdram` et `rt`, pas `ctx`).
+- **3b, les registres en variables locales** (le vrai chantier) : seulement si 3a ne suffit pas ; dans le
+  traducteur, chaque bloc garde ses registres en variables locales et les réécrit dans `ctx` avant toute sortie
+  (appel, saut hors du bloc, point de contrôle, appel système, fonction du portage).
+
+Les deux à proposer ensuite à BozoEngine (ils servent à tous ses jeux).
