@@ -3,6 +3,7 @@
 #include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_fonts.h"
+#include "sc3_markers.h"
 #include "sc3_texture_dump.h"
 
 #include "bozo/render/texture_replace.h"
@@ -3582,6 +3583,36 @@ namespace sc3::draw
             return false;
         }
 
+        // Modern fonts (test), the round markers (sc3_markers.cpp): the weapon select's points, a fight's round pearls and the
+        // arena map's markers drawn from our pictures in place of the game's (or the texture pack's), the draw's texture
+        // coordinates carried over to ours. False (left to the game): another texture, a part of its page we do not draw,
+        // or the option off.
+        bool fontsMarker(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
+        {
+            if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0 || count == 0u)
+                return false;
+            markers::Picture picture;
+            if (!markers::find(*gs.texture, picture))
+                return false;
+            const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
+            out.assign(vertices, vertices + count);
+            for (GsVertex &v : out)
+            {
+                const float q = v.q != 0.0f ? v.q : 1.0f;
+                const float u = v.s / q * tw, t = v.t / q * th;
+                // The draw's corners up to a texel outside the part (the game's own half-texel overlaps).
+                if (u < picture.u0 - 1.0f || u > picture.u1 + 1.0f || t < picture.v0 - 1.0f || t > picture.v1 + 1.0f)
+                    return false;
+                v.s = (u - picture.u0) * picture.perTexel / 1024.0f * q;
+                v.t = (t - picture.v0) * picture.perTexel / 1024.0f * q;
+            }
+            gs.texture = picture.texture;
+            gs.tex0.tw = gs.tex0.th = 10u;
+            gs.clamp = 1u | (1u << 2);
+            gs.tex1 = (1u << 5) | (1u << 6);
+            return true;
+        }
+
         // Modern fonts (test, sc3_fonts.cpp), a fight's timer (its figures, the titles' big letters in the menus' page,
         // gold): drawn in Della Respira, as high as theirs on their foot, 1.375 as wide, centred where the game's are,
         // chiselled gold as the titles' steel (the comparison of 08/12, 2c), its strong halo round it; the infinite
@@ -4966,9 +4997,10 @@ namespace sc3::draw
         static std::vector<GsVertex> fontsWord;
         g_fontsWhy = nullptr; // why a font's draw was left to the game (the relevé)
         const GsMaterial asGame = gs; // the game's own (its page, its palette), before ours takes its place
-        const bool fontsTimerDrawn = fontsTimer(gs, vertices, count, fontsWord);
-        const bool fontsTitleDrawn = !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
-        const bool fontsWordDrawn = fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
+        const bool fontsMarkerDrawn = fontsMarker(gs, vertices, count, fontsWord);
+        const bool fontsTimerDrawn = !fontsMarkerDrawn && fontsTimer(gs, vertices, count, fontsWord);
+        const bool fontsTitleDrawn = !fontsMarkerDrawn && !fontsTimerDrawn && fontsTitle(gs, vertices, count, fontsWord);
+        const bool fontsWordDrawn = fontsMarkerDrawn || fontsTimerDrawn || fontsTitleDrawn || fontsLabel(gs, vertices, count, fontsWord);
         if (!fontsWordDrawn)
             g_fontsIcons.clear(); // the whole line the game's (its icons with it)
         fontsReleve(asGame, vertices, count, fontsWordDrawn);

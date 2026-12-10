@@ -29,9 +29,19 @@ bord adouci, au pixel près, seuls les blocs BC7 touchés recompressés à chaqu
 - `8cec30bd92fa7140` : les repères des arènes sur la carte (le gros point de la police des titres ; la retouche plate du
   6 déc. dans `outils/retouches/`, la sphère du 10 déc. dans `outils/retouches/ronds/`).
 
-**Pour ne plus les perdre** : après toute régénération du pack, recopier `outils/retouches/ronds/*.dds` dans
-`texture_pack` (ou relancer `sc3_ronds.py` sur le pack, qui les refait). Idée de Harry : les dessiner par le code, comme
-les polices modernes, pour ne plus dépendre du pack (voir 14).
+**Dessinés par le jeu (10/12)** : avec les polices modernes, le portage dessine lui-même ces trois ronds
+(`bozo/port/sc3_markers.cpp`, le même dessin que `sc3_ronds.py`, validé en jeu par Harry) à la place de la texture du jeu
+ou du pack : ils ne dépendent plus du pack ni de l'upscale. Le style retenu :
+- sélection d'arme : anneau kaki plat, fin cercle sombre, bille orange éclairée d'en haut avec un reflet doux (le look du
+  jeu d'origine, capture du 04/12) ;
+- rounds : fin contour noir (1,5), écrin gris uni (#A0A8AE), gemme en verre qui fait loupe (cercle de lumière plus marqué
+  en bas à droite, verre sombre entre lui et l'écrin, un peu de noir au milieu, reflet net en haut à gauche à 42 %) ;
+- carte des arènes : bille grise dans un cercle sombre (le « · » des titres, plus remplacé par la police moderne : il
+  dessinait un octogone à encoche).
+
+Sans les polices modernes, c'est le pack qui compte : recopier `outils/retouches/ronds/*.dds` dans `texture_pack` après
+toute régénération (ou relancer `sc3_ronds.py`, qui garde aussi le bord net à la compression BC7 : couleur des pixels
+transparents prolongée, alpha pesé 4 fois).
 
 ## 2. Examinées, sans retouche retrouvée
 

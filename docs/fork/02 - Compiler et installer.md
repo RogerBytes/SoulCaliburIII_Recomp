@@ -19,7 +19,7 @@
 cd /c/sc3/recomp-v2 && git fetch origin && git checkout rae-support && git reset --hard origin/rae-support
 cp -r patches/fight-trace/BozoEngine/. BozoEngine/
 git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
-git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
+git apply --reverse --check patches/bozoengine-upscale-pack.patch 2>/dev/null || git apply --reverse --check patches/bozoengine-video-options.patch 2>/dev/null || git apply patches/bozoengine-video-options.patch
 git apply --reverse --check patches/bozoengine-recolour.patch 2>/dev/null || git apply patches/bozoengine-recolour.patch
 git apply --reverse --check patches/bozoengine-state-dump.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-determinism.patch 2>/dev/null || { git apply --reverse --check patches/bozoengine-measures.patch 2>/dev/null || git apply patches/bozoengine-measures.patch; git apply patches/bozoengine-determinism.patch; }; git apply patches/bozoengine-state-dump.patch; }
 git apply --reverse --check patches/bozoengine-speed.patch 2>/dev/null || git apply patches/bozoengine-speed.patch
