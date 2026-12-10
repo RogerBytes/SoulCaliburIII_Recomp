@@ -240,3 +240,11 @@ toutes les 120 images directement depuis le fil du jeu : `[sc3:cost3d]` (sc3_mes
 directes du portage (relevé, `[sc3:rae]`...). Toutes les lignes du portage (`bozo/port`) passent maintenant par
 `sc3::log::printf` (le fil du journal) ; `sc3::log::flush()` à la sortie (atexit, une seconde au plus) pour ne pas
 perdre les dernières lignes. À revérifier.
+
+**Réglé (10/12 au soir, deux combats, Measures)** : plus aucun pic régulier (7 gros pics « game » en tout, sans rythme,
+au lieu de 72 à 219 espacés de 2 s). La pire image d'un relevé : médiane 17,6 ms (avant 29,6 à 31,7) ; 99 % des
+images sous 18,9 et 21,7 ms (avant 23 à 25) ; images au-delà d'une image et demie : 1 et 5 (avant 48 à 176) ; son :
+8 manques en tout sur 60 relevés (avant 110 sur 75, 644 sur 258) ; images lentes hors combat : 7 (avant 34 à 52).
+Calcul médian en combat 14,1 ms. Leçon : sous Wine, une écriture directe sur stderr depuis le fil du jeu coûte une
+image ; tout passe par le fil du journal (`sc3::log`, `bozo::app::debug::print`). Comme le relevé F12 et d'autres
+lignes du portage s'écrivaient aussi directement, le jeu normal (sans Measures) en profite aussi.
