@@ -1,6 +1,7 @@
 // SC3's 3D parts in plain C++: the hooks at the game's per-part calls find each part in the mesh pack and shade it under the
 // header and material the game sends (the microprograms' arithmetic), and the draw joins the native ordering table where the
 // game links the part's packet. RECOMP_NOTES "Native meshes". No VIF or GIF packet is read or needed: there is no VU1 path.
+#include "sc3_log.h"
 #include "sc3_texture_dump.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
@@ -279,7 +280,7 @@ namespace sc3
                 // Test (SC3_LEAF=<name>): each read of that leaf, where it goes and how much of it is covered.
                 static const char *watched = std::getenv("SC3_LEAF");
                 if (watched && leaf->name == watched)
-                    std::fprintf(stderr, "[sc3:leaf] %s read olk %#llx +%llu bytes %u to %#x (leaf base %#x, was %#x, covered %u of %u, bound %d)\n",
+                    sc3::log::printf("[sc3:leaf] %s read olk %#llx +%llu bytes %u to %#x (leaf base %#x, was %#x, covered %u of %u, bound %d)\n",
                                  leaf->name.c_str(), static_cast<unsigned long long>(leaf->offset), static_cast<unsigned long long>(at - leaf->offset),
                                  static_cast<uint32_t>(end - at), buffer + static_cast<uint32_t>(at - olk), base, leaf->base, leaf->covered, leaf->size,
                                  leaf->bound ? 1 : 0);
@@ -301,7 +302,7 @@ namespace sc3
                     else
                     {
                         ++s.stats.boundBad;
-                        std::fprintf(stderr, "[sc3:mesh] leaf %s at %#x: not the image the pack was made from (crc %#x)\n", leaf->name.c_str(),
+                        sc3::log::printf("[sc3:mesh] leaf %s at %#x: not the image the pack was made from (crc %#x)\n", leaf->name.c_str(),
                                      base, bound.crc);
                         // Test (SC3_2D_DUMP): the leaf as it is in memory, written to leaf_<name>.bin (to compare with the disc).
                         if (twoD::dump2d())
@@ -1044,7 +1045,7 @@ namespace sc3
                 static int shown = -1;
                 const int now = twoD::screenWide() && peek32(addr::Scene) == kCharacterSelect ? (fighterShown() ? 1 : 0) : -1;
                 if (twoD::dump2d() && now != shown)
-                    std::fprintf(stderr, "[sc3:select] frame %llu: fighters %s\n", static_cast<unsigned long long>(g_state.frames),
+                    sc3::log::printf("[sc3:select] frame %llu: fighters %s\n", static_cast<unsigned long long>(g_state.frames),
                                  now == 1 ? "moved" : now == 0 ? "not moved (no fighter seen, or an arena)" : "off this screen");
                 shown = now;
             }
@@ -1126,14 +1127,14 @@ namespace sc3
                 if (const auto it = said.find(model); it == said.end() || it->second != now)
                 {
                     said[model] = now;
-                    std::fprintf(stderr, "[sc3:select] frame %llu model %#x side %d body %d owner %#x mean %.0f vertices %u box x %.0f..%.0f\n",
+                    sc3::log::printf("[sc3:select] frame %llu model %#x side %d body %d owner %#x mean %.0f vertices %u box x %.0f..%.0f\n",
                                  static_cast<unsigned long long>(frame), model, side, isBody(seen) ? 1 : 0, ownerKey, seen.meanX() - 1728.0f,
                                  seen.vertices, seen.x0 - 1728.0f, seen.x1 - 1728.0f);
                 }
             }
             g_selectSide[model] = side;
             if (dumping2d())
-                std::fprintf(stderr, "[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f vertices %u owner %#x side %d\n", model,
+                sc3::log::printf("[sc3:select] model %#x box x %.0f..%.0f y %.0f..%.0f mean %.0f q %.3f vertices %u owner %#x side %d\n", model,
                              seen.x0 - 1728.0f, seen.x1 - 1728.0f, seen.y0 - 1824.0f, seen.y1 - 1824.0f, seen.meanX() - 1728.0f, q0, seen.vertices,
                              ownerKey, side);
             // A set amount out (kSelectOut), the same for all of a fighter's models.
@@ -1281,7 +1282,7 @@ namespace sc3
                         {
                             told.push_back(page);
                             texture_dump::noteMissing(true);
-                            std::fprintf(stderr, "[sc3:missing] 3d frame %llu scene 0x%x: a 3D part left out, its texture not found: tex0 %#llx %ux%u routine %#x model %#x\n",
+                            sc3::log::printf("[sc3:missing] 3d frame %llu scene 0x%x: a 3D part left out, its texture not found: tex0 %#llx %ux%u routine %#x model %#x\n",
                                          static_cast<unsigned long long>(g_state.frames), peek32(addr::Scene), static_cast<unsigned long long>(part.tex0),
                                          width, height, routine, source.object - source.offset);
                         }
@@ -1336,7 +1337,7 @@ namespace sc3
                 for (const GsVertex &v : triangles)
                     x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q),
                     z0 = std::min(z0, v.z), z1 = std::max(z1, v.z);
-                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f routine %#x n %zu tex %#llx ctxt %d origin %.0f %.0f\n", x0 - 1728.0f, x1 - 1728.0f,
+                sc3::log::printf("[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f routine %#x n %zu tex %#llx ctxt %d origin %.0f %.0f\n", x0 - 1728.0f, x1 - 1728.0f,
                              y0 - 1824.0f, y1 - 1824.0f, z0, z1, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0),
                              material.prim.ctxt ? 1 : 0, g_submitOffset[0], g_submitOffset[1]);
             }
@@ -1389,7 +1390,7 @@ namespace sc3
                         }
                         sunU = (static_cast<float>(at % t.width) + 0.5f) / static_cast<float>(t.width);
                         sunV = (static_cast<float>(at / t.width) + 0.5f) / static_cast<float>(t.height);
-                        std::fprintf(stderr, "[sc3:sun2] sky texture %ux%u brightest texel %u,%u (u %.4f v %.4f)\n", t.width, t.height,
+                        sc3::log::printf("[sc3:sun2] sky texture %ux%u brightest texel %u,%u (u %.4f v %.4f)\n", t.width, t.height,
                                      at % t.width, at / t.width, sunU, sunV);
                     }
                     // The sky's matrix (its header's first four rows) and the view's +0x448 (the one the sun's flare is placed
@@ -1400,9 +1401,9 @@ namespace sc3
                         matrixFrame = s.frames;
                         const uint32_t m = peek32(peek32(addr::View) + 0x448u);
                         auto vf = [&](uint32_t at) { const uint32_t b = peek32(at); float f; std::memcpy(&f, &b, 4); return f; };
-                        std::fprintf(stderr, "[sc3:sunm] frame %llu zoom %.3f\n", static_cast<unsigned long long>(s.frames), vf(0x000FFFE8u));
+                        sc3::log::printf("[sc3:sunm] frame %llu zoom %.3f\n", static_cast<unsigned long long>(s.frames), vf(0x000FFFE8u));
                         for (int r = 0; r < 4; ++r)
-                            std::fprintf(stderr, "[sc3:sunm]  sky %10.4f %10.4f %10.4f %10.4f | view %10.4f %10.4f %10.4f %10.4f\n",
+                            sc3::log::printf("[sc3:sunm]  sky %10.4f %10.4f %10.4f %10.4f | view %10.4f %10.4f %10.4f %10.4f\n",
                                          s.header.f(r, 0), s.header.f(r, 1), s.header.f(r, 2), s.header.f(r, 3),
                                          vf(m + r * 16u), vf(m + r * 16u + 4u), vf(m + r * 16u + 8u), vf(m + r * 16u + 12u));
                     }
@@ -1437,7 +1438,7 @@ namespace sc3
                     if (added || q0 < it->second.first * 0.8f || q1 > it->second.second * 1.25f)
                     {
                         it->second.first = std::min(it->second.first, q0), it->second.second = std::max(it->second.second, q1);
-                        std::fprintf(stderr, "[sc3:far] frame %llu scene %#x tex %#llx q %.5f..%.5f n %zu sky %d\n",
+                        sc3::log::printf("[sc3:far] frame %llu scene %#x tex %#llx q %.5f..%.5f n %zu sky %d\n",
                                      static_cast<unsigned long long>(s.frames), peek32(addr::Scene), static_cast<unsigned long long>(part.tex0),
                                      it->second.first, it->second.second, triangles.size(), draw.far ? 1 : 0);
                     }
@@ -1473,10 +1474,10 @@ namespace sc3
                         for (int c = 0; c < 4; ++c)
                             sum[c] += (texel >> (c * 8)) & 0xFFu;
                 const size_t texels = draw.texture && !draw.texture->rgba.empty() ? draw.texture->rgba.size() : 1u;
-                std::fprintf(stderr, "[sc3:mesh] dump object %#x file %s avg %llu %llu %llu %llu key %#llx\n", source.object, s.pack.files().size() > source.file ? s.pack.files()[source.file].name.c_str() : "?",
+                sc3::log::printf("[sc3:mesh] dump object %#x file %s avg %llu %llu %llu %llu key %#llx\n", source.object, s.pack.files().size() > source.file ? s.pack.files()[source.file].name.c_str() : "?",
                              static_cast<unsigned long long>(sum[0] / texels), static_cast<unsigned long long>(sum[1] / texels), static_cast<unsigned long long>(sum[2] / texels), static_cast<unsigned long long>(sum[3] / texels),
                              static_cast<unsigned long long>(draw.texture ? draw.texture->key : 0u));
-                std::fprintf(stderr, "[sc3:mesh] dump routine %#x prim %#x tex0 %#llx tw %u th %u psm %#x tex %ux%u clamp %#llx tex1 %#llx alpha %#llx test %#llx u %g..%g v %g..%g q %g..%g verts %zu\n", routine, prim,
+                sc3::log::printf("[sc3:mesh] dump routine %#x prim %#x tex0 %#llx tw %u th %u psm %#x tex %ux%u clamp %#llx tex1 %#llx alpha %#llx test %#llx u %g..%g v %g..%g q %g..%g verts %zu\n", routine, prim,
                              static_cast<unsigned long long>(part.tex0), material.tex0.tw, material.tex0.th, material.tex0.psm, draw.texture ? draw.texture->width : 0u, draw.texture ? draw.texture->height : 0u,
                              static_cast<unsigned long long>(material.clamp), static_cast<unsigned long long>(material.tex1), static_cast<unsigned long long>(material.alpha), static_cast<unsigned long long>(material.test),
                              u0, u1, v0, v1, q0, q1, draw.vertices.size());
@@ -1770,7 +1771,7 @@ namespace sc3
             noteState(flags, routine >> 3);
             noteBones();
             if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace part %#x qwc %u flags %#x ra %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", address, qwc, flags,
+                sc3::log::printf("[sc3:mesh] trace part %#x qwc %u flags %#x ra %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", address, qwc, flags,
                              getRegU32(ctx, 31), sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
             if (const char *why = refusal(flags, mode, header))
             {
@@ -1788,7 +1789,7 @@ namespace sc3
             {
                 ++s.stats.notInPack;
                 if (traceLists() && s.tracedLists.insert(address).second)
-                    std::fprintf(stderr, "[sc3:mesh] raw part not in the pack: %#x %s +%#x qwc %u flags %#x ra %#x object %s kind %u size %u\n", address, image.file ? image.file->name.c_str() : "(no leaf)", address - image.base, qwc, flags,
+                    sc3::log::printf("[sc3:mesh] raw part not in the pack: %#x %s +%#x qwc %u flags %#x ra %#x object %s kind %u size %u\n", address, image.file ? image.file->name.c_str() : "(no leaf)", address - image.base, qwc, flags,
                                  getRegU32(ctx, 31), object ? "yes" : "no", object ? object->kind : 0u, object ? object->attribute<uint32_t>(0) : 0u);
                 return loaded ? dropPart(rdram, ctx, runtime, 1u) : false;
             }
@@ -1989,7 +1990,7 @@ namespace sc3
                 if (traceLists() && s.tracedLists.insert(list).second)
                 {
                     const auto base = s.listBases.find(list);
-                    std::fprintf(stderr, "[sc3:mesh] chain list not in the pack: %#x %s +%#x%s, model base %s%#x, chain object %s kind %u\n", list, image.file ? image.file->name.c_str() : "(no leaf)", list - image.base,
+                    sc3::log::printf("[sc3:mesh] chain list not in the pack: %#x %s +%#x%s, model base %s%#x, chain object %s kind %u\n", list, image.file ? image.file->name.c_str() : "(no leaf)", list - image.base,
                                  chain ? " (object)" : "", base == s.listBases.end() ? "unknown " : "+", base == s.listBases.end() ? 0u : base->second - image.base, chain ? "yes" : "no", chain ? chain->kind : 0u);
                 }
                 return loaded ? dropPart(rdram, ctx, runtime, 1u) : false;
@@ -2032,7 +2033,7 @@ namespace sc3
             const uint32_t list = getRegU32(ctx, 4) & kRamMask, flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
             if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace chain %#x flags %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", list, flags,
+                sc3::log::printf("[sc3:mesh] trace chain %#x flags %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", list, flags,
                              sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
             const bool header = sp32(0x368u) != 0u, materialSent = sp32(0x36Cu) != 0u;
             noteState(flags, (flags & 0xFFFFu) >> 3);
@@ -2078,7 +2079,7 @@ namespace sc3
             const float x = static_cast<float>(0x6C00 - static_cast<int32_t>(getRegU32(ctx, 4) & 0xFFFFu)) / 16.0f;
             const float y = static_cast<float>(0x7200 - static_cast<int32_t>(getRegU32(ctx, 5) & 0xFFFFu)) / 16.0f;
             if (dumping2d())
-                std::fprintf(stderr, "[sc3:2ddump] screen origin %.0f %.0f mode %#x\n", x, y, static_cast<unsigned>(mode));
+                sc3::log::printf("[sc3:2ddump] screen origin %.0f %.0f mode %#x\n", x, y, static_cast<unsigned>(mode));
             fn::ScreenOffset(rdram, ctx, runtime);
             if (mode <= 0 || (mode & 1) == 0)
                 return;
@@ -2372,7 +2373,7 @@ namespace sc3
                 line += part;
                 g_steps[i] = 0.0;
             }
-            std::fprintf(stderr, "[sc3:cost3d] per frame, ms:%s\n", line.c_str());
+            sc3::log::printf("[sc3:cost3d] per frame, ms:%s\n", line.c_str());
             g_costFrames = 0;
         }
 
@@ -2397,7 +2398,7 @@ namespace sc3
             const auto at = std::find(g_routinesLast.begin(), g_routinesLast.end(), g_hiddenRoutine);
             const size_t next = g_hiddenRoutine == 0u || at == g_routinesLast.end() ? 0u : static_cast<size_t>(at - g_routinesLast.begin()) + 1u;
             g_hiddenRoutine = next < g_routinesLast.size() ? g_routinesLast[next] : 0u;
-            std::fprintf(stderr, "[sc3:hide] F3: 3D routine %#x hidden (%zu of %zu in the scene; 0: none)\n", g_hiddenRoutine,
+            sc3::log::printf("[sc3:hide] F3: 3D routine %#x hidden (%zu of %zu in the scene; 0: none)\n", g_hiddenRoutine,
                          g_hiddenRoutine ? next + 1u : 0u, g_routinesLast.size());
         }
         keyBefore = key;
@@ -2410,7 +2411,7 @@ namespace sc3
             const auto at = std::find(g_texturesLast.begin(), g_texturesLast.end(), g_hiddenTexture);
             const size_t next = g_hiddenTexture == 0u || at == g_texturesLast.end() ? 0u : static_cast<size_t>(at - g_texturesLast.begin()) + 1u;
             g_hiddenTexture = next < g_texturesLast.size() ? g_texturesLast[next] : 0u;
-            std::fprintf(stderr, "[sc3:hide] F4: routine 0xc18 texture %#llx hidden (%zu of %zu; 0: none)\n",
+            sc3::log::printf("[sc3:hide] F4: routine 0xc18 texture %#llx hidden (%zu of %zu; 0: none)\n",
                          static_cast<unsigned long long>(g_hiddenTexture), g_hiddenTexture ? next + 1u : 0u, g_texturesLast.size());
         }
         textureKeyBefore = textureKey;
@@ -2554,7 +2555,7 @@ namespace sc3
             }
         }
         if (dumping2d())
-            std::fprintf(stderr, "[sc3:select] 2D at x %.0f: side %d (on a model: %s)\n", centreX - 1728.0f, side, gap <= 0.0f ? "yes" : "no");
+            sc3::log::printf("[sc3:select] 2D at x %.0f: side %d (on a model: %s)\n", centreX - 1728.0f, side, gap <= 0.0f ? "yes" : "no");
         return static_cast<float>(side) * kSelectOut;
     }
 
@@ -2578,19 +2579,19 @@ namespace sc3
         const char *path = std::getenv("SC3_MESH_PACK");
         if ((setting && *setting == '0') || !path || !*path)
         {
-            std::fprintf(stderr, "[sc3:mesh] no SC3_MESH_PACK: no 3D is drawn\n");
+            sc3::log::printf("[sc3:mesh] no SC3_MESH_PACK: no 3D is drawn\n");
             return;
         }
         textures::install(runtime);
         if (!textures::ready())
         {
-            std::fprintf(stderr, "[sc3:mesh] no texture pack (SC3_TEXTURE_PACK): no 3D is drawn\n");
+            sc3::log::printf("[sc3:mesh] no texture pack (SC3_TEXTURE_PACK): no 3D is drawn\n");
             return;
         }
         State &s = g_state;
         if (!s.pack.load(path))
         {
-            std::fprintf(stderr, "[sc3:mesh] %s: %s\n", path, s.pack.error().c_str());
+            sc3::log::printf("[sc3:mesh] %s: %s\n", path, s.pack.error().c_str());
             return;
         }
         std::string leaves = path;
@@ -2598,7 +2599,7 @@ namespace sc3
         leaves = (dot == std::string::npos ? leaves : leaves.substr(0, dot)) + ".leaves";
         if (!readLeaves(leaves))
         {
-            std::fprintf(stderr, "[sc3:mesh] %s: no leaves\n", leaves.c_str());
+            sc3::log::printf("[sc3:mesh] %s: no leaves\n", leaves.c_str());
             return;
         }
         g_ready = true;
@@ -2621,6 +2622,6 @@ namespace sc3
         runtime.registerFunction(addr::OtInsertFixed, &hooked<otInsertFixed>);
         runtime.registerFunction(addr::StrandPart, &hooked<strandPart>);
         runtime.registerFunction(addr::StrandBones, &hooked<strandBones>);
-        std::fprintf(stderr, "[sc3:mesh] native meshes: %s, %zu leaves, %zu objects\n", path, s.pack.files().size(), s.pack.objectCount());
+        sc3::log::printf("[sc3:mesh] native meshes: %s, %zu leaves, %zu objects\n", path, s.pack.files().size(), s.pack.objectCount());
     }
 }

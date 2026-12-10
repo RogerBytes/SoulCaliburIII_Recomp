@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstdarg>
 #include <cstdio>
 #include <deque>
@@ -62,6 +63,7 @@ namespace sc3::log
             std::mutex mutex;
             std::condition_variable wake;
             std::deque<std::string> lines;
+            bool writing = false;
 
             Writer()
             {
@@ -74,12 +76,18 @@ namespace sc3::log
                             std::unique_lock<std::mutex> lock(mutex);
                             wake.wait(lock, [this] { return !lines.empty(); });
                             batch.swap(lines);
+                            writing = true;
                         }
                         // One write for the batch: the pipe's round trips counted in batches, not in lines.
                         std::string all;
                         for (const std::string &line : batch)
                             all += line;
                         writeOut(all.data(), all.size());
+                        {
+                            std::lock_guard<std::mutex> lock(mutex);
+                            writing = false;
+                        }
+                        wake.notify_all();
                     }
                 }).detach();
             }
@@ -90,13 +98,17 @@ namespace sc3::log
                     std::lock_guard<std::mutex> lock(mutex);
                     lines.push_back(std::move(line));
                 }
-                wake.notify_one();
+                wake.notify_all();
             }
         };
 
         Writer &writer()
         {
-            static Writer *w = new Writer();
+            static Writer *w = [] {
+                Writer *made = new Writer();
+                std::atexit(flush);
+                return made;
+            }();
             return *w;
         }
     }
@@ -124,4 +136,11 @@ namespace sc3::log
     }
 
     void text(const char *data, size_t size) { writer().push(std::string(data, size)); }
+
+    void flush()
+    {
+        Writer &w = writer();
+        std::unique_lock<std::mutex> lock(w.mutex);
+        w.wake.wait_for(lock, std::chrono::seconds(1), [&w] { return w.lines.empty() && !w.writing; });
+    }
 }

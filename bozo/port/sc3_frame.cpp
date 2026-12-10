@@ -149,7 +149,7 @@ namespace sc3::frame
             if (down && !before && !skipping)
             {
                 skipping = true;
-                std::fprintf(stderr, "[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
+                sc3::log::printf("[sc3:logos] button pressed in scene 0x%x: the logos cut short\n", scene);
                 // No line over the game: the start-up loading screen's spinner shows the loads still going (sc3_loading.cpp).
             }
             before = down;
@@ -159,7 +159,7 @@ namespace sc3::frame
             if (loading::modernStart() && !skipping)
             {
                 skipping = true;
-                std::fprintf(stderr, "[sc3:logos] modern start-up: the logos passed from scene 0x%x\n", scene);
+                sc3::log::printf("[sc3:logos] modern start-up: the logos passed from scene 0x%x\n", scene);
             }
             loading::setCurtain(skipping);
             if (!skipping)
@@ -172,14 +172,14 @@ namespace sc3::frame
                 if (task == nullptr)
                     task = findTask(rdram, 0u, 0x2000000u, *logo);
                 if (task != nullptr)
-                    std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
+                    sc3::log::printf("[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
                                  task >= rdram && task < rdram + 0x2000000u ? "ram" : "scratchpad",
                                  static_cast<unsigned>(task >= rdram && task < rdram + 0x2000000u ? task - rdram : task - bozo::port::scratchpad(runtime)),
                                  get<uint32_t>(task, 0x40u));
                 taskScene = scene;
                 if (task == nullptr)
                 {
-                    std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task not found\n", scene);
+                    sc3::log::printf("[sc3:logos] scene 0x%x: its task not found\n", scene);
                     return;
                 }
             }
@@ -193,7 +193,7 @@ namespace sc3::frame
         {
             const uint32_t file = getRegU32(ctx, 5);
             if (file >= 0x100000u && file < 0x2000000u && rdram[file + 5u] == 0u && rdram[file + 7u] == 0u)
-                std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
+                sc3::log::printf("[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
                              getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), get<uint32_t>(rdram, addr::FrameNumber), get<uint32_t>(rdram, file),
                              get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
             fn::FileUpload(rdram, ctx, runtime);
@@ -315,7 +315,7 @@ namespace sc3::frame
                 for (size_t i : best)
                 {
                     const uint32_t address = kSearchFrom + static_cast<uint32_t>(i) * 2u;
-                    std::fprintf(stderr, "[sc3:fight] timer candidate (%s) %#x:16 steps %u value now %u\n", kind == 0 ? "seconds" : "frames",
+                    sc3::log::printf("[sc3:fight] timer candidate (%s) %#x:16 steps %u value now %u\n", kind == 0 ? "seconds" : "frames",
                                  address, counts[i], get<uint16_t>(rdram, address));
                 }
             }
@@ -604,7 +604,7 @@ namespace sc3::frame
                 if (seen.size() < 120u && std::find(seen.begin(), seen.end(), key) == seen.end())
                 {
                     seen.push_back(key);
-                    std::fprintf(stderr, "[sc3:rae] motion asked from 0x1DD3C8: fighter %#x slot %d motion %#x (frame %u)\n", fighter, slot,
+                    sc3::log::printf("[sc3:rae] motion asked from 0x1DD3C8: fighter %#x slot %d motion %#x (frame %u)\n", fighter, slot,
                                  motion, get<uint32_t>(rdram, addr::FrameNumber));
                 }
             }
@@ -616,7 +616,7 @@ namespace sc3::frame
                 if (told < 8)
                 {
                     ++told;
-                    std::fprintf(stderr, "[sc3:rae] 0x1B4460 left out (would write at %#x): fighter %#x slot %d motion %#x, from %#x\n", at,
+                    sc3::log::printf("[sc3:rae] 0x1B4460 left out (would write at %#x): fighter %#x slot %d motion %#x, from %#x\n", at,
                                  fighter, slot, motion, getRegU32(ctx, 31));
                 }
                 ctx->pc = getRegU32(ctx, 31);
@@ -667,7 +667,7 @@ namespace sc3::frame
             ++written;
             auto copy = std::make_shared<std::vector<uint8_t>>(rdram, rdram + kSize);
             static const long long launch = static_cast<long long>(std::time(nullptr));
-            std::fprintf(stderr, "[sc3:ram] chronicle map, frame %u: chronique_ram/%lld/ram_%u.bin (%u of %u)\n", frame, launch, frame, written, kMost);
+            sc3::log::printf("[sc3:ram] chronicle map, frame %u: chronique_ram/%lld/ram_%u.bin (%u of %u)\n", frame, launch, frame, written, kMost);
             std::thread([copy, frame]
                         {
                             std::error_code error;
@@ -730,7 +730,7 @@ namespace sc3::frame
                     playerSide = 0u; // one side only: not known yet
                     return;
                 }
-                std::fprintf(stderr, "[sc3:cheat] chronicle: the player's side %u (%u fortresses)\n", playerSide, count[playerSide]);
+                sc3::log::printf("[sc3:cheat] chronicle: the player's side %u (%u fortresses)\n", playerSide, count[playerSide]);
             }
             static bool told = false;
             for (uint32_t i = 0; i < kMost; ++i)
@@ -752,7 +752,7 @@ namespace sc3::frame
                     if (!told)
                     {
                         told = true;
-                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy fortresses at 1 (the first: %#x, side %u, %d of %d)\n", at, side, now, most);
+                        sc3::log::printf("[sc3:cheat] chronicle: enemy fortresses at 1 (the first: %#x, side %u, %d of %d)\n", at, side, now, most);
                     }
                 }
             }
@@ -803,7 +803,7 @@ namespace sc3::frame
                         if (!toldOwn)
                         {
                             toldOwn = true;
-                            std::fprintf(stderr, "[sc3:cheat] chronicle: my unit %u kept at %.0f (it was at %.0f)\n", i, most[i], now);
+                            sc3::log::printf("[sc3:cheat] chronicle: my unit %u kept at %.0f (it was at %.0f)\n", i, most[i], now);
                         }
                     }
                 }
@@ -830,7 +830,7 @@ namespace sc3::frame
                     if (!toldEnemy)
                     {
                         toldEnemy = true;
-                        std::fprintf(stderr, "[sc3:cheat] chronicle: enemy unit %u at 0.01 (it was at %.0f)\n", i, now);
+                        sc3::log::printf("[sc3:cheat] chronicle: enemy unit %u at 0.01 (it was at %.0f)\n", i, now);
                     }
                 }
         }
@@ -851,7 +851,7 @@ namespace sc3::frame
             ++written;
             static const long long launch = static_cast<long long>(std::time(nullptr));
             if (written == 1u)
-                std::fprintf(stderr, "[sc3:ram] fight memory: fight_ram/%lld/f_<frame>.bin every 6 frames (frame %u)\n", launch, frame);
+                sc3::log::printf("[sc3:ram] fight memory: fight_ram/%lld/f_<frame>.bin every 6 frames (frame %u)\n", launch, frame);
             auto copy = std::make_shared<std::vector<uint8_t>>(rdram + kFrom, rdram + kFrom + kSize);
             std::thread([copy, frame]
                         {
@@ -892,7 +892,7 @@ namespace sc3::frame
                 std::filesystem::create_directories(name, error);
                 std::snprintf(name, sizeof(name), "chronique_ram/%lld/units.bin", launch);
                 out = std::fopen(name, "wb");
-                std::fprintf(stderr, "[sc3:ram] chronicle units: %s (every 6 frames)\n", name);
+                sc3::log::printf("[sc3:ram] chronicle units: %s (every 6 frames)\n", name);
                 if (!out)
                 {
                     written = kMost;
@@ -922,7 +922,7 @@ namespace sc3::frame
                 if (state.buttons != 0u && versusScene != scene)
                 {
                     versusScene = scene;
-                    std::fprintf(stderr, "[sc3:cheat] player 2's controller plays: no cheats on this screen (scene %#x)\n", scene);
+                    sc3::log::printf("[sc3:cheat] player 2's controller plays: no cheats on this screen (scene %#x)\n", scene);
                 }
             }
             if (versusScene == scene)
@@ -934,14 +934,14 @@ namespace sc3::frame
             if (!told)
             {
                 told = true;
-                std::fprintf(stderr, "[sc3:cheat] on: the fighter on the left can't lose, the one on the right falls at one blow\n");
+                sc3::log::printf("[sc3:cheat] on: the fighter on the left can't lose, the one on the right falls at one blow\n");
             }
             static float most = 0.0f;
             const float now = get<float>(rdram, kLeft);
             if (now > most && now <= 10000.0f)
             {
                 most = now;
-                std::fprintf(stderr, "[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
+                sc3::log::printf("[sc3:cheat] left's full health %.1f (scene %#x)\n", most, get<uint32_t>(rdram, addr::Scene));
             }
             // Each fighter's way out of the round (found in a fight's memory, 09/12): a word at the fighter + 0x37CC (the
             // fighters at the health - 0x37E4), 0 still in, 1 knocked out, 3 ring out; the game deals no more blows to
@@ -956,7 +956,7 @@ namespace sc3::frame
                 {
                     put<uint32_t>(rdram, kLeft + kOut, 0u);
                     put<uint32_t>(rdram, kRight + kOut, leftOut);
-                    std::fprintf(stderr, "[sc3:cheat] frame %u: the left out (%u), made the right's\n", get<uint32_t>(rdram, addr::FrameNumber), leftOut);
+                    sc3::log::printf("[sc3:cheat] frame %u: the left out (%u), made the right's\n", get<uint32_t>(rdram, addr::FrameNumber), leftOut);
                 }
             }
             if (now > 0.0f && now < most)
@@ -968,7 +968,7 @@ namespace sc3::frame
                     for (const uint32_t copy : kCopies)
                         put<float>(rdram, kRight + copy, 0.0f);
                     put<uint32_t>(rdram, kRight + kOut, 1u);
-                    std::fprintf(stderr, "[sc3:cheat] frame %u: left hit (%.1f), the right knocked out\n", get<uint32_t>(rdram, addr::FrameNumber), most - now);
+                    sc3::log::printf("[sc3:cheat] frame %u: left hit (%.1f), the right knocked out\n", get<uint32_t>(rdram, addr::FrameNumber), most - now);
                 }
             }
             // Only when it looks like a health (its first two floats the same, as at a fight's start): not over something else.

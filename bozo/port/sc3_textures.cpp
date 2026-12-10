@@ -1,5 +1,6 @@
 // SC3's texture pack at the game's per-part hooks: which upload lists the frame being built has CALLed, from the game's own
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
@@ -501,7 +502,7 @@ namespace sc3::textures
             texture_dump::write(*image);
             texture_dump::checkHd(*image, "3d");
             if (!kept.texture)
-                std::fprintf(stderr, "[sc3:textures] tex0 %#llx %ux%u not in the pack: read from the game's uploads in RAM\n",
+                sc3::log::printf("[sc3:textures] tex0 %#llx %ux%u not in the pack: read from the game's uploads in RAM\n",
                              static_cast<unsigned long long>(tex0), width, height);
             kept.crc = crc;
             kept.texture = image;
@@ -647,7 +648,7 @@ namespace sc3::textures
                     const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
                     loads::addTime(loads::Work::TextureDecode, took);
                     if (took >= 15.0) // diagnostic: a slow texture decode on the game's thread is a hitch
-                        std::fprintf(stderr, "[sc3:slow] texture %#llx %ux%u from the pack: %.1f ms\n", static_cast<unsigned long long>(tex0), width, height, took);
+                        sc3::log::printf("[sc3:slow] texture %#llx %ux%u from the pack: %.1f ms\n", static_cast<unsigned long long>(tex0), width, height, took);
                     if (texture)
                         return texture;
                 }
@@ -696,7 +697,7 @@ namespace sc3::textures
                         near += item;
                     }
                 }
-            std::fprintf(stderr, "[sc3:textures] tex0 %#llx %ux%u not found: %zu lists CALLed this frame, %u image transfers; near its pages:%s\n",
+            sc3::log::printf("[sc3:textures] tex0 %#llx %ux%u not found: %zu lists CALLed this frame, %u image transfers; near its pages:%s\n",
                          static_cast<unsigned long long>(tex0), width, height, g_building.size(), transfers, near.empty() ? " none" : near.c_str());
         }
         kept.failed = g_frames;
@@ -726,18 +727,18 @@ namespace sc3::textures
             if (gb > 0.0)
             {
                 bozo::render::TextureReplacements::instance().setBudget(static_cast<size_t>(gb * 1024.0 * 1024.0 * 1024.0));
-                std::fprintf(stderr, "[sc3:textures] texture replacements kept in memory up to %.1f GB\n", gb);
+                sc3::log::printf("[sc3:textures] texture replacements kept in memory up to %.1f GB\n", gb);
             }
         }
         const char *path = std::getenv("SC3_TEXTURE_PACK");
         if (!path || !*path)
         {
-            std::fprintf(stderr, "[sc3:textures] no SC3_TEXTURE_PACK\n");
+            sc3::log::printf("[sc3:textures] no SC3_TEXTURE_PACK\n");
             return;
         }
         if (!g_pack.open(path))
             return;
-        std::fprintf(stderr, "[sc3:textures] %s, %zu upload lists, %zu entries, %zu records\n", path, g_pack.lists(), g_pack.entries(), g_pack.records());
+        sc3::log::printf("[sc3:textures] %s, %zu upload lists, %zu entries, %zu records\n", path, g_pack.lists(), g_pack.entries(), g_pack.records());
         g_ready = true;
         recolour::install();
         runtime.registerFunction(addr::GifPacketClose, &gifPacketClose);

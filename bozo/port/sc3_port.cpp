@@ -1,3 +1,4 @@
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_port.h"
 
@@ -51,7 +52,7 @@ void sc3::applyLanguage(PS2Runtime *runtime)
             osd = (osd & ~(0x1Fu << 16)) | (language.osd << 16);
             return;
         }
-    std::fprintf(stderr, "[sc3] language %s: not en, fr, de, es or it; the console's language stays\n", wanted);
+    sc3::log::printf("[sc3] language %s: not en, fr, de, es or it; the console's language stays\n", wanted);
 }
 
 // The console's screen type (its configuration's bits 1-2, which sceScfGetAspect reads: 0 4:3, 2 16:9): 16:9, so that the

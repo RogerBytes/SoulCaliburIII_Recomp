@@ -234,3 +234,9 @@ les 2 s ; `[latency]`, toutes les 120 images) : chacune écrite directement sur 
 journal et la sortie de Lutris) coûtait l'image ~17 ms. Corrigé : `bozo::app::debug::print` (live_debug.h) envoie
 `[frame]`, `[latency]` et `[audio]` au fil du journal du portage (`sink`, posé au démarrage par `sc3_window.cpp`) ;
 `bozoengine-log-sink.patch` pour `[latency]`. À revérifier de la même façon.
+
+Revérifié le 10/12 (un combat, Measures) : encore là (72 des 80 gros pics espacés de 2,0 s). Restait une ligne écrite
+toutes les 120 images directement depuis le fil du jeu : `[sc3:cost3d]` (sc3_meshes.cpp), et bien d'autres écritures
+directes du portage (relevé, `[sc3:rae]`...). Toutes les lignes du portage (`bozo/port`) passent maintenant par
+`sc3::log::printf` (le fil du journal) ; `sc3::log::flush()` à la sortie (atexit, une seconde au plus) pour ne pas
+perdre les dernières lignes. À revérifier.

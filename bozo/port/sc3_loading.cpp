@@ -12,6 +12,7 @@
 // pixels wide from radius - 3 to radius (radius = 20 / 2 - 2), spoke i at angle + i * 2 pi / 8 with an opacity of
 // (i + 1) / 8, the angle 0.35 further every 60 ms; 28 pixels from the right, 24 from the bottom, the words 10 pixels
 // to its left at 16 pixels, light grey (0.91). Its sizes in pixels of a 1080-line screen.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_port.h"
 
@@ -277,7 +278,7 @@ namespace sc3::loading
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - g_sceneSince).count() >= kGiveUpSeconds)
                 {
                     g_gaveUp = true, hidden = false;
-                    std::fprintf(stderr, "[sc3:loading] the card's check still on after %.0f s: its own screens shown\n", kGiveUpSeconds);
+                    sc3::log::printf("[sc3:loading] the card's check still on after %.0f s: its own screens shown\n", kGiveUpSeconds);
                 }
             }
             else

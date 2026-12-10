@@ -15,4 +15,6 @@ namespace sc3::log
     void printf(const char *format, ...);
     // A text already made (several lines at once: a fight's trace), queued as it is.
     void text(const char *data, size_t size);
+    // Waits (a second at most) until every line given is written out: before the program ends (also at exit).
+    void flush();
 }

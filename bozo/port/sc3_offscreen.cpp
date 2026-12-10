@@ -5,6 +5,7 @@
 // (set up), 0x1F8598 (each object's volume: two GIF streams by the sign of a triangle's winding, adding and taking away in a
 // count target), 0x1F7530 (the count resolved) and 0x1F6C48 (the frame blended toward the shadow colour where it counted): the
 // count is the Renderer's stencil.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 
 #include <cmath>
@@ -158,7 +159,7 @@ namespace sc3::offscreen
             {
                 static uint32_t before[4] = {};
                 if (glow.mode != before[0] || glow.colour != before[1] || glow.fix != before[2] || glow.blurs != before[3])
-                    std::fprintf(stderr, "[sc3:glow] mode %#x colour %#x fix %#x blurs %u\n", glow.mode, glow.colour, glow.fix, glow.blurs);
+                    sc3::log::printf("[sc3:glow] mode %#x colour %#x fix %#x blurs %u\n", glow.mode, glow.colour, glow.fix, glow.blurs);
                 before[0] = glow.mode, before[1] = glow.colour, before[2] = glow.fix, before[3] = glow.blurs;
             }
             if (ot::linkLayerBucket(rdram, static_cast<int>(each) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); }))
@@ -230,7 +231,7 @@ namespace sc3::offscreen
             {
                 static uint32_t before = ~0u;
                 if (seen != before || rawSeen != seen)
-                    std::fprintf(stderr, "[sc3:sun] at %d %d sun z %.0f slack %.3f block z %u..%u shows %u (read %u) of %u\n", x, y, sunZ, slack,
+                    sc3::log::printf("[sc3:sun] at %d %d sun z %.0f slack %.3f block z %u..%u shows %u (read %u) of %u\n", x, y, sunZ, slack,
                                  zMin, zMax, seen, rawSeen, w * h);
                 before = seen;
             }
@@ -249,7 +250,7 @@ namespace sc3::offscreen
             glow.fix = getRegU32(ctx, 7);
             glow.blurs = std::min<uint32_t>(getRegU32(ctx, 9), 16u);
             glow.reference = getRegU32(ctx, 8);
-            std::fprintf(stderr, "[sc3:offscreen] glow buffer %#x: mode %#x colour %#x fix %#x reference %#x blurs %u\n", getRegU32(ctx, 4), glow.mode, glow.colour, glow.fix, glow.reference, glow.blurs);
+            sc3::log::printf("[sc3:offscreen] glow buffer %#x: mode %#x colour %#x fix %#x reference %#x blurs %u\n", getRegU32(ctx, 4), glow.mode, glow.colour, glow.fix, glow.reference, glow.blurs);
             fn::GlowBufferBuild(rdram, ctx, runtime);
         }
 
@@ -562,7 +563,7 @@ namespace sc3::offscreen
             std::memcpy(seen, now, sizeof(now));
             float bright = 0.0f, scale = 0.0f, sceneFade = 0.0f;
             std::memcpy(&bright, &now[5], 4u), std::memcpy(&scale, &now[6], 4u), std::memcpy(&sceneFade, &now[7], 4u);
-            std::fprintf(stderr,
+            sc3::log::printf(
                          "[sc3:display] copy: display %x fade %g colour %08x rgba %08x fog %08x bright %g x %g scene fade %g state %d %d "
                          "stepping %d loading %d %d other %x input %08x %08x\n",
                          display, fade, now[2], now[3], now[4], bright, scale, sceneFade, static_cast<int32_t>(now[8]),
@@ -579,13 +580,13 @@ namespace sc3::offscreen
                 if (load32(rdram, a) == 0x00580410u && a >= 0x4Cu)
                 {
                     const uint32_t object = a - 0x4Cu;
-                    std::fprintf(stderr, "[sc3:display] gallery object %x: state %d next %d frames %d\n", object,
+                    sc3::log::printf("[sc3:display] gallery object %x: state %d next %d frames %d\n", object,
                                  static_cast<int16_t>(load32(rdram, object + 0x130u)), static_cast<int16_t>(load32(rdram, object + 0x130u) >> 16),
                                  static_cast<int32_t>(load32(rdram, object + 0x134u)));
                     ++found;
                 }
             if (found == 0)
-                std::fprintf(stderr, "[sc3:display] gallery: no object of class 0x580410\n");
+                sc3::log::printf("[sc3:display] gallery: no object of class 0x580410\n");
             // The screen fade 0x1A2A20 starts and 0x1A2BA8 steps each frame (0x4F3808: +0x30 kind, 2 = in, which brings the
             // brightness back; +0x38 rounds, +0x40 step, +0x44 level, copied to display + 0xE0), and the gallery's loads
             // (*0x4F3C3C: +0x0C, +0x20, set when done).
@@ -593,7 +594,7 @@ namespace sc3::offscreen
             const uint32_t stepBits = load32(rdram, 0x4F3808u + 0x40u), levelBits = load32(rdram, 0x4F3808u + 0x44u);
             std::memcpy(&step, &stepBits, 4u), std::memcpy(&level, &levelBits, 4u);
             const uint32_t data = load32(rdram, 0x4F3C3Cu);
-            std::fprintf(stderr, "[sc3:display] gallery fade: kind %d rounds %d step %g level %g; loads %x: %x %x\n",
+            sc3::log::printf("[sc3:display] gallery fade: kind %d rounds %d step %g level %g; loads %x: %x %x\n",
                          static_cast<int32_t>(load32(rdram, 0x4F3808u + 0x30u)), static_cast<int32_t>(load32(rdram, 0x4F3808u + 0x38u)),
                          step, level, data, data != 0u && data < 0x2000000u ? load32(rdram, data + 0x0Cu) : 0u,
                          data != 0u && data < 0x2000000u ? load32(rdram, data + 0x20u) : 0u);

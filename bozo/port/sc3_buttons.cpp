@@ -7,6 +7,7 @@
 // Chosen in the settings window's Game tab (F2, kept in sc3.ini) or by SC3_BUTTONS: auto (the default: the first
 // controller's kind, looked at again every second; PlayStation's when it is none of the three or there is none),
 // playstation, xbox, switch, or game (the game's own page, the texture pack's copy with it).
+#include "sc3_log.h"
 #include "sc3_port.h"
 
 #include "bozo/render/png_read.h"
@@ -54,7 +55,7 @@ namespace sc3::buttons
             if (text == "switch" || text == "nintendo")
                 return Choice::Switch;
             if (text != "playstation" && text != "ps")
-                std::fprintf(stderr, "[sc3:buttons] SC3_BUTTONS=%s not known (auto, playstation, xbox, switch, game): PlayStation's\n", text.c_str());
+                sc3::log::printf("[sc3:buttons] SC3_BUTTONS=%s not known (auto, playstation, xbox, switch, game): PlayStation's\n", text.c_str());
             return Choice::PlayStation;
         }
         std::atomic<Choice> g_choice{fromEnvironment()};
@@ -66,7 +67,7 @@ namespace sc3::buttons
             std::string error;
             if (!bozo::render::decodePng(data, size, page->width, page->height, page->rgba, &error))
             {
-                std::fprintf(stderr, "[sc3:buttons] a button page could not be read: %s\n", error.c_str());
+                sc3::log::printf("[sc3:buttons] a button page could not be read: %s\n", error.c_str());
                 return nullptr;
             }
             for (uint32_t &c : page->rgba)
@@ -94,7 +95,7 @@ namespace sc3::buttons
                 {
                     const Kind found = detect();
                     if (found != seen || !looked)
-                        std::fprintf(stderr, "[sc3:buttons] %s buttons\n", found == Kind::Xbox ? "Xbox" : found == Kind::Switch ? "Switch" : "PlayStation");
+                        sc3::log::printf("[sc3:buttons] %s buttons\n", found == Kind::Xbox ? "Xbox" : found == Kind::Switch ? "Switch" : "PlayStation");
                     seen = found;
                     looked = true;
                     lastLook = now;

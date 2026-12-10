@@ -50,7 +50,7 @@ namespace sc3::loads
             text[i] = c >= 32u && c < 127u ? static_cast<char>(c) : '.';
         }
         text[32] = 0;
-        std::fprintf(stderr, "[sc3:watch] frame %u scene %#x %#x %s: now \"%s\"\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber),
+        sc3::log::printf("[sc3:watch] frame %u scene %#x %#x %s: now \"%s\"\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber),
                      *reinterpret_cast<const uint32_t *>(rdram + addr::Scene), at, what, text);
     }
     void watchRange(const uint8_t *rdram, uint32_t to, uint32_t bytes, const char *what)
@@ -58,7 +58,7 @@ namespace sc3::loads
         if (watchAddresses().empty())
             return;
         if (to < 0x1F20000u && to + bytes > 0x1E80000u)
-            std::fprintf(stderr, "[sc3:watch] frame %u scene %#x %s (to %#x..%#x)\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber),
+            sc3::log::printf("[sc3:watch] frame %u scene %#x %s (to %#x..%#x)\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber),
                          *reinterpret_cast<const uint32_t *>(rdram + addr::Scene), what, to, to + bytes - 1u);
         for (uint32_t w : watchAddresses())
             if (w + 32u > to && w < to + bytes)
@@ -140,7 +140,7 @@ namespace sc3::loads
         {
             static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
             if (trace)
-                std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
+                sc3::log::printf("[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
             const R5900Context arguments = *ctx;
             using clock = std::chrono::steady_clock;
             const auto ms = [](clock::time_point from, clock::time_point to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
@@ -190,7 +190,7 @@ namespace sc3::loads
             addTime(Work::ReadNotes, ms(t0, t1) + ms(t2, t3));
             addTime(Work::DiscRead, ms(t1, t2));
             if (ms(t0, t3) >= 15.0)
-                std::fprintf(stderr, "[sc3:slow] disc read, %u sectors at %#x: %.1f ms (notes before %.1f, read %.1f, notes after %.1f)\n",
+                sc3::log::printf("[sc3:slow] disc read, %u sectors at %#x: %.1f ms (notes before %.1f, read %.1f, notes after %.1f)\n",
                              getRegU32(&arguments, 5), getRegU32(&arguments, 4), ms(t0, t3), ms(t0, t1), ms(t1, t2), ms(t2, t3));
         }
 
@@ -211,7 +211,7 @@ namespace sc3::loads
             const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             addTime(Work::Copy, took);
             if (took >= 15.0)
-                std::fprintf(stderr, "[sc3:slow] copy of %u bytes: %.1f ms\n", bytes, took);
+                sc3::log::printf("[sc3:slow] copy of %u bytes: %.1f ms\n", bytes, took);
         }
     }
 

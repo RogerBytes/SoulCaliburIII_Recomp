@@ -1,3 +1,4 @@
+#include "sc3_log.h"
 #include "sc3_texture_pack.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
@@ -80,7 +81,7 @@ namespace sc3
     {
         if (!m_pack.load(packPath))
         {
-            std::fprintf(stderr, "[sc3] texture pack: %s is not a PS2XTEX1 pack\n", packPath.c_str());
+            sc3::log::printf("[sc3] texture pack: %s is not a PS2XTEX1 pack\n", packPath.c_str());
             return false;
         }
         const std::string path = texture_keys::keysPath(packPath);
@@ -92,7 +93,7 @@ namespace sc3
         if (!file || std::memcmp(magic, texture_keys::kMagic, 8) != 0 || !texture_keys::read(file, archiveSize) ||
             !texture_keys::read(file, lists))
         {
-            std::fprintf(stderr, "[sc3] texture pack: %s is not an SC3KEYS1 index\n", path.c_str());
+            sc3::log::printf("[sc3] texture pack: %s is not an SC3KEYS1 index\n", path.c_str());
             return false;
         }
         std::map<uint64_t, Leaf> leaves;
@@ -310,7 +311,7 @@ namespace sc3
                 ++keys;
             }
         }
-        std::fprintf(stderr, "[sc3:dump] 3D textures: %llu keys decoded\n", static_cast<unsigned long long>(keys));
+        sc3::log::printf("[sc3:dump] 3D textures: %llu keys decoded\n", static_cast<unsigned long long>(keys));
     }
 
     void TextureKeys::forgetLive()

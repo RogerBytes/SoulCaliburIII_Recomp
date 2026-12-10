@@ -3,6 +3,7 @@
 // the table entered from inside the list. The VIF1 channel plays the VIF1 list. The two lists stop at each other's sync
 // points (0x10F9D0), so a segment of the GIF list and its VIF1 counterpart are drawn together, the uploads and 2D of the
 // GIF side first. No chain is built or read: the rewritten builders and hooks append here what the game would have linked.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 
 #include <chrono>
@@ -416,7 +417,7 @@ namespace sc3::ot
         {
             filmRect = kWholeScreen;
             if (!unplacedNoted && twoD::dump2d())
-                std::fprintf(stderr, "[sc3:film] a full-screen film the game does not place: drawn over the whole screen\n");
+                sc3::log::printf("[sc3:film] a full-screen film the game does not place: drawn over the whole screen\n");
             unplacedNoted = true;
         }
         // While the film's backdrop shows, the frame is not the whole picture: the window shows the game's frames as they

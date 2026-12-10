@@ -446,7 +446,7 @@ namespace sc3::draw
     void frameStart()
     {
         if (g_sunSeen[0] || g_sunSeen[1])
-            std::fprintf(stderr, "[sc3:sun2] frame %u sky %s %.1f %.1f flare %s %.1f %.1f\n", static_cast<unsigned>(g_sunFrame++), g_sunSeen[0] ? "yes" : "no",
+            sc3::log::printf("[sc3:sun2] frame %u sky %s %.1f %.1f flare %s %.1f %.1f\n", static_cast<unsigned>(g_sunFrame++), g_sunSeen[0] ? "yes" : "no",
                          g_sun[0][0], g_sun[0][1], g_sunSeen[1] ? "yes" : "no", g_sun[1][0], g_sun[1][1]);
         g_sunSeen[0] = g_sunSeen[1] = false;
         g_secondDepthMasked = false;
@@ -835,14 +835,14 @@ namespace sc3::draw
                 animated.push_back({area, &list});
             }
             std::sort(animated.begin(), animated.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
-            std::fprintf(stderr, "[sc3:anim] F12 at frame %llu: the last 3 s, %zu pictures animated (size, place or alpha)\n",
+            sc3::log::printf("[sc3:anim] F12 at frame %llu: the last 3 s, %zu pictures animated (size, place or alpha)\n",
                          static_cast<unsigned long long>(g_frames), animated.size());
             size_t lines = 0;
             for (size_t k = 0; k < animated.size() && k < 24u && lines < 3000u; ++k)
             {
                 const auto &list = *animated[k].second;
                 const Drawn &f = *list.front();
-                std::fprintf(stderr, "[sc3:anim] picture %zu: tex %016llx uv %d,%d..%d,%d, %zu draws, scene 0x%x\n", k + 1,
+                sc3::log::printf("[sc3:anim] picture %zu: tex %016llx uv %d,%d..%d,%d, %zu draws, scene 0x%x\n", k + 1,
                              static_cast<unsigned long long>(f.texture), f.s0, f.t0, f.s1, f.t1, list.size(), f.scene);
                 const Drawn *last = nullptr;
                 for (const Drawn *d : list)
@@ -850,7 +850,7 @@ namespace sc3::draw
                     if (last && std::fabs(d->x0 - last->x0) < 0.5f && std::fabs(d->x1 - last->x1) < 0.5f && std::fabs(d->y0 - last->y0) < 0.5f &&
                         std::fabs(d->y1 - last->y1) < 0.5f && d->rgba == last->rgba)
                         continue;
-                    std::fprintf(stderr, "[sc3:anim]   -%.2f s (frame %llu): x %.1f..%.1f y %.1f..%.1f (%.1f x %.1f) rgba %08x\n",
+                    sc3::log::printf("[sc3:anim]   -%.2f s (frame %llu): x %.1f..%.1f y %.1f..%.1f (%.1f x %.1f) rgba %08x\n",
                                  static_cast<double>(g_frames - d->frame) / 60.0, static_cast<unsigned long long>(d->frame), d->x0, d->x1, d->y0, d->y1,
                                  d->x1 - d->x0, d->y1 - d->y0, d->rgba);
                     last = d;
@@ -865,7 +865,7 @@ namespace sc3::draw
         {
             const uint64_t from = g_frames > 180u ? g_frames - 180u : 0u;
             size_t told = 0;
-            std::fprintf(stderr, "[sc3:sursaut] F12 at frame %llu: the last 3 s (Modern)\n", static_cast<unsigned long long>(g_frames));
+            sc3::log::printf("[sc3:sursaut] F12 at frame %llu: the last 3 s (Modern)\n", static_cast<unsigned long long>(g_frames));
             for (size_t i = 0; i < g_jumps.size(); ++i)
             {
                 const Jump &j = g_jumps[i];
@@ -880,16 +880,16 @@ namespace sc3::draw
                            std::fabs(n.dy0 + j.dy0) < 2.0f && std::fabs(n.dx0 + j.dx0) < 2.0f;
                 }
                 if (told < 80u)
-                    std::fprintf(stderr, "[sc3:sursaut]   frame %llu (-%.2f s, scene 0x%x)%s tex %016llx game x %.0f..%.0f y %.0f..%.0f moved x %+.1f y %+.1f (rule %d -> %d)\n",
+                    sc3::log::printf("[sc3:sursaut]   frame %llu (-%.2f s, scene 0x%x)%s tex %016llx game x %.0f..%.0f y %.0f..%.0f moved x %+.1f y %+.1f (rule %d -> %d)\n",
                                  static_cast<unsigned long long>(j.frame), static_cast<double>(g_frames - j.frame) / 60.0, j.scene,
                                  back ? " MOVED AND CAME BACK" : "", static_cast<unsigned long long>(j.texture), j.gx0, j.gx1, j.gy0, j.gy1,
                                  (j.dx0 + j.dx1) * 0.5f, (j.dy0 + j.dy1) * 0.5f, j.ruleFrom, j.ruleTo);
                 ++told;
             }
             if (!told)
-                std::fprintf(stderr, "[sc3:sursaut]   none\n");
+                sc3::log::printf("[sc3:sursaut]   none\n");
             else if (told > 80u)
-                std::fprintf(stderr, "[sc3:sursaut]   ... %zu in all\n", told);
+                sc3::log::printf("[sc3:sursaut]   ... %zu in all\n", told);
         }
     }
 
@@ -942,7 +942,7 @@ namespace sc3::draw
                             g_jumps.pop_front();
                     }
                     if (g_frames <= sceneFrom + 300u)
-                    std::fprintf(stderr, "[sc3:jump] frame %llu (scene 0x%x, %llu in) tex %016llx game x %.0f..%.0f y %.0f..%.0f: x %.0f..%.0f y %.0f..%.0f (rule %d) -> x %.0f..%.0f y %.0f..%.0f (rule %d)\n",
+                    sc3::log::printf("[sc3:jump] frame %llu (scene 0x%x, %llu in) tex %016llx game x %.0f..%.0f y %.0f..%.0f: x %.0f..%.0f y %.0f..%.0f (rule %d) -> x %.0f..%.0f y %.0f..%.0f (rule %d)\n",
                                  static_cast<unsigned long long>(g_frames), lastScene, static_cast<unsigned long long>(g_frames - sceneFrom),
                                  static_cast<unsigned long long>(texture), gx0 - kLeft, gx1 - kLeft, r0 - kTop, r1 - kTop, it->second.x0 - kLeft,
                                  it->second.x1 - kLeft, it->second.y0 - kTop, it->second.y1 - kTop, it->second.rule, e0 - kLeft, e1 - kLeft, f0 - kTop,
@@ -998,14 +998,14 @@ namespace sc3::draw
             float f0 = vertices[0].y, f1 = f0, e0 = vertices[0].x, e1 = e0;
             for (size_t i = 1; i < count; ++i)
                 f0 = std::min(f0, vertices[i].y), f1 = std::max(f1, vertices[i].y), e0 = std::min(e0, vertices[i].x), e1 = std::max(e1, vertices[i].x);
-            std::fprintf(stderr, "[sc3:2ddump]   rule %d -> x %.0f..%.0f y %.0f..%.0f\n", g_ruleLine, e0 - kLeft, e1 - kLeft, f0 - kTop, f1 - kTop);
+            sc3::log::printf("[sc3:2ddump]   rule %d -> x %.0f..%.0f y %.0f..%.0f\n", g_ruleLine, e0 - kLeft, e1 - kLeft, f0 - kTop, f1 - kTop);
         }
         if (g_frames <= g_traceUntil && texture == kButtonsPage && count)
         {
             float f0 = vertices[0].y, f1 = f0;
             for (size_t i = 1; i < count; ++i)
                 f0 = std::min(f0, vertices[i].y), f1 = std::max(f1, vertices[i].y);
-            std::fprintf(stderr, "[sc3:trace]   button x %.1f y %.1f..%.1f -> %.1f..%.1f\n", rx - kLeft, r0 - kTop, r1 - kTop,
+            sc3::log::printf("[sc3:trace]   button x %.1f y %.1f..%.1f -> %.1f..%.1f\n", rx - kLeft, r0 - kTop, r1 - kTop,
                          f0 - kTop, f1 - kTop);
         }
         if (texture != kButtonsPage || count == 0u || twoD::wide2d() <= 0.0f || !twoD::screenWide())
@@ -1651,7 +1651,7 @@ namespace sc3::draw
         {
             static uint64_t noted = ~0ull;
             if (noted != g_sceneSince)
-                noted = g_sceneSince, std::fprintf(stderr, "[sc3:title] frame %llu: PRESS START held (scene since %llu, fading until %llu)\n",
+                noted = g_sceneSince, sc3::log::printf("[sc3:title] frame %llu: PRESS START held (scene since %llu, fading until %llu)\n",
                                                    static_cast<unsigned long long>(g_frames), static_cast<unsigned long long>(g_sceneSince),
                                                    static_cast<unsigned long long>(g_fadeSeen));
             for (size_t i = 0; i < count; ++i)
@@ -1808,7 +1808,7 @@ namespace sc3::draw
                     for (const Glyph &g : glyphs)
                     {
                         const GsVertex &p = vertices[g.first], &q = vertices[g.first + 1u];
-                        std::fprintf(stderr, "[sc3:2ddump]   letter x %.1f..%.1f ink %.1f..%.1f u %.2f..%.2f t %.4f..%.4f q %.3f %.3f (usual gap %.2f)\n",
+                        sc3::log::printf("[sc3:2ddump]   letter x %.1f..%.1f ink %.1f..%.1f u %.2f..%.2f t %.4f..%.4f q %.3f %.3f (usual gap %.2f)\n",
                                      g.x0 - kLeft, g.x1 - kLeft, g.inkL - kLeft, g.inkR - kLeft, p.s, q.s, p.t, q.t, p.q, q.q, usual);
                     }
             }
@@ -3241,7 +3241,7 @@ namespace sc3::draw
         if (g_cardTelling && g_frames > g_cardBoxSeen + 2u)
         {
             g_cardTelling = false;
-            std::fprintf(stderr, "[sc3:card] frame %llu: box gone, hidden %llu frames\n", static_cast<unsigned long long>(g_frames),
+            sc3::log::printf("[sc3:card] frame %llu: box gone, hidden %llu frames\n", static_cast<unsigned long long>(g_frames),
                          static_cast<unsigned long long>(g_frames - g_cardSince));
         }
         if (g_versusNow)
@@ -3357,7 +3357,7 @@ namespace sc3::draw
             g_dumping = true;
         }
         if (g_frames <= g_traceUntil)
-            std::fprintf(stderr, "[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",
+            sc3::log::printf("[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",
                          static_cast<unsigned long long>(g_frames), g_helpBefore.y0 - kTop, g_helpBefore.y1 - kTop,
                          g_helpLast.y0 - kTop, g_helpLast.y1 - kTop, g_helpItemsBefore.size());
         keyBefore = key;
@@ -3376,7 +3376,7 @@ namespace sc3::draw
         {
             float dx = 0.0f, dy = 0.0f;
             twoD::contextOffset(dx, dy);
-            std::fprintf(stderr, "[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d) interface %s context 2 offset %g %g\n", tag.c_str(), scene,
+            sc3::log::printf("[sc3:2ddump] %s scene 0x%x, frame %llu (16:9 %d) interface %s context 2 offset %g %g\n", tag.c_str(), scene,
                          static_cast<unsigned long long>(g_frames), twoD::screenWide() ? 1 : 0, modernUi() ? "Modern" : "Standard", dx, dy);
         }
     }
@@ -3396,7 +3396,7 @@ namespace sc3::draw
                 q0 = std::min(q0, vertices[i].q), q1 = std::max(q1, vertices[i].q), z0 = std::min(z0, vertices[i].z), z1 = std::max(z1, vertices[i].z);
             }
             // id: the texture's identity, its file's name in the texture pack and the dump folder.
-            std::fprintf(stderr, "[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u%s n %u rgba %08x alpha %llx tex %016llx id %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
+            sc3::log::printf("[sc3:2ddump] x %.0f..%.0f y %.0f..%.0f z %u..%u q %.4f..%.4f prim %u%s n %u rgba %08x alpha %llx tex %016llx id %016llx%s%s\n", x0 - kLeft, x1 - kLeft,
                          y0 - kTop, y1 - kTop, z0, z1, q0, q1, static_cast<unsigned>(material.prim.type), material.prim.abe ? " abe" : "", count,
                          vertices[0].rgba, static_cast<unsigned long long>(material.alpha),
                          static_cast<unsigned long long>(material.texture ? material.texture->key : 0u),
@@ -3406,10 +3406,10 @@ namespace sc3::draw
             if (material.texture && material.texture->key == kButtonsPage && count <= 6u)
             {
                 const float tw = static_cast<float>(1u << std::min(material.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(material.tex0.th, 10u));
-                std::fprintf(stderr, "[sc3:2ddump]   texels");
+                sc3::log::printf("[sc3:2ddump]   texels");
                 for (uint32_t i = 0; i < count; ++i)
-                    std::fprintf(stderr, " %.2f,%.2f", vertices[i].s / vertices[i].q * tw, vertices[i].t / vertices[i].q * th);
-                std::fprintf(stderr, "\n");
+                    sc3::log::printf(" %.2f,%.2f", vertices[i].s / vertices[i].q * tw, vertices[i].t / vertices[i].q * th);
+                sc3::log::printf("\n");
             }
             // The font's letters (sprites, two corners each): each one's place and texels, to see a letter's cell (one
             // cut at a side: its texels against its neighbours').
@@ -3421,17 +3421,17 @@ namespace sc3::draw
                 {
                     const GsVertex &a = vertices[i], &b = vertices[i + 1u];
                     const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
-                    std::fprintf(stderr, "[sc3:2ddump]   letter %u x %.2f..%.2f y %.2f..%.2f u %.2f..%.2f v %.2f..%.2f\n", i / 2u, a.x - kLeft, b.x - kLeft,
+                    sc3::log::printf("[sc3:2ddump]   letter %u x %.2f..%.2f y %.2f..%.2f u %.2f..%.2f v %.2f..%.2f\n", i / 2u, a.x - kLeft, b.x - kLeft,
                                  a.y - kTop, b.y - kTop, a.s / qa * tw, b.s / qb * tw, a.t / qa * th, b.t / qb * th);
                 }
             }
             // A flat draw's colours, each corner's (a backdrop shaded across).
             if (!material.texture && count <= 6u)
             {
-                std::fprintf(stderr, "[sc3:2ddump]   corners");
+                sc3::log::printf("[sc3:2ddump]   corners");
                 for (uint32_t i = 0; i < count; ++i)
-                    std::fprintf(stderr, " %.0f,%.0f %08x", vertices[i].x - kLeft, vertices[i].y - kTop, vertices[i].rgba);
-                std::fprintf(stderr, "\n");
+                    sc3::log::printf(" %.0f,%.0f %08x", vertices[i].x - kLeft, vertices[i].y - kTop, vertices[i].rgba);
+                sc3::log::printf("\n");
             }
         }
     }
@@ -3778,7 +3778,7 @@ namespace sc3::draw
             {
                 g_fontsWhy = reason;
                 if (g_dumping)
-                    std::fprintf(stderr, "[sc3:fonts] title draw of %u: %s\n", count, reason);
+                    sc3::log::printf("[sc3:fonts] title draw of %u: %s\n", count, reason);
                 return false;
             };
             struct Cell
@@ -3901,7 +3901,7 @@ namespace sc3::draw
                 // Measured on the game's own place; here the 2D already narrowed for a wide screen (3/4: the menu read 0.75).
                 const float kFightWider = (cells.front().perX / cells.front().perY) / (kMenuAspect * (twoD::screenWide() ? 0.75f : 1.0f));
                 if (g_dumping)
-                    std::fprintf(stderr, "[sc3:fonts] title %s: game's width %.3f of the menu's\n", fight ? "fight" : select ? "select" : "menu", kFightWider);
+                    sc3::log::printf("[sc3:fonts] title %s: game's width %.3f of the menu's\n", fight ? "fight" : select ? "select" : "menu", kFightWider);
                 const float kFightLarger = fight && scene == kFight ? 1.1f : 1.0f;
                 const float midX = (start + end) * 0.5f, midY = raised - cap * squash * cells.front().perY * 0.5f;
                 drawnX = sx * kFightWider * kFightLarger, drawnY = syDrawn * kFightLarger;
@@ -3936,7 +3936,7 @@ namespace sc3::draw
             constexpr uint64_t kFontShadow = 0x001340eff0000900ull; // the menus' page, black (the letters' shadow)
             constexpr uint64_t kHelpFont = 0x000020dfb8000300ull;  // the help's page
             if (g_dumping && gs.texture && gs.texture->key == kHelpFont && fonts::on())
-                std::fprintf(stderr, "[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
+                sc3::log::printf("[sc3:fonts] help draw: modern %d scene 0x%x prim %u n %u frame source %d\n", modernUi() ? 1 : 0, twoD::scene(),
                              static_cast<unsigned>(gs.prim.type), count, gs.frameSource);
             const uint32_t scene = twoD::scene();
             if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0 ||
@@ -3958,7 +3958,7 @@ namespace sc3::draw
                 if (!g_fontsWhy)
                     g_fontsWhy = reason; // (a title's own reason kept: its draw tried as a title first)
                 if (g_dumping)
-                    std::fprintf(stderr, "[sc3:fonts] %s draw of %u, tex %016llx: %s\n", help ? "help" : "menu", count,
+                    sc3::log::printf("[sc3:fonts] %s draw of %u, tex %016llx: %s\n", help ? "help" : "menu", count,
                                  static_cast<unsigned long long>(gs.texture->key), reason);
                 return false;
             };
@@ -4300,7 +4300,7 @@ namespace sc3::draw
                         else
                             utf8 += static_cast<char>(0xE0 | (c >> 12)), utf8 += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), utf8 += static_cast<char>(0x80 | (c & 0x3F));
                     }
-                    std::fprintf(stderr, "[sc3:fonts] %s: \"%s\" at %d,%d, picture %ux%u\n", help ? "help" : "menu", utf8.c_str(), l.dx, l.dy,
+                    sc3::log::printf("[sc3:fonts] %s: \"%s\" at %d,%d, picture %ux%u\n", help ? "help" : "menu", utf8.c_str(), l.dx, l.dy,
                                  word->texture->width, word->texture->height);
                 }
             const float width = static_cast<float>(word->texture->width), height = static_cast<float>(word->texture->height);
@@ -4383,7 +4383,7 @@ namespace sc3::draw
                     float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
                     for (uint32_t i = 1; i < count; ++i)
                         x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-                    std::fprintf(stderr,
+                    sc3::log::printf(
                                  "[sc3:missing] frame %llu scene 0x%x: a draw left out, its page not found: tbp %#x tbw %u psm %#x tw %u th %u, "
                                  "prim %u n %u, x %.0f..%.0f y %.0f..%.0f z %u%s\n",
                                  static_cast<unsigned long long>(g_frames), twoD::scene(), material.tex0.tbp, material.tex0.tbw, material.tex0.psm,
@@ -4397,7 +4397,7 @@ namespace sc3::draw
                 float x0 = vertices[0].x, x1 = x0, y0 = vertices[0].y, y1 = y0;
                 for (uint32_t i = 1; i < count; ++i)
                     x0 = std::min(x0, vertices[i].x), x1 = std::max(x1, vertices[i].x), y0 = std::min(y0, vertices[i].y), y1 = std::max(y1, vertices[i].y);
-                std::fprintf(stderr,
+                sc3::log::printf(
                              "[sc3:2ddump] dropped (no texture) x %.0f..%.0f y %.0f..%.0f z %u n %u key %016llx prim %u tbp %#x tbw %u psm %#x "
                              "tw %u th %u alpha %#llx scene %d\n",
                              x0 - kLeft, x1 - kLeft, y0 - kTop, y1 - kTop, vertices[0].z, count, static_cast<unsigned long long>(key),
@@ -5168,15 +5168,15 @@ namespace sc3::draw
                 x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
                 u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v);
             }
-            std::fprintf(stderr, "[sc3:2ddump]   shown (%s) x %.1f..%.1f y %.1f..%.1f", modernUi() ? "Modern" : "Standard", x0 - kLeft, x1 - kLeft,
+            sc3::log::printf("[sc3:2ddump]   shown (%s) x %.1f..%.1f y %.1f..%.1f", modernUi() ? "Modern" : "Standard", x0 - kLeft, x1 - kLeft,
                          y0 - kTop, y1 - kTop);
             if (batch.texture)
             {
                 const float tw = static_cast<float>(1u << std::min(gs.tex0.tw, 10u)), th = static_cast<float>(1u << std::min(gs.tex0.th, 10u));
                 const bool own = batch.texture == gs.texture;
-                std::fprintf(stderr, " texels %.2f..%.2f, %.2f..%.2f%s", u0 * tw, u1 * tw, v0 * th, v1 * th, own ? "" : " (HD page)");
+                sc3::log::printf(" texels %.2f..%.2f, %.2f..%.2f%s", u0 * tw, u1 * tw, v0 * th, v1 * th, own ? "" : " (HD page)");
             }
-            std::fprintf(stderr, "%s\n", batch.late ? " late" : "");
+            sc3::log::printf("%s\n", batch.late ? " late" : "");
         }
         if (g_descThis)
             batch.descText = true, batch.descDown = g_descApplied;
@@ -5222,7 +5222,7 @@ namespace sc3::draw
         // Each message once (its id, where it was asked from), and how long the last hidden one stayed (wideFrame).
         static uint32_t last = ~0u;
         if (id != last || !g_cardTelling)
-            std::fprintf(stderr, "[sc3:card] frame %llu: message 0x%x from 0x%x, %s\n", static_cast<unsigned long long>(g_frames), id,
+            sc3::log::printf("[sc3:card] frame %llu: message 0x%x from 0x%x, %s\n", static_cast<unsigned long long>(g_frames), id,
                          from, telling ? "hidden" : "shown");
         last = id;
         if (telling && !g_cardTelling)
@@ -5256,7 +5256,7 @@ namespace sc3::draw
             for (const KeyedBatch &b : g_late)
                 words += b.texture != nullptr;
             if (words != before)
-                std::fprintf(stderr, "[sc3:film] frame %llu: %zu words over the film\n", static_cast<unsigned long long>(g_frames), words);
+                sc3::log::printf("[sc3:film] frame %llu: %zu words over the film\n", static_cast<unsigned long long>(g_frames), words);
             before = words;
         }
         // Modern: the band under APPUYEZ after the victory pose, while its words were seen in the last second and a half;
@@ -5336,7 +5336,7 @@ namespace sc3::draw
                         // A description's lines moved when drawn (the block changed: its lines' count): told, to find a
                         // jump of theirs (08/12).
                         if (std::fabs(fix) > 0.25f)
-                            std::fprintf(stderr, "[sc3:desc] frame %llu: lines moved %.2f when drawn (applied %.2f)\n",
+                            sc3::log::printf("[sc3:desc] frame %llu: lines moved %.2f when drawn (applied %.2f)\n",
                                          static_cast<unsigned long long>(g_frames), fix, b.descDown);
                         b.descText = false;
                     }

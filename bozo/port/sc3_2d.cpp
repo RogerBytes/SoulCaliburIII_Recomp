@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_log.h"
 #include "sc3_draw.h"
 #include "sc3_recolour.h"
 #include "sc3_state.h"
@@ -433,7 +434,7 @@ namespace sc3
                     }
                 }
             }
-            std::fprintf(stderr, "[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
+            sc3::log::printf("[sc3:dump] 2D textures: %llu pages decoded\n", static_cast<unsigned long long>(pages));
             // The pages in their other CLUTs are no longer written (the port recolours their page's HD, sc3_recolour.h):
             // their identities listed (variantes_2d.txt beside 2d/), none that is also a page in its own palette, to take
             // out of the dump the ones an earlier export (09/12) wrote.
@@ -450,7 +451,7 @@ namespace sc3
                         }
                     std::fclose(f);
                 }
-                std::fprintf(stderr, "[sc3:dump] 2D: %llu pages in another of their colours listed in variantes_2d.txt\n",
+                sc3::log::printf("[sc3:dump] 2D: %llu pages in another of their colours listed in variantes_2d.txt\n",
                              static_cast<unsigned long long>(listed));
             }
         }
@@ -3884,7 +3885,7 @@ namespace sc3
                 const Vec size = put(loadVec(e + 0x30u), ps2_vmul(loadVec(e + 0x30u), loadVec(e + 0x40u)), 3u);
                 // (Above the wall only: the wall's portraits are many and steady.)
                 if (tracing2d() && !dumping2d() && peekFloat(e + 4u) < 220.0f)
-                    std::fprintf(stderr, "[sc3:trace]     entry %x pos %g %g %g %g off %g %g %g %g size %g %g %g %g scale %g %g %g %g "
+                    sc3::log::printf("[sc3:trace]     entry %x pos %g %g %g %g off %g %g %g %g size %g %g %g %g scale %g %g %g %g "
                                  "angle %g flags %x -> screen %g %g (x %g) matrix %g %g %g %g / %g %g %g %g\n",
                                  e, peekFloat(e), peekFloat(e + 4u), peekFloat(e + 8u), peekFloat(e + 12u), peekFloat(e + 0x10u),
                                  peekFloat(e + 0x14u), peekFloat(e + 0x18u), peekFloat(e + 0x1Cu), peekFloat(e + 0x30u),
@@ -4259,7 +4260,7 @@ namespace sc3
             {
                 ++stats.toGs;
                 if (stats.noFile + stats.noBlock + stats.noTexture == reasons && ++s.screenItemsGsLogged <= 8u)
-                    std::fprintf(stderr, "[sc3:2d] %s to the GS: item %#x count %u insertion %u prim %#x file %#x page %u head %u uploads %u, block %#x\n", name, item,
+                    sc3::log::printf("[sc3:2d] %s to the GS: item %#x count %u insertion %u prim %#x file %#x page %u head %u uploads %u, block %#x\n", name, item,
                                  peek16(item + 8u), peek8(item + 0xAu), peek8(item + 0xBu), peek32(item + 0x14u), peek8(item + 0x18u), peek8(item + 0x1Cu),
                                  peek8(item + 0x1Au), peek32(item + 0x10u));
                 callOriginal(address, rdram, ctx, runtime);
@@ -4385,7 +4386,7 @@ namespace sc3
             {
                 const packs::LoadedImages::Bound bound = s.loaded.bind(s.pack, s.rdram, file.name, static_cast<uint32_t>(file.offset), file.size, false);
                 if (!bound.image.file)
-                    std::fprintf(stderr, "[sc3:2d] %s: not the ELF's image (crc %#x), its draws are lost\n", file.name.c_str(), bound.crc);
+                    sc3::log::printf("[sc3:2d] %s: not the ELF's image (crc %#x), its draws are lost\n", file.name.c_str(), bound.crc);
             }
         }
 
@@ -4413,7 +4414,7 @@ namespace sc3
                     if (w >= 0x100000u && w < 0x470000u && (w & 3u) == 0u)
                         std::snprintf(word, sizeof(word), " %x", w), frames += word;
                 }
-                std::fprintf(stderr, "[sc3:2ddump] call %x from %x a0 %x a1 %x a2 %x a3 %x f12 %g f13 %g f14 %g f15 %g stack%s\n",
+                sc3::log::printf("[sc3:2ddump] call %x from %x a0 %x a1 %x a2 %x a3 %x f12 %g f13 %g f14 %g f15 %g stack%s\n",
                              ctx->pc, getRegU32(ctx, 31), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6),
                              getRegU32(ctx, 7), ctx->f[12], ctx->f[13], ctx->f[14], ctx->f[15], frames.c_str());
             }
@@ -4504,13 +4505,13 @@ namespace sc3
             return;
         if (!path || !*path)
         {
-            std::fprintf(stderr, "[sc3:2d] no SC3_2D_PACK (build/sc3_2d.pack): no 2D is drawn\n");
+            sc3::log::printf("[sc3:2d] no SC3_2D_PACK (build/sc3_2d.pack): no 2D is drawn\n");
             return;
         }
         State &s = g_state;
         if (!s.pack.load(path))
         {
-            std::fprintf(stderr, "[sc3:2d] %s: %s\n", path, s.pack.error().c_str());
+            sc3::log::printf("[sc3:2d] %s: %s\n", path, s.pack.error().c_str());
             return;
         }
         std::string stem = path;
@@ -4519,12 +4520,12 @@ namespace sc3
         const std::string leaves = stem + ".leaves";
         if (!s.textures.load(stem + "_textures.pack"))
         {
-            std::fprintf(stderr, "[sc3:2d] %s_textures.pack: not a PS2XTEX1 pack\n", stem.c_str());
+            sc3::log::printf("[sc3:2d] %s_textures.pack: not a PS2XTEX1 pack\n", stem.c_str());
             return;
         }
         if (!readLeaves(leaves))
         {
-            std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());
+            sc3::log::printf("[sc3:2d] %s: no leaves\n", leaves.c_str());
             return;
         }
         texture_dump::startExport("the 2D pack", "2d", [] { exportPages(); });
@@ -4555,7 +4556,7 @@ namespace sc3
         runtime.registerFunction(addr::MovieCopy, &hooked<movieCopy>);
         runtime.registerFunction(addr::FilePixels, &hooked<filePixels>);
         s.ready = true;
-        std::fprintf(stderr, "[sc3:2d] native 2D: %s, %zu leaves with texture pages\n", path, s.pack.files().size());
+        sc3::log::printf("[sc3:2d] native 2D: %s, %zu leaves with texture pages\n", path, s.pack.files().size());
     }
 
     void twoD::frameDone()
