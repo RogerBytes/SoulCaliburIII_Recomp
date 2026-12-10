@@ -651,3 +651,6 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   cache des appels, scratchpad, `__restrict`, outils de déterminisme, mesures en jeu, options de l'onglet Video ; deux
   ou trois ouvertes à la fois au plus, pour ne pas noyer les mainteneurs. Les PR du jeu qui ne dépendent pas du moteur
   avancent en parallèle.
+- 11/12 : moteur n°1 (réverbération) et jeu n°1 (langue) : vérifications passées. Moteur n°2 (CRC des packs) :
+  branche `render/crc-slicing`, même valeur que zlib vérifiée sur des tampons de 0 à 4,5 Mo, 84 tests sur 84 ;
+  lien de PR donné.
