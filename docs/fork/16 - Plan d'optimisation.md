@@ -190,7 +190,7 @@ scratchpad puis le cache des appels (étapes 2 et 2 bis), prêts et applicables 
 | Partie complète avec Measures, avant le banc | faite (09/12 soir) : films d'aperçu, polices modernes, upscale avec le pack et écriture des mesures corrigés ; reste le combat au budget (14-17 ms de calcul, 58 images/s, petits trous de son) |
 | 1. Référence | faite (09/12 au soir) : chiffres dans 10, « Le banc de référence ». Calcul médian 9,3 ms ; ~1 image par seconde au-delà de 25 ms (les pics, à chercher) ; son : ~2 manques par seconde ; sauvegarde d'état 40 ms, 0,8 Mo changés par image |
 | 2. Scratchpad | **gardé (10/12)** : −1 ms par image en combat, deux fois moins de manques de son ; rejeux identiques avec et sans lui (116/116). Dans le bloc (02) |
-| 2 bis. Cache des appels indirects | **en essai (10/12)** : dans le bloc ; à vérifier (`DeterminismeCombat.bat` contre la référence du 10/12) et à mesurer en combat (Measures) |
+| 2 bis. Cache des appels indirects | **gardé (10/12)** : `DeterminismeCombat.bat` identique à la référence (116/116) ; partie rapide avec Measures (scratchpad + cache) : calcul médian en combat 13,0 ms (95 % : 15,1), au lieu de 15 à 18 ; son : 448 manques sur 255 relevés (la plupart à 0), au lieu de 30 à 60 toutes les 2 s |
 | 3. Registres | à faire, priorité juste après les bancs |
 | Rollback : pistes 1 (pas de dessin pendant les images rejouées), 3 (autre cœur), 4 (sauvegardes partielles) | notées (09/12), avec le netplay |
 | 4. Le reste | selon les chiffres |
@@ -203,3 +203,12 @@ l'enregistrement dès l'image 180 parce que `Enregistrer.bat` joue en temps rée
 l'état) : on compare donc les rejeux entre eux, pas à l'enregistrement. La manette n'y était pour rien (le PC de la
 mère de Harry, sans manette Xbox : OK). Avec le scratchpad : 116/116 identiques aux rejeux sans lui. Il est dans le
 bloc de compilation (02). Référence : les `combat_1.txt` / `combat_2.txt` du 10/12.
+
+### Scratchpad + cache des appels, en partie jouée (10/12)
+
+Partie rapide de Harry, Measures, 251 relevés en combat (scène 0x8) : calcul médian 12,96 ms (moyenne 12,82, 95 % des
+images sous 15,1), dont hooks 3D 5,86, hooks 2D 1,04, chargements 0,37, code du jeu 5,63 ; une image (avec
+l'attente) 16,82 ms, donc 60 images/s tenues. Son : 448 manques en tout sur 255 relevés, la médiane à 0 (avant : 30 à
+60 toutes les 2 s à 17-18 ms de calcul). Environ 3 ms de calcul gagnés en combat par rapport aux mesures du 09/12 (15
+à 18) ; prudence : pas les mêmes combats (le contenu des arènes compte), à confirmer au fil des parties. Restent des
+pics (pire image d'un relevé : médiane 29,6 ms) : la prochaine cible avec le multicœur.
