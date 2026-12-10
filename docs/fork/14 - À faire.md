@@ -395,3 +395,12 @@ le projet d'origine et BozoEngine sont en MIT ; ne pas mettre son code dans le p
 sans doute), seulement s'en servir comme outil à côté, pour convertir une fois. Ce membre propose aussi son aide
 sur la mémoire du jeu (les pools, qu'ils connaissent pour les assets de RA-E) : à solliciter avec une question précise
 si on bloque dessus.
+
+## Licence du fork (10/12) : pourquoi on garde la MIT
+
+Le projet d'origine et BozoEngine sont sous licence MIT. Le fork pourrait changer de licence (la MIT le permet, à
+condition de garder la mention de copyright et le texte MIT pour le code d'origine : le fork serait alors un mélange,
+le code d'origine en MIT, nos ajouts sous la licence choisie). On garde quand même la MIT : un fork en GPL (par exemple
+pour y mettre du code GPL comme tetsuken-lib) empêcherait le projet d'origine de reprendre nos changements sans passer
+lui-même en GPL, et les pull requests qu'on leur envoie régulièrement deviendraient impossibles. Les outils sous une
+autre licence restent donc à côté du portage (utilisés, pas intégrés).
