@@ -96,10 +96,14 @@ disc, never read from packets at run time.
   dropped`, `[sc3:mesh] ... dropped for the packs`); the game's builders run only for structural refusals. So the game
   state does not depend on the packs: a headless route with older packs (7,397 2D pages dropped) and with the current
   ones (0 dropped) gives equal RAM, scratchpad, calls, threads, sound and EE cycles on all 11,700 frames.
-- **Passes** (`sc3_offscreen.cpp`). Glow, shadow volumes and their darkening, the sun flare's depth probe (0x13BDF0
-  from the renderer's `depthAt`), the frame reads at TBP 0 and 0x2C40, and the display copy: the game's last pass
+- **Passes** (`sc3_offscreen.cpp`). Glow, heat haze, shadow volumes and their darkening, the sun flare's depth probe
+  (0x13BDF0 from the renderer's `depthAt`), the frame reads at TBP 0 and 0x2C40, and the display copy: the game's last pass
   copies the frame through TFX Highlight2 with a colour 0x13D130 computes each frame (R x1.00, G x1.09, B x1.12, +6),
-  which is the "teal lift" PCSX2 and the PS2Recomp build both show.
+  which is the "teal lift" PCSX2 and the PS2Recomp build both show. The heat haze (Burning Gallery) is an object
+  (handlers at 0x57BDD0) whose update 0x173098 cycles three buffers and rebuilds one each frame through 0x171CF0: a
+  TRISTRIP grid of 10 x 29 cells sampling the frame (TBP 0) about 2 px off into FBP 0x162, which CALLs ten sprites
+  copying it back onto the frame. Its draw 0x1730F8 CALLs the buffer through 0x104350's batch list like the glow's
+  0x172E90; the port reads the grid from the buffer and draws it straight onto the frame (`Material::sampleTarget`).
 - **View state** (the views' own packets, which no builder makes). 0x12CB40 writes a view's XYOFFSET (its +0x3F0 /
   +0x3F4, (2048 - centre) * 16); for mode > 0 with bit 0, XYOFFSET_1 goes to the VIF1 list (and to the GIF list with
   bit 0x4000), and the context 1 parts after it are drawn with that move of the origin (Custom Character Creation's
