@@ -332,3 +332,18 @@ Conséquence : **le run-ahead n'apporterait rien à SC3** (il ne retire que le r
 34 ms de l'appui à l'image viennent toutes du PC : attendre que le jeu lise la manette (une demi-image en moyenne),
 calculer l'image (~13 à 16 ms, attente du rythme comprise), l'afficher. Ce qui les réduit : calculer plus vite (3b,
 3D) puis lire la manette plus tard (« retard d'image »).
+
+## La surveillance des bugs (10/12)
+
+Pour deux bugs vus sans être compris : une arène qui ne charge pas (souvent après en avoir chargé plusieurs d'affilée,
+mode Entraînement) et la musique de la sélection des personnages qui s'arrête au bout d'un moment. Active avec
+Measures (onglet Debug de F2, ou `SC3_BUG_WATCH=1`), écrite au fil du jeu, sans F12 (`bugWatch`, sc3_frame.cpp) :
+- `[sc3:watch]` à chaque changement d'écran (scène) : combien de temps a duré la précédente, ses lectures du disque
+  (nombre et secteurs), les lectures ratées ; toutes les 10 s dans un écran qui dure, les lectures de ces 10 s (un
+  chargement qui ne finit pas lit sans fin, ou plus du tout).
+- `[sc3:cd] read FAILED` : toute lecture du disque ratée, toujours écrite (rare), avec l'endroit.
+- `[sc3:music]` : hors combat, la trace du son gardée en mémoire (commandes du pilote son, notes jouées, morceaux lus
+  par les flux de musique : `bozoengine-music-trace.patch`) ; quand un écran qui jouait du son n'en joue plus depuis
+  6 s, une ligne dans le journal et les 40 dernières secondes de la trace dans `debug/music/silence_<image>.txt` (ce
+  que le pilote son a fait en dernier avant le silence). Les combats gardent leur propre trace (`[sc3:fight]`).
+- Les pages et textures introuvables restent signalées par `[sc3:missing]`.

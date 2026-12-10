@@ -1,0 +1,15 @@
+diff --git a/BozoEngine/runtime/libs/snd989.cpp b/BozoEngine/runtime/libs/snd989.cpp
+index a798443..4a62792 100644
+--- a/BozoEngine/runtime/libs/snd989.cpp
++++ b/BozoEngine/runtime/libs/snd989.cpp
+@@ -1660,6 +1660,10 @@ namespace bozo::libs::snd989
+             if (e.m_disc)
+                 e.m_disc(b->nextLbn, sectors, data.data());
+             std::memcpy(r.iop.data(), data.data(), std::min<size_t>(data.size(), r.iop.size()));
++            // A port's sound trace (a test): each chunk a stream reads (music streamed from the disc: a port can tell it
++            // still plays, the chunks keep coming, or when it stopped).
++            if (audio::trace::on())
++                audio::trace::note("stream chunk lbn %u, %u bytes%s", b->nextLbn, bytes, r.last ? " (its last)" : "");
+             b->nextLbn += sectors;
+             if ((r.flags & 0xC) != 8)
+                 r.bytes = markBlocks(r.iop.data(), r.bytes, r.last);

@@ -35,6 +35,7 @@ git show ce1d054:patches/bozoengine-low-latency.patch > /tmp/ll.patch && { git a
 git apply --reverse --check patches/bozoengine-press-latency.patch 2>/dev/null || git apply patches/bozoengine-press-latency.patch
 git show e161004:patches/bozoengine-vsync-option.patch > /tmp/vs1.patch && { git apply --reverse --check /tmp/vs1.patch 2>/dev/null && git apply --reverse /tmp/vs1.patch; true; }
 git apply --reverse --check patches/bozoengine-vsync-option.patch 2>/dev/null || git apply patches/bozoengine-vsync-option.patch
+git apply --reverse --check patches/bozoengine-music-trace.patch 2>/dev/null || git apply patches/bozoengine-music-trace.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
 ```
@@ -66,6 +67,7 @@ Appliqués au BozoEngine récupéré à la compilation, en attendant qu'ils soie
 | `bozoengine-restrict.patch` | Le traducteur écrit les fonctions traduites avec `R5900Context *__restrict ctx` : le compilateur garde les registres de la PS2 dans ceux du PC entre deux écritures du jeu en mémoire (étape 3a du plan 16). Gardé le 10/12 : déterminisme identique à l'enregistrement, code du jeu ~0,3 à 0,5 ms plus rapide en combat |
 | `bozoengine-press-latency.patch` | La latence de l'appui à l'image (avec Measures, ligne `[latency] press to picture`) : l'appui vu par la fenêtre (à l'heure de l'événement), la première lecture de la manette par le jeu qui le voit, la fin de cette image, son premier affichage (window.cpp, pad.cpp, free_host.cpp ; les compteurs dans `live_debug.h`, `fight-trace`). Ne change rien au jeu |
 | `bozoengine-vsync-option.patch` | Case **VSync** de l'onglet Video de F2 (`vsync` dans `video.ini`, `PS2X_VSYNC`), appliquée avec Apply, sans relancer : coupée, le jeu n'attend plus lui-même le rafraîchissement de l'écran, le compositeur du bureau synchronise seul (sous Linux, une attente de moins). `--no-vsync` la coupe toujours. **Coupée par défaut sous Linux** (natif, ou sous Wine/Proton), activée ailleurs ; `video.ini` ne l'écrit que si elle diffère de ce défaut. Pour tous les jeux du moteur : pull request à proposer (10/12) |
+| `bozoengine-music-trace.patch` | La trace du son (outil de test) note aussi chaque morceau lu par un flux (la musique lue sur le disque, `snd989.cpp`) : le portage voit si une musique joue encore (la surveillance des bugs, doc 10). Ne change rien au jeu |
 | `bozoengine-measures.patch` | Mesures pour le netplay : `BOZO_LATENCY` (lecture de la manette → fin de l'image), `BOZO_STATE_BENCH` (sauvegarde d'état en mémoire : temps, taille, ce qui change d'une image à l'autre) |
 | `bozoengine-recolour.patch` | Un remplacement fait par le portage pour une texture sans fichier (les textures recolorées par le jeu : la HD de leurs premières couleurs, recolorée) |
 | `bozoengine-unused-textures.patch` | Les textures inutilisées libérées |

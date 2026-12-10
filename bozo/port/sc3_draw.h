@@ -259,6 +259,12 @@ namespace sc3
             bool counted = false; // the depth counted in (the measures on at its start): undone at its end only then
         };
         void frameDone(uint32_t frame);
+        // The game's disc reads so far (all of them, for the bug watch: sc3_frame.cpp), and the reads that failed.
+        struct DiscTotals
+        {
+            uint64_t reads = 0, sectors = 0, failed = 0;
+        };
+        DiscTotals discTotals();
         // Test (SC3_WATCH): a frame's change of the watched bytes.
         void watchFrame(const uint8_t *rdram);
     }

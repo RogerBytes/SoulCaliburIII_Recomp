@@ -7,6 +7,7 @@
 #include "sc3_draw.h"
 
 #include "bozo/app/frame_pacer.h"
+#include "bozo/app/app.h"
 #include "bozo/audio/trace.h"
 #include "bozo/libs/libraries.h"
 #include "bozo/app/window.h"
@@ -21,7 +22,10 @@
 #include <ctime>
 #include <vector>
 #include <algorithm>
+#include <deque>
 #include <filesystem>
+#include <fstream>
+#include <string>
 #include <memory>
 #include <thread>
 
@@ -980,6 +984,120 @@ namespace sc3::frame
             }
         }
 
+        // The bug watch (10/12), with the measures on (the Debug tab, Bench.bat): written as the game plays, for two bugs
+        // seen but not yet understood — an arena that does not load (often after several loaded in a row, Training) and
+        // the character select's music that stops after a while.
+        // - [sc3:watch] each scene change: how long the scene before lasted, its disc reads and sectors, failed reads;
+        //   every 10 s in a scene that lasts, the reads in those 10 s (a load that never ends keeps reading, or stops).
+        //   A failed disc read is always written ([sc3:cd] read FAILED, sc3_loads.cpp).
+        // - [sc3:music] outside fights (their own trace, fightFrame), the sound trace kept in memory (the driver's
+        //   commands, the voices keyed on, the streams' chunks, bozoengine-music-trace.patch); when a scene that played
+        //   sound has played none for 6 s, written once: the line in the log and the last 40 s of the trace in
+        //   debug/music/silence_<frame>.txt (what was the last thing the sound driver did before the silence).
+        struct BugWatch
+        {
+            uint32_t scene = 0xFFFFFFFFu;
+            std::chrono::steady_clock::time_point since{}, lastTick{}, lastActive{};
+            loads::DiscTotals atScene{}, atTick{};
+            bool played = false, told = false;
+            std::deque<std::pair<double, std::string>> recent; // the trace's last 40 s (seconds since the trace began)
+        };
+        BugWatch g_watch;
+
+        void flushSilence(uint32_t frame)
+        {
+            const std::filesystem::path folder = bozo::app::userDirectory() / "debug" / "music";
+            std::error_code ec;
+            std::filesystem::create_directories(folder, ec);
+            const std::filesystem::path path = folder / ("silence_" + std::to_string(frame) + ".txt");
+            std::ofstream out(path);
+            out << "Sound trace, the last 40 s before the silence (seconds since the trace began, the sound driver's notes)\n";
+            for (const auto &[at, text] : g_watch.recent)
+                out << at << " " << text << "\n";
+            sc3::log::printf("[sc3:music] the trace before it: %s (%zu notes)\n", path.string().c_str(), g_watch.recent.size());
+        }
+
+        void bugWatch(const uint8_t *rdram)
+        {
+            namespace trace = bozo::audio::trace;
+            BugWatch &w = g_watch;
+            static const bool fromEnvironment = std::getenv("SC3_BUG_WATCH") != nullptr;
+            if (!bozo::app::debug::on(bozo::app::debug::measures, fromEnvironment))
+            {
+                w.scene = 0xFFFFFFFFu;
+                return;
+            }
+            const auto now = std::chrono::steady_clock::now();
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene), frame = get<uint32_t>(rdram, addr::FrameNumber);
+            const loads::DiscTotals disc = loads::discTotals();
+            const bool fight = scene == 0x8u;
+            if (scene != w.scene)
+            {
+                if (w.scene != 0xFFFFFFFFu)
+                    sc3::log::printf("[sc3:watch] frame %u: scene 0x%x -> 0x%x, after %.1f s: %llu disc reads (%llu sectors), %llu failed\n",
+                                     frame, w.scene, scene, std::chrono::duration<double>(now - w.since).count(),
+                                     static_cast<unsigned long long>(disc.reads - w.atScene.reads),
+                                     static_cast<unsigned long long>(disc.sectors - w.atScene.sectors),
+                                     static_cast<unsigned long long>(disc.failed - w.atScene.failed));
+                w.scene = scene;
+                w.since = w.lastTick = w.lastActive = now;
+                w.atScene = w.atTick = disc;
+                w.played = w.told = false;
+                w.recent.clear();
+                // Outside fights, a new trace for each scene (a fight's is fightFrame's: left to it).
+                if (!fight)
+                    trace::start();
+            }
+            else if (now - w.lastTick >= std::chrono::seconds(10))
+            {
+                sc3::log::printf("[sc3:watch] frame %u: scene 0x%x for %.0f s, %llu disc reads (%llu sectors) in the last 10 s\n", frame,
+                                 scene, std::chrono::duration<double>(now - w.since).count(),
+                                 static_cast<unsigned long long>(disc.reads - w.atTick.reads),
+                                 static_cast<unsigned long long>(disc.sectors - w.atTick.sectors));
+                w.lastTick = now;
+                w.atTick = disc;
+            }
+            if (fight)
+                return;
+            if (!trace::on())
+                trace::start(); // after a fight's trace stopped
+            // The notes since the last frame: kept 40 s; a voice keyed on or a stream's chunk read is sound playing.
+            std::string text = trace::take("");
+            bool active = false;
+            double last = 0.0;
+            for (size_t at = 0; at < text.size();)
+            {
+                size_t end = text.find('\n', at);
+                if (end == std::string::npos)
+                    end = text.size();
+                const std::string line = text.substr(at, end - at);
+                at = end + 1;
+                char *rest = nullptr;
+                const double seconds = std::strtod(line.c_str(), &rest);
+                std::string note = rest ? std::string(rest) : std::string();
+                while (!note.empty() && note.front() == ' ')
+                    note.erase(note.begin());
+                if (note.rfind("on ", 0) == 0 || note.rfind("stream", 0) == 0 || note.rfind("input", 0) == 0)
+                    active = true;
+                w.recent.emplace_back(seconds, std::move(note));
+                last = seconds;
+            }
+            while (!w.recent.empty() && last - w.recent.front().first > 40.0)
+                w.recent.pop_front();
+            if (active)
+            {
+                w.played = true;
+                w.lastActive = now;
+            }
+            if (w.played && !w.told && now - w.lastActive >= std::chrono::seconds(6))
+            {
+                w.told = true;
+                sc3::log::printf("[sc3:music] frame %u: scene 0x%x played sound, then none for 6 s (%.0f s into the scene)\n", frame,
+                                 scene, std::chrono::duration<double>(now - w.since).count());
+                flushSilence(frame);
+            }
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
@@ -990,6 +1108,7 @@ namespace sc3::frame
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
+            bugWatch(rdram);
             skipLogos(rdram, runtime);
             loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime));
             movies::tick(runtime);

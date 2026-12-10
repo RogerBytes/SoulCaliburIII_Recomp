@@ -14,6 +14,7 @@
 #include <array>
 #include <utility>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -93,6 +94,8 @@ namespace sc3::loads
 
     namespace
     {
+        std::atomic<uint64_t> g_reads{0}, g_sectors{0}, g_failed{0};
+
         void fileRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             textures::noteRequest(ctx);
@@ -119,6 +122,14 @@ namespace sc3::loads
             ok = ok && at + bytes <= 0x02000000u && cd.disc.read(lbn, n, data.data());
             if (ok)
                 std::memcpy(rdram + at, data.data(), bytes);
+            else
+            {
+                // Always written (rare): a read that failed leaves the game waiting on data that never came (the bug
+                // watch's lead for an arena that does not load, 10/12).
+                ++g_failed;
+                sc3::log::printf("[sc3:cd] read FAILED: lbn %#x, %u sectors to %#x (disc open %s)\n", lbn, n, at,
+                                 cd.disc.isOpen() ? "yes" : "no");
+            }
             cd.error = ok ? 0 : -1;
             cd.readBytes = ok ? static_cast<uint32_t>(bytes) : 0u;
             cd.readEnd = bozo::port::now(runtime);
@@ -145,6 +156,8 @@ namespace sc3::loads
             using clock = std::chrono::steady_clock;
             const auto ms = [](clock::time_point from, clock::time_point to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
             const auto t0 = clock::now();
+            ++g_reads;
+            g_sectors += getRegU32(ctx, 5);
             textures::noteReadBefore(rdram, ctx);
             meshes::noteReadBefore(rdram, ctx);
             twoD::noteReadBefore(rdram, ctx, runtime);
@@ -519,4 +532,5 @@ namespace sc3::loads
         runtime.registerFunction(addr::CdRead, &cdRead);
         runtime.registerFunction(addr::Copy, &copy);
     }
+    DiscTotals discTotals() { return DiscTotals{g_reads.load(), g_sectors.load(), g_failed.load()}; }
 }

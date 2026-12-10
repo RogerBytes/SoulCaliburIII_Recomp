@@ -513,7 +513,9 @@ Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers 
   (`InputLag.bat`, doc 10) : run-ahead écarté. Pistes gardées : hooks 2D à alléger (0,9 à 2,5 ms en combat), 3D sur
   la carte graphique ou plusieurs cœurs, retard d'image, `0x1B4460` pour suivre la latence en jeu.
 - Ensuite, d'abord : les deux bugs (une arène qui ne charge pas après plusieurs chargements d'affilée ; la musique de
-  la sélection des personnages qui s'arrête au bout d'un moment), avant la 3b.
+  la sélection des personnages qui s'arrête au bout d'un moment), avant la 3b. Surveillance en place (doc 10, « La
+  surveillance des bugs ») : une partie avec Measures, Entraînement en changeant d'arène plusieurs fois, et la
+  sélection des personnages laissée tourner quelques minutes ; puis lire le journal et `debug/music`.
 - Ensuite : l'étape 3b (registres en variables locales, plan 16), seule dans sa compilation pour mesurer son gain ;
   puis le « retard d'image » ; vérifier sur capture si SC3 montre l'action dans l'image calculée après la lecture ou
   dans la suivante.
