@@ -386,3 +386,19 @@ Le choix (Harry) : le netplay sera **intégré au portage, natif et open source*
 ses pistes s'ajoutent aux nôtres, elles ne les remplacent pas. Ce qu'il faut viser pour un netplay « pro » : sauvegarde
 et rechargement sous la milliseconde, 7-8 images rejouées dans une seule, retard d'entrée réglable ; puis la connexion
 (NAT, relais), la robustesse (paquets perdus, désynchronisation détectée), le confort (salons, ping, spectateurs).
+
+**Réponse de un développeur du Discord RA-E (10/12, 19:36)** :
+- il sauvegarde et recharge **toute** la PS2 émulée (RAM de l'EE, de l'IOP, du SPU2, état du GS, des VU, du VIF, des
+  timers), mais **seulement les pages qui ont changé** : « le plus gros gain ». Chez nous : ~0,8 Mo changés par image
+  sur 32 Mo (banc du 09/12), soit environ 200 pages de 4 Ko. Piste propre au natif : marquer les pages écrites dans
+  les fonctions d'écriture mémoire du code traduit (`ops_mem.h`, un bit par page) au lieu de comparer ou de protéger
+  la mémoire ;
+- générateurs aléatoires : rien de surprenant, **mais le jeu tire des nombres aléatoires pendant ses boucles
+  d'attente** (idle / wait) : sur un émulateur, leur nombre dépend de la vitesse du PC, d'où des désynchronisations ;
+  il faut trouver ce comportement et le couper. Chez nous, en mode déterministe (`PS2X_DETERMINISTIC`), le jeu suit sa
+  propre horloge : les rejeux sont identiques sur 4 PC de vitesses très différentes (Ryzen 7 3800X, i7-10750H,
+  i3-7020U), donc ces boucles tournent le même nombre de fois. À retenir pour le netplay : il devra tourner en mode
+  déterministe (pas sur l'horloge du PC), et la réponse est à revérifier en jeu en ligne (attente des entrées de
+  l'autre joueur).
+Questions à lui poser : comment il repère les pages changées (protection mémoire, comparaison ?) et où est la boucle
+d'attente qui tire les nombres aléatoires dans SC3 (adresse ou fonction).
