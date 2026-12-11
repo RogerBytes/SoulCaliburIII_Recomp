@@ -1068,3 +1068,32 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
 - **Linux seulement** (décision du 11/12) : rien n'est fait pour Windows. La manette virtuelle reste une pièce à part
   (le seul endroit lié au système) : si les mainteneurs veulent Windows, ils l'écriront eux-mêmes (ViGEm).
 
+**Cible : Linux, Lutris et l'AppImage de PCSX2 (dernière passe de vérification, 11/12)**
+
+Les outils de départ : Linux, Lutris (le portage sous Proton, son runner GE-Proton) et PCSX2 en AppImage, tous libres,
+gratuits et faciles à installer ; le banc sert d'abord au fork. Chaque point de la conception revu avec cette cible :
+- Lancer le portage : avec le runner que Lutris a installé et le préfixe du jeu, lus dans la configuration du jeu dans
+  Lutris (ou donnés une fois dans un fichier de réglages du banc). Lutris étant en Flatpak ici, le portage se lance
+  dans le bac à sable de Lutris (`flatpak run --command=...`), où son runner marche sans rien installer d'autre. Les
+  variables du moteur (`PS2X_...`) passent telles quelles à travers Wine. La version Linux native du portage n'est pas
+  utilisée : on teste ce que les joueurs jouent.
+- Ne rien toucher au jeu de tous les jours : chaque partie du portage a son propre dossier utilisateur jetable
+  (`PS2X_USER_DIR`, que le moteur connaît déjà) avec une copie de la carte mémoire ; le préfixe et `SC3 RAE 03` ne sont
+  que lus. Arrêter le portage : seulement son propre processus (pas un `wineserver -k` qui couperait d'autres jeux).
+- Les appuis du portage : ses scripts d'appuis (`ScriptInput`, ou `LiveScriptInput`, un fichier relu à chaque
+  changement) ; une manette branchée n'est pas lue quand un script est donné. La manette virtuelle (uinput) ne sert
+  qu'à PCSX2, dont les réglages du banc la lient à son seul Pad 1 (ta vraie manette n'interfère pas).
+- Les deux l'un après l'autre, pas en même temps : la comparaison se cale sur les écrans du jeu, pas sur l'heure. PCSX2
+  d'abord (ses relevés deviennent des références), puis le portage. Plus de manette virtuelle vue par les deux, plus de
+  partage du processeur et de la carte graphique.
+- Lire l'état du portage pendant sa partie : il n'a pas de PINE. Amélioration retenue : un petit serveur PINE dans le
+  moteur (option de débogage), en TCP sur la machine (comme le PINE de PCSX2 sous Windows ; Wine fait passer le TCP
+  vers Linux). Le même code du banc lit alors les deux (écran en cours, compteur, mémoire, sauvegarde d'état), et les
+  appuis du portage peuvent se caler sur les écrans en direct. Générique : utile à tous les portages.
+- PCSX2 : AppImage, réglages à part dans `~/.config/PCSX2` (ceux de la Flatpak intacts), version figée (pas de mise à
+  jour automatique), BIOS du joueur. Sous X11 comme sous Wayland : aucune commande propre à un bureau.
+- Les cartes mémoire : celles du portage sont des dossiers dans le préfixe (`.../AppData/Roaming/SoulCaliburIII_Recomp/`
+  `resurrected-arcade-edition`), celles de l'AppImage des `.ps2` dans `~/.config/PCSX2/memcards` : l'outil d'import /
+  export passe de l'une à l'autre.
+- Le reste de la conception reste valable tel quel (repères, rapports, V2, V3).
+
