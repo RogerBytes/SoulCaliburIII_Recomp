@@ -1075,6 +1075,11 @@ ne pas faire deux fois les mêmes correctifs.
 - Les deux parties sont maintenant muettes par défaut (demande de Harry) : PCSX2 sortie coupée (`OutputMuted`), le
   portage avec la sortie son muette de SDL (`SDL_AUDIO_DRIVER=dummy`). Le son du jeu est toujours calculé : rien ne
   change dans ce que fait le jeu. `--sound` (aussi sur `bench.py`) le garde, PCSX2 à 15 %.
+  Le portage n'était pas muet pour autant : la variable arrivait bien (`run.txt`) mais SDL, sous Proton, ouvrait quand
+  même la sortie normale (« Speakers (PulseAudio Output) » dans le journal). Remplacé : `port.py` crée pour la partie
+  une sortie muette sur le serveur de son (`pactl load-module module-null-sink sink_name=bozo_bench_silent`, comme
+  PipeWire et PulseAudio le permettent, sans rien installer), y envoie le portage (`PULSE_SINK`), et la retire à la
+  fin. Sans `pactl`, une note dit que le portage n'est pas muet.
 - À faire ensuite (demande de Harry) : un onglet « Audio » dans F2 du moteur (volume général 0-100 %, `PS2X_VOLUME`,
   une case pour couper le son quand la fenêtre n'est pas au premier plan, et un point d'accroche pour les réglages de
   son des portages, comme celui de l'onglet Video), puis, côté jeu, le volume des cinématiques de SC3 déplacé dans
