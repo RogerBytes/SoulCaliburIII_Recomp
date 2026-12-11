@@ -981,6 +981,72 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : le setup de référence, la VM pilotée en SSH, les points faibles (11/12)
+
+**Le setup de référence (décision du 11/12).** Le banc ne prend en charge qu'un seul setup, celui sur lequel il est
+développé et vérifié ; qui veut toutes ses fonctions utilise le même. Deux niveaux :
+- le banc (comparer PCSX2 et le portage, trajets, captures) : Linux (X11 ou Wayland), Python 3.11 ou plus, le portage
+  dans Lutris avec un runner Proton (GE-Proton par umu), PCSX2 en AppImage (`~/AppImages/pcsx2.appimage`) avec son
+  propre BIOS ;
+- la boucle automatique (compiler puis tester sans personne au clavier) : en plus, la compilation Windows du portage
+  dans une VM WinBoat (Windows 11 dans Docker, image `dockur/windows` ; la façon la plus rapide de monter une VM
+  Windows) avec MSYS2, pilotée depuis le host par SSH. On teste l'exe Windows que les joueurs lancent, compilé par le
+  même compilateur que d'habitude (pas de version Linux du portage : Harry préfère compiler sous Windows).
+Le guide d'installation pas à pas est dans le README du banc (`tools/bench/README.md`, section « The reference
+setup »), en anglais.
+
+**La VM pilotée en SSH (en cours de mise en place, 11/12).** Les termes : « host » = le Linux Mint de Harry, « VM » =
+Windows dans WinBoat.
+- Ce qui a été lu de WinBoat (`~/.winboat/docker-compose.yml`, en lecture seule) : `dockur/windows:6.05`, 6 cœurs,
+  16 Go, Windows 11 en français, utilisateur `harry`. Les ports de la VM joignables depuis le host sont déclarés dans
+  ce fichier (8006 web, 7148 le serveur de WinBoat, 7149 QMP, 3389 bureau à distance), tous sur 127.0.0.1 ; aucun ne
+  permet de lancer une commande (le serveur de WinBoat n'a que des routes pour les applications, l'état, les icônes et
+  sa mise à jour). Le dossier personnel du host est partagé avec la VM (`${HOME}:/shared`, vu dans Windows comme
+  `\\host.lan\Data`).
+- Les étapes données à Harry :
+  1. host : une clé pour le banc, `ssh-keygen -t ed25519 -f ~/.ssh/winboat_bench -N "" -C "sc3-bench"`, sa partie
+     publique copiée dans `~/sc3-bench/winboat_bench.pub` (fait) ;
+  2. VM : Paramètres → Système → Fonctionnalités facultatives → **Afficher les fonctionnalités** (la liste en dessous
+     ne montre que celles déjà installées : le client OpenSSH y est déjà) → **Serveur OpenSSH** → Ajouter (en cours
+     d'installation) ; puis `services.msc` → OpenSSH SSH Server → démarrage automatique, Démarrer ; puis, dans
+     l'invite de commandes en administrateur (pas MSYS2), la clé copiée depuis `\\host.lan\Data\sc3-bench\` vers
+     `C:\ProgramData\ssh\administrators_authorized_keys` (droits limités aux administrateurs et à SYSTEM par
+     `icacls ... /inheritance:r /grant *S-1-5-32-544:F /grant *S-1-5-18:F`, les SID marchant dans un Windows en
+     français) et vers `C:\Users\harry\.ssh\authorized_keys` ;
+  3. host : `~/.winboat/docker-compose.yml` sauvegardé (`docker-compose.yml.bak`) puis réécrit avec deux changements,
+     `USER_PORTS: "7148,22"` (les ports que dockur fait passer à Windows) et `- 127.0.0.1:2222:22`, puis
+     `sudo docker compose up -d` ;
+  4. host : un `Host winboat` dans `~/.ssh/config` (127.0.0.1, port 2222, utilisateur harry, la clé du banc,
+     `StrictHostKeyChecking accept-new`), puis `ssh winboat ver`, qui doit afficher la version de Windows sans mot de
+     passe.
+- Sécurité : le port n'écoute que sur 127.0.0.1 (le host seul, jamais le réseau), la connexion est par clé. Une mise
+  à jour de WinBoat peut réécrire son `docker-compose.yml` et retirer le port : le banc dira alors que la VM est
+  injoignable, et il suffira de remettre les deux lignes.
+- Ensuite : une commande du banc qui lance la compilation dans la VM (la commande habituelle dans MSYS2), rapatrie
+  `sc3.exe` dans le dossier du jeu et enchaîne les parties, sans copier-coller.
+
+**Les points faibles du setup, à corriger (ordre : le SSH, puis les cœurs, puis ccache).**
+
+| Point faible | Concerne | Correction |
+|---|---|---|
+| Une compilation complète prend environ 20 minutes, la VM n'a que 6 cœurs (le Ryzen 7 3800X en a 8, 16 fils) | le setup (config WinBoat) | `CPU_CORES` porté à 12-14 pendant les compilations, quand Harry ne joue pas en même temps (une ligne du `docker-compose.yml`, fichier complet à fournir, redémarrage de WinBoat) |
+| Pas de cache de compilation : tout le code traduit du jeu (d'énormes fichiers C++) est recompilé | le setup (ccache dans MSYS2) et le portage (le script de compilation doit s'en servir) | ccache installé et réglé dans la VM par SSH ; le code traduit ne change que si l'exécutable du jeu change, le gain y est le plus grand. Si le moteur doit changer sa façon de générer ce code, PR à part |
+| Trois endroits à garder en phase : le dépôt dans la VM, le dossier du jeu sur le host, les scripts du banc | le banc | la commande de compilation du banc par SSH (ci-dessus) |
+
+**Résultats du premier trajet (`games/sc3_pal/title.route`, 11/12).** Les deux l'ont suivi jusqu'au bout.
+- Portage : Start à son image 3033 passe le film (écran titre 0x6 à 3039), Start à 3099 ouvre le menu des modes (0x7,
+  « Choix du mode » : Solo, Combat VS, Magasin, Options) ; son script d'appuis : `3033:START/6,3099:START/6`.
+  Quatre parties de recherche puis la partie finale, quelques secondes chacune.
+- PCSX2 : Start à 3337 passe le film (0x6 à 3348), mais Start à 3408, 60 images après l'arrivée de l'écran titre,
+  le laisse sur l'écran titre ; la capture à ce moment montre l'écran titre encore en train d'apparaître (luminosité
+  moyenne 18 contre 60 dans le portage). Premier écart à étudier : le fondu d'apparition de l'écran titre et le moment
+  où il accepte Start (fondu plus lent dans PCSX2, ou appui qui tombe trop tôt). Prochaine étape pour trancher : des
+  captures toutes les 10 images pendant l'écran titre des deux côtés.
+- Les captures n'ont pas la même forme : le réglage 16:9 du jeu est actif par défaut dans R-AE (le portage l'a noté
+  dans `cards/screen_wide.txt` : 1), le portage montre donc une image 16:9 avec des bandes noires dans sa fenêtre
+  1280×960 ; PCSX2 montre l'image du jeu en 4:3 (903×677). La comparaison d'images devra retirer les bandes et
+  ramener les deux à la taille d'image du jeu.
+
 ## Banc d'essai : les trajets calés sur les écrans (11/12)
 
 - L'outil reste entièrement en anglais (code, messages, README, fichiers de trajets) : il doit servir à tous, pas
