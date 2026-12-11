@@ -1043,13 +1043,20 @@ Windows dans WinBoat.
     lue dans la VM par le `find` de MSYS2, seuls ceux qui diffèrent du dossier du jeu sont copiés (dates gardées),
     rien n'est supprimé. Le dossier du jeu est celui du jeu dans Lutris (`SC3 RAE 03`, celui où Harry joue).
   - `python3 build.py --check` (VM et MSYS2 seulement), `--no-install`, `--install`.
+  - Premier essai (11/12) : tout marche. `--check` : « Microsoft Windows [version 10.0.26200.9711], MSYS2 UCRT64 ».
+    La compilation : branche remise à jour, les six premières étapes de `sc3_build.py` sautées (rien à refaire), la
+    compilation proprement dite en 19,2 s, 19,6 s en tout : seuls les fichiers changés sont recompilés, les
+    20 minutes ne valent que pour une compilation complète (code du jeu retraduit, `recompile`). L'installation a
+    copié 11 fichiers la première fois (les packs aussi : leurs dates différaient de la copie faite à la main), les
+    suivantes ne copieront que ce qui change. Les lignes de la compilation s'affichent maintenant en direct
+    (`--quiet` pour une ligne de temps en temps).
 
 **Les points faibles du setup, à corriger (ordre : le SSH, puis les cœurs, puis ccache).**
 
 | Point faible | Concerne | Correction |
 |---|---|---|
-| Une compilation complète prend environ 20 minutes, la VM n'a que 6 cœurs (le Ryzen 7 3800X en a 8, 16 fils) | le setup (config WinBoat) | `CPU_CORES` porté à 12-14 pendant les compilations, quand Harry ne joue pas en même temps (une ligne du `docker-compose.yml`, fichier complet à fournir, redémarrage de WinBoat) |
-| Pas de cache de compilation : tout le code traduit du jeu (d'énormes fichiers C++) est recompilé | le setup (ccache dans MSYS2) et le portage (le script de compilation doit s'en servir) | ccache installé et réglé dans la VM par SSH ; le code traduit ne change que si l'exécutable du jeu change, le gain y est le plus grand. Si le moteur doit changer sa façon de générer ce code, PR à part |
+| Une compilation complète (code du jeu retraduit) prend environ 20 minutes, la VM n'a que 6 fils sur les 16 du Ryzen 7 3800X (8 cœurs) ; une compilation ordinaire, elle, ne prend que quelques dizaines de secondes | le setup (config WinBoat) | `CPU_CORES` porté à 12-14 pendant les compilations, quand Harry ne joue pas en même temps (une ligne du `docker-compose.yml`, fichier complet à fournir, redémarrage de WinBoat) |
+| Pas de cache de compilation : tout le code traduit du jeu (d'énormes fichiers C++) est recompilé | le setup (ccache dans MSYS2) et le portage (le script de compilation doit s'en servir) | à réévaluer : la compilation ne refait déjà que ce qui a changé (19 s au premier essai de `build.py`) ; ccache ne servirait qu'après un nettoyage ou une retraduction. Si le moteur doit changer sa façon de générer ce code, PR à part |
 | Trois endroits à garder en phase : le dépôt dans la VM, le dossier du jeu sur le host, les scripts du banc | le banc | la commande de compilation du banc par SSH (ci-dessus) |
 
 **Résultats du premier trajet (`games/sc3_pal/title.route`, 11/12).** Les deux l'ont suivi jusqu'au bout.
