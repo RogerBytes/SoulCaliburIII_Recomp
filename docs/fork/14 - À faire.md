@@ -903,7 +903,7 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   - [ ] Jeu, mises à jour de #96, #100, #104 et #105 vers `wide::keyed` : selon l'ordre des fusions avec #110.
   - [ ] Moteur, onglet Debug (textures sans HD, BOZO_WATCH, nom du processeur, niveau du mélangeur) : après #310.
   - [ ] Moteur, suite de la latence : après #309 et #310.
-  - [x] Moteur, correctif du tas (#260) : branche `runtime/heap-below-stack` du fork du moteur (11/12). Le tas va de
+  - [x] Moteur, correctif du tas (#260) : PR #317, branche `runtime/heap-below-stack` du fork du moteur (11/12). Le tas va de
     SetupHeap à EndOfHeap (le bas de la pile du fil principal) au lieu de la fin de la mémoire ; `Dispatcher::heapEnd()`
     partagé par EndOfHeap et le tas ; test `game_heap` ; 85 tests passent ; sans conflit avec les autres PR. Le
     détecteur avait montré, avant le correctif : la réserve du jeu au démarrage laisse 147 Ko libres en haut de la
