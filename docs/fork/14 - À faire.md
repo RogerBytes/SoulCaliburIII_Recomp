@@ -1668,3 +1668,16 @@ en la copiant (il valait toujours 1) : nouvelle option `Material::frameAlpha` (p
 à proposer au moteur). Limite connue : le moteur garde l'alpha de l'image jusqu'à 0x80 ; une référence au-dessus (0xDE)
 ne laisse donc rien passer, ce qui est juste pour tout pixel dessiné à 0x80 ou moins, comme sur la console.
 À vérifier avec le banc (`bench.py --build`).
+
+Vérifié avec le banc après la correction (11/12, `bench.py --build`) :
+
+| Capture | Avant (× portage / PCSX2, % différent) | Après |
+|---|---|---|
+| Écran titre | × 1,41, 89 % | × 0,89, 35 % |
+| Menu des modes | × 1,36, 38 % | × 1,15, 22 % |
+| Livre Solo | × 1,26, 16 % | × 1,08, 12 % |
+
+Le gros de l'écart a disparu. Reste : l'écran titre est maintenant un peu plus sombre que sur la console (sa lueur de
+référence 0xDE ne laisse plus rien passer chez le portage, alors que des pixels du jeu ont un alpha au-dessus de 0x80 :
+le moteur ne garde pas l'alpha au-delà de 0x80), et les menus restent × 1,15 plus clairs (lueur de référence 0x28, ou
+une autre cause). Pistes : garder l'alpha jusqu'à 0xFF dans l'image du moteur ; regarder la lueur 0x28 de près.
