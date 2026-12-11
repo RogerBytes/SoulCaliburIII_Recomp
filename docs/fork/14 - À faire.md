@@ -1005,7 +1005,9 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
   - Pour les joueurs : l'onglet **Memory cards** de F2 (`runtime/libs/mc_image.cpp` pour le format, le même octet pour
     octet que le script ; `runtime/app/memcard_tab.cpp` pour l'onglet ; test `mc_image`, 85 tests passent). Côté jeu :
     `game.memoryCards = opt.cardDir` (`sc3_window.cpp`), à proposer après la PR du moteur. Dans le fork par
-    `bozoengine-memory-cards.patch` (doc 02). Reste : l'essayer en jeu (import, export), puis ouvrir la PR du moteur.
+    `bozoengine-memory-cards.patch` (doc 02). Essayé en jeu le 11/12 : import et export fonctionnent ; les fenêtres
+    s'ouvrent dans le dossier des cartes de PCSX2 (la fenêtre de Wine ne montre pas les dossiers cachés), les
+    sauvegardes déjà sur la carte du portage sont cochées. Reste : ouvrir la PR du moteur, puis la ligne côté jeu.
 - La vitesse : le portage aussi vite que le PC le permet (mode déterministe, il ne suit plus l'horloge) ; PCSX2 en
   vitesse illimitée, limité par son rendu (logiciel, le plus fidèle, pour les images ; matériel, rapide, pour le
   déroulement).
