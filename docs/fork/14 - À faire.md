@@ -1043,6 +1043,25 @@ ne pas faire deux fois les mêmes correctifs.
     (toujours 0x7) : cet appui-là est un appui simple, après 240 images pour que le menu ait fini de charger dans
     PCSX2 aussi. Il faudra un repère de plus que le mot d'écran pour les sous-menus (V2 : d'autres valeurs de la
     mémoire du jeu).
+- Essai de `solo_menu.route` (11/12) :
+  - `press START until change` marche des deux côtés : PCSX2 a pris le quatrième appui sur l'écran titre (environ
+    90 images après son arrivée), le portage le troisième (60 images). Le film est passé au premier appui des deux
+    côtés.
+  - Les appuis gardés n'ont pas resservi : la vérification comparait la liste des appuis telle quelle, et un même appui
+    y figurait deux fois (celui qui passe le film est aussi le premier essai sur l'écran titre). Le portage a donc tout
+    recherché une deuxième fois (6 parties de plus) : l'ensemble a pris une douzaine de minutes. Corrigé (comparaison
+    sans doublons).
+  - La recherche du portage reste lente : chaque partie redémarre le jeu sous Proton (une vingtaine de secondes,
+    démarrage de Proton compris). Pistes pour plus tard : repartir d'une sauvegarde d'état prise juste avant le
+    dernier appui connu (le portage sait sauver et charger un état à une image donnée, `--save-state-at`,
+    `--load-state`) ; ou une lecture en direct du portage (le moteur a déjà `LiveScriptInput`, un script d'appuis relu
+    à chaque changement, que le portage SC3 n'expose pas encore ; ou le serveur PINE du moteur, BozoEngine#318).
+  - Croix sur le menu des modes, 240 images après son arrivée : le portage ouvre le livre « Solo », PCSX2 non (sa
+    capture montre le menu, les livres encore en mouvement). Test suivant, PCSX2 seul : `solo_cross.route` (10 s sur
+    le menu, puis Croix trois fois, une capture après chacun).
+  - À regarder : sur le menu des modes, « Solo » est écrit en jaune dans PCSX2 et en blanc dans le portage (et les
+    livres ne sont pas à la même place). Peut-être une animation prise à un autre moment (le choix qui clignote, les
+    livres qui glissent), peut-être un vrai écart : à vérifier sur plusieurs images de suite.
 - À regarder : l'écran titre du portage paraît plus clair et délavé que celui de PCSX2 sur la capture (luminosité 225
   contre 158, au même moment du jeu à quelques images près). Peut-être l'éclat animé du logo pris à un autre moment,
   peut-être un vrai écart de rendu (mélange, luminosité) : à vérifier sur plusieurs images de suite.
