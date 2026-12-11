@@ -1578,3 +1578,38 @@ gratuits et faciles à installer ; le banc sert d'abord au fork. Chaque point de
   Open Font License, licences jointes) restent compatibles : ce ne sont pas du code d'émulateur, et leurs licences
   permettent de les distribuer avec le projet.
 
+
+## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
+
+Le rapport du test `solo_menu` du 11/12 au soir ne comparait pas les mêmes moments :
+
+- PCSX2, sans limite de vitesse, prenait ses captures « au repos » jusqu'à 8 fois de suite (environ 250 images du jeu
+  passent pendant qu'il en écrit une) : l'écran titre a tenu environ 2000 images et le jeu est passé à sa démo (le
+  combat filmé avec « APPUYEZ SUR LA TOUCHE START ») ; START l'a ramené au titre et CROSS est tombé ailleurs.
+- Le portage avait une capture de retard : « mode_menu » montrait encore le titre, « solo » montrait le menu des modes
+  (CROSS appuyé avant que le menu soit affiché).
+
+Ce qui a été fait :
+
+- **Captures de PCSX2 bornées** : une série « au repos » s'arrête au plus tard 600 images du jeu après sa première
+  capture ; l'image de chaque capture est lue au moment où le bouton s'enfonce (avant, c'était celle d'avant la série).
+- **Le portage suit PCSX2** (`port.py --follow`, ce que fait `bench.py`) : PCSX2 note tout ce qu'il fait avec l'image du
+  jeu (`results/<jeu>/pcsx2_timeline.json`), le portage refait chaque appui, capture et lecture de mémoire au même
+  moment du jeu, compté depuis l'écran où il a eu lieu (les chargements diffèrent, le temps du jeu depuis un écran non).
+  Le portage n'est relancé que quand de nouveaux appuis sont placés : 4 lancements pour le trajet Solo au lieu de 11,
+  un seul quand rien n'a changé (cache). Si le portage n'arrive pas à l'écran suivant de PCSX2, le banc s'arrête là
+  et le dit (`DIVERGED`, problème 2), avec l'image du portage à ce moment-là.
+- **La mémoire du jeu comparée** : à chaque capture, PCSX2 lit la mémoire du jeu par PINE (la partie de l'exécutable,
+  ses variables, trouvée dans l'ISO : `ps2_disc.py`), deux fois de suite ; le portage écrit la sienne aux mêmes moments
+  (nouvelle option du moteur `PS2X_RAM_DUMP=<image>,…` et `PS2X_RAM_DUMP_DIR`, patch `bozoengine-ram-dump.patch` ici,
+  branche `tools/bench` du moteur). Ce qui change entre deux lectures d'un même côté (minuteries, animations) est
+  écarté ; le reste qui diffère est listé par adresse, avec la section de l'exécutable et les deux valeurs, les petits
+  écarts en premier (une variable fait quelques octets).
+- **Le rapport** : en haut de chaque trajet, la première différence ; pour chaque capture, l'image du jeu, l'écran et le
+  nombre d'images depuis son début, la zone qui diffère le plus découpée et agrandie, la mémoire qui diffère, les
+  lignes du journal du portage sur cet écran ; puis les avertissements et erreurs du journal. Le tout aussi dans
+  `<trajet>/bug_report.md`, à coller tel quel dans une issue (bouton Copier dans la page).
+
+Pas encore vérifié sur la machine de test : le build avec le nouveau patch (à faire avec `bench.py --build`), la
+lecture de la mémoire par lots dans PCSX2 (si PCSX2 la refuse, le banc le note et continue sans), le premier passage
+du portage en mode « suivi ».

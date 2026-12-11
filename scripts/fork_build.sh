@@ -28,5 +28,6 @@ git apply --reverse --check patches/bozoengine-heap-end.patch 2>/dev/null || git
 git show ec8646f:patches/bozoengine-memory-cards.patch > /tmp/mc1.patch && { git apply --reverse --check /tmp/mc1.patch 2>/dev/null && git apply --reverse /tmp/mc1.patch; true; }
 git show bb9d6b0:patches/bozoengine-memory-cards.patch > /tmp/mc2.patch && { git apply --reverse --check /tmp/mc2.patch 2>/dev/null && git apply --reverse /tmp/mc2.patch; true; }
 git apply --reverse --check patches/bozoengine-memory-cards.patch 2>/dev/null || git apply patches/bozoengine-memory-cards.patch
+git apply --reverse --check patches/bozoengine-ram-dump.patch 2>/dev/null || git apply patches/bozoengine-ram-dump.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
