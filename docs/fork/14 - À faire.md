@@ -798,3 +798,8 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   détecteur dans la surveillance des bugs (le plus haut bloc rendu par `malloc`, une ligne si un bloc dépasse le bas de
   la pile), puis, après les PR prévues, la correction en PR moteur (le tas arrêté au bas de la pile, 0x2000000 en
   dernier recours), avec leurs tests de référence lancés et nos références de déterminisme refaites.
+- Soleil et mer d'Égypte, revu (11/12) : les reflets sur la mer (couches transparentes lointaines de l'arène égyptienne
+  sans écriture de profondeur, un peu rapprochées) sont déjà chez eux (`sc3_meshes.cpp`, `draw.overlay`, `egyptSky`),
+  comme le ciel sans profondeur. Il reste deux changements, valables pour toutes les arènes : la sonde de profondeur de
+  l'éclat du soleil lit le lointain (z < 5500) comme vide (l'éclat clignotait quand des couches lointaines passaient
+  devant), et en mode déterministe elle ne lit plus la carte graphique. La PR devient « éclat du soleil ».
