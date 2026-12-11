@@ -679,3 +679,8 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
 - Restent pour le moteur : les mesures réglables en jeu (`live-debug`) et la latence de l'appui à l'image
   (`press-latency`, qui en dépend) ; les options de l'onglet Video (`video-options`, `upscale-pack`) ; les textures
   recolorées (`recolour`). Ensuite, les PR du jeu.
+- 11/12, dernière série du moteur (84 tests sur 84 ici) : mesures réglables en jeu (`app/live-measures` : les
+  drapeaux `frameStats` et `audioStats` de `live_debug.h`), options de l'onglet Video pour un portage
+  (`app/port-video-options` : `registerVideoOptions`, `setUpscaleOffWithTexturePack`), remplacements recolorés
+  (`render/recolour-replacements` : `setDerived`). Liens donnés. La latence de l'appui à l'image (`press-latency`)
+  attend l'intégration de `host/state-tools` et `app/live-measures`, dont elle dépend.
