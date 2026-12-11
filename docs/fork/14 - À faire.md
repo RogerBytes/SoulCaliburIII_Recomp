@@ -1003,7 +1003,7 @@ Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/for
     fiche de la partie : runner, carte, variables, `built_from.ini` du portage), `runner.txt` (les messages de Proton).
     Les chemins sont passés au portage en chemins Windows (`C:` dans le préfixe, `Z:` pour le reste) ;
   - les réglages d'origine par variables : `PS2X_DETERMINISTIC=1`, `PS2X_RENDER_SCALE=1`, `PS2X_TEXTURE_UPSCALE=off`,
-    `SC3_MODERN_START=0`, `SC3_QUICK_SAVES=0`, `SC3_MOVIE_PACK=0`, `SC3_TTF_FONTS=0`, `SC3_WIDE_2D=0`,
+    `SC3_MODERN_START=0`, `SC3_LOGO_FILM=1` (le film de l'éditeur, que le portage saute par défaut), `SC3_QUICK_SAVES=0`, `SC3_MOVIE_PACK=0`, `SC3_TTF_FONTS=0`, `SC3_WIDE_2D=0`,
     `SC3_WIDE_ZOOM=0`, plus `SC3_TRACE_SCENE=1` (les écrans dans le journal), `PS2X_NO_DIALOGS=1`,
     `PS2X_PAUSE_IN_BACKGROUND=0`, `UMU_RUNTIME_UPDATE=0`. Le 4:3 vient de la carte (vide : 4:3). Les packs du jeu
     (`packs/` : 2D, textures et modèles d'origine, ce avec quoi le portage dessine) restent : ce ne sont pas des packs HD ;
@@ -1031,9 +1031,9 @@ Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/for
   | 0x23 (carte) | 346, 68 | 116, 68 | 0 : la même carte vide, la même vérification |
   | 0x2 | 414, 151 | 184, 124 | -27 (chargement) |
   | 0x1d (logos) | 565, 249 | 308, 250 | +1 |
-  | 0x1e | 814, au moins 2186 | 558, 72 | à comprendre |
+  | 0x1e (film de l'éditeur) | 814, au moins 2186 | 558, 72 | le portage saute ce film (réglage, voir plus bas) |
   | 0x31 (« Produced by NAMCO ») | absent | 630, 241 | |
-  | 0xc (film d'intro, 1049 images à 30/s) | absent | 871 | |
+  | 0xc (film d'intro) | absent (pas encore atteint) | 871 | |
 
   Premier écart trouvé par le banc : dans PCSX2 le mot d'écran reste à 0x1e jusqu'à la fin (image 3000), alors que le
   portage passe par 0x31 puis 0xc et joue le film. À regarder à l'écran des deux côtés (ce que PCSX2 affiche pendant
@@ -1044,6 +1044,13 @@ Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/for
   0x1e (peut-être seulement en mode déterministe), puis le joue plus tard. Suite : les deux jusqu'à l'image 6000, et le
   portage une fois en temps réel (`port.py --real-time`, ajouté pour séparer un écart du mode déterministe d'un écart
   du portage).
+- Jusqu'à l'image 6000 (11/12) : réglé. PCSX2 : 0x1e dure 2222 images (le film de l'éditeur, THX), puis 0x31
+  « Produced by NAMCO » (241 images) et 0xc (le film d'intro). Le portage, en déterministe comme en temps réel (le même
+  déroulement à une image près, 60 images/s en temps réel, 511 en déterministe) : 0x1e 72 images, puis 0x31 241 images
+  (le même que PCSX2) et 0xc. L'écart vient du réglage **Publisher's logo** du portage (`SC3_LOGO_FILM`), coupé par
+  défaut : le portage saute le film de l'éditeur. Ce n'est pas un bug ; le banc le met désormais (`SC3_LOGO_FILM=1`
+  dans les réglages d'origine de `port.py`). À la prochaine comparaison, 0x1e doit durer pareil des deux côtés.
+  L'écran 0x1e est donc le film de l'éditeur, 0xc le film d'intro (pas l'inverse, comme supposé au premier essai).
 
 ## Banc d'essai contre PCSX2 : la conception revue (11/12)
 

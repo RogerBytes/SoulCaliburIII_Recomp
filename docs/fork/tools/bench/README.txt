@@ -9,7 +9,7 @@ Step 1, a boot compared (no button):
   no button and notes each screen with the game's frame counter, then closes (about a minute). Result:
   results/pcsx2_probe.txt.
 - port.py: the port (the Lutris game's folder, its GE-Proton runner and prefix, through umu in the Lutris Flatpak)
-  boots the same way, with the game's original settings (4:3, Standard, no Modern start-up, no quick saves, no HD
+  boots the same way, with the game's original settings (4:3, Standard, the publisher's film, no Modern start-up, no quick saves, no HD
   movies, no upscaling, no HD texture pack), deterministic, and closes by itself at frame 3000. Result:
   results/port_probe.txt. python3 port.py --show prints the command without running it.
 - compare.py: the two side by side, screen by screen (how long each one lasts in each). Result: results/compare.txt.

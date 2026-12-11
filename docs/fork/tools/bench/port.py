@@ -14,7 +14,8 @@ prefix, the runner, its variables), the runner and umu in Lutris's folders. What
 port's user folder, its card, its log) and results/port_probe.txt (each screen with the game's frame counter, the same
 lines as probe.py's results/pcsx2_probe.txt).
 
-The original settings: 4:3 (an empty card, or the given card's own setting), the Standard interface, no Modern start-up,
+The original settings: 4:3 (an empty card, or the given card's own setting), the Standard interface, the publisher's film
+at start-up (which the port skips by default), no Modern start-up,
 no quick saves, no HD movies, no modern fonts, no texture upscaling, render scale 1, no HD texture pack (the run's user
 folder has no video.ini). The game's own packs (packs/: its 2D, textures and models, what the port draws with) stay.
 """
@@ -51,6 +52,7 @@ SETTINGS = {
     'SC3_TRACE_SCENE': '1',         # [sc3:scene] frame N scene 0x..: each screen
     'SC3_TEXTURE_CACHE_GB': '2',
     'SC3_MODERN_START': '0',
+    'SC3_LOGO_FILM': '1',           # the publisher's film (THX) at start-up, as the disc plays it (the port skips it by default)
     'SC3_QUICK_SAVES': '0',
     'SC3_MOVIE_PACK': '0',
     'SC3_TTF_FONTS': '0',
