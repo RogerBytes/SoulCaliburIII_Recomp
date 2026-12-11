@@ -1050,6 +1050,19 @@ ne pas faire deux fois les mêmes correctifs.
      trouve l'image où elle se pose, et le trajet repart de cette image ; la partie finale prend une seule capture
      à cette image. Une partie de plus par capture « still » la première fois ; les images de repos sont gardées avec
      les appuis (`route_cache`).
+- Deuxième essai (11/12), relu par Harry : captures fausses et rapport peu clair. Ce qui s'est passé (journaux) :
+  - deux images noires de suite (le début d'un fondu, le passage de l'écran titre au menu) comptaient pour « l'image
+    au repos » : la capture `title` est noire des deux côtés, `mode_menu` noire dans PCSX2 et l'écran titre en train de
+    disparaître dans le portage ; et dans le portage, Croix est parti trop tôt (pendant la transition) et n'a pas
+    ouvert le livre « Solo », alors que PCSX2 l'a ouvert. Corrigé : un écran noir (luminosité moyenne sous 12) n'est
+    jamais « au repos » (`shots.nearly_same`) ; les images de repos déjà trouvées sont oubliées (l'empreinte des appuis
+    gardés porte maintenant un numéro de version du banc) ;
+  - la page montrait une seule image « PCSX2 | portage | différence » sans dire laquelle était laquelle. Maintenant
+    trois images côte à côte sous leur nom (« PCSX2 (the reference) », « The port », « Difference (white: differs) »),
+    chacune à la taille d'image du jeu, avec une phrase pour les chiffres (part de l'image nettement différente, écart
+    moyen, luminosité de chaque côté) ;
+  - le son n'était pas coupé : les fichiers envoyés sur le host juste après leur modification étaient partis dans
+    leur version précédente. Renvoyés et vérifiés sur le host ; chaque envoi est désormais relu sur le host.
 - Les deux parties sont maintenant muettes par défaut (demande de Harry) : PCSX2 sortie coupée (`OutputMuted`), le
   portage avec la sortie son muette de SDL (`SDL_AUDIO_DRIVER=dummy`). Le son du jeu est toujours calculé : rien ne
   change dans ce que fait le jeu. `--sound` (aussi sur `bench.py`) le garde, PCSX2 à 15 %.
