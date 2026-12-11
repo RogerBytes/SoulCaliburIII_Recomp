@@ -725,3 +725,15 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   `PS2X_FRAME_STATS`, `PS2X_CAPTURE_*` (captures d'images), `PS2X_INPUT_LOG`, `PS2X_TEXTURE_STATS`, `PS2X_TEXTURE_DUMP`,
   `PS2X_DETERMINISTIC`, `PS2X_FAST_FORWARD`, `BOZO_TRACE_PAD`, `BOZO_TRACE_MC`… L'onglet Debug du moteur pourra
   rassembler ceux qui se changent en jeu.
+- Deuxième revérification (11/12), fichier par fichier du jeu (`rae-support` contre `master` d'origine) : trois oublis,
+  ajoutés à la liste des PR du jeu :
+  - l'onde de choc du KO (`sc3_2d.cpp`, `framePage` : la copie de l'image à TBP 0x1180 lue comme l'image en cours, et
+    son alpha) : sans elle, l'effet ne s'affiche pas du tout ;
+  - l'éclat du soleil (`sc3_offscreen.cpp`) : en mode déterministe, la profondeur n'est plus lue sur la carte graphique
+    (le résultat dépendait de la machine : utile au netplay), et le lointain très loin (z < 5500) ne cache plus le
+    soleil (l'éclat clignotait sur la mer de l'arène égyptienne) ;
+  - dans « films 2 » : le film des Chroniques que le jeu ne place pas, dessiné sur tout l'écran jusqu'à sa fin, et les
+    sous-titres par-dessus les films.
+  Le reste des différences est déjà couvert : 16:9 (chez eux, revu par les mainteneurs), interface Moderne et polices
+  (dernière PR), outils de débogage (onglet Debug), `recomp/rae03` (inutile : R-AE v0.3a se construit depuis
+  `recomp/pal`).
