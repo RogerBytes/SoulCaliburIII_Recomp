@@ -1030,6 +1030,19 @@ ne pas faire deux fois les mêmes correctifs.
     trajet, plus le démarrage de Proton) : c'est long. À faire : garder le script d'appuis trouvé et le réutiliser
     tant que le trajet et l'exe du portage n'ont pas changé (une seule partie la fois suivante), puis les points de
     reprise (sauvegardes d'état) pour ne plus repartir du démarrage.
+- Fait (11/12) :
+  - `press START until change` (options `every N`, 30 par défaut, et `within N`, 3000) : appuie, puis recommence
+    toutes les N images tant que le mot d'écran ne change pas. PCSX2 le suit en direct ; pour le portage, chaque
+    nouvel appui demande une partie de plus (le portage, plus rapide, n'en demande en général qu'un). Le jeu prend un
+    appui dans l'image où il le lit : le journal du portage peut montrer le changement d'écran à l'image même de
+    l'appui, la recherche en tient compte. Vérifié sur un jeu simulé (changement immédiat ou 5 images plus tard).
+  - Les appuis trouvés pour le portage sont gardés dans `results/<jeu>/route_cache/<trajet>.json` avec une empreinte
+    de ce dont ils dépendent (le trajet, la carte, l'exe du portage, `built_from.ini`, les réglages) : tant qu'elle
+    est la même, `port.py --route` fait une seule partie qui les vérifie ; sinon il cherche à nouveau.
+  - `games/sc3_pal/solo_menu.route` : du démarrage au livre « Solo ». Ouvrir le livre ne change pas le mot d'écran
+    (toujours 0x7) : cet appui-là est un appui simple, après 240 images pour que le menu ait fini de charger dans
+    PCSX2 aussi. Il faudra un repère de plus que le mot d'écran pour les sous-menus (V2 : d'autres valeurs de la
+    mémoire du jeu).
 - À regarder : l'écran titre du portage paraît plus clair et délavé que celui de PCSX2 sur la capture (luminosité 225
   contre 158, au même moment du jeu à quelques images près). Peut-être l'éclat animé du logo pris à un autre moment,
   peut-être un vrai écart de rendu (mélange, luminosité) : à vérifier sur plusieurs images de suite.
