@@ -981,6 +981,28 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : les trajets calés sur les écrans (11/12)
+
+- L'outil reste entièrement en anglais (code, messages, README, fichiers de trajets) : il doit servir à tous, pas
+  seulement aux francophones. Seule cette doc du fork est en français.
+- `tools/bench/route.py` : un trajet est un fichier texte écrit une seule fois pour les deux parties, calé sur les
+  écrans du jeu et non sur les numéros d'image (les chargements diffèrent) :
+  `screen 0x6` (attendre cet écran, tout de suite s'il y est déjà ; `within N` : abandon après N images, 3000 par
+  défaut), `wait 30` (laisser passer N images), `press START` (tenu 6 images ; `press CROSS 10`), `shot title` (une
+  capture nommée, des deux côtés). Les trajets sont rangés à côté des réglages du jeu : `games/<jeu>/*.route`.
+- PCSX2 suit un trajet en direct (`probe.py --route`) : PINE lit l'écran à chaque lecture, la manette virtuelle
+  appuie, les captures prennent le nom donné. La partie s'arrête à la fin du trajet.
+- Le portage ne se lit pas encore en direct (pas de serveur PINE dans le moteur) : `port.py --route` trouve l'image de
+  chaque appui dans son propre journal, et relance le portage après chaque nouvel appui (en mode déterministe, les
+  images avant un appui sont les mêmes à chaque fois ; une partie de menus prend quelques secondes). Une dernière
+  partie prend les captures. Le script d'appuis du portage pour ce trajet est gardé
+  (`results/<jeu>/port_route_pad_script.txt`) : il rejoue le trajet à l'identique.
+- Limite connue : le script d'appuis du portage compte ses images finies, ses écrans le compteur du jeu ; quelques
+  images d'écart au plus (premier écran à l'image 3 du portage, 0 dans PCSX2). Les attentes d'un trajet gardent de la
+  marge.
+- Premier trajet : `games/sc3_pal/title.route` (le film d'intro passé avec Start, l'écran titre, Start, puis une
+  capture) : les numéros des écrans après l'écran titre ne sont pas encore connus, ce trajet sert à les découvrir.
+
 ## Banc d'essai : la manette virtuelle pour PCSX2 (11/12)
 
 - `tools/bench/vpad.py` : une manette faite avec uinput du noyau (`/dev/uinput`) : un périphérique d'entrée, pas un
