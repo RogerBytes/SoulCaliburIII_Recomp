@@ -1654,3 +1654,17 @@ images 2D simples le sont à peine (5 à 10 %). Le gros de l'écart (× 1,3 à �
 il vient de la façon dont le portage dessine ces écrans (mélanges de couches, modulation des textures par la couleur
 des sommets, effets de lueur), pas de l'affichage. Prochaine étape : sur l'écran titre, couper une à une les catégories
 de dessins dans le portage pour voir laquelle apporte la clarté en trop.
+
+**Cause trouvée (11/12) : la lueur des menus prenait toute l'image.** Le journal du portage montre deux lueurs gardées
+par des objets des menus (0x1705B0 sur NTSC, 0x170658 sur SCES : mode 0x48, ajout Cs × FIX ; FIX 0x1E et 0x88 ;
+références 0x28 et 0xDE). Le code du jeu (lu dans la mémoire du jeu relevée par le banc, 0x170100 sur SCES) copie l'image
+à demi-taille avec un test d'alpha : TEST_2 = référence << 4 | 0x3000B, soit ATE, ATST GEQUAL, AREF la référence, AFAIL
+KEEP, sur une demi-image d'abord effacée en noir. Seuls les pixels dessinés avec un alpha au moins égal à la référence
+brillent. Le portage (`sc3_offscreen.cpp`, `drawGlow`) copiait toute l'image, sans test : toute l'image était floutée
+puis ajoutée sur elle-même (jusqu'à × 1,06 avec FIX 0x88), d'où l'écran titre presque saturé et les menus × 1,3.
+
+Corrigé : `drawGlow` efface la demi-image et teste l'alpha comme le jeu. Le moteur ne savait pas lire l'alpha de l'image
+en la copiant (il valait toujours 1) : nouvelle option `Material::frameAlpha` (patch `bozoengine-frame-alpha.patch`,
+à proposer au moteur). Limite connue : le moteur garde l'alpha de l'image jusqu'à 0x80 ; une référence au-dessus (0xDE)
+ne laisse donc rien passer, ce qui est juste pour tout pixel dessiné à 0x80 ou moins, comme sur la console.
+À vérifier avec le banc (`bench.py --build`).

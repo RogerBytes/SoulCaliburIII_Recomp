@@ -118,7 +118,26 @@ namespace sc3::offscreen
             renderer.setTargetSize(kHalf, 320u, 224u);
             renderer.setTargetSize(kQuarter, 160u, 112u);
             renderer.setTargetSize(kBlur, 160u, 112u);
-            wholeTarget(renderer, targetCopy(kHalf, 0u), kWhite, 0.0f, 0.0f);
+            // The frame to half size only where its alpha is at or above the glow's reference: the game's copy has TEST
+            // ATE, ATST GEQUAL, AREF the reference, AFAIL KEEP (0x170100 on SCES, the reference shifted into TEST_2),
+            // over the half image cleared to black first. Without the test, the whole frame was added back onto itself:
+            // the title screen and the menus showed 1.3 to 1.6 times brighter than on the console (the comparison bench,
+            // 11/12; glows of the menus: mode 0x48, fix 0x1E and 0x88, references 0x28 and 0xDE). The frame keeps alpha
+            // up to 0x80: a reference above it lets nothing through, as on the console for every pixel drawn at 0x80 or
+            // below. Reference 0 (the layer's end, 0x1725C0) passes everything: the copy as it was.
+            bozo::render::Material toHalf = targetCopy(kHalf, 0u);
+            if (glow.reference != 0u)
+            {
+                bozo::render::Material clear = targetCopy(kHalf, 0u);
+                clear.textured = false;
+                clear.fromFrame = 0u;
+                wholeTarget(renderer, clear, 0x80000000u, 0.0f, 0.0f);
+                toHalf.frameAlpha = true;
+                toHalf.alphaTest = true;
+                toHalf.alphaFunc = bozo::render::Material::AlphaFunc::GreaterEqual;
+                toHalf.alphaRef = static_cast<uint8_t>(std::min<uint32_t>(glow.reference, 0xFFu));
+            }
+            wholeTarget(renderer, toHalf, kWhite, 0.0f, 0.0f);
             wholeTarget(renderer, targetCopy(kQuarter, kHalf), kWhite, 0.0f, 0.0f);
             const float texelU = 0.5f / 160.0f, texelV = 0.5f / 112.0f;
             for (uint32_t i = 0; i < glow.blurs; ++i)
