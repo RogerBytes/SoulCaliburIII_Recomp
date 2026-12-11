@@ -981,6 +981,29 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : l'outil rendu générique, branche `tools/bench` du moteur (11/12)
+
+- La vérification du film de l'éditeur : avec `SC3_LOGO_FILM=1`, 0x1e dure 2222 images dans PCSX2 et 2174 dans le
+  portage (-48 : le chargement du film, plus court) ; « Produced by NAMCO » 241 des deux côtés. La base est validée.
+- Le banc est dans le fork du moteur : `tools/bench/` (branche `tools/bench`, faite sur `tools/ps2-memcard` car elle
+  utilise `tools/memcard/ps2_memcard.py` ; à refaire sur `master` du moteur quand la PR des cartes sera fusionnée).
+  En anglais, comme le reste du moteur ; `README.md` décrit chaque fichier et le premier résultat. Python 3.11 ou plus
+  (lecture des `.toml`), bibliothèque standard seulement.
+- Ce qui est propre au jeu est sorti des scripts dans un fichier de réglages par jeu, `games/<jeu>.toml`
+  (`games/sc3_pal.toml` pour SC3, l'exemple ; un portage gardera le sien dans son propre dépôt) :
+  - `[game]` : le nom, la clé (le nom des dossiers `runs/<jeu>/` et `results/<jeu>/`), le numéro du disque
+    (`SCES-53312`, vérifié par PINE : une partie sur un autre disque s'arrête) ;
+  - `[pcsx2]` : l'ISO ;
+  - `[anchors]` : les adresses du compteur d'images et du mot d'écran ;
+  - `[port]` : le programme, l'ELF et le disque à côté, le slug Lutris (vide : trouvé tout seul), la ligne du journal
+    qui donne un nouvel écran (une expression régulière, en attendant le serveur PINE du moteur) ;
+  - `[port.env]` : les variables du portage pour les réglages d'origine (les `SC3_...`).
+  Les réglages du moteur (`PS2X_...`) et de PCSX2 restent dans les scripts : les mêmes pour tous les jeux.
+- Chaque script prend `--game <nom ou fichier>` (par défaut le seul fichier de `games/`). Les résultats sont
+  maintenant dans `results/sc3_pal/` et les parties dans `runs/sc3_pal/` (les anciens à la racine de `results/` et
+  `runs/` restent tels quels).
+- Les copies des scripts qui étaient dans `docs/fork/tools/bench/` sont retirées : la source est la branche du moteur.
+
 ## Banc d'essai : les mainteneurs prévenus (BozoEngine#318, 11/12)
 
 L'issue BozoEngine#318 (« Proposal: a PCSX2 comparison bench ») présente le banc aux mainteneurs : le but, la sonde
@@ -997,9 +1020,9 @@ captures au même moment et un premier rapport ; les points de reprise ; le chie
 
 ## Banc d'essai contre PCSX2 : le portage lancé par le banc (11/12)
 
-Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/fork/tools/bench/` pour ne rien perdre
-(`pine.py`, `probe.py`, `port.py`, `compare.py`, `README.txt` ; `ps2_memcard.py` est celui du moteur,
-`tools/memcard/`). Une comparaison d'un démarrage sans appui :
+Les scripts du banc sont dans `~/sc3-bench` sur le PC. Depuis le 11/12 leur source est `tools/bench/` du fork du moteur
+(branche `tools/bench`, partie de `tools/ps2-memcard`, voir plus bas) ; `~/sc3-bench` en est une copie, avec
+`ps2_memcard.py` (`tools/memcard/`) à côté. Une comparaison d'un démarrage sans appui :
 
     cd ~/sc3-bench && python3 probe.py && python3 port.py && python3 compare.py
 
