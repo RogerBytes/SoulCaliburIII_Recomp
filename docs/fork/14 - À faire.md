@@ -832,3 +832,37 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   tous les personnages) ; la Chronique de l'épée une fois, avec les triches (trop longue sinon).
 - Labyrinthe (précision de Harry, 11/12) : l'effet de flou manque dans toutes les versions de l'arène, pas seulement de
   nuit. À comparer à PCSX2 sur chacune.
+
+## Banc d'essai automatique : le portage comparé à PCSX2 (idée du 11/12, après les PR)
+
+But : faire jouer le même jeu sur PCSX2 et sur le portage, sans personne, toute la nuit, et lire le matin un rapport des
+écarts (affichage, son, état du jeu), pour trouver les bugs et mesurer, sans avoir à jouer.
+
+- **Les parties, fabriquées par le banc, pas enregistrées à la main** (pas des dizaines d'heures de jeu) :
+  - des « briques » de navigation écrites une fois (aller en Versus, choisir le personnage N et le costume M, l'arène K,
+    lancer le combat, visiter un écran des options, de la galerie, des Chroniques, de la boutique…), assemblées par le
+    banc pour toutes les combinaisons (personnages × costumes × arènes) ;
+  - des combats courts : l'ordinateur contre l'ordinateur, KO en un coup (les triches), l'arène, les effets et le KO
+    montrés en quelques secondes ;
+  - une carte mémoire à 100 % (tout débloqué) au départ ;
+  - à faire à la main seulement : la sauvegarde complète et un contrôle rapide que chaque brique tombe sur le bon écran.
+- **Les mêmes appuis des deux côtés** : les scripts de manette du portage (et `RecordInput`, #314), convertis au format
+  « Input Recording » de PCSX2.
+- **Calage sur le jeu, pas sur l'horloge** : le compteur d'images et la scène du jeu lus des deux côtés (PCSX2 : sa
+  mémoire par le protocole PINE ; le portage : ses relevés), les comparaisons faites au même moment du jeu.
+- **Ce qui est comparé** :
+  - l'image : captures à la résolution d'origine, sans pack HD, côte à côte, avec un seuil (le rendu n'est jamais
+    identique au pixel près) ;
+  - le son : ce que chacun joue, enregistré (PCSX2 en WAV, le portage depuis son mélangeur), découpé autour des moments
+    clés (Perfect, KO, menus) : un silence d'un côté et un son de l'autre est signalé (le bip du Perfect l'aurait été) ;
+  - l'état du jeu : quelques valeurs de la mémoire (vie, scène, chrono) : un écart de logique se voit.
+  - Limite : le calage n'est jamais parfait (une marge de temps, des fausses alertes à trier le matin).
+- **Sur le PC de Harry, sous Linux** : le banc en script natif ; PCSX2 natif (l'AppImage de préférence : le Flatpak
+  range son point PINE et ses fichiers dans son bac à sable, ça marche aussi avec plus de réglages) ; le portage,
+  l'exécutable Windows dans son préfixe Wine/Proton, qui écrit captures, son et relevés dans son dossier utilisateur
+  lus depuis Linux. Rien à installer sur le système.
+- **Pour tous les jeux** : le cœur générique, à proposer à BozoEngine (`tools/`) une fois qu'il a trouvé de vrais bugs
+  sur SC3 ; chaque portage ne fournit qu'un petit fichier (où sont le compteur d'images, la scène, les valeurs à
+  surveiller, ses briques). Utile ensuite à Way of the Samurai 1 et 2 sur BozoEngine.
+- **Ordre** : après les PR, avant la chasse aux bugs (costumes, flou du Labyrinthe dans toutes ses versions, flammes
+  d'Inferno, explosion de Nightmare, brouillard de la sélection, arène, musique).
