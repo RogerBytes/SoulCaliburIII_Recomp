@@ -1003,6 +1003,20 @@ ne pas faire deux fois les mêmes correctifs.
   la partie continue) ; les étapes d'un trajet partent de la fin de l'étape précédente, comme dans la recherche du
   portage, pour qu'une capture un peu longue ne décale pas les attentes suivantes ; le trajet prend une capture toutes
   les 20 images (t000 à t120) au lieu de 10.
+- Deuxième essai (11/12) : les captures arrivent toutes dans PCSX2 (la plus longue à écrire : 1,5 s). Résultats :
+  - le fondu : dans PCSX2, l'écran titre est encore noir 40 images après son arrivée (luminosité 1,9) quand celui du
+    portage apparaît déjà (29,7) ; 80 images après, PCSX2 montre le logo sans le texte « Appuyez sur la touche Start »,
+    le portage le montre déjà. Le fondu de PCSX2 a environ 40 images de retard : le mot d'écran passe à 0x6 avant la
+    fin du chargement de l'écran titre, plus long dans PCSX2 (comme les autres chargements). Pas un bug du portage ;
+  - mais Start ne fait toujours rien dans PCSX2 sur l'écran titre, même 192 images après son arrivée (texte affiché,
+    appui tenu 20 images), alors que le même Start passe bien le film d'intro, et que dans le portage il ouvre le menu
+    des modes. Le journal de PCSX2 (`~/.config/PCSX2/logs/emulog.txt`, lu en lecture seule) montre la manette virtuelle
+    ouverte comme SDL-0 (« XInput Controller », 6 axes et 11 boutons : le nom que SDL lui donne) et le jeu qui passe
+    la manette en mode analogique pendant l'écran titre (« DS2 Config Finished … AL: On - AB: Locked »). Piste : la
+    manette virtuelle ne passe plus après ce changement de mode, ou l'écran titre attend autre chose. Test suivant :
+    `games/sc3_pal/title_input.route` (Start tenu 30 images 240 images après l'écran titre, puis Croix).
+  - corrigé au passage : le portage nomme une capture d'après la première image qu'il affiche après l'image demandée
+    (`frame_003048.png` pour 3039 au début de l'écran titre), les captures sont donc renommées dans l'ordre.
 
 ## Banc d'essai : le setup de référence, la VM pilotée en SSH, les points faibles (11/12)
 
