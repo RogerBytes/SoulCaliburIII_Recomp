@@ -496,6 +496,11 @@ anglais (la doc, elle, reste en français) :
   polices « text », « small caps », « menus », « 3D »), `[sc3:sursaut]` → `[sc3:jolt]`, `[sc3:place]` « title » ;
 - onglet Debug de F2 : « Draw list » (au lieu de « Relevé of the draws ») ; `debug.ini` : `draws` (l'ancien
   `releve` encore lu).
+Vérifié de nouveau le 11/12 : toutes les étiquettes du journal (`[sc3:...]`), les lanceurs, les scripts d'outils et
+l'onglet Debug sont en anglais ; le fichier qui demande une liste des dessins s'appelle `draws.txt` (avant
+`releve.txt`) et les commentaires du code disent « draw list ». Restent en français, voulus : les anciens noms que le
+jeu renomme au lancement (`renameOldDebugNames`), le texte des jeux cité dans les commentaires (« Désactiver les
+infos »…), et la notice française des versions du projet d'origine (`make_release.py`, la leur).
 Au premier lancement, le jeu renomme lui-même les anciens dossiers et fichiers de `debug/banc`
 (`renameOldDebugNames`, sc3_settings.cpp ; aussi `no_hd/autres` → `no_hd/other`) ; sur le PC, le dossier `outils` du jeu est à renommer en `tools`.
 
