@@ -732,6 +732,9 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   - l'éclat du soleil (`sc3_offscreen.cpp`) : en mode déterministe, la profondeur n'est plus lue sur la carte graphique
     (le résultat dépendait de la machine : utile au netplay), et le lointain très loin (z < 5500) ne cache plus le
     soleil (l'éclat clignotait sur la mer de l'arène égyptienne) ;
+  - avec lui, les reflets du soleil sur la mer égyptienne (`sc3_meshes.cpp`, `draw.overlay` : ses couches
+    transparentes lointaines sans écriture de profondeur, sinon des bandes rayées sur l'eau ; le ciel sans profondeur est
+    déjà chez eux) ;
   - dans « films 2 » : le film des Chroniques que le jeu ne place pas, dessiné sur tout l'écran jusqu'à sa fin, et les
     sous-titres par-dessus les films.
   Le reste des différences est déjà couvert : 16:9 (chez eux, revu par les mainteneurs), interface Moderne et polices
