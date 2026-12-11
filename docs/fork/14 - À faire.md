@@ -822,3 +822,11 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   réel sous l'écran de chargement du démarrage, qui coupait déjà le rythmeur). Le journal du portage (`sc3_log`) n'est
   pas envoyé : #308 donne la même chose au moteur (`logLater`) ; une fois fusionné et le jeu sur ce moteur, les lignes
   du portage passeront par lui.
+- Trois petites PR prêtes (11/12) : `pr/texture-rescue` (textures absentes du pack lues dans les envois du jeu en mémoire,
+  sans les détecteurs ni les mesures ; fenêtres de textures plafonnées à 4096), `pr/cheats-send-back` (« Send back » par
+  côté dans leur onglet Cheats, `SC3_SEND_BACK`), `pr/intro-film` (le film d'intro à partir de 1,5 s au premier
+  passage, avec le démarrage moderne ; l'attente noire avec la roue jusqu'au film n'est pas reprise : chez eux le logo
+  Namco reste visible et les logos se passent, un autre choix de démarrage). Les triches de la carte des Chroniques
+  (`mapDamage`, 0x2D0098, R-AE) viendront après la fusion de #97 et #100 (même fichier `sc3_rae.cpp`).
+- À dire dans les PR (Harry, 11/12) : tous les modes de jeu ont été terminés, plusieurs fois, sur le portage (pas avec
+  tous les personnages) ; la Chronique de l'épée une fois, avec les triches (trop longue sinon).
