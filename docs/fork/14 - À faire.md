@@ -1075,6 +1075,12 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
 - Le contrat moteur / jeu dès le départ : le moteur fournit le mécanisme, chaque portage déclare où lire son écran et
   son compteur, ses trajets, ses points de synchronisation.
 
+- Les points de reprise (passés en V1 le 11/12, idée de Harry : aller droit à la section à revoir) : une sauvegarde
+  d'état prise dans les deux au même moment du jeu (entrée du menu principal, début d'un combat), les parties
+  suivantes repartent de là. PCSX2 sauve et charge par PINE ; le portage charge un état au lancement (le moteur sait
+  le faire). Les deux formats ne se mélangent pas : un état par côté. Un état du portage devient illisible quand une
+  nouvelle version change ce qu'il contient : le banc le refait seul en rejouant le trajet jusque-là.
+
 **Les rapports (V1)**
 - Les captures prises au même moment du jeu, la meilleure des quelques images voisines (PINE ne sait pas mettre en
   pause : pas de gel exact).
@@ -1097,8 +1103,6 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
   deux côtés depuis #317).
 - Le hasard calé au début d'un combat (trouver où SC3 garde l'état de son générateur), pour les combats CPU contre CPU.
 - Les balayages générés (chaque arène, personnage, costume, menu) et la carte de couverture.
-- Les points de reprise : une sauvegarde d'état prise dans les deux au même moment du jeu, les parties suivantes
-  repartent de là (celles du portage refaites quand une nouvelle version ne les lit plus).
 - Les références gardées : PCSX2 ne rejoue que quand un trajet change ; les nuits suivantes, le portage seul.
 - Le suivi d'une nuit à l'autre (nouveaux, corrigés).
 - Sans PCSX2 : les tests d'endurance (des heures, des dizaines d'arènes : musique qui s'arrête, arène qui ne charge
