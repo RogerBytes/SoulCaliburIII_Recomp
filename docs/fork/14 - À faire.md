@@ -996,8 +996,13 @@ ne pas faire deux fois les mêmes correctifs.
   88 % de l'image différente (le fondu) ; après l'écran titre, 89 % (l'écran titre contre le menu des modes).
 - `games/sc3_pal/title_fade.route` : une capture toutes les 10 images depuis l'arrivée de l'écran titre jusqu'à
   120 images, puis Start, puis une capture 120 images plus tard. Pour comparer la courbe du fondu des deux côtés et
-  savoir si l'appui à 60 images tombait trop tôt dans PCSX2. À vérifier au passage : que PCSX2 ne perd pas de capture
-  quand elles sont si rapprochées (ses fichiers sont nommés à la seconde près).
+  savoir si l'appui à 60 images tombait trop tôt dans PCSX2.
+- Premier essai bloqué : PCSX2 n'a écrit que 2 captures sur 14 (ses fichiers sont nommés à la seconde près, une
+  capture demandée avant que la précédente soit écrite se perd), et `probe.py` attendait sans fin les captures
+  manquantes. Corrigé : chaque capture est attendue avant la suivante (3 s au plus, sinon notée « never written »,
+  la partie continue) ; les étapes d'un trajet partent de la fin de l'étape précédente, comme dans la recherche du
+  portage, pour qu'une capture un peu longue ne décale pas les attentes suivantes ; le trajet prend une capture toutes
+  les 20 images (t000 à t120) au lieu de 10.
 
 ## Banc d'essai : le setup de référence, la VM pilotée en SSH, les points faibles (11/12)
 
