@@ -97,7 +97,7 @@ namespace sc3::fonts
             U"fghijklmnopqrstuvwxyz1234567890",
             U"!?.,-:;'\"#()×+-/=<>_[]&%©®™♪\1\1~", // its long dash (a minus) the game's hyphen (MI-NA)
             U"Ⅲ\1\1\1ÇÀÈÌÒÙÉÂÊÎÔÛÄËÏÖÜÑŒß¡¿çàèìò", // Ⅲ (SOULCALIBUR Ⅲ), then three key icons
-            U"ùéíóúâêîôûäëïöüñœ○✕△·【】○☆★@’Ω°Á", // its symbols read from the page (09/12, the relevé)
+            U"ùéíóúâêîôûäëïöüñœ○✕△·【】○☆★@’Ω°Á", // its symbols read from the page (09/12, the draw list)
             U"ÚÓÍá♀♂",
         };
         // Each small capitals cell's ink (its letter with its outline), its first and last columns (-1: empty).

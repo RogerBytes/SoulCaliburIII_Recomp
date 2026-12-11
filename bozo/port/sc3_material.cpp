@@ -484,7 +484,7 @@ namespace sc3::draw
         uint64_t g_frames = 0, g_sceneSince = 0;
         uint32_t g_scene = ~0u;
         bool g_dumping = false;
-        // After a relevé, two seconds of the buttons' places frame by frame (as the game put them, as drawn), and of the
+        // After a draw list, two seconds of the buttons' places frame by frame (as the game put them, as drawn), and of the
         // help band's: what moves when they shake.
         uint64_t g_traceUntil = 0;
         // A fight's bars (their frame and the timer's, drawn at the 2D's greatest depth) seen in this frame / the last.
@@ -1753,7 +1753,7 @@ namespace sc3::draw
                 vertices[i].x = right - (x1 - vertices[i].x) * across;
             // Its letters spaced by their ink, not their cells (the I, thin, sat far from the T): each letter's ink found
             // in its cell (the font's columns with ink, below, by the font's rows of capitals), the gaps between letters
-            // brought to the word's usual one, its right end held; a space between words kept. The relevé (F12) lists
+            // brought to the word's usual one, its right end held; a space between words kept. The draw list (F12) lists
             // each letter.
             struct InkRow { int top; int runs[23][2]; };
             static constexpr InkRow kInk[] = {
@@ -3331,7 +3331,7 @@ namespace sc3::draw
             // The last screen's help band not taken for this one's.
             g_helpLast = Help{}, g_helpLastFrame = 0;
         }
-        // SC3_2D_DUMP: one frame's 2D (and meshes) on demand, when a file named releve.txt appears in the current folder
+        // SC3_2D_DUMP: one frame's 2D (and meshes) on demand, when a file named draws.txt appears in the current folder
         // (looked for every 15 frames; its first line names the dump, the file is removed) or when F10 is pressed. No
         // dump otherwise.
         g_dumping = false;
@@ -3364,7 +3364,7 @@ namespace sc3::draw
         if (!g_dumping && twoD::dump2d() && g_frames % 15u == 0u)
         {
             std::error_code error;
-            const std::filesystem::path request("releve.txt");
+            const std::filesystem::path request("draws.txt");
             if (std::filesystem::exists(request, error))
             {
                 std::ifstream(request) >> tag;
@@ -3492,7 +3492,7 @@ namespace sc3::draw
             seen.erase(std::remove_if(seen.begin(), seen.end(), [](const T &t) { return t.frame + 1u < g_frames; }), seen.end());
         }
 
-        // The fonts' relevé ([sc3:letters], in both modes): each text the game draws from its font pages (the titles' big
+        // The fonts' draw list ([sc3:letters], in both modes): each text the game draws from its font pages (the titles' big
         // letters, the menus', the small capitals, the help's), once each (its screen, font, palette, colour and text),
         // and whether ours replaced it or why not: every screen's fonts found by just playing.
         const char *g_fontsWhy = nullptr;
@@ -3620,7 +3620,7 @@ namespace sc3::draw
         bool fontsTimer(GsMaterial &gs, const GsVertex *vertices, uint32_t count, std::vector<GsVertex> &out)
         {
             // Its figures gold, or red (its last 9 seconds blink gold and red: the page's red palette, 001340efc8000900 in
-            // the relevé of 08/12; not the namco logo's e4).
+            // the draw list of 08/12; not the namco logo's e4).
             constexpr uint64_t kFontGold = 0x001340eff8000900ull, kFontRed = 0x001340efc8000900ull;
             if (!fonts::on() || !modernUi() || twoD::scene() != kFight || !gs.texture || (gs.texture->key != kFontGold && gs.texture->key != kFontRed) ||
                 gs.frameSource >= 0 ||
@@ -3688,7 +3688,7 @@ namespace sc3::draw
             return true;
         }
 
-        // With the detectors (Detection.bat) or a relevé: each line our fonts draw, where the game drew it and where we
+        // With the detectors (Detection.bat) or a draw list: each line our fonts draw, where the game drew it and where we
         // draw it, once per screen, text and place ([sc3:place]): the game's ink from x0 to x1 on its baseline (its
         // capitals' height when known), ours the same, and the gaps. What has moved, screen by screen, without captures.
         void placeNote(const char *face, const std::u32string &text, float gx0, float gx1, float gBase, float gCap, float ox0, float ox1,
@@ -3735,7 +3735,7 @@ namespace sc3::draw
             if (!fonts::on() || !modernUi() || !gs.texture || gs.frameSource >= 0)
                 return false;
             const uint64_t page = gs.texture->key;
-            // Every screen's big letters (09/12, from the relevé: the tournaments', the chronicle's, the missions', the
+            // Every screen's big letters (09/12, from the draw list: the tournaments', the chronicle's, the missions', the
             // glossary's, the credits'): the page in any palette. Two styles: a fight's animated titles (a fight, the
             // chronicle's fights: gold f8, blue e0, their game's shadow f0 kept, taking our letters' shape, outlined) and
             // every other title, still (our soft halo, the game's dark copies left out). Their palette: f8 gold, e0 blue,
@@ -3796,7 +3796,7 @@ namespace sc3::draw
                 const float qa = a.q != 0.0f ? a.q : 1.0f, qb = b.q != 0.0f ? b.q : 1.0f;
                 const float ua = a.s / qa * tw, ub = b.s / qb * tw, va = a.t / qa * th, vb = b.t / qb * th;
                 {
-                    // An accent: a short sprite at the top of the page's row 8 (its cells 0 to 4: ¨ ~ ^ ` ´; the relevé's
+                    // An accent: a short sprite at the top of the page's row 8 (its cells 0 to 4: ¨ ~ ^ ` ´; the draw list's
                     // [201,369] the é of Combat VS avancé, 09/12).
                     const int column = static_cast<int>(std::floor((std::min(ua, ub) + std::max(ua, ub)) * 0.5f / 50.0f));
                     const float top = std::min(va, vb), foot = std::max(va, vb);
@@ -3952,7 +3952,7 @@ namespace sc3::draw
                 const float q0 = vertices[0].q != 0.0f ? vertices[0].q : 1.0f, q1 = vertices[1].q != 0.0f ? vertices[1].q : 1.0f;
                 caps = std::min(vertices[0].t / q0, vertices[1].t / q1) * th0 >= 694.0f;
             }
-            // Test (SC3_2D_DUMP, a relevé): why a font's draw is left to the game, or what was read.
+            // Test (SC3_2D_DUMP, a draw list): why a font's draw is left to the game, or what was read.
             auto why = [&](const char *reason)
             {
                 if (!g_fontsWhy)
@@ -3973,7 +3973,7 @@ namespace sc3::draw
             const uint64_t page = gs.texture->key;
             const uint32_t z = vertices[0].z;
             const bool pause = !caps && !help && scene == kFight && page == kFontPage && z >= 16100000u && z < kListDepth;
-            // Every screen's too (09/12, from the relevé: the tournaments', the chronicle's, the missions', the glossary's,
+            // Every screen's too (09/12, from the draw list: the tournaments', the chronicle's, the missions', the glossary's,
             // the options'): the menus' letters and the small capitals in the page's white (c0), its black (f0, their
             // shadow) or the names' gold (f8), the help's everywhere; other palettes (coloured: COSTUME 1's pink…) left
             // to the game, their colour not known yet. A fight's still as before (its pause menu; its move list left).
@@ -4442,8 +4442,8 @@ namespace sc3::draw
             }
         }
         dumpDraw(material, vertices, count);
-        // The fonts' relevé, whatever path the draw takes: a draw of the font pages that ends before the fonts' place
-        // (drawn by another rule: the loading word, CHARGEMENT) told as such (09/12: it was missing from the relevé).
+        // The fonts' draw list, whatever path the draw takes: a draw of the font pages that ends before the fonts' place
+        // (drawn by another rule: the loading word, CHARGEMENT) told as such (09/12: it was missing from the draw list).
         struct FontsWatch
         {
             const GsMaterial &material;
@@ -4995,7 +4995,7 @@ namespace sc3::draw
                 return;
         }
         static std::vector<GsVertex> fontsWord;
-        g_fontsWhy = nullptr; // why a font's draw was left to the game (the relevé)
+        g_fontsWhy = nullptr; // why a font's draw was left to the game (the draw list)
         const GsMaterial asGame = gs; // the game's own (its page, its palette), before ours takes its place
         const bool fontsMarkerDrawn = fontsMarker(gs, vertices, count, fontsWord);
         const bool fontsTimerDrawn = !fontsMarkerDrawn && fontsTimer(gs, vertices, count, fontsWord);

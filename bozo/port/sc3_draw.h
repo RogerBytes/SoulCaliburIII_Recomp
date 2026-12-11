@@ -102,7 +102,7 @@ namespace sc3
         // Test (SC3_2D_DUMP): where the sun is this frame, as the sky draws it (0) and as its flare's core is drawn (1), screen
         // pixels 0..640 x 0..448; both written each frame they are drawn ([sc3:sun2]).
         void noteSun(int which, float x, float y);
-        // The two seconds after a relevé (SC3_2D_DUMP): what is traced frame by frame.
+        // The two seconds after a draw list (SC3_2D_DUMP): what is traced frame by frame.
         bool tracing2d();
         // The VS screen in 16:9: the fighters are moved out towards the sides (sc3_meshes.cpp).
         bool versusScreen();

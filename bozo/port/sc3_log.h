@@ -1,4 +1,4 @@
-// The port's frequent log lines (the measures, the fonts' relevé) written by a thread of their own at a low priority:
+// The port's frequent log lines (the measures, the fonts' draw list) written by a thread of their own at a low priority:
 // the game's thread only formats them. Written at once with fprintf, each line was a write into the log's pipe (a round
 // trip to the system, slower under Wine), and the measures' own lines slowed the frames they measured (09/12: the mode
 // menu's cursor held, a line each slow frame, more frames came out slow, the sound crackled).

@@ -4401,7 +4401,7 @@ namespace sc3
         void hooked(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             prepare(rdram, runtime);
-            // SC3_2D_DUMP: during a relevé, each builder call before its draws (its address, its caller, its arguments and
+            // SC3_2D_DUMP: during a draw list, each builder call before its draws (its address, its caller, its arguments and
             // the code addresses its caller's frames hold on the stack): which game code placed what.
             if (dumping2d())
             {
