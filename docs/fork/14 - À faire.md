@@ -1043,3 +1043,28 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
 - « Apprendre le bruit en faisant tourner PCSX2 deux fois » : PCSX2 est déterministe, deux passages donnent la même
   chose. Le vrai bruit vient du hasard du jeu qui n'est pas au même point dans les deux : à caler (V2), pas à masquer.
 
+**Pour tous les jeux, pas seulement SC3 (deux passes de plus, 11/12)**
+- Règle : n'importe quel portage, sans rien déclarer au départ ; chaque information ajoutée rend le banc plus précis.
+- Générique : PINE et la manette virtuelle, les cartes mémoire PS2, le lancement du portage dans le mode de base du
+  moteur (ses variables `PS2X_` communes), la comparaison des images et de toute la mémoire, les dossiers jetables,
+  le chien de garde, les rapports, le suivi.
+- Par jeu, dans un petit fichier de réglages : ses repères (écran en cours, compteur), ses trajets dans un langage
+  commun du moteur (« quand l'écran vaut 0x6, attendre 30 images, START »), sa table des symboles (facultative).
+- En option par jeu : le calage du hasard, les sons déclenchés (chaque jeu a son pilote son ; sinon le volume au fil du
+  temps, à vitesse normale), les balayages.
+- Les repères en trois niveaux : aucun (alignement sur la ressemblance des images), découverts (un outil cherche dans la
+  mémoire, pendant un démarrage dans PCSX2, les valeurs qui changent pile aux changements d'écran, un humain confirme),
+  déclarés par le portage.
+- Les appuis ne sont pas exacts à l'image près dans PCSX2 (la manette virtuelle peut tomber une image avant ou après) :
+  les comparaisons au coup près se font sans appui en cours de jeu (combats CPU contre CPU, démos d'attente que le jeu
+  joue seul, départ d'un point de reprise de PCSX2 juste avant).
+- Vérifications avant de comparer : le même disque et le même exécutable des deux côtés (pas USA contre PAL, pas SC3
+  contre R-AE), le même mode vidéo (PAL 50, PAL60, NTSC). Chaque référence garde sa version de PCSX2 (à refaire après
+  une mise à jour de PCSX2).
+- Rien n'est partagé par le banc : BIOS, ISO et captures restent sur la machine de chacun.
+- Une commande d'accueil pour un nouveau jeu : vérifie PCSX2, le BIOS, le disque, la manette virtuelle, puis lance la
+  découverte des repères.
+- La partie émulateur interchangeable (BozoEngine fait aussi du PS1, que PCSX2 ne fait pas).
+- **Linux seulement** (décision du 11/12) : rien n'est fait pour Windows. La manette virtuelle reste une pièce à part
+  (le seul endroit lié au système) : si les mainteneurs veulent Windows, ils l'écriront eux-mêmes (ViGEm).
+
