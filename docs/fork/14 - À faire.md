@@ -1018,9 +1018,26 @@ Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/for
   `PCSX2.ini.bench-backup`).
 - `compare.py` : les deux côte à côte, écran par écran (calés sur l'ordre des écrans, pas sur le compteur), la durée de
   chaque écran dans chacun et l'écart ; dans `results/compare.txt`.
-- À vérifier au premier essai : que umu se lance bien depuis `flatpak run --command` (Lutris le fait ainsi), que le
-  journal du portage contient les lignes `[sc3:scene]`, que l'écran de démarrage vide de la carte est le même des deux
-  côtés.
+- Premier essai (11/12, carte vide des deux côtés) : tout marche du premier coup. umu se lance depuis la Flatpak
+  (`steamrt4`, GE-Proton11-12, protonfixes de `umu-5`) ; les messages « Not sharing /usr/lib/lpm » et « unable to use
+  parent for game drive » de `runner.txt` sont sans effet. En mode déterministe le portage ne suit plus l'horloge :
+  environ 550 images du jeu par seconde, les 3000 images en 14 s (PCSX2 : 55 s).
+
+  | Écran | PCSX2 (début, durée) | Portage (début, durée) | Écart |
+  |---|---|---|---|
+  | 0x0 | 0, 288 | 3, 92 | -196 (chargement) |
+  | 0x1 | 288, 55 | 95, 18 | -37 (chargement) |
+  | 0x22 | 343, 3 | 113, 3 | 0 |
+  | 0x23 (carte) | 346, 68 | 116, 68 | 0 : la même carte vide, la même vérification |
+  | 0x2 | 414, 151 | 184, 124 | -27 (chargement) |
+  | 0x1d (logos) | 565, 249 | 308, 250 | +1 |
+  | 0x1e | 814, au moins 2186 | 558, 72 | à comprendre |
+  | 0x31 (« Produced by NAMCO ») | absent | 630, 241 | |
+  | 0xc (film d'intro, 1049 images à 30/s) | absent | 871 | |
+
+  Premier écart trouvé par le banc : dans PCSX2 le mot d'écran reste à 0x1e jusqu'à la fin (image 3000), alors que le
+  portage passe par 0x31 puis 0xc et joue le film. À regarder à l'écran des deux côtés (ce que PCSX2 affiche pendant
+  0x1e) avant de conclure : bug du portage, ou même affichage avec un autre mot d'écran.
 
 ## Banc d'essai contre PCSX2 : la conception revue (11/12)
 
