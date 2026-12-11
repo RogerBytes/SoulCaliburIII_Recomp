@@ -61,3 +61,9 @@ en Moderne.
 - Reste pour une deuxième PR 2D : la boîte d'infos de la démonstration d'un coup et sa ligne d'aide (liste des coups ;
   elle s'appuie sur le repérage des morceaux de la liste, `g_listPartNow`, absent chez eux), la création de personnage
   (barre de défilement de la sous-liste, liste des pièces), le fond du chrono (lié au réglage « interface (bas) »).
+- Préparé dans `pr/modern-interface` (première PR Moderne, sur `upstream/master`) : la case « 2D at its own
+  proportions » devient le choix « Interface : Standard / Modern (retouched, alpha) » (clé `wide_2d` gardée, mention
+  alpha dans l'aide, README et commentaire de `sc3.ini`) ; tuiles de classe et mot LOADING des Chroniques, ligne du
+  copyright et logo namco de l'écran titre, flèches de la boutique, bande du haut du ralenti. Restent pour les PR
+  Moderne suivantes : côtés d'un combat de Chronique, bande d'aide qui montait du bas, images des Chroniques en 4:3,
+  repères, bandes d'aide redessinées, médaillons, polices.
