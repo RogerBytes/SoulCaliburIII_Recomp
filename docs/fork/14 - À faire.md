@@ -1638,3 +1638,19 @@ mêmes valeurs des deux côtés (luminosité +0x54 = 1, échelle +0x160 = 1, fon
 identiques). L'écart vient donc du rendu du portage (copie de l'écran en `Highlight2`, mélanges, couleurs des
 sommets…). Courbe mesurée sur le livre Solo (centiles de luminosité PCSX2 → portage) : 29→38, 56→70, 72→93, 89→115,
 120→149, 221→232 ; sur le titre : 42→94, 88→167, 146→240. À creuser.
+
+Trajet `boot_screens` (démarrage sans appui, 11/12) pour savoir d'où vient le surplus de clarté du portage
+(« × » : le portage par rapport à PCSX2) :
+
+| Capture | Luminosité PCSX2 / portage | × | Différent ensuite |
+|---|---|---|---|
+| Logos (Sofdec, ADX) | 34,8 / 38,4 | 1,10 | 9,6 % |
+| « Produced by NAMCO » | 65,8 / 68,8 | 1,05 | 4,6 % |
+| Film de l'éditeur (0x1e) | 243,5 / 242,8 | 1,00 | 2,8 % |
+| Film d'intro (0xc) | — | — | pas la même image du film (le lecteur du portage n'est pas calé image par image sur celui du jeu) |
+
+Le film de l'éditeur est identique : la sortie finale du portage (présentation, fenêtre) n'éclaircit pas l'image. Les
+images 2D simples le sont à peine (5 à 10 %). Le gros de l'écart (× 1,3 à × 1,6) est sur l'écran titre et les menus :
+il vient de la façon dont le portage dessine ces écrans (mélanges de couches, modulation des textures par la couleur
+des sommets, effets de lueur), pas de l'affichage. Prochaine étape : sur l'écran titre, couper une à une les catégories
+de dessins dans le portage pour voir laquelle apporte la clarté en trop.
