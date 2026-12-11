@@ -707,3 +707,9 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
 - Ménage de la VM (11/12) : retirés `build-rae`, `build-pal`, `build-test`, `kit`, `kit-work`, `recomp-test`,
   l'ancien clone `SoulCaliburIII_Recomp`, `downloads`, `tmp` (59 Go libres). Gardés : `recomp-v2`, `build-rae03`,
   `kit2`, `movies`, `pr-check`, `build-pr-check`.
+- Décidé (11/12) : une PR moteur « onglet Debug » dans la fenêtre F2 du moteur, avec les cases des outils valables pour
+  tous les jeux (mesures du temps par image et du son de #310, latence de l'appui à l'image, liste des textures
+  dessinées sans remplacement HD). Elle remplace la PR « textures sans HD » seule et part après la fusion de #310 ; la
+  PR de latence s'y rattache. L'onglet Debug du portage ne garde que ce qui est propre à SC3 (scènes, musique,
+  chargement de la sélection, détecteurs des textures de SC3). Le bouton Quitter n'est pas à proposer : le moteur a le
+  sien depuis le 09/12 (0.7.52). Branches fusionnées du fork du moteur supprimées (#211, #212, #213, #243).
