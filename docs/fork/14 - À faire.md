@@ -790,3 +790,11 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   plus que la liste des 13 PR du jeu. Ce qui n'est que chez nous hors débogage et Moderne : ralenti, curseur
   d'Overdrive, signe infini du handicap, marques de la carte des arènes, écrans d'épisode, liste des coups, bandes
   d'aide, Chroniques : dans la PR « corrections 2D/16:9 » (ou Moderne quand la règle n'existe que là).
+- Issue TheBozos/BozoEngine#260 (11/12) : le tas du jeu (`Libraries::gameHeap()`, `runtime/libs/libraries.cpp`) va
+  jusqu'à 0x2000000 au lieu de s'arrêter au bas de la pile du fil principal (0x1fdff00 dans SC3) : `malloc` peut donner
+  de la mémoire que la pile utilise. Pas corrigé chez eux (0.7.56) ni chez nous. Aucun effet constaté, mais rien ne
+  prouve qu'il n'y en a pas : un recouvrement de la pile par le tas donnerait des bugs au hasard (à rapprocher du
+  brouillard de la sélection, de l'arène qui ne charge pas, de la musique qui s'arrête). À faire : d'abord un
+  détecteur dans la surveillance des bugs (le plus haut bloc rendu par `malloc`, une ligne si un bloc dépasse le bas de
+  la pile), puis, après les PR prévues, la correction en PR moteur (le tas arrêté au bas de la pile, 0x2000000 en
+  dernier recours), avec leurs tests de référence lancés et nos références de déterminisme refaites.
