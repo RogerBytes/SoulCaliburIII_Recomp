@@ -811,3 +811,9 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   le démarrage moderne qui lit le film d'intro à partir de 1,5 s (son noir du début) et la roue jusqu'à ce film.
 - Commits : signés « Harry <145462035+RogerBytes@users.noreply.github.com> » depuis le 11/12 (l'adresse GitHub privée ;
   `noreply@rogerbytes.com`, vérifiée sur le compte, rattache les anciens).
+- PR du jeu ajoutée (11/12, validée par Harry) : le test de déterminisme de SC3 proposé aux mainteneurs, pour vérifier
+  qu'aucun changement ne fait de régression. Le mécanisme part déjà au moteur (#309 : empreintes d'état, comparaison à
+  une référence ; #314 : l'enregistreur de la partie à rejouer). Côté jeu : le combat enregistré, les réglages et la
+  carte figés, les empreintes de référence et le verdict « la même partie, bit pour bit », refaits en script Python
+  (Windows et Linux) au lieu de `DeterminismFight.bat`. Il ne peut pas tourner dans leur CI (il faut l'ISO du jeu) :
+  un test à lancer chez soi avant de fusionner. À faire après la fusion de #309 et le passage du jeu sur ce moteur.
