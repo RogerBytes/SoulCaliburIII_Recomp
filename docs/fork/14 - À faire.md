@@ -981,6 +981,24 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
+
+- Plus aucune commande à taper dans la VM : la compilation passe par `build.py` (SSH) ; un changement dans Windows
+  (installer un outil) passera par une commande lancée sur le host. Le banc se lance toujours depuis le host (une
+  ligne), les résultats sont lus dans `~/sc3-bench`.
+- `tools/bench/shots.py` et `png.py` : les captures de même nom des deux parties comparées (`compare.py --shots`).
+  Les bandes noires retirées (le portage montre une image 16:9 avec des bandes, PCSX2 du 4:3 : sur le premier
+  trajet, 1280×960 recadré en 1280×720 côté portage), les deux ramenées à 640×448 (la taille d'image du jeu), puis :
+  la luminosité moyenne de chacune, l'écart moyen (0-255) et la part de l'image qui diffère nettement (plus de 40 sur
+  sa couleur la plus différente), et une image des trois côte à côte (PCSX2, portage, différence éclaircie) dans
+  `results/<jeu>/shots/`, le tableau dans `results/<jeu>/shots.txt`. Pillow s'il est installé, sinon la bibliothèque
+  standard (`png.py` lit et écrit les PNG avec zlib). Sur le premier trajet : écran titre 21 contre 82 de luminosité,
+  88 % de l'image différente (le fondu) ; après l'écran titre, 89 % (l'écran titre contre le menu des modes).
+- `games/sc3_pal/title_fade.route` : une capture toutes les 10 images depuis l'arrivée de l'écran titre jusqu'à
+  120 images, puis Start, puis une capture 120 images plus tard. Pour comparer la courbe du fondu des deux côtés et
+  savoir si l'appui à 60 images tombait trop tôt dans PCSX2. À vérifier au passage : que PCSX2 ne perd pas de capture
+  quand elles sont si rapprochées (ses fichiers sont nommés à la seconde près).
+
 ## Banc d'essai : le setup de référence, la VM pilotée en SSH, les points faibles (11/12)
 
 **Le setup de référence (décision du 11/12).** Le banc ne prend en charge qu'un seul setup, celui sur lequel il est
