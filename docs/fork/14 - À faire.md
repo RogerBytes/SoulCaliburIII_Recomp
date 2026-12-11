@@ -740,3 +740,17 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   Le reste des différences est déjà couvert : 16:9 (chez eux, revu par les mainteneurs), interface Moderne et polices
   (dernière PR), outils de débogage (onglet Debug), `recomp/rae03` (inutile : R-AE v0.3a se construit depuis
   `recomp/pal`).
+- Troisième revérification (11/12), commit par commit depuis le 06/12 (hors débogage et Moderne) : encore oublié,
+  - le bip du Perfect avec Rock (`sc3_audio_modules.cpp` : le clip écrasé par n'importe quelle donnée, pas seulement du
+    texte, renvoyé depuis sa copie) et le volet noir des transitions sans rayures (`sc3_material.cpp`, `wipeRows`) :
+    une PR « petits correctifs » ;
+  - la page Position de l'écran (bloquée à 0, aide « Désactivé sur PC » dans la langue du jeu ; R-AE, adresses PAL) ;
+  - le côté jeu de #311 (l'agrandissement des textures coupé et grisé avec un pack complet), après sa fusion ;
+  - les fenêtres de textures plafonnées (`063e671`, mémoire) : avec la récupération des textures en direct ;
+  - les corrections de la 2D et du 16:9 faites après la fusion de #51 (bande d'aide et mots de la sélection qui
+    sautaient à l'ouverture d'un écran, liste des coups, écrans d'épisode, menu des modes…) : chez eux le 16:9 a été
+    réécrit dans `sc3_wide.cpp`, chez nous il vit dans `sc3_material.cpp` (272 commits d'écart) : une PR à part, à
+    reprendre règle par règle dans leur `sc3_wide.cpp`, hors Moderne.
+  Compte : 12 PR du jeu (sauvegardes rapides, onde de choc, soleil et mer d'Égypte, films 2, horloge et journal,
+  textures récupérées, petits correctifs, position de l'écran, corrections 2D/16:9, recoloration, côté jeu de #311,
+  interface Moderne) et 2 du moteur (onglet Debug, latence).
