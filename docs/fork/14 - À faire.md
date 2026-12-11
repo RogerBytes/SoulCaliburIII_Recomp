@@ -1063,6 +1063,15 @@ ne pas faire deux fois les mêmes correctifs.
     moyen, luminosité de chaque côté) ;
   - le son n'était pas coupé : les fichiers envoyés sur le host juste après leur modification étaient partis dans
     leur version précédente. Renvoyés et vérifiés sur le host ; chaque envoi est désormais relu sur le host.
+- Plus rapide (11/12, question de Harry) : où passe le temps. PCSX2 tournait bridé à la vitesse de la console (une
+  minute jusqu'à l'écran titre) : il tourne maintenant sans limite ni synchro verticale (`[Framerate] NominalScalar =
+  0`, `[EmuCore/GS] VsyncEnable = false` ; `probe.py --normal-speed` pour la vitesse normale) ; le jeu fait la même
+  chose, PCSX2 comptant son propre temps. Les captures « au repos » de PCSX2 se comptent alors en nombre (8 au plus)
+  et non plus en images. Le portage, lui, est déjà à fond (environ 500 images/s en déterministe) ; son temps part
+  dans le démarrage de Proton à chaque partie de la recherche (une dizaine de secondes chacune) et dans ses captures
+  (1280×960) : sa fenêtre est maintenant à la taille du jeu (`PS2X_WINDOW_SIZE=640x480`), captures plus petites et
+  plus vite écrites. Le vrai remède à la recherche (ne plus relancer le portage à chaque appui) demande de piloter le
+  portage en direct (`LiveScriptInput` exposé par le portage, ou le serveur PINE du moteur) : à faire après.
 - Les deux parties sont maintenant muettes par défaut (demande de Harry) : PCSX2 sortie coupée (`OutputMuted`), le
   portage avec la sortie son muette de SDL (`SDL_AUDIO_DRIVER=dummy`). Le son du jeu est toujours calculé : rien ne
   change dans ce que fait le jeu. `--sound` (aussi sur `bench.py`) le garde, PCSX2 à 15 %.
