@@ -762,3 +762,15 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   + 0x37CC du combattant : 0 encore là, 1 KO, 3 sortie de ring ; leur vie infinie ne couvre pas la sortie de ring).
   PR à faire dans leur onglet Cheats : 13e PR du jeu. La marque `cheats_used` n'y va pas (Harry, 11/12) : le netplay
   coupera les triches lui-même.
+- Vérification du moteur en profondeur (11/12), ce que le portage fait et qui servirait à tout jeu :
+  - l'enregistreur de manette (`PadRecorder` dans `sc3_window.cpp`, `SC3_PAD_RECORD`, Record.bat) : écrit les appuis du
+    joueur 1 au format des scripts de manette que le moteur sait déjà rejouer (`ScriptInput`, `--pad-script`) ; il
+    manque au moteur. PR moteur à part (le pendant de `--pad-script`).
+  - le nom du processeur dans le journal (`cpuid`, utile pour comparer des parties entre PC) et le niveau de sortie du
+    mélangeur (le mètre de `bozoengine-music-trace.patch` : silence de la musique ou de tout le son) : dans la PR
+    « onglet Debug ».
+  - déjà au moteur ou envoyé : journal non bloquant (#308), mesures (#309, #310), déterminisme et rejeu (#309), pas à
+    pas (`window.lockstep`, à nous seulement l'option `--lockstep`), le type de manette (le moteur nomme déjà les
+    boutons selon la manette depuis le 09/12 ; la PR des boutons HD (#96) lit le type par SDL elle-même : à signaler aux
+    mainteneurs s'ils préfèrent passer par le moteur).
+  Compte du moteur : onglet Debug, latence, enregistreur de manette (3).
