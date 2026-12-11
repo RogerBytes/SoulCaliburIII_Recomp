@@ -817,3 +817,8 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   carte figés, les empreintes de référence et le verdict « la même partie, bit pour bit », refaits en script Python
   (Windows et Linux) au lieu de `DeterminismFight.bat`. Il ne peut pas tourner dans leur CI (il faut l'ISO du jeu) :
   un test à lancer chez soi avant de fusionner. À faire après la fusion de #309 et le passage du jeu sur ce moteur.
+- Horloge et journal (11/12) : l'horloge part seule (`pr/ee-clock` : calage sur l'heure prévue, une image en retard de
+  moins d'un champ reste dans le programme, 59,94 images par seconde en combat au lieu de 59 ; plus d'attente en temps
+  réel sous l'écran de chargement du démarrage, qui coupait déjà le rythmeur). Le journal du portage (`sc3_log`) n'est
+  pas envoyé : #308 donne la même chose au moteur (`logLater`) ; une fois fusionné et le jeu sur ce moteur, les lignes
+  du portage passeront par lui.
