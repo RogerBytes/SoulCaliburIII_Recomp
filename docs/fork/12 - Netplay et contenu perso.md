@@ -32,6 +32,11 @@ dans le protocole réseau, parce que c'est lui qui coûte cher à changer une fo
     portage, livré avec ses mises à jour ; ce cas doit rester rare.
 - **Pour le netplay**, les deux joueurs doivent avoir la même version du portage **et** la même version des données
   R-AE : les deux sont vérifiées au handshake.
+- **Le netplay ne vise que R-AE** (décidé le 11/12) : pas de version pour la PAL, la NTSC, la coréenne ni l'Arcade
+  Edition. Les deux joueurs doivent de toute façon avoir le même jeu bit pour bit ; faire le travail une fois par
+  version n'apporterait presque rien. Les adresses propres à R-AE restent rangées au même endroit (`sc3_rae.cpp`, comme
+  les autres réglages de R-AE) : rien n'empêche quelqu'un d'autre d'étendre le netplay plus tard, mais ce n'est pas
+  prévu ici.
 - À voir avec le dev : quels fichiers il modifie (ROOT.OLK et ses `.pkg`, l'exécutable ?), avec quels outils, et son
   accord pour intégrer le patch (il contient des données de la version Arcade, qui appartiennent à Namco : un patch
   de différences vaut mieux que des fichiers complets).
