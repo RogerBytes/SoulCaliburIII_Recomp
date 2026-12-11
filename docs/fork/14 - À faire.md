@@ -1681,3 +1681,10 @@ Le gros de l'écart a disparu. Reste : l'écran titre est maintenant un peu plus
 référence 0xDE ne laisse plus rien passer chez le portage, alors que des pixels du jeu ont un alpha au-dessus de 0x80 :
 le moteur ne garde pas l'alpha au-delà de 0x80), et les menus restent × 1,15 plus clairs (lueur de référence 0x28, ou
 une autre cause). Pistes : garder l'alpha jusqu'à 0xFF dans l'image du moteur ; regarder la lueur 0x28 de près.
+
+Les captures n'étaient pas tout à fait au même moment (les rochers de l'écran titre, l'eau du menu décalés, remarqué
+à l'œil) : PCSX2 prend sa capture quelques images après l'appui sur son bouton, et sans `--lockstep` le portage nommait
+la sienne d'après l'image du jeu au moment de l'afficher, pas forcément la sienne. Maintenant le portage capture chaque
+image de 4 avant à 16 après le moment (en `--lockstep` : chaque capture porte le numéro de sa propre image), et le banc
+garde celle qui ressemble le plus à la capture de PCSX2, en notant le retard trouvé. Les écarts de luminosité restants
+(titre × 0,89, menus × 1,15) sont à remesurer ainsi avant toute nouvelle correction.
