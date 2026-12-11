@@ -1097,3 +1097,14 @@ gratuits et faciles à installer ; le banc sert d'abord au fork. Chaque point de
   export passe de l'une à l'autre.
 - Le reste de la conception reste valable tel quel (repères, rapports, V2, V3).
 
+**Règle de licence (11/12, à respecter pour tout le banc et l'outil des cartes)**
+- BozoEngine est sous licence MIT et sa doc exige qu'aucun fichier ne vienne d'un émulateur (PCSX2, DuckStation…).
+  Donc : **ne jamais copier de code de PCSX2 ni d'un autre outil sous GPL** (mymcplus, …) dans le moteur, le portage
+  ou les outils.
+- Permis : piloter PCSX2 de l'extérieur par son protocole PINE (notre client est écrit par nous) ; écrire nous-mêmes un
+  serveur PINE dans le moteur d'après la description du protocole ; écrire l'outil des cartes mémoire d'après la
+  description publique du format des cartes PS2.
+- Les boutons HD (Input Prompts de Kenney, CC0) et les polices modernes (EB Garamond, BIZ UDPMincho, Della Respira, SIL
+  Open Font License, licences jointes) restent compatibles : ce ne sont pas du code d'émulateur, et leurs licences
+  permettent de les distribuer avec le projet.
+
