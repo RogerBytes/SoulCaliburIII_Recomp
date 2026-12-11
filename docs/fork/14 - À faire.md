@@ -1017,6 +1017,22 @@ ne pas faire deux fois les mêmes correctifs.
     `games/sc3_pal/title_input.route` (Start tenu 30 images 240 images après l'écran titre, puis Croix).
   - corrigé au passage : le portage nomme une capture d'après la première image qu'il affiche après l'image demandée
     (`frame_003048.png` pour 3039 au début de l'écran titre), les captures sont donc renommées dans l'ordre.
+- Troisième essai (`title_input.route`, 11/12), réglé : la manette virtuelle marche. Start tenu 30 images, 240 images
+  après l'arrivée de l'écran titre : PCSX2 ouvre le menu des modes (0x7) 28 images plus tard (vu à l'écran par Harry).
+  Dans PCSX2 l'écran titre n'écoute Start qu'au bout de 3 à 4 secondes (à 192 images, rien) : le jeu finit de charger
+  derrière ; le portage l'écoute dès une seconde environ et change d'écran à l'image même de l'appui. De même, Croix
+  tenu 30 images, 122 images après l'arrivée du menu des modes, ne fait rien dans PCSX2 (le menu finit d'apparaître)
+  alors que le portage ouvre le livre « Solo ». Ce sont les chargements, plus courts dans le portage : pas des bugs.
+- Leçons pour les trajets :
+  - une attente fixe calée sur le portage tombe trop tôt dans PCSX2 : il faut une commande qui appuie et recommence
+    tant que l'écran ne change pas (« press START until change », avec une limite), dans les deux parties ;
+  - la recherche du portage relance le jeu depuis le démarrage à chaque appui (6 parties de 20 s environ pour ce
+    trajet, plus le démarrage de Proton) : c'est long. À faire : garder le script d'appuis trouvé et le réutiliser
+    tant que le trajet et l'exe du portage n'ont pas changé (une seule partie la fois suivante), puis les points de
+    reprise (sauvegardes d'état) pour ne plus repartir du démarrage.
+- À regarder : l'écran titre du portage paraît plus clair et délavé que celui de PCSX2 sur la capture (luminosité 225
+  contre 158, au même moment du jeu à quelques images près). Peut-être l'éclat animé du logo pris à un autre moment,
+  peut-être un vrai écart de rendu (mélange, luminosité) : à vérifier sur plusieurs images de suite.
 
 ## Banc d'essai : le setup de référence, la VM pilotée en SSH, les points faibles (11/12)
 
