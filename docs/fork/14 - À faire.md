@@ -803,3 +803,11 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   comme le ciel sans profondeur. Il reste deux changements, valables pour toutes les arènes : la sonde de profondeur de
   l'éclat du soleil lit le lointain (z < 5500) comme vide (l'éclat clignotait quand des couches lointaines passaient
   devant), et en mode déterministe elle ne lit plus la carte graphique. La PR devient « éclat du soleil ».
+- Films 2 (11/12), revu : l'option du logo de l'éditeur existe déjà chez eux (« THX film », le même film, fichier 4 de la
+  scène 0x1E : celui d'Atari sur la PAL) : rien à envoyer. Coupé en deux : `pr/films-display` (bandes de chaque film,
+  marge de 1,2 %, image entière en 4:3, film des Chroniques que le jeu ne place pas dessiné sur tout l'écran avec ses
+  sous-titres), et « aperçus sans ralentir le jeu » (décodage des aperçus HD sur deux fils à basse priorité, arrêt d'un
+  film libéré en arrière-plan) : après la fusion de #95, dont le décodeur du pack HD est la base. Reste aussi, à part :
+  le démarrage moderne qui lit le film d'intro à partir de 1,5 s (son noir du début) et la roue jusqu'à ce film.
+- Commits : signés « Harry <145462035+RogerBytes@users.noreply.github.com> » depuis le 11/12 (l'adresse GitHub privée ;
+  `noreply@rogerbytes.com`, vérifiée sur le compte, rattache les anciens).
