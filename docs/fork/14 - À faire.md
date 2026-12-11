@@ -1035,6 +1035,28 @@ ne pas faire deux fois les mêmes correctifs.
   `shots/still/`. Les deux côtés montrent ainsi le même moment du jeu malgré des chargements différents. `title` et
   `solo_menu` s'en servent (et plus d'attente fixe avant Croix : la capture « still » du menu attend qu'il soit prêt).
   Vérifié ici sur une série d'images simulée (fondu puis image fixe : la première image fixe est gardée).
+- Premier essai de `shot … still` chez Harry (11/12, `bench.py --routes solo_menu`, 7 min) : le rapport disait
+  « picture differs clearly » sans aucune image. Trois défauts du banc, corrigés :
+  1. `probe.py` a planté sur la première capture « still » : il lisait le PNG de PCSX2 avant qu'il soit écrit en
+     entier (la taille ne bougeait plus pendant 50 ms, mais le fichier n'était pas fini). Une capture ne compte
+     maintenant qu'une fois son PNG complet (son dernier bloc, IEND, présent). Le banc n'avait pas vu le plantage :
+     un script du banc qui se termine en erreur est maintenant un problème de niveau 1 dans le rapport ;
+  2. le portage n'a fait que 65 captures sur 93 demandées : les séries de plusieurs captures « still » tombaient sur
+     les mêmes images (le portage n'en fait qu'une par image), et l'association dans l'ordre se décalait. Les
+     captures sont maintenant associées par image (une seule par image, copiée pour chaque nom qui la demande) ;
+  3. la série d'une capture « still » du portage était prise pendant que le trajet continuait (les appuis suivants
+     changeaient l'image) : d'où « never came to rest » pour le menu et le livre. Maintenant, comme PCSX2 qui attend,
+     la recherche du portage prend chaque série dans une partie à part qui s'arrête là (seulement les appuis d'avant),
+     trouve l'image où elle se pose, et le trajet repart de cette image ; la partie finale prend une seule capture
+     à cette image. Une partie de plus par capture « still » la première fois ; les images de repos sont gardées avec
+     les appuis (`route_cache`).
+- Les deux parties sont maintenant muettes par défaut (demande de Harry) : PCSX2 sortie coupée (`OutputMuted`), le
+  portage avec la sortie son muette de SDL (`SDL_AUDIO_DRIVER=dummy`). Le son du jeu est toujours calculé : rien ne
+  change dans ce que fait le jeu. `--sound` (aussi sur `bench.py`) le garde, PCSX2 à 15 %.
+- À faire ensuite (demande de Harry) : un onglet « Audio » dans F2 du moteur (volume général 0-100 %, `PS2X_VOLUME`,
+  une case pour couper le son quand la fenêtre n'est pas au premier plan, et un point d'accroche pour les réglages de
+  son des portages, comme celui de l'onglet Video), puis, côté jeu, le volume des cinématiques de SC3 déplacé dans
+  cet onglet. Deux PR (moteur, puis jeu), un patch dans le fork en attendant.
 
 ## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
 
