@@ -1059,6 +1059,14 @@ ne pas faire deux fois les mêmes correctifs.
   - Croix sur le menu des modes, 240 images après son arrivée : le portage ouvre le livre « Solo », PCSX2 non (sa
     capture montre le menu, les livres encore en mouvement). Test suivant, PCSX2 seul : `solo_cross.route` (10 s sur
     le menu, puis Croix trois fois, une capture après chacun).
+  - Résultat de `solo_cross.route` : le journal de PCSX2 montre la cause, un bug du banc et non du jeu. Après une
+    capture (1,5 à 2 s pour PCSX2 pendant lesquelles le jeu avance de 80 images), l'appui suivant était calculé sur
+    l'image d'avant la capture : appuyé puis relâché aussitôt (« down CROSS frame 4040 », « up CROSS frame 4120 » à la
+    même seconde), trop court pour que le jeu le voie. C'est aussi ce qui avait fait « ignorer » Start sur l'écran
+    titre plus tôt (Start juste après une capture). Corrigé dans `route.py` : après une capture, la suite est calculée
+    à la lecture suivante, sur l'image atteinte ; l'appui est tenu le temps demandé. Les conclusions d'avant sur
+    « l'écran titre qui n'écoute Start qu'au bout de 3 à 4 s dans PCSX2 » sont donc à revoir : il a pris le 4ᵉ appui
+    de `press START until change` (vers 90 images), appuis qui ne suivaient pas une capture.
   - À regarder : sur le menu des modes, « Solo » est écrit en jaune dans PCSX2 et en blanc dans le portage (et les
     livres ne sont pas à la même place). Peut-être une animation prise à un autre moment (le choix qui clignote, les
     livres qui glissent), peut-être un vrai écart : à vérifier sur plusieurs images de suite.
