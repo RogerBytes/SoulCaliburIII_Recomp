@@ -1000,8 +1000,14 @@ ne pas faire deux fois les mêmes correctifs.
   captures vont dans `runs/<jeu>/<date>-pcsx2/shots/`, renommées `frame_N.png`.
 - `port.py --shots N,N` : les captures du portage (`--capture-dir`, `--capture-frames` du portage), dans le `shots/`
   de sa partie (`frame_00000N.png` : ses images finies, quelques-unes de plus que le compteur du jeu au départ).
-- À vérifier au premier essai : que PCSX2 voit la manette virtuelle (l'appui fait effet), que le bouton guide prend
-  bien la capture, que les boutons tombent juste (Croix est bien Croix).
+- Premier essai (11/12, `probe.py --frames 4000 --shots 3300,3600 --press 3400:START`) : tout marche. `/dev/uinput`
+  était déjà accessible sur le PC (rien à installer). Start appuyé à l'image 3400 pendant le film d'intro (0xc) : le jeu
+  passe à l'écran titre (0x6) à l'image 3402. Les deux captures sont prises par le bouton guide (903×677, la taille de
+  la fenêtre) : 3300 noire (le début du film), 3600 l'écran titre. Reste à vérifier : Croix, Rond, Carré, Triangle au
+  bon endroit (dans les menus, étape des trajets).
+- Trouvé grâce à la capture : la console du PCSX2 du banc est en français (BIOS réglé ainsi), le portage en anglais
+  par défaut. `games/sc3_pal.toml` met `SC3_LANGUAGE=fr` (la langue de la console du banc), sinon les captures ne
+  se compareraient pas.
 
 ## Banc d'essai : l'outil rendu générique, branche `tools/bench` du moteur (11/12)
 
