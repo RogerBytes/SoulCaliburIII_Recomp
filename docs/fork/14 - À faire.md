@@ -894,8 +894,26 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   conflit. #95 et #98 : simple conflit de lignes dans `sc3_settings.cpp`. À mettre à jour selon l'ordre des fusions :
   #96 (boutons HD), #100 (sauvegardes rapides), #104 (appariement du balayage), #105 (position de l'écran), dont une
   partie vit dans l'ancien `drawKeyed` : ces morceaux passent dans `wide::keyed`.
-- **PR restantes, toutes en attente d'une fusion :** jeu : aperçus des films (après #95), recoloration (après moteur
-  #312), côté jeu de #311, triche de la carte des Chroniques (après #97 et #100), test de déterminisme (après moteur
-  #309). Moteur : onglet Debug (après #310), suite de la latence (après #309 et #310), correctif du tas #260 (après le
-  détecteur).
+- **PR restantes, à faire dès que celles dont elles dépendent sont fusionnées :**
+  - [ ] Jeu, aperçus des films du menu des modes (l'image gardée tant que le film suivant n'a pas la sienne) : après #95.
+  - [ ] Jeu, recoloration des textures HD (`sc3_recolour.cpp`) : après le moteur #312.
+  - [ ] Jeu, sa partie de #311 (options d'image du port, upscale coupé avec un pack) : après le moteur #311.
+  - [ ] Jeu, triche de la carte des Chroniques : après #97 et #100.
+  - [ ] Jeu, test de déterminisme (script Python) : après le moteur #309.
+  - [ ] Jeu, mises à jour de #96, #100, #104 et #105 vers `wide::keyed` : selon l'ordre des fusions avec #110.
+  - [ ] Moteur, onglet Debug (textures sans HD, BOZO_WATCH, nom du processeur, niveau du mélangeur) : après #310.
+  - [ ] Moteur, suite de la latence : après #309 et #310.
+  - [ ] Moteur, correctif du tas (#260) : après le détecteur.
+- **Revérification du 11/12 :** fusion d'essai de `upstream/master` avec toutes les PR ouvertes (#94 à #110), comparée
+  à `rae-support`. Ce qui reste chez nous seul : les outils de débogage et de mesure, le journal, l'enregistreur de
+  manette côté jeu, le robot et le déterminisme, les triches de la carte, la recoloration, l'aperçu des films, des
+  fichiers de symboles R-AE (`recomp/rae03`), et du code que les mainteneurs ont réécrit à leur façon en fusionnant nos
+  PR. Rien d'autre d'oublié.
+- **Nettoyage des branches (11/12) :** moteur : rien à faire (`master` et les 13 branches des PR ouvertes). Portage :
+  95 branches. À garder : `master`, `rae-support` et les 17 branches des PR ouvertes. À supprimer : 63 branches déjà
+  dans leur `master` ou dans `rae-support`, et 13 sans PR dont le travail n'est ni chez eux ni chez nous, gardées
+  d'abord en étiquettes `archive/…` (rien ne se perd) : `native-audio`, `nogs-m3`, `nogs-m5`, `pcsx2-oracle` (utile au
+  banc d'essai), `pr/buttons` et `pr/language-setting` (remplacées par leurs v2), `pr/quit-button` (fait par eux
+  autrement), `pr/rae03-widescreen` (#73, fermée), `pr/texture-copy-reads`, `pr/widescreen-v3`, `test/widescreen-v3`,
+  `test/all-prs`, `pr/wide-2d-fixes` (dans #110). Le `master` du fork remis au niveau du leur. Fait depuis la VM.
 - **Ensuite :** détecteur du tas (option de l'onglet Debug du fork), puis banc d'essai contre PCSX2, puis les bugs.
