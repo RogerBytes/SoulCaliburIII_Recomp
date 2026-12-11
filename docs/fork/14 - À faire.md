@@ -1613,3 +1613,13 @@ Ce qui a été fait :
 Pas encore vérifié sur la machine de test : le build avec le nouveau patch (à faire avec `bench.py --build`), la
 lecture de la mémoire par lots dans PCSX2 (si PCSX2 la refuse, le banc le note et continue sans), le premier passage
 du portage en mode « suivi ».
+
+Premier passage sur la machine de test (11/12) : le build avec le patch passe, PCSX2 accepte la lecture de la mémoire
+par lots (5,6 Mo en 0,1 s), le portage suit PCSX2 en 4 lancements. Deux causes de fausses différences restaient :
+
+- **PCSX2 sans limite de vitesse** prend ses captures des dizaines d'images après qu'on les demande (le livre Solo
+  déjà ouvert sur une capture demandée au relâché de CROSS ; l'écran titre déjà allumé chez PCSX2, encore noir chez le
+  portage au même moment) et sa série « au repos » n'avait le temps que d'une capture. PCSX2 tourne maintenant à la
+  vitesse de la console (`--fast` pour l'ancien comportement, sur un simple démarrage).
+- **Les icônes HD des boutons** du portage (par défaut) diffèrent de celles du jeu chez PCSX2 : le banc lance le
+  portage avec `SC3_BUTTONS=game`.
