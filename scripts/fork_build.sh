@@ -25,6 +25,7 @@ git show e161004:patches/bozoengine-vsync-option.patch > /tmp/vs1.patch && { git
 git apply --reverse --check patches/bozoengine-vsync-option.patch 2>/dev/null || git apply patches/bozoengine-vsync-option.patch
 git apply --reverse --check patches/bozoengine-music-trace.patch 2>/dev/null || git apply patches/bozoengine-music-trace.patch
 git apply --reverse --check patches/bozoengine-heap-end.patch 2>/dev/null || git apply patches/bozoengine-heap-end.patch
+git show ec8646f:patches/bozoengine-memory-cards.patch > /tmp/mc1.patch && { git apply --reverse --check /tmp/mc1.patch 2>/dev/null && git apply --reverse /tmp/mc1.patch; true; }
 git apply --reverse --check patches/bozoengine-memory-cards.patch 2>/dev/null || git apply patches/bozoengine-memory-cards.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
