@@ -51,3 +51,13 @@ please do not report its bugs yet. »
 Les numéros de ligne bougent : repartir des commentaires des règles. Chaque règle se reporte dans leur
 `sc3_wide.cpp`, à leur manière (leurs noms, leur rangement), puis se vérifie en jeu sur l'écran concerné, en Standard et
 en Moderne.
+
+## Avancement (11/12)
+
+- Envoyé dans `pr/wide-2d-fixes` (reporté dans leur `sc3_wide.cpp`) : carte des arènes étirée et ses marques rondes,
+  ornement du mur de la sélection, piliers des menus, fond de la sélection des missions (`kMissionSelect`), curseur
+  d'Overdrive (mots OFF / MAX et curseur sur la ligne), mots d'une rangée de la sélection cachés leurs 2 premières
+  images sans rangée.
+- Reste pour une deuxième PR 2D : la boîte d'infos de la démonstration d'un coup et sa ligne d'aide (liste des coups ;
+  elle s'appuie sur le repérage des morceaux de la liste, `g_listPartNow`, absent chez eux), la création de personnage
+  (barre de défilement de la sous-liste, liste des pièces), le fond du chrono (lié au réglage « interface (bas) »).
