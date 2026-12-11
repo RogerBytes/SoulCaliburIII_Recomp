@@ -981,3 +981,65 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai contre PCSX2 : la conception revue (11/12)
+
+Trois tours de réflexion, puis chaque point repris. V1 : la première version ; V2 : ensuite ; V3 : plus tard.
+
+**Les fondations (V1)**
+- PCSX2 piloté par PINE : fait (la sonde).
+- Les appuis : une manette virtuelle (uinput) pour PCSX2 (PINE n'appuie pas), autorisée une fois ; elle sert aussi de
+  clavier virtuel pour les touches de PCSX2 (capture d'écran, dump du GS). Pour le portage : ses scripts d'appuis,
+  à rendre relatifs aux écrans (un appui « 30 images après l'entrée dans l'écran 0x6 ») au lieu du numéro d'image.
+- Le portage lancé par le banc : sous Proton (le runner GE-Proton de Lutris, préfixe `~/Games/soul-calibur-3`) avec ses
+  réglages d'origine en variables (4:3, Standard, sans pack ni upscale, déterministe), ou une version Linux native.
+  Point à régler avant tout le reste.
+- Le calage sur les écrans et les compteurs du jeu : validé par la sonde.
+- Une carte mémoire identique : l'outil d'import/export des cartes `.ps2` (SoulCaliburIII_Recomp#111), pour le moteur.
+- La vitesse : le portage aussi vite que le PC le permet (mode déterministe, il ne suit plus l'horloge) ; PCSX2 en
+  vitesse illimitée, limité par son rendu (logiciel, le plus fidèle, pour les images ; matériel, rapide, pour le
+  déroulement).
+- La sûreté : chaque partie dans un dossier jetable (copie de la carte et des réglages) ; un chien de garde qui note
+  un blocage ou un plantage (derniers appuis, état), relance et continue ; la fiche de chaque partie (versions du
+  portage, du moteur, de PCSX2, BIOS, réglages).
+- Le contrat moteur / jeu dès le départ : le moteur fournit le mécanisme, chaque portage déclare où lire son écran et
+  son compteur, ses trajets, ses points de synchronisation.
+
+**Les rapports (V1)**
+- Les captures prises au même moment du jeu, la meilleure des quelques images voisines (PINE ne sait pas mettre en
+  pause : pas de gel exact).
+- Une carte des différences avec des cadres sur les zones ; les problèmes semblables regroupés (une texture absente
+  sur 300 images = un rapport) ; un classement simple par gravité (écran noir, blocage, grande zone, le reste).
+- Chaque problème reproductible : le script d'appuis jusque-là et une sauvegarde d'état du portage juste avant.
+- Les détecteurs du portage relevés dans le même rapport (textures sans HD, surveillance des bugs, tas, erreurs).
+- Le portage contre lui-même (deux passages identiques, comme DeterminismFight.bat) : une perte de déterminisme est un
+  bug à part (le netplay en dépend).
+- Une liste des différences connues (un fichier texte) ; une page HTML simple (côte à côte, carte des différences,
+  comment reproduire).
+
+**Ensuite (V2)**
+- La première différence : les variables clés lues à chaque image dans les deux pendant la partie, la première image
+  où elles s'écartent notée directement (plutôt qu'une recherche par dichotomie qui relance la partie).
+- Les dessins comparés : le dump du GS de PCSX2 (`archive/pcsx2-oracle`'s `gsdump.py`) contre la liste de dessin du
+  portage, par texture (le portage ne refait pas le GS primitive par primitive : on compare les textures utilisées).
+- Les sons déclenchés lus en mémoire dans les deux (la file des demandes du pilote son), pas l'onde.
+- Toute la mémoire comparée à un point de synchronisation, nommée par la table des symboles (le tas est le même des
+  deux côtés depuis #317).
+- Le hasard calé au début d'un combat (trouver où SC3 garde l'état de son générateur), pour les combats CPU contre CPU.
+- Les balayages générés (chaque arène, personnage, costume, menu) et la carte de couverture.
+- Les points de reprise : une sauvegarde d'état prise dans les deux au même moment du jeu, les parties suivantes
+  repartent de là (celles du portage refaites quand une nouvelle version ne les lit plus).
+- Les références gardées : PCSX2 ne rejoue que quand un trajet change ; les nuits suivantes, le portage seul.
+- Le suivi d'une nuit à l'autre (nouveaux, corrigés).
+- Sans PCSX2 : les tests d'endurance (des heures, des dizaines d'arènes : musique qui s'arrête, arène qui ne charge
+  pas), le portage de base contre le portage en HD (pack de textures), les performances écran par écran.
+
+**Plus tard (V3)**
+- Les deux rendus de PCSX2 comparés entre eux, seulement sur un écran contesté (PCSX2 douteux là).
+- L'avis enregistré depuis le rapport (vrai bug / normal) vers la liste des différences connues.
+- Retrouver le commit fautif : demande de compiler chaque version (20 min dans la VM) ; seulement avec une compilation
+  Linux rapide sur le PC.
+
+**Écarté après réflexion**
+- « Apprendre le bruit en faisant tourner PCSX2 deux fois » : PCSX2 est déterministe, deux passages donnent la même
+  chose. Le vrai bruit vient du hasard du jeu qui n'est pas au même point dans les deux : à caler (V2), pas à masquer.
+
