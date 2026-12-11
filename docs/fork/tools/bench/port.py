@@ -6,6 +6,7 @@ run folder of its own: nothing of the everyday game is changed (its settings, it
   python3 port.py                      boot, no button, up to the game's frame 3000, then the port closes by itself
   python3 port.py --frames 5000        further
   python3 port.py --card my_card.ps2   with a copy of this card's saves (a PCSX2 .ps2 card, or a port card folder)
+  python3 port.py --real-time          on the PC's clock, as players run it (default: deterministic, as fast as it can)
   python3 port.py --show               only print what would be run
 
 What it reads (never writes): the game's Lutris configuration (its .yml in Lutris's games folder: the program, the
@@ -140,6 +141,9 @@ def main():
     parser.add_argument('--pad-script', help="the port's pad script (frame:BUTTON/frames lines), default none")
     parser.add_argument('--lutris-game', help="the game's slug in Lutris (default: the game whose folder holds sc3.exe)")
     parser.add_argument('--name', default='port', help='the run folder\'s name after its date (default "port")')
+    parser.add_argument('--real-time', action='store_true',
+                        help='the port on the PC\'s clock as players run it (not deterministic): to tell a difference of '
+                             'the deterministic mode from one of the port')
     parser.add_argument('--show', action='store_true', help='print the command and stop')
     args = parser.parse_args()
 
@@ -164,6 +168,8 @@ def main():
     env = {k[len('system.env.'):]: v for k, v in config.items() if k.startswith('system.env.')}
     env.update({'WINEPREFIX': prefix, 'PROTONPATH': runner, 'GAMEID': env.get('GAMEID', 'umu-default')})
     env.update(SETTINGS)
+    if args.real_time:
+        del env['PS2X_DETERMINISTIC']
     env['PS2X_USER_DIR'] = windows_path(os.path.join(run, 'user'), prefix)
     env['PS2X_LOG_FILE'] = windows_path(log, prefix)
     program_args = [os.path.join(game_dir, PROGRAM),

@@ -1038,6 +1038,12 @@ Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/for
   Premier écart trouvé par le banc : dans PCSX2 le mot d'écran reste à 0x1e jusqu'à la fin (image 3000), alors que le
   portage passe par 0x31 puis 0xc et joue le film. À regarder à l'écran des deux côtés (ce que PCSX2 affiche pendant
   0x1e) avant de conclure : bug du portage, ou même affichage avec un autre mot d'écran.
+  Vu à l'écran (second passage de PCSX2) : pendant 0x1e, PCSX2 joue le film d'intro, et l'arrêt à l'image 3000 tombe à
+  la fin du film. Le journal du portage n'a aucune ligne `[sc3:movies]` pendant son 0x1e (72 images) : le film n'y est
+  pas joué ; il ne l'est qu'en 0xc, après « Produced by NAMCO » (0x31). Piste : le portage saute le film d'intro en
+  0x1e (peut-être seulement en mode déterministe), puis le joue plus tard. Suite : les deux jusqu'à l'image 6000, et le
+  portage une fois en temps réel (`port.py --real-time`, ajouté pour séparer un écart du mode déterministe d'un écart
+  du portage).
 
 ## Banc d'essai contre PCSX2 : la conception revue (11/12)
 
