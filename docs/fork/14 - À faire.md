@@ -1018,6 +1018,14 @@ ne pas faire deux fois les mêmes correctifs.
   2. pas le même moment : une capture prise pendant un fondu ou une animation tombe à un instant différent de chaque
      côté (les chargements diffèrent). Il faut capturer quand l'image ne bouge plus (`shot ... when still` : attendre
      que deux images de suite soient presque identiques), des deux côtés.
+- La carte du banc (11/12) : Harry a fait une sauvegarde dans le PCSX2 du banc (l'AppImage, dont la carte pointait sur
+  celle de la dernière partie, `runs/sc3_pal/20261211-215207-pcsx2/memcards/Mcd001.ps2` : la sauvegarde
+  `BESCES-53312SC3`). Copiée en `~/sc3-bench/cards/sc3_pal_4x3.ps2`, et `games/sc3_pal.toml` la donne aux deux parties
+  quand `--card` n'est pas donné (`[bench] card`). Les cartes du banc restent hors du dépôt (`cards/` ignoré : ce sont
+  les sauvegardes de chacun). À vérifier : que l'écran y est bien réglé en 4:3.
+- Corrigé : la recherche du portage avait tout refait après `bench.py --build` (6 parties) : l'empreinte des appuis
+  gardés prenait la date de `sc3.exe`, changée par la réinstallation même sans changement. Elle prend maintenant le
+  contenu de l'exe.
 
 ## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
 
