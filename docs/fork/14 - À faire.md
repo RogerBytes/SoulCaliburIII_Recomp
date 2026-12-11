@@ -774,3 +774,7 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
     boutons selon la manette depuis le 09/12 ; la PR des boutons HD (#96) lit le type par SDL elle-même : à signaler aux
     mainteneurs s'ils préfèrent passer par le moteur).
   Compte du moteur : onglet Debug, latence, enregistreur de manette (3).
+- Moteur (11/12) : la Switch reconnue par `padStyle` et ses boutons nommés comme Nintendo les imprime (branche
+  `input/switch-pad-style`, 84 tests sur 84, `input_bindings.cpp` compilé à part avec SDL3 : la couche app n'est pas
+  dans la CI). Une fois le jeu sur un moteur qui l'a, la PR des boutons HD (#96) pourra lire le type de manette par
+  `padStyle` (qui suit aussi le choix du lanceur) au lieu de SDL.
