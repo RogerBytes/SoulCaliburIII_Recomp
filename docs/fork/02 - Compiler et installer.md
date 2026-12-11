@@ -16,6 +16,13 @@
 ## Le bloc de compilation (VM, MSYS2)
 
 ```
+cd /c/sc3/recomp-v2 && git fetch origin && git checkout -f rae-support && git reset --hard origin/rae-support && bash scripts/fork_build.sh
+```
+
+La ligne met la branche à jour, puis le script `scripts/fork_build.sh` fait le reste : les correctifs du moteur appliqués (chacun une
+seule fois), puis la compilation. Ce qu'il contient (pour mémoire) :
+
+```
 cd /c/sc3/recomp-v2 && git fetch origin && git checkout rae-support && git reset --hard origin/rae-support
 cp -r patches/fight-trace/BozoEngine/. BozoEngine/
 git apply --reverse --check patches/bozoengine-quit-button.patch 2>/dev/null || git apply patches/bozoengine-quit-button.patch
