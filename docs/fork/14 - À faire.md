@@ -684,3 +684,26 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   (`app/port-video-options` : `registerVideoOptions`, `setUpscaleOffWithTexturePack`), remplacements recolorés
   (`render/recolour-replacements` : `setDerived`). Liens donnés. La latence de l'appui à l'image (`press-latency`)
   attend l'intégration de `host/state-tools` et `app/live-measures`, dont elle dépend.
+- 11/12, PR du jeu ouvertes : #94 (langue), #95 (films HD) ; moteur : #302 à #312 (toutes les branches de la série
+  ouvertes). #73 (16:9 de R-AE v0.3a) fermée par un mainteneur le 10/12, remplacée par #49. Issues fermées : BC7
+  (faite par TheBozos/BozoEngine#213) ; celle des films reste ouverte jusqu'à la fusion de #95 (commentaire « PR: #95 »).
+- 11/12, suite du jeu, chacune partie de `master` à jour, compilée dans la VM (`C:\sc3\pr-check`, sortie
+  `C:\sc3\build-pr-check` ; le jeu ne s'y lance pas : OpenGL 3.3 de la VM, sortie 3) :
+  - `pr/buttons-v2` : boutons HD (version 1:1 de `rae-support`, croix de la police comprises, réglages dans l'onglet
+    Game, rubrique Controller ; test des clés de `sc3.ini` complété par `buttons`). Compilée, lien donné.
+  - `pr/rae-fixes` : le costume 8 d'Astaroth, dans `sc3_rae.cpp` (builds R-AE seulement, adresse littérale reprise par
+    `sc3_overrides_list.py --literals`). Le pack de modèles un objet par décalage était déjà chez eux. Compilée, lien
+    donné.
+  - `pr/movie-volume` : volume des films (onglet Game, rubrique Sound, `movie_volume`, `SC3_MOVIE_VOLUME`). Compilée,
+    lien donné.
+  - `pr/texture-extra` : la liste des textures prises dans un autre modèle (`sc3_texture_extra.txt`, pack 3D).
+    Compilation en cours.
+- Liste revue (11/12) : une PR « films 2 » en plus (cadrage fixe par film, films 4:3 entiers avec leurs bandes,
+  aperçus décodés sans ralentir le jeu, option du logo de l'éditeur). La récupération en direct des textures 3D
+  introuvables (mémoire du GS) est séparée de la liste des textures en plus, pour plus tard. L'onglet Debug n'est plus
+  proposé tel quel : sa partie utile à tous les jeux part dans le moteur (la liste des textures dessinées sans
+  remplacement HD, pour les auteurs de packs ; F12 y fait déjà une capture d'écran), la partie propre à SC3 (scènes,
+  musique, chargement de la sélection) reste dans le portage.
+- Ménage de la VM (11/12) : retirés `build-rae`, `build-pal`, `build-test`, `kit`, `kit-work`, `recomp-test`,
+  l'ancien clone `SoulCaliburIII_Recomp`, `downloads`, `tmp` (59 Go libres). Gardés : `recomp-v2`, `build-rae03`,
+  `kit2`, `movies`, `pr-check`, `build-pr-check`.
