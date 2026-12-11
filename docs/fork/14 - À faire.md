@@ -866,3 +866,15 @@ But : faire jouer le même jeu sur PCSX2 et sur le portage, sans personne, toute
   surveiller, ses briques). Utile ensuite à Way of the Samurai 1 et 2 sur BozoEngine.
 - **Ordre** : après les PR, avant la chasse aux bugs (costumes, flou du Labyrinthe dans toutes ses versions, flammes
   d'Inferno, explosion de Nightmare, brouillard de la sélection, arène, musique).
+
+## PR Moderne (#110) et les autres PR ouvertes (11/12)
+
+- #110 remplace `sc3_wide.cpp` par le moteur 16:9 du fork et fait passer chaque dessin 2D par `wide::keyed`
+  (`sc3_material.cpp` n'a plus de `drawKeyed` à lui).
+- Rien à fermer. Essai de fusion de chaque PR ouverte avec #110 : #94, #97, #99, #101, #102, #103, #106 à #109 se
+  fusionnent sans conflit.
+- À mettre à jour selon l'ordre des fusions : #96 (boutons HD), #100 (sauvegardes rapides), #104 (petits correctifs :
+  appariement du balayage), #105 (position de l'écran), dont une partie vit dans l'ancien `drawKeyed` : ces morceaux
+  passent dans `wide::keyed`. #95 et #98 : simple conflit de lignes dans `sc3_settings.cpp`.
+- `pr/wide-2d-fixes` n'est pas ouverte (son contenu est dans #110).
+
