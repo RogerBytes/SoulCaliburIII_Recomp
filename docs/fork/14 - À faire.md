@@ -1019,6 +1019,11 @@ Windows dans WinBoat.
   4. host : un `Host winboat` dans `~/.ssh/config` (127.0.0.1, port 2222, utilisateur harry, la clé du banc,
      `StrictHostKeyChecking accept-new`), puis `ssh winboat ver`, qui doit afficher la version de Windows sans mot de
      passe.
+- Fait et vérifié le 11/12 : le serveur OpenSSH installé dans la VM (long à installer, par Windows Update), la clé
+  copiée (« 1 fichier(s) copié(s) », icacls « 1 fichiers correctement traités »), le `docker-compose.yml` réécrit
+  (`docker ps` : `127.0.0.1:2222->22/tcp` à côté des ports habituels de WinBoat, qui marche comme avant ; l'interface
+  de WinBoat ne montre pas le redémarrage du conteneur), `ssh winboat ver` répond « Microsoft Windows [version
+  10.0.26200.9711] » sans mot de passe.
 - Sécurité : le port n'écoute que sur 127.0.0.1 (le host seul, jamais le réseau), la connexion est par clé. Une mise
   à jour de WinBoat peut réécrire son `docker-compose.yml` et retirer le port : le banc dira alors que la VM est
   injoignable, et il suffira de remettre les deux lignes.
