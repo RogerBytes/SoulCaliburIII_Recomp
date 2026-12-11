@@ -1688,3 +1688,8 @@ la sienne d'après l'image du jeu au moment de l'afficher, pas forcément la sie
 image de 4 avant à 16 après le moment (en `--lockstep` : chaque capture porte le numéro de sa propre image), et le banc
 garde celle qui ressemble le plus à la capture de PCSX2, en notant le retard trouvé. Les écarts de luminosité restants
 (titre × 0,89, menus × 1,15) sont à remesurer ainsi avant toute nouvelle correction.
+
+Premier essai du recalage (12/12) : sur 6 captures sur 7, l'image la plus proche du portage était au bord de la
+fenêtre, 4 images avant le moment. L'image que PCSX2 enregistre est donc en retard sur son compteur d'images (il
+affiche une image quelques images après que le jeu l'a comptée), et non en avance comme supposé. Fenêtre élargie à
+30 images de part et d'autre ; le rapport signale une image choisie au bord de la fenêtre (comparaison non fiable).
