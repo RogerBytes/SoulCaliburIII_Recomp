@@ -61,9 +61,13 @@ en Moderne.
 - Reste pour une deuxième PR 2D : la boîte d'infos de la démonstration d'un coup et sa ligne d'aide (liste des coups ;
   elle s'appuie sur le repérage des morceaux de la liste, `g_listPartNow`, absent chez eux), la création de personnage
   (barre de défilement de la sous-liste, liste des pièces), le fond du chrono (lié au réglage « interface (bas) »).
-- Préparé dans `pr/modern-interface` (première PR Moderne, sur `upstream/master`) : la case « 2D at its own
-  proportions » devient le choix « Interface : Standard / Modern (retouched, alpha) » (clé `wide_2d` gardée, mention
-  alpha dans l'aide, README et commentaire de `sc3.ini`) ; tuiles de classe et mot LOADING des Chroniques, ligne du
-  copyright et logo namco de l'écran titre, flèches de la boutique, bande du haut du ralenti. Restent pour les PR
-  Moderne suivantes : côtés d'un combat de Chronique, bande d'aide qui montait du bas, images des Chroniques en 4:3,
-  repères, bandes d'aide redessinées, médaillons, polices.
+- Décision du 11/12 : une seule PR pour tout le Moderne, qui **remplace** leur « 2D at its own proportions » (leur code
+  venait de la PR #51 du fork, réécrite). `pr/wide-2d-fixes` n'est pas ouverte : ses corrections sont dans le Moderne.
+- Préparé dans `pr/modern-interface` (sur `upstream/master`) : leur `sc3_wide.cpp` remplacé par le moteur 16:9 du fork
+  (règles, `fourThree`, bandes d'aide, `drawKeyed` complet, bandes tardives de l'écran titre et d'APPUYEZ, polices et
+  repères), en Standard comme en Moderne ; `sc3_material.cpp` passe chaque dessin à `wide::keyed`. Choix « Interface :
+  Standard (the game's own) / Modern (retouched, alpha) » (clé `wide_2d` gardée), option « Modern fonts (alpha) »
+  (`SC3_TTF_FONTS`, `ttf_fonts`), licences OFL dans `bozo/port/third_party/fonts/`. Fondu de l'écran et START lus par
+  `sc3_ot.cpp` et `sc3_frame.cpp`. Laissé hors de la PR : la boîte noire F12/F10, le journal `sc3_log` (les notes vont
+  sur stderr avec `SC3_2D_DUMP` seulement), les boutons HD (#96), l'appariement du balayage (PR des petits correctifs),
+  les sauvegardes rapides (#100).
