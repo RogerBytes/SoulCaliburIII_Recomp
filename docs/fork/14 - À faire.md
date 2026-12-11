@@ -915,5 +915,6 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   d'abord en étiquettes `archive/…` (rien ne se perd) : `native-audio`, `nogs-m3`, `nogs-m5`, `pcsx2-oracle` (utile au
   banc d'essai), `pr/buttons` et `pr/language-setting` (remplacées par leurs v2), `pr/quit-button` (fait par eux
   autrement), `pr/rae03-widescreen` (#73, fermée), `pr/texture-copy-reads`, `pr/widescreen-v3`, `test/widescreen-v3`,
-  `test/all-prs`, `pr/wide-2d-fixes` (dans #110). Le `master` du fork remis au niveau du leur. Fait depuis la VM.
+  `test/all-prs`, `pr/wide-2d-fixes` (dans #110). Fait le 11/12 et vérifié : 19 branches, 13 étiquettes `archive/…`
+  identiques aux branches. Le `master` du fork : bouton « Sync fork » de GitHub.
 - **Ensuite :** détecteur du tas (option de l'onglet Debug du fork), puis banc d'essai contre PCSX2, puis les bugs.
