@@ -869,12 +869,33 @@ But : faire jouer le même jeu sur PCSX2 et sur le portage, sans personne, toute
 
 ## PR Moderne (#110) et les autres PR ouvertes (11/12)
 
-- #110 remplace `sc3_wide.cpp` par le moteur 16:9 du fork et fait passer chaque dessin 2D par `wide::keyed`
-  (`sc3_material.cpp` n'a plus de `drawKeyed` à lui).
-- Rien à fermer. Essai de fusion de chaque PR ouverte avec #110 : #94, #97, #99, #101, #102, #103, #106 à #109 se
-  fusionnent sans conflit.
-- À mettre à jour selon l'ordre des fusions : #96 (boutons HD), #100 (sauvegardes rapides), #104 (petits correctifs :
-  appariement du balayage), #105 (position de l'écran), dont une partie vit dans l'ancien `drawKeyed` : ces morceaux
-  passent dans `wide::keyed`. #95 et #98 : simple conflit de lignes dans `sc3_settings.cpp`.
-- `pr/wide-2d-fixes` n'est pas ouverte (son contenu est dans #110).
+Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de plusieurs petites PR Moderne.
 
+- **Décision :** une seule PR pour tout le Moderne, qui **remplace** leur « 2D at its own proportions » (leur code
+  venait de la PR #51 du fork, réécrite). Le choix devient « Interface : Standard (the game's own) / Modern (retouched,
+  alpha) », avec la même clé `wide_2d`. Standard, le défaut, reste le 16:9 du jeu avec sa 2D étirée.
+- **Ouverte :** #110 (`pr/modern-interface`). Compilée dans la VM, jouée sous Linux : le jeu tourne comme le fork, le
+  Standard s'affiche comme avant, et Standard, Moderne et « Modern fonts » s'activent et se désactivent en jeu (F2).
+- **Contenu :** `sc3_wide.cpp` remplacé par le moteur 16:9 du fork, `sc3_material.cpp` passe chaque dessin 2D à
+  `wide::keyed`. Toutes les valeurs (textures, profondeurs) de leur ancien `sc3_wide.cpp` sont reprises. Laissés
+  dehors : la boîte noire F12/F10 et le journal `sc3_log` (notes sur stderr avec `SC3_2D_DUMP` seulement).
+- `pr/wide-2d-fixes` n'est pas ouverte : son contenu est dans #110.
+- **La 3D :** le choix Interface ne change que la 2D. La 3D aux bonnes proportions en 16:9 vient du patch tiré du code
+  d'El_Patas (`recomp/.../sc3_patches.txt`), toujours actif dès que le jeu est en 16:9, chez eux comme dans le fork,
+  quel que soit le choix Interface. Un commentaire le précise sur #110. Le seul réglage qui change la 3D est « Fight
+  zoom ».
+- **Idée écartée pour l'instant :** rendre ce patch désactivable (3D étirée en Standard). C'est leur choix de l'avoir
+  mis toujours actif, et qui veut la 3D d'origine peut mettre le jeu en 4:3.
+- **PR ouvertes du jeu, numéros :** #94 langue, #95 films HD, #96 boutons HD, #97 Astaroth (R-AE), #98 volume des
+  films, #99 textures en plus, #100 sauvegardes rapides, #101 onde de choc du KO, #102 reflet du soleil, #103 films
+  (bandes), #104 petits correctifs, #105 position de l'écran, #106 horloge, #107 textures récupérées, #108 renvoi par
+  côté (triches), #109 film d'intro, #110 Moderne. Toutes les vérifications vertes, moteur #314 compris.
+- **Essai de fusion de chaque PR avec #110 :** rien à fermer. #94, #97, #99, #101, #102, #103, #106 à #109 : sans
+  conflit. #95 et #98 : simple conflit de lignes dans `sc3_settings.cpp`. À mettre à jour selon l'ordre des fusions :
+  #96 (boutons HD), #100 (sauvegardes rapides), #104 (appariement du balayage), #105 (position de l'écran), dont une
+  partie vit dans l'ancien `drawKeyed` : ces morceaux passent dans `wide::keyed`.
+- **PR restantes, toutes en attente d'une fusion :** jeu : aperçus des films (après #95), recoloration (après moteur
+  #312), côté jeu de #311, triche de la carte des Chroniques (après #97 et #100), test de déterminisme (après moteur
+  #309). Moteur : onglet Debug (après #310), suite de la latence (après #309 et #310), correctif du tas #260 (après le
+  détecteur).
+- **Ensuite :** détecteur du tas (option de l'onglet Debug du fork), puis banc d'essai contre PCSX2, puis les bugs.

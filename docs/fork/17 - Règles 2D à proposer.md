@@ -63,7 +63,7 @@ en Moderne.
   (barre de défilement de la sous-liste, liste des pièces), le fond du chrono (lié au réglage « interface (bas) »).
 - Décision du 11/12 : une seule PR pour tout le Moderne, qui **remplace** leur « 2D at its own proportions » (leur code
   venait de la PR #51 du fork, réécrite). `pr/wide-2d-fixes` n'est pas ouverte : ses corrections sont dans le Moderne.
-- Préparé dans `pr/modern-interface` (sur `upstream/master`) : leur `sc3_wide.cpp` remplacé par le moteur 16:9 du fork
+- Ouverte en **#110** (`pr/modern-interface`, sur `upstream/master`, vérifiée en jeu) : leur `sc3_wide.cpp` remplacé par le moteur 16:9 du fork
   (règles, `fourThree`, bandes d'aide, `drawKeyed` complet, bandes tardives de l'écran titre et d'APPUYEZ, polices et
   repères), en Standard comme en Moderne ; `sc3_material.cpp` passe chaque dessin à `wide::keyed`. Choix « Interface :
   Standard (the game's own) / Modern (retouched, alpha) » (clé `wide_2d` gardée), option « Modern fonts (alpha) »
