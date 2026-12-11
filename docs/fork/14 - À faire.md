@@ -1027,8 +1027,22 @@ Windows dans WinBoat.
 - Sécurité : le port n'écoute que sur 127.0.0.1 (le host seul, jamais le réseau), la connexion est par clé. Une mise
   à jour de WinBoat peut réécrire son `docker-compose.yml` et retirer le port : le banc dira alors que la VM est
   injoignable, et il suffira de remettre les deux lignes.
-- Ensuite : une commande du banc qui lance la compilation dans la VM (la commande habituelle dans MSYS2), rapatrie
-  `sc3.exe` dans le dossier du jeu et enchaîne les parties, sans copier-coller.
+- `tools/bench/build.py` (11/12) : la compilation lancée dans la VM par SSH puis installée dans le dossier du jeu.
+  - Lu dans la VM par SSH : MSYS2 dans `C:\msys64` ; la compilation produit le dossier du jeu dans
+    `C:\sc3\build-rae03\SC3` (`built_from.ini`, `disc.iso`, `packs`, `Play SC3.cmd`, `sc3.exe`, `sc3_build.json`,
+    `sc3_symbols.txt`, `SCES_533.12`).
+  - La section `[build]` de `games/sc3_pal.toml` : l'hôte SSH (`winboat`), le dossier de MSYS2, la commande (la même
+    qu'à la main : la branche `rae-support` remise à jour puis `bash scripts/fork_build.sh`), le dossier produit, et
+    les fichiers jamais copiés (`disc.iso`, `SCES_533.12`, `Play SC3.cmd`). Ces chemins sont ceux de Harry : chacun met
+    les siens.
+  - La commande passe par l'invite de commandes de la VM (pas de guillemets doubles dedans), avec `MSYSTEM` réglé sur
+    l'environnement où se trouve g++ (UCRT64, sinon MINGW64) ; le journal de la compilation va dans
+    `runs/sc3_pal/<date>-build/build.log`, une ligne affichée de temps en temps pour montrer qu'elle avance.
+  - L'installation est tirée par le host (scp par le même SSH, pas par le partage `\\host.lan\Data` : une session
+    SSH ouverte par clé n'a pas forcément accès aux partages réseau) : la liste des fichiers produits (taille, date)
+    lue dans la VM par le `find` de MSYS2, seuls ceux qui diffèrent du dossier du jeu sont copiés (dates gardées),
+    rien n'est supprimé. Le dossier du jeu est celui du jeu dans Lutris (`SC3 RAE 03`, celui où Harry joue).
+  - `python3 build.py --check` (VM et MSYS2 seulement), `--no-install`, `--install`.
 
 **Les points faibles du setup, à corriger (ordre : le SSH, puis les cœurs, puis ccache).**
 
