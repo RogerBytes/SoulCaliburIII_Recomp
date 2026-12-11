@@ -1623,3 +1623,18 @@ par lots (5,6 Mo en 0,1 s), le portage suit PCSX2 en 4 lancements. Deux causes d
   vitesse de la console (`--fast` pour l'ancien comportement, sur un simple démarrage).
 - **Les icônes HD des boutons** du portage (par défaut) diffèrent de celles du jeu chez PCSX2 : le banc lance le
   portage avec `SC3_BUTTONS=game`.
+
+Deuxième passage (11/12) : les trois captures montrent enfin la même page au même moment chez PCSX2 et chez le portage
+(titre, menu des modes, livre Solo ; le « Solo » jaune contre blanc était un clignotement). Restaient deux bruits du
+banc, corrigés : la comparaison tolère qu'une image soit décalée d'un pixel (chaque contour sortait en différence), et
+la mémoire écarte les mots qui sont des adresses des deux côtés (où une chose a été rangée en mémoire diffère, pas ce
+que le jeu contient). La luminosité est maintenant mesurée à part (« port brighter » par couleur, puis ce qui diffère
+encore une fois les luminosités ramenées au même niveau).
+
+**Premier vrai écart trouvé : le portage est plus clair que PCSX2 sur toutes les captures**, × 1,25 à × 1,6 (titre :
+luminosité moyenne 205 contre 146, presque saturé ; menu des modes 110 contre 81 ; livre Solo 95 contre 75). Ce n'est
+pas un réglage du jeu : au même moment, la structure d'affichage du jeu (pointeur `Display` 0x46EA34 → 0x46E880) a les
+mêmes valeurs des deux côtés (luminosité +0x54 = 1, échelle +0x160 = 1, fondu +0xE0 = 0, couleurs +0x60/+0x64/+0x68
+identiques). L'écart vient donc du rendu du portage (copie de l'écran en `Highlight2`, mélanges, couleurs des
+sommets…). Courbe mesurée sur le livre Solo (centiles de luminosité PCSX2 → portage) : 29→38, 56→70, 72→93, 89→115,
+120→149, 221→232 ; sur le titre : 42→94, 88→167, 146→240. À creuser.
