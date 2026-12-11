@@ -909,6 +909,9 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
     détecteur avait montré, avant le correctif : la réserve du jeu au démarrage laisse 147 Ko libres en haut de la
     mémoire, dont 128 Ko de pile, et aucun bloc n'atteint la pile ensuite. Une fois fusionné : refaire nos références
     de déterminisme (le démarrage change dès la mesure de la réserve, mot 0x4f3894) ; le détecteur reste dans le fork.
+    Essayé en jeu le 11/12 (`patches/bozoengine-heap-end.patch` dans le build du fork) : le tas a 128 Ko de moins
+    (23 540 Ko libres au départ au lieu de 23 668), la réserve du jeu laisse 18 Ko libres au lieu de 147, comme sur la
+    console ; intro, aperçus du menu des modes, galerie et combat normaux, aucune alerte, 60 images/s.
 - **Revérification du 11/12 :** fusion d'essai de `upstream/master` avec toutes les PR ouvertes (#94 à #110), comparée
   à `rae-support`. Ce qui reste chez nous seul : les outils de débogage et de mesure, le journal, l'enregistreur de
   manette côté jeu, le robot et le déterminisme, les triches de la carte, la recoloration, l'aperçu des films, des

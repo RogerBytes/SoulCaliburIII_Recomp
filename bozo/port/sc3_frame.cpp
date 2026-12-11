@@ -1172,9 +1172,9 @@ namespace sc3::frame
                     return; // no SetupThread yet
                 zone = std::min(zone, bozo::ee::kHandlerStackTop - static_cast<uint32_t>(std::max(slots, 1)) * bozo::ee::kHandlerStackBytes);
                 w.zone = w.cursor = zone & ~15u;
-                sc3::log::printf("[sc3:heap] watched (BozoEngine #260): the heap ends at 0x%x; the stacks' zone 0x%x..0x%x (%u KB); "
+                sc3::log::printf("[sc3:heap] watched (BozoEngine #260): the stacks' zone 0x%x..0x%x (%u KB); "
                                  "free %u KB, largest free block %u KB, %zu blocks in use\n",
-                                 kRamTop, w.zone, kRamTop, (kRamTop - w.zone) / 1024u, heap.totalFree() / 1024u,
+                                 w.zone, kRamTop, (kRamTop - w.zone) / 1024u, heap.totalFree() / 1024u,
                                  heap.largestFree() / 1024u, heap.blocks());
             }
             if (w.countdown-- == 0u)
