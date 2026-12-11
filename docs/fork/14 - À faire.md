@@ -918,3 +918,20 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   `test/all-prs`, `pr/wide-2d-fixes` (dans #110). Fait le 11/12 et vérifié : 19 branches, 13 étiquettes `archive/…`
   identiques aux branches. Le `master` du fork : bouton « Sync fork » de GitHub.
 - **Ensuite :** détecteur du tas (option de l'onglet Debug du fork), puis banc d'essai contre PCSX2, puis les bugs.
+
+## Ordre de travail pendant la relecture des PR (décision du 11/12)
+
+Pas d'arrêt complet en attendant les fusions, mais rien dans les zones des PR ouvertes (16:9 et Moderne :
+`sc3_wide.cpp`, `sc3_material.cpp` ; réglages : `sc3_settings.cpp` ; et les fichiers des autres PR ouvertes), pour
+ne pas faire deux fois les mêmes correctifs.
+
+1. **Pendant qu'ils relisent :** seulement ce qui ne touche pas aux PR ouvertes : le détecteur du tas (débogage,
+   code nouveau), puis le banc d'essai contre PCSX2 (outil à part). Les deux servent ensuite à trouver les bugs.
+2. **Au fil des fusions :** corriger les conflits des PR ouvertes (#96, #100, #104, #105 vers `wide::keyed`, #95 et
+   #98 dans les réglages), et envoyer les PR qui attendaient (liste à cocher plus haut).
+3. **Une fois tout fusionné :** refaire le fork sur leur `master` à jour, avec les outils de débogage par-dessus : le
+   fork devient une copie de leur projet.
+4. **Ensuite seulement :** la chasse aux bugs et les corrections du Moderne, sur la base commune ; chaque correctif part
+   directement en PR.
+5. L'optimisation en dernier.
+
