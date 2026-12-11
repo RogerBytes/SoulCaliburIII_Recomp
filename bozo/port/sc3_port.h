@@ -198,6 +198,10 @@ namespace sc3
         // The start-up loading screen (sc3_loading.cpp), off by default; the game's first frame takes it for the run.
         bool modernStart();
         void setModernStart(bool on);
+        // The movie pack's HD movies (movie_pack/) played in place of the disc's (SC3_MOVIE_PACK=0: the disc's): from the
+        // next movie opened.
+        bool moviePack();
+        void setMoviePack(bool on);
     }
     void statsLine(const char *format, ...) __attribute__((format(printf, 1, 2)));
     // Where the port shows a short line over the game: the window's (sc3_window.cpp), none headless.
