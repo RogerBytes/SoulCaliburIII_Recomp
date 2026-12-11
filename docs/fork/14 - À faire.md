@@ -995,6 +995,17 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
   Point à régler avant tout le reste.
 - Le calage sur les écrans et les compteurs du jeu : validé par la sonde.
 - Une carte mémoire identique : l'outil d'import/export des cartes `.ps2` (SoulCaliburIII_Recomp#111), pour le moteur.
+  Fait le 11/12, branche `tools/ps2-memcard` du fork du moteur :
+  - `tools/memcard/ps2_memcard.py` (le banc ; copie dans `~/sc3-bench`) : `list`, `check`, `import`, `export`,
+    `selftest`. Validé sur les cartes de Harry : ECC identique à celui de PCSX2 sur toutes les pages, aller-retour
+    portage → carte → portage identique ; une carte faite par l'outil est lue par PCSX2 (les deux sauvegardes R-AE
+    vues et chargées en jeu) ; la sauvegarde à 100 % de PCSX2 importée dans le portage se charge (tout débloqué, les
+    touches de la sauvegarde avec : le jeu les garde dans la sauvegarde). La sauvegarde du portage d'avant ce test est
+    dans `resurrected-arcade-edition/mc0.backup-20261211-184959`.
+  - Pour les joueurs : l'onglet **Memory cards** de F2 (`runtime/libs/mc_image.cpp` pour le format, le même octet pour
+    octet que le script ; `runtime/app/memcard_tab.cpp` pour l'onglet ; test `mc_image`, 85 tests passent). Côté jeu :
+    `game.memoryCards = opt.cardDir` (`sc3_window.cpp`), à proposer après la PR du moteur. Dans le fork par
+    `bozoengine-memory-cards.patch` (doc 02). Reste : l'essayer en jeu (import, export), puis ouvrir la PR du moteur.
 - La vitesse : le portage aussi vite que le PC le permet (mode déterministe, il ne suit plus l'horloge) ; PCSX2 en
   vitesse illimitée, limité par son rendu (logiciel, le plus fidèle, pour les images ; matériel, rapide, pour le
   déroulement).
