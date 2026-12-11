@@ -953,3 +953,31 @@ ne pas faire deux fois les mêmes correctifs.
    directement en PR.
 5. L'optimisation en dernier.
 
+## Banc d'essai contre PCSX2 : étape 1, la sonde (11/12)
+
+- Sur le PC (Linux) : `~/sc3-bench` (`pine.py`, `probe.py`), PCSX2 2.8.2 en AppImage (`~/AppImages/pcsx2.appimage`,
+  réglages à part dans `~/.config/PCSX2`, BIOS SCPH-70004 PAL copié depuis la Flatpak, sauvegarde des réglages dans
+  `PCSX2.ini.bench-backup`). La sonde active PINE et le démarrage rapide, coupe patchs 16:9 et triches, démarre le jeu
+  sans appui et note chaque écran (mot de scène 0x4F3808) avec le compteur d'images du jeu (0x473E08).
+- Ce qui a été appris en route : PINE ne sait pas appuyer sur les boutons, et la relecture d'un `.p2m2` ne se lance pas
+  en ligne de commande : les appuis passeront par une manette virtuelle (uinput, X11 et Wayland). PINE refuse de lire
+  la mémoire tant que le jeu n'a pas démarré. L'ancienne branche `archive/pcsx2-oracle` (adresses USA, clavier simulé
+  sous Hyprland) sert de base pour PINE et la comparaison d'images.
+- Résultat, sans appui (portage : Modern start-up, sauvegardes rapides et améliorations coupés, Measures) :
+
+  | Écran | PCSX2 | Portage |
+  |---|---|---|
+  | 0x1 | 288 | 94 |
+  | 0x22 | 343 | 112 |
+  | 0x23 | 346 | 115 |
+  | 0x2 | 414 | 356 |
+  | 0x1d | 565 | 480 |
+  | 0x1e (film d'intro) | 814 | 730 |
+
+  Les chargements du portage sont bien plus courts, et le compteur d'images tourne pendant les chargements : la
+  comparaison se cale sur les écrans, pas sur le compteur. L'écran 0x23 dure 241 images dans le portage contre 68 dans
+  PCSX2 : la carte mémoire du portage a une sauvegarde (vérification puis chargement), celle de PCSX2 est vide. L'écran
+  des logos (0x1d), minuté par le jeu, dure 250 images dans le portage et 249 dans PCSX2 : le même.
+- Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
+  (menus, manette virtuelle).
+
