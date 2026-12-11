@@ -754,3 +754,8 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   Compte : 12 PR du jeu (sauvegardes rapides, onde de choc, soleil et mer d'Égypte, films 2, horloge et journal,
   textures récupérées, petits correctifs, position de l'écran, corrections 2D/16:9, recoloration, côté jeu de #311,
   interface Moderne) et 2 du moteur (onglet Debug, latence).
+- Triches (11/12) : un onglet Cheats existe chez eux depuis le 06/12 (un mainteneur : `sc3_cheats.cpp`,
+  `sc3_cheats_tab.cpp` : l'ordinateur qui ne fait rien, vie infinie et KO d'un coup par côté). Les nôtres font en combat
+  à peu près la même chose ; ce qu'ils n'ont pas : les coups sur la carte de la Chronique (les unités du joueur sans
+  dégâts, un million aux ennemis : `mapDamage`, 0x2D0098, R-AE) et la marque `cheats_used` gardée dans `sc3.ini`
+  (une partie trichée refusée par le netplay à venir). PR à faire dans leur onglet Cheats : 13e PR du jeu.
