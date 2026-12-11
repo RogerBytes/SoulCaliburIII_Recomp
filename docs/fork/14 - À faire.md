@@ -1003,6 +1003,10 @@ ne pas faire deux fois les mêmes correctifs.
   maintenant dans `results/sc3_pal/` et les parties dans `runs/sc3_pal/` (les anciens à la racine de `results/` et
   `runs/` restent tels quels).
 - Les copies des scripts qui étaient dans `docs/fork/tools/bench/` sont retirées : la source est la branche du moteur.
+- Vérifié après le remaniement (11/12) : le disque reconnu (`SCES-53312`), les dossiers `runs/sc3_pal/` et
+  `results/sc3_pal/`, les mêmes écrans qu'avant. `compare.py` sépare maintenant les écrans du portage venus après la
+  fin de la partie PCSX2 (le portage va plus loin dans le même nombre d'images, ses chargements étant plus courts :
+  pas un écart) des écrans que PCSX2 aurait sautés (un vrai écart).
 
 ## Banc d'essai : les mainteneurs prévenus (BozoEngine#318, 11/12)
 
