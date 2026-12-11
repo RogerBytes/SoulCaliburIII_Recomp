@@ -919,6 +919,16 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   identiques aux branches. Le `master` du fork : bouton « Sync fork » de GitHub.
 - **Ensuite :** détecteur du tas (option de l'onglet Debug du fork), puis banc d'essai contre PCSX2, puis les bugs.
 
+## Moteur 0.7.57 (11/12)
+
+- Leur 0.7.57 redessine la fenêtre de réglages pour la manette (#315 : rangées `ui::toggleRow` / `ui::choiceRow`,
+  Controls séparé par appareil). #304 (VSync) et #311 (options d'image du port) étaient en conflit : remises sur
+  0.7.57, avec le nouveau style de rangées. Les options du port passent après celles du pack de textures, pour que #304
+  et #311 se fusionnent aussi l'une après l'autre sans conflit.
+- Essai de fusion des 13 PR moteur à la suite sur 0.7.57 : un seul conflit, d'une ligne, entre #308 et #310 (les deux
+  ajoutent un `#include` au même endroit de `frame_pacer.h`) : à corriger dans celle qui sera fusionnée en second.
+- Le jeu reste épinglé à 0.7.52 ; le passage à 0.7.57 se fera avec la remise à niveau du fork.
+
 ## Ordre de travail pendant la relecture des PR (décision du 11/12)
 
 Pas d'arrêt complet en attendant les fusions, mais rien dans les zones des PR ouvertes (16:9 et Moderne :
