@@ -105,6 +105,8 @@ namespace sc3::draw
             uint32_t z;
         };
         std::vector<Shadow> g_shadowsNow, g_shadowsBefore;
+        // A slider's line (the Overdrive setting's), this frame's and the last's: its words and cursor placed by it.
+        Shadow g_sliderNow{}, g_sliderBefore{};
         constexpr uint32_t kLogos = 0x1Du, kTournament = 0x16u;
         // The tournament's brackets, and its frame's right side (this frame's, the last's).
         constexpr uint64_t kBrackets = 0x0000ebc2d0000ac0ull;
@@ -222,6 +224,46 @@ namespace sc3::draw
             g_barsNow = true;
         if (amount <= 0.0f)
             return;
+        // The arena select's map (the world map, 560 x 240 where the game draws it) stretched across as before the 2D was
+        // brought back to its own proportions: the map as the stretched 16:9 screen had it. Its arenas' marks (the title
+        // font's big dot) at their places on it, each one narrowed about its own centre only: round (stretched with the map
+        // they came out a third wider than high).
+        constexpr uint64_t kArenaMap = 0x000027c4400877d0ull, kArenaMark = 0x001340efdc000900ull;
+        if (scene == kCharacterSelect && textured && texture == kArenaMap)
+            return;
+        if (scene == kCharacterSelect && textured && texture == kArenaMark && y0 - kTop >= 30.0f && y1 - kTop <= 290.0f && x1 - x0 <= 80.0f)
+        {
+            // The game maps the dot's cell a little narrower than high (the round dot came out 40 x 45 pixels on a 2560 x
+            // 1440 screen, as measured): widened by that much (1.11), round.
+            constexpr float kMarkRound = 1.11f;
+            const float middle = (x0 + x1) * 0.5f, markAcross = std::pow(0.75f, amount) * kMarkRound;
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = middle + (vertices[i].x - middle) * markAcross;
+            return;
+        }
+        // The ornament on the select's wall (its wings and the red gem in the middle, drawn across the whole screen): its
+        // own shape back, about the screen's middle (left across the screen, it came out stretched).
+        constexpr uint64_t kWallOrnament = 0x000027b790087710ull;
+        if (scene == kCharacterSelect && textured && texture == kWallOrnament)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * std::pow(0.75f, amount);
+            return;
+        }
+        // The menus' two pillars (left and right, the screen's height): as the game draws them, at the screen's sides, their
+        // width kept (narrowed as the rest of the 2D, a quarter narrower, the texture pack's art came out thin).
+        constexpr uint64_t kPillarLeft = 0x000022b480000680ull, kPillarRight = 0x000022b8100006c0ull;
+        if (textured && (texture == kPillarLeft || texture == kPillarRight))
+            return;
+        // The mission select's backdrop (the whole screen, laid a 16:9 width wide by the game: 797, past the screen's sides):
+        // its own proportions back, across the screen exactly, its height as the game draws it.
+        constexpr uint64_t kMissionBackdrop = 0x0000f3d980000180ull;
+        if (scene == kMissionSelect && textured && texture == kMissionBackdrop)
+        {
+            for (size_t i = 0; i < count; ++i)
+                vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * kGameNarrow;
+            return;
+        }
         if (!textured && zFront != 0u && (zFront == g_wipeNow || zFront == g_wipeBefore))
             return;
         // The character select's fog a fighter comes out of (puffs of one texture, far back): the game places them by the
@@ -298,6 +340,36 @@ namespace sc3::draw
             for (size_t i = 0; i < count; ++i)
                 vertices[i].x = kCentreX + (vertices[i].x - kCentreX) * across;
         };
+        // A slider (the Overdrive setting): its line, its ends' words (OFF, MAX: the game centres them above its ends)
+        // and its cursor. The words level with the line, OFF before its left end and MAX after its right end, by their
+        // own width (any language); the cursor on the line. All then brought in about the centre, as the rest (the help
+        // band's rule took the words and the cursor some frames: they jumped down and back).
+        if (!textured && y1 - y0 <= 2.5f && x1 - x0 >= 200.0f && x1 - x0 <= 300.0f && (vertices[0].rgba >> 24) == 0x80u)
+            g_sliderNow = {x0, x1, y0, y1, zBack};
+        {
+            const Shadow &slider = g_sliderNow.x1 > g_sliderNow.x0 ? g_sliderNow : g_sliderBefore;
+            if (slider.x1 > slider.x0)
+            {
+                const float line = (slider.y0 + slider.y1) * 0.5f, cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+                constexpr float kGap = 8.0f;
+                const bool atLeft = std::fabs(cx - slider.x0) <= 4.0f, atRight = std::fabs(cx - slider.x1) <= 4.0f;
+                if (textured && (atLeft || atRight) && y1 - y0 >= 16.0f && y1 - y0 <= 24.0f && x1 - x0 <= 160.0f &&
+                    y1 <= slider.y0 + 1.0f && y1 >= slider.y0 - 20.0f)
+                {
+                    const float dx = atLeft ? slider.x0 - kGap - x1 : slider.x1 + kGap - x0, dy = line - cy;
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x += dx, vertices[i].y += dy;
+                    aboutCentre();
+                    return;
+                }
+                if (!textured && x1 - x0 <= 20.0f && y1 - y0 <= 20.0f && std::fabs(cy - line) <= 3.0f && cx >= slider.x0 - 12.0f &&
+                    cx <= slider.x1 + 12.0f)
+                {
+                    aboutCentre();
+                    return;
+                }
+            }
+        }
         // The start-up logos' picture (Sofdec and ADX, scene 0x1D): brought in about the centre as the rest of the 2D, and
         // 2% more (so brought in, the ADX box came out 498 by 487 at 2560 by 1440: wider than tall).
         constexpr uint64_t kLogosPicture = 0x00002ec280000150ull;
@@ -1027,6 +1099,26 @@ namespace sc3::draw
             x1 - x0 < 300.0f && y1 - y0 >= 50.0f && (x0 <= kLeft + 1.0f || x1 >= kRight - 1.0f))
             g_rowNow[x0 <= kLeft + 1.0f ? 0 : 1] = true;
         const bool rowSide[2] = {g_rowNow[0] || g_rowBefore[0], g_rowNow[1] || g_rowBefore[1]};
+        // Words and marks in a player's row zone with no row seen on that side: not drawn for their first 2 frames (the
+        // row's backdrop is drawn after them: on the frame it appeared, a player's row was left in the middle, then jumped
+        // to its side). Shown after that (the Random, memory card and bonus panels sit there too, with no row).
+        if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f)
+        {
+            static uint64_t lastSeen[2] = {0, 0}, since[2] = {0, 0};
+            const int sideOf = x1 <= kCentreX - 20.0f ? 0 : x0 >= kCentreX + 20.0f ? 1 : -1;
+            if (sideOf >= 0 && !rowSide[sideOf])
+            {
+                if (lastSeen[sideOf] + 1u < g_frames)
+                    since[sideOf] = g_frames;
+                lastSeen[sideOf] = g_frames;
+                if (g_frames <= since[sideOf] + 1u)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        vertices[i].x = vertices[0].x, vertices[i].y = vertices[0].y;
+                    return;
+                }
+            }
+        }
         if (scene == kCharacterSelect && y0 - kTop >= 210.0f && y1 - kTop <= 285.0f && x1 - x0 < 300.0f &&
             ((x1 <= kCentreX - 20.0f && rowSide[0]) || (x0 >= kCentreX + 20.0f && rowSide[1])))
         {
@@ -1092,6 +1184,8 @@ namespace sc3::draw
         g_versusNow = false;
         g_wipeBefore = g_wipeNow;
         g_wipeNow = 0;
+        g_sliderBefore = g_sliderNow;
+        g_sliderNow = {};
         g_zoomIn = g_barsBefore && twoD::scene() == kFight ? std::min(1.0f, g_zoomIn + 1.0f / 30.0f) : std::max(0.0f, g_zoomIn - 1.0f / 30.0f);
         if (g_barsBefore)
             g_barsLast = g_frames;
