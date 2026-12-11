@@ -778,3 +778,7 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   `input/switch-pad-style`, 84 tests sur 84, `input_bindings.cpp` compilé à part avec SDL3 : la couche app n'est pas
   dans la CI). Une fois le jeu sur un moteur qui l'a, la PR des boutons HD (#96) pourra lire le type de manette par
   `padStyle` (qui suit aussi le choix du lanceur) au lieu de SDL.
+- Moteur (11/12) : l'enregistreur de manette (`RecordInput` dans `bozo/libs/pad.h`, branche `libs/pad-record`) : la
+  version générale de notre `PadRecorder`, avec un test qui enregistre puis rejoue (mêmes lectures image par image ;
+  `bozo-libs-tests`, 84 tests sur 84). Une fois fusionnée et le jeu sur ce moteur, `PadRecorder` de `sc3_window.cpp`
+  laisse la place à `RecordInput`. Restent pour le moteur : onglet Debug (après #310), latence (après #309 et #310).
