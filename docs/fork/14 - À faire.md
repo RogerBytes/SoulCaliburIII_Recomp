@@ -1067,6 +1067,8 @@ ne pas faire deux fois les mêmes correctifs.
     à la lecture suivante, sur l'image atteinte ; l'appui est tenu le temps demandé. Les conclusions d'avant sur
     « l'écran titre qui n'écoute Start qu'au bout de 3 à 4 s dans PCSX2 » sont donc à revoir : il a pris le 4ᵉ appui
     de `press START until change` (vers 90 images), appuis qui ne suivaient pas une capture.
+    Vérifié après la correction (11/12, PCSX2 seul) : Croix ouvre le livre « Solo » au premier appui (vu à l'écran
+    par Harry). La manette virtuelle et Croix sont donc bons ; l'écart « Croix ignoré dans PCSX2 » n'existait pas.
   - À regarder : sur le menu des modes, « Solo » est écrit en jaune dans PCSX2 et en blanc dans le portage (et les
     livres ne sont pas à la même place). Peut-être une animation prise à un autre moment (le choix qui clignote, les
     livres qui glissent), peut-être un vrai écart : à vérifier sur plusieurs images de suite.
