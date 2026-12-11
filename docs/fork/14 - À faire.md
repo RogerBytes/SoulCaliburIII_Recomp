@@ -830,3 +830,5 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   (`mapDamage`, 0x2D0098, R-AE) viendront après la fusion de #97 et #100 (même fichier `sc3_rae.cpp`).
 - À dire dans les PR (Harry, 11/12) : tous les modes de jeu ont été terminés, plusieurs fois, sur le portage (pas avec
   tous les personnages) ; la Chronique de l'épée une fois, avec les triches (trop longue sinon).
+- Labyrinthe (précision de Harry, 11/12) : l'effet de flou manque dans toutes les versions de l'arène, pas seulement de
+  nuit. À comparer à PCSX2 sur chacune.
