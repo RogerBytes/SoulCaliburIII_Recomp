@@ -903,7 +903,12 @@ Ce point remplace les plans plus haut d'une PR « corrections 2D/16:9 » et de p
   - [ ] Jeu, mises à jour de #96, #100, #104 et #105 vers `wide::keyed` : selon l'ordre des fusions avec #110.
   - [ ] Moteur, onglet Debug (textures sans HD, BOZO_WATCH, nom du processeur, niveau du mélangeur) : après #310.
   - [ ] Moteur, suite de la latence : après #309 et #310.
-  - [ ] Moteur, correctif du tas (#260) : après le détecteur.
+  - [x] Moteur, correctif du tas (#260) : branche `runtime/heap-below-stack` du fork du moteur (11/12). Le tas va de
+    SetupHeap à EndOfHeap (le bas de la pile du fil principal) au lieu de la fin de la mémoire ; `Dispatcher::heapEnd()`
+    partagé par EndOfHeap et le tas ; test `game_heap` ; 85 tests passent ; sans conflit avec les autres PR. Le
+    détecteur avait montré, avant le correctif : la réserve du jeu au démarrage laisse 147 Ko libres en haut de la
+    mémoire, dont 128 Ko de pile, et aucun bloc n'atteint la pile ensuite. Une fois fusionné : refaire nos références
+    de déterminisme (le démarrage change dès la mesure de la réserve, mot 0x4f3894) ; le détecteur reste dans le fork.
 - **Revérification du 11/12 :** fusion d'essai de `upstream/master` avec toutes les PR ouvertes (#94 à #110), comparée
   à `rae-support`. Ce qui reste chez nous seul : les outils de débogage et de mesure, le journal, l'enregistreur de
   manette côté jeu, le robot et le déterminisme, les triches de la carte, la recoloration, l'aperçu des films, des
