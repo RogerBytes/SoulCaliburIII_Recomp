@@ -981,6 +981,20 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : les mainteneurs prévenus (BozoEngine#318, 11/12)
+
+L'issue BozoEngine#318 (« Proposal: a PCSX2 comparison bench ») présente le banc aux mainteneurs : le but, la sonde
+sur SC3, la manette virtuelle, le calage sur les écrans, la même carte mémoire (SoulCaliburIII_Recomp#111), la
+comparaison d'images avec tolérance ; la partie générique viendrait dans BozoEngine (Python sous `tools/`, comme les
+outils de capture). Un commentaire ajoute : Linux seulement, PCSX2 puis le portage l'un après l'autre, et la question
+du petit serveur PINE dans le moteur (option de débogage, TCP local, PR à part, coupé par défaut). En attente de leur
+réponse avant d'écrire ce serveur.
+
+Ordre de travail retenu (11/12) : la vérification du film de l'éditeur ; le banc dans une branche `tools/bench` du
+fork du moteur ; le fichier de réglages par jeu (tout ce qui est propre à SC3 sorti des scripts) ; la manette
+virtuelle (appuis et captures de PCSX2) ; les trajets calés sur les écrans (jusqu'au menu principal d'abord) ; les
+captures au même moment et un premier rapport ; les points de reprise ; le chien de garde.
+
 ## Banc d'essai contre PCSX2 : le portage lancé par le banc (11/12)
 
 Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/fork/tools/bench/` pour ne rien perdre
