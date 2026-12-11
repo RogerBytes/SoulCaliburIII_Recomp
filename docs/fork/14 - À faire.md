@@ -981,6 +981,33 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : la commande tout-en-un, le chien de garde, le rapport (11/12)
+
+- Où en est la V1 (11/12) : fait et vérifié sur la machine de Harry : PCSX2 piloté, le portage lancé par le banc, la
+  même carte, le fichier de réglages par jeu, la manette virtuelle, les trajets (avec « press … until change ») suivis
+  des deux côtés, la comparaison des écrans et des captures, la compilation dans la VM depuis le host, les appuis du
+  portage gardés d'une fois sur l'autre. Ajouté ce jour, à essayer : `bench.py` (ci-dessous). Après la V1 : la
+  recherche du portage plus rapide (sauvegardes d'état ou lecture en direct).
+- `tools/bench/bench.py` : pour chaque trajet du jeu (`games/<jeu>/*.route`, ou `--routes a,b`), la partie PCSX2, la
+  partie du portage, la comparaison des écrans et des captures, puis un rapport HTML à ouvrir dans le navigateur
+  (`results/<jeu>/report/<date>/index.html`, avec pour chaque trajet ses fichiers et ses images à côté). `--build`
+  compile et installe d'abord (`build.py`, arrêt si la compilation échoue) ; `--card` la même carte pour les deux.
+- Les problèmes, du plus grave au moins grave : 1 un plantage, un blocage, un délai dépassé ou un trajet non suivi
+  (d'un côté ou de l'autre) ; 2 des écrans qui diffèrent (un écran que l'une des parties n'a jamais montré) ; 3 une
+  capture qui diffère nettement (plus de la moitié de l'image) ; 4 un peu (plus d'un cinquième). Les écarts de durée
+  des écrans (les chargements) ne sont pas des problèmes.
+- Le chien de garde : `probe.py` arrête la partie si le compteur d'images du jeu ne bouge plus pendant `--stall`
+  secondes (30) (« STALLED ») et note si PCSX2 se ferme (« CLOSED ») ; le portage est arrêté après `--port-timeout`
+  secondes par partie (300) et un code de sortie autre que 0 est noté comme un plantage. Dans tous les cas le banc
+  note le problème et passe au trajet suivant.
+- Les écarts déjà expliqués : `games/<jeu>/known.txt`, une ligne par écart (« trajet: morceau de la ligne du
+  problème  # pourquoi ») ; ils sont montrés à part, en gris, et ne comptent plus parmi les problèmes.
+- Les trajets d'enquête (`title_fade`, `title_input`, `solo_cross`) sont rangés dans `games/sc3_pal/diag/` : lancés à
+  la main, pas par `bench.py` (qui ne prend que `title` et `solo_menu`). Sur le host, les anciennes copies à la racine
+  de `games/sc3_pal/` sont à retirer (les nouvelles sont déjà dans `diag/`).
+- Vérifié ici sur des parties simulées (le rapport, les captures côte à côte, un blocage noté, un écart connu) ; pas
+  encore sur la machine de Harry.
+
 ## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
 
 - Plus aucune commande à taper dans la VM : la compilation passe par `build.py` (SSH) ; un changement dans Windows
