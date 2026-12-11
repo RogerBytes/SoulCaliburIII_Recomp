@@ -981,6 +981,47 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai contre PCSX2 : le portage lancé par le banc (11/12)
+
+Les scripts du banc sont dans `~/sc3-bench` sur le PC, et copiés dans `docs/fork/tools/bench/` pour ne rien perdre
+(`pine.py`, `probe.py`, `port.py`, `compare.py`, `README.txt` ; `ps2_memcard.py` est celui du moteur,
+`tools/memcard/`). Une comparaison d'un démarrage sans appui :
+
+    cd ~/sc3-bench && python3 probe.py && python3 port.py && python3 compare.py
+
+- `port.py` lance le portage comme Lutris le lance, sans rien installer et sans toucher au jeu de tous les jours :
+  - il lit la configuration du jeu dans Lutris (le `.yml` du dossier `games` de Lutris : le programme, le préfixe, le
+    runner, ses variables comme `GAMEID=umu-5`) ; le jeu est trouvé tout seul (celui dont le dossier contient
+    `sc3.exe`), ou par `--lutris-game <slug>` ;
+  - il lance `sc3.exe` (pas `Launch.bat`) avec umu, le lanceur que Lutris utilise pour les runners Proton
+    (`runtime/umu/umu-run` de Lutris, avec `PROTONPATH` = le runner GE-Proton, `WINEPREFIX` = le préfixe), dans le bac à
+    sable de la Flatpak de Lutris (`flatpak run --command=umu-run --env=... net.lutris.Lutris`). Un Lutris installé sans
+    Flatpak est pris en charge aussi (umu lancé directement). La commande de suivi de Lutris (`prefix_command`, le
+    script `lpm-winetrace` de Ludis) n'est pas utilisée ;
+  - chaque partie a son dossier `runs/<date>-port/` : le dossier utilisateur du portage (`PS2X_USER_DIR`, vide : pas de
+    `video.ini`, donc pas de pack HD), sa carte mémoire (`--card-dir`), son journal (`PS2X_LOG_FILE`), `run.txt` (la
+    fiche de la partie : runner, carte, variables, `built_from.ini` du portage), `runner.txt` (les messages de Proton).
+    Les chemins sont passés au portage en chemins Windows (`C:` dans le préfixe, `Z:` pour le reste) ;
+  - les réglages d'origine par variables : `PS2X_DETERMINISTIC=1`, `PS2X_RENDER_SCALE=1`, `PS2X_TEXTURE_UPSCALE=off`,
+    `SC3_MODERN_START=0`, `SC3_QUICK_SAVES=0`, `SC3_MOVIE_PACK=0`, `SC3_TTF_FONTS=0`, `SC3_WIDE_2D=0`,
+    `SC3_WIDE_ZOOM=0`, plus `SC3_TRACE_SCENE=1` (les écrans dans le journal), `PS2X_NO_DIALOGS=1`,
+    `PS2X_PAUSE_IN_BACKGROUND=0`, `UMU_RUNTIME_UPDATE=0`. Le 4:3 vient de la carte (vide : 4:3). Les packs du jeu
+    (`packs/` : 2D, textures et modèles d'origine, ce avec quoi le portage dessine) restent : ce ne sont pas des packs HD ;
+  - le portage se ferme seul à l'image demandée (`--quit-after`, 3000 par défaut). Au-delà de `--timeout` (900 s), seul
+    le groupe de processus de la partie est arrêté (jamais `wineserver -k` : les autres jeux du préfixe continuent) ;
+  - le résultat : `results/port_probe.txt`, les écrans avec le compteur d'images du jeu, au même format que
+    `results/pcsx2_probe.txt`.
+- `probe.py` (PCSX2) donne maintenant à PCSX2 une carte neuve à chaque partie (`runs/<date>-pcsx2/memcards/Mcd001.ps2`,
+  le dossier des cartes de l'AppImage pointé dessus, le port 2 coupé) : vide par défaut, ou avec les sauvegardes de
+  `--card`. Les deux scripts prennent la même `--card` (une carte `.ps2` ou un dossier de carte du portage) : les deux
+  partent de la même carte. Les réglages de l'AppImage sont ceux du banc (sauvegarde d'origine :
+  `PCSX2.ini.bench-backup`).
+- `compare.py` : les deux côte à côte, écran par écran (calés sur l'ordre des écrans, pas sur le compteur), la durée de
+  chaque écran dans chacun et l'écart ; dans `results/compare.txt`.
+- À vérifier au premier essai : que umu se lance bien depuis `flatpak run --command` (Lutris le fait ainsi), que le
+  journal du portage contient les lignes `[sc3:scene]`, que l'écran de démarrage vide de la carte est le même des deux
+  côtés.
+
 ## Banc d'essai contre PCSX2 : la conception revue (11/12)
 
 Trois tours de réflexion, puis chaque point repris. V1 : la première version ; V2 : ensuite ; V3 : plus tard.
@@ -991,8 +1032,8 @@ Trois tours de réflexion, puis chaque point repris. V1 : la première version ;
   clavier virtuel pour les touches de PCSX2 (capture d'écran, dump du GS). Pour le portage : ses scripts d'appuis,
   à rendre relatifs aux écrans (un appui « 30 images après l'entrée dans l'écran 0x6 ») au lieu du numéro d'image.
 - Le portage lancé par le banc : sous Proton (le runner GE-Proton de Lutris, préfixe `~/Games/soul-calibur-3`) avec ses
-  réglages d'origine en variables (4:3, Standard, sans pack ni upscale, déterministe), ou une version Linux native.
-  Point à régler avant tout le reste.
+  réglages d'origine en variables (4:3, Standard, sans pack ni upscale, déterministe). Fait le 11/12 : `port.py`
+  (section « le portage lancé par le banc » ci-dessus).
 - Le calage sur les écrans et les compteurs du jeu : validé par la sonde.
 - Une carte mémoire identique : l'outil d'import/export des cartes `.ps2` (SoulCaliburIII_Recomp#111), pour le moteur.
   Fait le 11/12, branche `tools/ps2-memcard` du fork du moteur :
