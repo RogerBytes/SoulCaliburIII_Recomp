@@ -216,7 +216,7 @@ namespace sc3::frame
             fn::VblankHandler(rdram, ctx, runtime);
         }
 
-        void traceScene(const uint8_t *rdram)
+        void traceScene(const uint8_t *rdram, PS2Runtime *runtime)
         {
             // SC3_TRACE_SCENE, or the Debug tab's measures (F2, while the game runs).
             static const bool fromEnvironment = std::getenv("SC3_TRACE_SCENE") != nullptr;
@@ -240,7 +240,11 @@ namespace sc3::frame
             if (get<uint32_t>(rdram, addr::Scene) != last)
             {
                 last = get<uint32_t>(rdram, addr::Scene);
-                sc3::log::printf("[sc3:scene] frame %u scene 0x%x\n", frame, last);
+                // "ended": the engine's frames ended (the count pad scripts, --capture-frames and PS2X_RAM_DUMP are keyed
+                // on), which is not the game's own counter (FrameNumber): the comparison bench places its presses and
+                // captures by it (12/12: about 25 frames apart on the menus, the captures were off by that much).
+                sc3::log::printf("[sc3:scene] frame %u scene 0x%x ended %u\n", frame, last,
+                                 static_cast<unsigned>(bozo::port::libraries(runtime).framesEnded));
             }
             for (size_t i = 0; i < clocks.size(); ++i)
             {
@@ -1221,7 +1225,7 @@ namespace sc3::frame
             cheats(rdram, runtime);
             audio::noteFrame(rdram, get<uint32_t>(rdram, addr::Scene));
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
-            traceScene(rdram);
+            traceScene(rdram, runtime);
             bugWatch(rdram);
             heapWatch(rdram, runtime);
             skipLogos(rdram, runtime);

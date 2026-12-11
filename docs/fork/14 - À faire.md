@@ -1693,3 +1693,10 @@ Premier essai du recalage (12/12) : sur 6 captures sur 7, l'image la plus proche
 fenêtre, 4 images avant le moment. L'image que PCSX2 enregistre est donc en retard sur son compteur d'images (il
 affiche une image quelques images après que le jeu l'a comptée), et non en avance comme supposé. Fenêtre élargie à
 30 images de part et d'autre ; le rapport signale une image choisie au bord de la fenêtre (comparaison non fiable).
+
+Deuxième essai du recalage (12/12) : l'image la plus proche du portage était 20 à 30 images avant le moment, et au bord
+de la fenêtre sur deux captures. Cause : le banc mélangeait deux compteurs dans le portage. La ligne `[sc3:scene]` donne
+le compteur du jeu (`FrameNumber`), alors que le script de manette, les captures et les relevés de mémoire du portage
+sont réglés sur les images terminées du moteur (`framesEnded`) ; les deux s'écartent (environ 25 images sur les
+menus). La ligne donne maintenant aussi `ended <n>` (les images terminées du moteur), que le banc utilise
+(`scene_log` à trois groupes). `docs/fork/tools/sc3_input_lag.py` lit la nouvelle ligne. Il faut recompiler.

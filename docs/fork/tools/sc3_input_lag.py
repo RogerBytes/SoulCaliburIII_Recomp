@@ -38,7 +38,8 @@ def fight_start(frozen):
     for log in (os.path.join(frozen, "log.txt"), os.path.join(frozen, "..", "fight_1.txt")):
         if os.path.exists(log):
             for line in open(log, encoding="utf-8", errors="replace"):
-                if line.startswith("[sc3:scene] frame ") and line.rstrip().endswith("scene 0x8"):
+                # "[sc3:scene] frame N scene 0x8" (then " ended M" since 12/12)
+                if line.startswith("[sc3:scene] frame ") and line.split()[3:5] == ["scene", "0x8"]:
                     return int(line.split()[2])
     return 0
 
