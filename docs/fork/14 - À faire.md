@@ -713,3 +713,15 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   PR de latence s'y rattache. L'onglet Debug du portage ne garde que ce qui est propre à SC3 (scènes, musique,
   chargement de la sélection, détecteurs des textures de SC3). Le bouton Quitter n'est pas à proposer : le moteur a le
   sien depuis le 09/12 (0.7.52). Branches fusionnées du fork du moteur supprimées (#211, #212, #213, #243).
+- Revérification complète (11/12), chaque patch du moteur rapproché de sa PR : `reverb` #302, `speed` #303, `vsync-option`
+  #304, `scratchpad` #305, `restrict` #306, `call-cache` #307, `log-sink` #308, `measures` + `determinism` + `state-dump`
+  + `state-reference` #309, `live-debug` (et les fichiers `frame_pacer.h`, `audio_device.cpp`, `live_debug.h` de
+  `fight-trace`) #310, `video-options` + `upscale-pack` #311, `recolour` #312 ; intégrés : `unused-textures` #211,
+  `mapped-packs` #212, `dds-textures` #213, `cursor-hide` #243 ; `quit-button` : le moteur a le sien ; en attente :
+  `press-latency` ; restent chez nous : `fight-trace` (`sif.cpp` et `libsd.cpp` y sont identiques au moteur),
+  `music-trace`. Oubli trouvé : la surveillance d'une adresse de la mémoire (`SC3_WATCH` dans `sc3_loads.cpp`, prévue
+  pour le moteur sous le nom `BOZO_WATCH`) : ajoutée à la PR « onglet Debug » du moteur.
+- Le moteur a déjà beaucoup d'outils de débogage, mais par variables d'environnement, sans menu : `PS2X_PROFILE`,
+  `PS2X_FRAME_STATS`, `PS2X_CAPTURE_*` (captures d'images), `PS2X_INPUT_LOG`, `PS2X_TEXTURE_STATS`, `PS2X_TEXTURE_DUMP`,
+  `PS2X_DETERMINISTIC`, `PS2X_FAST_FORWARD`, `BOZO_TRACE_PAD`, `BOZO_TRACE_MC`… L'onglet Debug du moteur pourra
+  rassembler ceux qui se changent en jeu.
