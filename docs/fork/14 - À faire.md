@@ -981,6 +981,28 @@ ne pas faire deux fois les mêmes correctifs.
 - Ensuite : une carte mémoire identique dans les deux, prévenir les mainteneurs (message prêt à rédiger), puis l'étape 2
   (menus, manette virtuelle).
 
+## Banc d'essai : la manette virtuelle pour PCSX2 (11/12)
+
+- `tools/bench/vpad.py` : une manette faite avec uinput du noyau (`/dev/uinput`) : un périphérique d'entrée, pas un
+  événement de fenêtre, donc pareil sous X11 et Wayland. Bibliothèque standard seulement (les ioctl de uinput écrits
+  d'après `uinput.h`, vérifiés contre l'en-tête du noyau). Ses propres identifiants USB (1209:5343, le vendeur de test
+  de pid.codes) : PCSX2 est lancé avec `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x1209/0x5343`, il ne voit qu'elle
+  (la vraie manette de Harry n'interfère pas) ; `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1` (pas besoin que la fenêtre
+  ait le focus). Codes de manette Linux (disposition Xbox) que SDL associe seul : Croix au sud, Rond à l'est, Carré à
+  l'ouest, Triangle au nord ; gâchettes L2/R2 en axes, croix directionnelle en chapeau.
+- Mise en place une seule fois sur le PC (si `python3 vpad.py check` le demande) : charger le module `uinput` au
+  démarrage (`/etc/modules-load.d/uinput.conf`) et une règle udev qui donne `/dev/uinput` à l'utilisateur devant
+  l'écran (`/etc/udev/rules.d/60-bozo-bench-uinput.rules`, `TAG+="uaccess"`). Les commandes sont affichées par
+  `vpad.py check`. `python3 vpad.py test` appuie sur chaque bouton pendant 20 s.
+- `probe.py --press FRAME:BOUTON[/IMAGES]` : un appui à une image du jeu (tenu 6 images par défaut).
+  `--shots N,N` : des captures à ces images. Le port 1 de PCSX2 est lié à la manette virtuelle (`SDL-0`), le port 2
+  vide, et sa capture d'écran est liée au bouton guide de la manette : ni clavier ni fenêtre au premier plan. Les
+  captures vont dans `runs/<jeu>/<date>-pcsx2/shots/`, renommées `frame_N.png`.
+- `port.py --shots N,N` : les captures du portage (`--capture-dir`, `--capture-frames` du portage), dans le `shots/`
+  de sa partie (`frame_00000N.png` : ses images finies, quelques-unes de plus que le compteur du jeu au départ).
+- À vérifier au premier essai : que PCSX2 voit la manette virtuelle (l'appui fait effet), que le bouton guide prend
+  bien la capture, que les boutons tombent juste (Croix est bien Croix).
+
 ## Banc d'essai : l'outil rendu générique, branche `tools/bench` du moteur (11/12)
 
 - La vérification du film de l'éditeur : avec `SC3_LOGO_FILM=1`, 0x1e dure 2222 images dans PCSX2 et 2174 dans le
