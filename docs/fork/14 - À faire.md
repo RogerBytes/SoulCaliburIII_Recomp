@@ -1700,3 +1700,12 @@ le compteur du jeu (`FrameNumber`), alors que le script de manette, les captures
 sont réglés sur les images terminées du moteur (`framesEnded`) ; les deux s'écartent (environ 25 images sur les
 menus). La ligne donne maintenant aussi `ended <n>` (les images terminées du moteur), que le banc utilise
 (`scene_log` à trois groupes). `docs/fork/tools/sc3_input_lag.py` lit la nouvelle ligne. Il faut recompiler.
+
+Troisième essai (12/12) : la ligne `[sc3:scene]` montre que les deux compteurs du portage sont identiques (`frame 3206
+… ended 3206`) : la piste des compteurs était fausse. La vraie cause : après chaque changement d'écran, le jeu charge
+ses données en comptant ses images ; PCSX2 met le temps de la console, le portage presque rien. Au même nombre
+d'images depuis le début d'un écran, le portage est donc plus avancé dans l'animation (de 20 à 30 images sur les menus).
+Le banc mesure maintenant ce retard : le portage capture de 90 images avant à 30 après chaque moment, le banc trouve
+l'image la plus proche de celle de PCSX2, décale cette capture et ce qui la suit sur le même écran (relevés de mémoire,
+appuis) d'autant, et relance le portage ; une deuxième vérification confirme. La ligne `ended` reste (utile pour
+d'autres jeux où les deux compteurs diffèrent).
