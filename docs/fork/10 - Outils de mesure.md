@@ -355,6 +355,15 @@ Measures (onglet Debug de F2, ou `SC3_BUG_WATCH=1`), écrite au fil du jeu, sans
   et la réponse) et chaque lecture du disque, avec les modèles affichés (`[sc3:select]`) : pour l'aperçu qui reste du
   brouillard, quelle demande n'a jamais reçu ses données.
 - Les pages et textures introuvables restent signalées par `[sc3:missing]`.
+- `[sc3:heap]` (11/12, toujours active, même sans Measures) : le bug moteur BozoEngine#260, le tas de `malloc` qui va
+  jusqu'à la fin de la mémoire (0x2000000) par-dessus la pile du fil principal et celles des gestionnaires
+  d'interruption, en haut de la mémoire (`heapWatch`, sc3_frame.cpp). Une ligne au départ : la fin du tas, la zone des
+  piles et l'état du tas. Une ligne « new low » chaque fois que la place libre du tas atteint un nouveau minimum (64 Ko
+  de moins au moins) : place libre, plus grand bloc libre, blocs utilisés, l'écran. Une ligne « ALERT » si un bloc
+  utilisé du tas tombe dans la zone des piles (la pile et ce bloc s'écrivent l'un sur l'autre), avec la partie de la
+  zone touchée, puis une ligne quand la zone est de nouveau libre. La zone est parcourue 4 Ko par image (de 16 en 16
+  octets, l'alignement des blocs), un tour complet toutes les quelques secondes : rien de sensible pour le jeu. Sans
+  « ALERT » après plusieurs parties, le bug n'a pas d'effet dans SC3 ; avec, il faut le corriger d'abord.
 
 Sans effet sur le jeu : la surveillance lit l'état du jeu sans rien y écrire, son journal passe par le fil du journal.
 Vérification : `DeterminismFight.bat` la met en marche (`SC3_BUG_WATCH=1`) : son verdict « OK » (le combat identique

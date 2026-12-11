@@ -796,7 +796,7 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   prouve qu'il n'y en a pas : un recouvrement de la pile par le tas donnerait des bugs au hasard (à rapprocher du
   brouillard de la sélection, de l'arène qui ne charge pas, de la musique qui s'arrête). À faire : d'abord un
   détecteur dans la surveillance des bugs (le plus haut bloc rendu par `malloc`, une ligne si un bloc dépasse le bas de
-  la pile), puis, après les PR prévues, la correction en PR moteur (le tas arrêté au bas de la pile, 0x2000000 en
+  la pile ; fait le 11/12 : `[sc3:heap]`, toujours actif, voir doc 10), puis, après les PR prévues, la correction en PR moteur (le tas arrêté au bas de la pile, 0x2000000 en
   dernier recours), avec leurs tests de référence lancés et nos références de déterminisme refaites.
 - Soleil et mer d'Égypte, revu (11/12) : les reflets sur la mer (couches transparentes lointaines de l'arène égyptienne
   sans écriture de profondeur, un peu rapprochées) sont déjà chez eux (`sc3_meshes.cpp`, `draw.overlay`, `egyptSky`),

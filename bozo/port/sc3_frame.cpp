@@ -1123,6 +1123,95 @@ namespace sc3::frame
             }
         }
 
+        // The heap watch (BozoEngine #260), always on (light: a few hundred checks a frame, a line only when something
+        // changes): the engine's libc heap (malloc, the MPEG decoder's blocks) runs from SetupHeap's start to the end of RAM
+        // (0x2000000), over the main thread's stack and the handlers' stacks at the top of RAM. Whether the game ever gets a
+        // heap block there decides whether the bug has consequences.
+        // - [sc3:heap] once: the heap's end and the stacks' zone at the top of RAM, the heap's use then.
+        // - [sc3:heap] new low: the heap's use each time its free bytes reach a new low (by 64 KB at least): free, largest
+        //   free block, blocks in use, the scene: how close it comes to the stacks.
+        // - [sc3:heap] ALERT: blocks in use inside the stacks' zone (a stack and a block write over each other), the part
+        //   of the zone they cover; once per new overlap, and a line when the zone is free of them again.
+        // The zone is gone through 4 KB a frame (16 bytes at a time, the heap's blocks' alignment), a whole pass each
+        // few seconds.
+        struct HeapWatch
+        {
+            uint32_t zone = 0;                 // the stacks' zone: from here to the end of RAM
+            uint32_t lowestFree = 0xFFFFFFFFu; // the least free bytes seen
+            uint32_t cursor = 0, first = 0, last = 0;        // this pass
+            uint32_t overlapStart = 0, overlapEnd = 0;       // the last pass's
+            uint32_t countdown = 0;
+        };
+        HeapWatch g_heap;
+
+        void heapWatch(const uint8_t *rdram, PS2Runtime *runtime)
+        {
+            constexpr uint32_t kRamTop = 0x2000000u;
+            HeapWatch &w = g_heap;
+            bozo::libs::Libraries &libraries = bozo::port::libraries(runtime);
+            const bozo::libs::Heap &heap = libraries.heap;
+            if (!heap.ready()) // not set up yet: gameHeap() would set it up early
+                return;
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene), frame = get<uint32_t>(rdram, addr::FrameNumber);
+            if (w.zone == 0u)
+            {
+                // The main thread's stack (the one that ends near the top of RAM, SetupThread's) and the handlers' (16 KB
+                // each below 0x1FFFFF0, one per thread that ran a handler).
+                const bozo::ee::Kernel &kernel = bozo::port::dispatcher(runtime).kernel();
+                uint32_t zone = kRamTop;
+                int32_t slots = 0;
+                for (const auto &[id, thread] : kernel.threads())
+                {
+                    if (!thread)
+                        continue;
+                    if (thread->stackSize != 0u && thread->stack + thread->stackSize >= kRamTop - 0x100000u)
+                        zone = std::min(zone, thread->stack);
+                    slots = std::max(slots, thread->handlerSlot + 1);
+                }
+                if (zone >= kRamTop)
+                    return; // no SetupThread yet
+                zone = std::min(zone, bozo::ee::kHandlerStackTop - static_cast<uint32_t>(std::max(slots, 1)) * bozo::ee::kHandlerStackBytes);
+                w.zone = w.cursor = zone & ~15u;
+                sc3::log::printf("[sc3:heap] watched (BozoEngine #260): the heap ends at 0x%x; the stacks' zone 0x%x..0x%x (%u KB); "
+                                 "free %u KB, largest free block %u KB, %zu blocks in use\n",
+                                 kRamTop, w.zone, kRamTop, (kRamTop - w.zone) / 1024u, heap.totalFree() / 1024u,
+                                 heap.largestFree() / 1024u, heap.blocks());
+            }
+            if (w.countdown-- == 0u)
+            {
+                w.countdown = 120u;
+                const uint32_t free = heap.totalFree();
+                if (w.lowestFree == 0xFFFFFFFFu || free + 65536u <= w.lowestFree)
+                {
+                    w.lowestFree = free;
+                    sc3::log::printf("[sc3:heap] frame %u, scene 0x%x: new low: free %u KB, largest free block %u KB, %zu blocks in use\n",
+                                     frame, scene, free / 1024u, heap.largestFree() / 1024u, heap.blocks());
+                }
+            }
+            const uint32_t end = std::min(kRamTop, w.cursor + 4096u);
+            for (uint32_t a = w.cursor; a < end; a += 16u)
+                if (heap.contains(a, 1u))
+                {
+                    if (w.first == 0u)
+                        w.first = a;
+                    w.last = a + 16u;
+                }
+            w.cursor = end;
+            if (w.cursor < kRamTop)
+                return;
+            // A whole pass.
+            if (w.first != 0u && (w.first != w.overlapStart || w.last != w.overlapEnd))
+                sc3::log::printf("[sc3:heap] ALERT frame %u, scene 0x%x: heap blocks in use inside the stacks' zone, 0x%x..0x%x "
+                                 "(%u KB of %u KB); free %u KB, %zu blocks in use\n",
+                                 frame, scene, w.first, w.last, (w.last - w.first) / 1024u, (kRamTop - w.zone) / 1024u,
+                                 heap.totalFree() / 1024u, heap.blocks());
+            else if (w.first == 0u && w.overlapStart != 0u)
+                sc3::log::printf("[sc3:heap] frame %u, scene 0x%x: the stacks' zone free of heap blocks again\n", frame, scene);
+            w.overlapStart = w.first, w.overlapEnd = w.last;
+            w.first = w.last = 0u;
+            w.cursor = w.zone;
+        }
+
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto workEnd = std::chrono::steady_clock::now();
@@ -1134,6 +1223,7 @@ namespace sc3::frame
             loads::frameDone(get<uint32_t>(rdram, addr::FrameNumber));
             traceScene(rdram);
             bugWatch(rdram);
+            heapWatch(rdram, runtime);
             skipLogos(rdram, runtime);
             loading::frame(get<uint32_t>(rdram, addr::Scene), namcoStep(rdram, runtime));
             movies::tick(runtime);
