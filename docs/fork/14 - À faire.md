@@ -782,3 +782,11 @@ Restent chez nous : `fight-trace` (copies de fichiers du moteur pour nos traces)
   version générale de notre `PadRecorder`, avec un test qui enregistre puis rejoue (mêmes lectures image par image ;
   `bozo-libs-tests`, 84 tests sur 84). Une fois fusionnée et le jeu sur ce moteur, `PadRecorder` de `sc3_window.cpp`
   laisse la place à `RecordInput`. Restent pour le moteur : onglet Debug (après #310), latence (après #309 et #310).
+- Vérification approfondie du jeu (11/12) : les 694 commits de `rae-support` absents de `master` d'origine (hors docs
+  et patches), classés par sujet (débogage 156, Moderne 247, 16:9 58, sélection 27, films 35, textures 26, triches 25,
+  boutons 22, effets 22…), les autres lus un par un, et les fonctions vérifiées dans le code de chez eux (les commits
+  des PR déjà fusionnées ont d'autres empreintes chez eux : sélection des personnages et des armes, galerie, VS en 16:9,
+  temple sombre, personnages invisibles, cache des textures, lectures du disque du son, PAL60 : tout y est). Rien de
+  plus que la liste des 13 PR du jeu. Ce qui n'est que chez nous hors débogage et Moderne : ralenti, curseur
+  d'Overdrive, signe infini du handicap, marques de la carte des arènes, écrans d'épisode, liste des coups, bandes
+  d'aide, Chroniques : dans la PR « corrections 2D/16:9 » (ou Moderne quand la règle n'existe que là).
