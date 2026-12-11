@@ -1007,6 +1007,17 @@ ne pas faire deux fois les mêmes correctifs.
   de `games/sc3_pal/` sont à retirer (les nouvelles sont déjà dans `diag/`).
 - Vérifié ici sur des parties simulées (le rapport, les captures côte à côte, un blocage noté, un écart connu) ; pas
   encore sur la machine de Harry.
+- Premier essai chez Harry (11/12, `bench.py --build --routes solo_menu`) : tout s'enchaîne, le rapport s'ouvre ;
+  le chemin est maintenant affiché comme un lien `file://` (clic dans le terminal) et le rapport s'ouvre tout seul
+  dans le navigateur à la fin (`xdg-open`, `--no-open` pour ne pas). Mais le rapport n'est pas encore utile : il
+  signale des « images différentes » qui ne sont pas des bugs. Deux causes, à corriger avant tout le reste :
+  1. pas le même cadrage : R-AE démarre en 16:9 sur une carte vide, et dans le portage le 16:9 active le patch
+     d'écran large (El_Patas, toujours actif en 16:9) qui change le champ de la 3D (les livres du menu ne sont pas au
+     même endroit), alors que le PCSX2 du banc n'a pas de patch. Il faut les deux en 4:3 : une carte du banc avec une
+     sauvegarde réglée en 4:3, donnée aux deux (`--card`) ;
+  2. pas le même moment : une capture prise pendant un fondu ou une animation tombe à un instant différent de chaque
+     côté (les chargements diffèrent). Il faut capturer quand l'image ne bouge plus (`shot ... when still` : attendre
+     que deux images de suite soient presque identiques), des deux côtés.
 
 ## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
 
