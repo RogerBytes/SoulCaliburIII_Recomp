@@ -326,7 +326,7 @@ namespace sc3::settings
                    "Stage textures sampled with the game's own smaller copies in the distance (applies at once). Off: level 0 only.");
             ImGui::SeparatorText("16:9");
             {
-                const char *modes[] = {"Standard (the game's own)", "Modern (retouched)"};
+                const char *modes[] = {"Standard (the game's own)", "Modern (retouched, alpha)"};
                 int mode = twoD::wide2d() > 0.0f ? 1 : 0;
                 if (ImGui::Combo("Interface", &mode, modes, 2))
                 {
@@ -337,7 +337,8 @@ namespace sc3::settings
                 launchValue(kWide2d);
                 help("Modern: with the game's 16:9 setting, the menus, the HUD and the buttons at their own shape and placed for "
                      "16:9, and the port's other retouches. Standard: the game as it draws itself (stretched in 16:9). Each "
-                     "mode's corrections are its own (applies at once).");
+                     "mode's corrections are its own (applies at once). Modern is an alpha, still being tested: please do not "
+                     "report its bugs yet.");
                 bool zoom = twoD::wideZoom() > 1.0f;
                 if (ImGui::Checkbox("Fight zoom", &zoom))
                 {
@@ -349,10 +350,10 @@ namespace sc3::settings
                 help("With the game's 16:9 setting, the fights' 3D zoomed in a little (1.1), the fighters brought back towards "
                      "the sides (applies at once).");
             }
-            option("Modern fonts (test)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
+            option("Modern fonts (alpha)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
                    "Modern interface: on the mode menu and its books, the menus' letters written with EB Garamond SemiBold and the help's (the help "
                    "band, the descriptions) with BIZ UDPMincho Regular; on the title screen and in fights (names, PAUSE J1, the pause menu), EB Garamond SemiBold; a fight's timer, Cinzel (applies "
-                   "at once). Off: the game's letters.");
+                   "at once). Off: the game's letters. An alpha, still being tested: please do not report its bugs yet.");
             ImGui::SeparatorText("Controller");
             {
                 const char *names[] = {"Auto (the controller plugged in)", "PlayStation", "Xbox", "Nintendo Switch", "The game's own"};

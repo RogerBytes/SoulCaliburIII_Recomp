@@ -23,6 +23,7 @@ dans les branches de PR vers le projet principal (TheBozos/SoulCaliburIII_Recomp
 | 13 - Journal | Le suivi daté des changements |
 | 14 - À faire | Les prochaines missions, dans l'ordre (dont l'optimisation et le rollback) |
 | 16 - Plan d'optimisation | L'ordre des étapes de l'optimisation (référence, scratchpad, registres…), comment les lancer et les vérifier |
+| 17 - Règles 2D à proposer | Les règles de la 2D en 16:9 et de l'interface Moderne pas encore chez eux, pour les deux dernières PR du jeu ; la mention alpha |
 | 15 - Textures repêchées et recolorées | Comment le portage trouve une texture absente du pack, recolore une HD, et ce qu'il note |
 | `tools/` | Copies des scripts et lanceurs (upscale, polices, DDS, pack léger, vérification du déterminisme, `Export.bat`, `Bench.bat`, `Determinism.bat`, `DeterminismFight.bat`, `Record.bat`, `Robot.bat` et `robot_menus.txt`) |
 
