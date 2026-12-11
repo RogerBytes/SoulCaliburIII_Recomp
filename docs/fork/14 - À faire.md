@@ -1055,7 +1055,7 @@ Windows dans WinBoat.
 
 | Point faible | Concerne | Correction |
 |---|---|---|
-| Une compilation complète (code du jeu retraduit) prend environ 20 minutes, la VM n'a que 6 fils sur les 16 du Ryzen 7 3800X (8 cœurs) ; une compilation ordinaire, elle, ne prend que quelques dizaines de secondes | le setup (config WinBoat) | `CPU_CORES` porté à 12-14 pendant les compilations, quand Harry ne joue pas en même temps (une ligne du `docker-compose.yml`, fichier complet à fournir, redémarrage de WinBoat) |
+| Une compilation complète (code du jeu retraduit) prend environ 20 minutes, la VM n'a que 6 fils sur les 16 du Ryzen 7 3800X (8 cœurs) ; une compilation ordinaire, elle, ne prend que quelques dizaines de secondes | le setup (config WinBoat) | fait le 11/12 : `CPU_CORES: "12"` dans `~/.winboat/docker-compose.yml` (fichier réécrit en entier, l'ancien gardé en `docker-compose.yml.bak`, puis `sudo docker compose up -d`). Sans risque pour la machine (le processeur gère sa température) ; le host garde 4 fils : ne pas compiler en jouant. Ne compte que pour les compilations complètes |
 | Pas de cache de compilation : tout le code traduit du jeu (d'énormes fichiers C++) est recompilé | le setup (ccache dans MSYS2) et le portage (le script de compilation doit s'en servir) | à réévaluer : la compilation ne refait déjà que ce qui a changé (19 s au premier essai de `build.py`) ; ccache ne servirait qu'après un nettoyage ou une retraduction. Si le moteur doit changer sa façon de générer ce code, PR à part |
 | Trois endroits à garder en phase : le dépôt dans la VM, le dossier du jeu sur le host, les scripts du banc | le banc | la commande de compilation du banc par SSH (ci-dessus) |
 
