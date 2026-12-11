@@ -1026,6 +1026,15 @@ ne pas faire deux fois les mêmes correctifs.
 - Corrigé : la recherche du portage avait tout refait après `bench.py --build` (6 parties) : l'empreinte des appuis
   gardés prenait la date de `sc3.exe`, changée par la réinstallation même sans changement. Elle prend maintenant le
   contenu de l'exe.
+- Vérifié par Harry : la carte du banc est bien réglée en 4:3 (seul réglage changé avant la sauvegarde).
+- `shot NOM still` (11/12) : une capture prise une fois l'image au repos (fin d'un fondu, d'un chargement, d'une
+  animation) : des captures l'une après l'autre jusqu'à ce que deux de suite soient presque identiques (moins de 2 %
+  de l'image nettement différente et un écart moyen sous 3, `shots.nearly_same`), la dernière gardée ; 600 images au
+  plus, sinon la dernière prise et une note. PCSX2 : une capture après l'autre (environ 1,5 s chacune). Portage : une
+  capture toutes les 20 images sur 600 dans la même partie, la première au repos gardée, la série rangée dans
+  `shots/still/`. Les deux côtés montrent ainsi le même moment du jeu malgré des chargements différents. `title` et
+  `solo_menu` s'en servent (et plus d'attente fixe avant Croix : la capture « still » du menu attend qu'il soit prêt).
+  Vérifié ici sur une série d'images simulée (fondu puis image fixe : la première image fixe est gardée).
 
 ## Banc d'essai : la comparaison des captures, le fondu de l'écran titre (11/12)
 
