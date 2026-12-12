@@ -1788,3 +1788,13 @@ des modes, livre Solo), mais trois défauts du banc restaient :
   portage à leur place connue (16 lignes en haut et en bas) ;
 - la série « au repos » prend 27 captures exactes (environ 70 secondes par écran animé, qui ne se pose jamais) : à revoir.
 « Combat VS » reste blanc chez le portage et gris chez PCSX2.
+
+Test de capture (12/12) : `capture_test.py`, à lancer avant le banc et après tout changement du banc. Sans parcours ni
+alignement automatique, sur les logos (scène 0x1d, un fondu sans hasard) : 10 captures exactes de frames consécutives
+chez PCSX2, et chez le portage toutes les frames autour des mêmes moments. Chaque image PCSX2 doit trouver son image
+du portage au même décalage pour toutes (verdict OK / FAILED / INCONCLUSIVE). Tant qu'il n'est pas OK, les
+comparaisons du banc ne valent rien.
+Au passage, la coupe forcée de 16 lignes sur la fenêtre 640×480 du portage est annulée : l'image du jeu la remplit en
+entier, sans bandes, et cette coupe décalait l'échelle des deux images (menu Solo passé de 0,8 % à 12,9 % d'écart).
+Constaté aussi : les éclats de pierre de l'écran titre ne sont pas aux mêmes places chez PCSX2 et chez le portage
+(hasard possible, à vérifier).
