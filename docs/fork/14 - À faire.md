@@ -1991,3 +1991,14 @@ et ne bougent pas entre deux (écrans de 12 directions au plus : un menu, pas un
 direction, PCSX2 tourne jusqu'à ce que son curseur soit là où était celui du portage (menu chargé et prêt). Après,
 si son curseur n'a pas bougé, la direction est refaite jusqu'à ce qu'il bouge (60 fois au plus). Les appuis suivants
 de l'écran gardent leur écart avec ce moment.
+
+Sixième rejeu (12/12) : aucun curseur trouvé (écran des modes : 4064 mots, choix du personnage : 267 092), car
+l'écran charge et anime beaucoup de choses entre deux directions. Examiné à la main dans la mémoire gardée : avec en
+plus « petite valeur, même pas à chaque direction du même bouton », il reste 6 mots sur l'écran des modes et 4 sur le
+choix du personnage, dont deux communs (0x5bc468, 0x614e70) qui comptent les déplacements des menus (10→13, 16→20).
+Comme ce sont des compteurs, PCSX2 peut en avoir d'autres valeurs : on ne compare que le pas. Au rejeu, on relève ces
+mots au moment de la direction, puis juste avant l'appui suivant : si la plupart n'ont pas avancé du pas du portage,
+la direction n'a pas été prise (écran encore en chargement) et elle est refaite jusqu'à l'être. L'attente « curseur à
+la même valeur que le portage » est retirée (les compteurs peuvent partir d'ailleurs). À vérifier aussi plus tard pour
+nous : Greed (modèle Namco d'origine, selon Zephix) et Abelia, cheveux qui traversent, probablement un défaut du
+portage.
