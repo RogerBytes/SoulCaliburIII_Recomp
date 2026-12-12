@@ -1907,3 +1907,10 @@ visibles étaient ce défaut de rythme, pas de mauvaises frames). Plus besoin de
 tourne une fois. L'ancienne recherche par les images reste disponible (BENCH_LINE_UP_BY_PICTURES=1).
 À faire : signaler dans le rapport les fonds et animations qui suivent le temps comme « rythme différent ».
 Prochaine vérification : en jeu, dans un combat.
+
+Parcours en jeu enregistré en jouant (12/12) : `python3 port.py --record <nom>` lance le portage avec les réglages du
+banc (comme chez PCSX2 : même carte, 4:3, sans démarrage moderne), fenêtre visible, au rythme de la console, son actif ;
+on joue à la manette puis on ferme le jeu. Les boutons du joueur 1 sont écrits frame par frame (l'enregistreur du
+portage, SC3_PAD_RECORD, même format que Record.bat et --pad-script) dans games/sc3_pal/records/<nom>/ avec les écrans
+du passage. Réutilisable. À faire ensuite : le rejouer dans le portage (deux fois : déterminisme) et dans PCSX2 à la
+frame exacte, recalé écran par écran, puis comparer les captures.
