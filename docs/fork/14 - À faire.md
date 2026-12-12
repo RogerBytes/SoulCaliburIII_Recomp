@@ -1927,3 +1927,12 @@ identiques au bit près) : déterminisme confirmé. Chez PCSX2, les appuis des m
 (plus longs que ceux du portage) et ont été perdus : PCSX2 est resté sur le menu des modes. Correction : un appui fait
 sur un écran immobile (qui attend le joueur), et le premier appui de chaque écran, attendent chez PCSX2 que son image
 soit celle du portage à cet appui ; les appuis suivants (un combat) gardent leur écart, frame pour frame.
+
+Deuxième rejeu de « partie1 » (12/12) : PCSX2 a décroché après l'écran titre. L'attente sur les images a jugé PCSX2
+prêt trop tôt, ou attendu une image que seul l'appui fait apparaître ; puis chaque appui suivant a attendu deux
+minutes pour rien (1 h 15 de rejeu, inutilisable après le titre). Correction : chaque appui se cale d'abord sur
+l'écran (même nombre de frames depuis son début que dans le portage, lu par PINE). Seuls les appuis sur un écran
+immobile attendent en plus l'image du portage juste avant l'appui (jamais plus tôt que le calage sur l'écran, au plus
+20 secondes, abandon si l'écran change). Un écran que le portage atteint par un appui et qui ne vient pas chez PCSX2
+reçoit l'appui à nouveau (jusqu'à 5 fois). Un écran qui ne vient jamais arrête le rejeu tout de suite (« STOPPED » dans
+replay.txt), avec les planches des captures déjà prises. PCSX2 tourne à pleine vitesse entre les appuis.
