@@ -2014,3 +2014,11 @@ direction est tombée pendant que le menu se mettait en place (ses mots bougeaie
 toujours Mitsurugi au lieu de Siegfried, donc un autre combat (Mitsurugi contre Yun-seong). Correction : avant la
 première direction de chaque menu, PCSX2 tourne jusqu'à ce que les mots du menu restent immobiles 15 frames (menu en
 place), puis la direction part ; les appuis suivants gardent leur écart avec ce moment.
+
+Neuvième rejeu (13/12) : même personnage (Siegfried) et même adversaire (Sophitia, hasard recopié), même arène. Le
+menu attendu « en place » avant sa première direction a suffi. Reste : les attentes sur l'image se terminaient souvent
+au bout de 20 s sans correspondance ; au choix du personnage, le compte à rebours du jeu a alors expiré et choisi tout
+seul, et en combat les appuis sont partis 1300 frames trop tard. Cause trouvée : le décalage de l'image (quelques
+pixels) n'était calculé que sur la première capture, souvent encore noire (chargement) ; faux, il éloignait toutes les
+captures suivantes de celle du portage. Correction : décalage cherché sur chaque capture ; le journal donne aussi la
+plus petite différence vue et le nombre de captures quand une attente échoue.
