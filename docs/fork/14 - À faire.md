@@ -1860,3 +1860,6 @@ ordres de dessin de cette frame, que PCSX2 sait rejouer seul) ; pendant la revue
 rendu logiciel et donne l'image en quelques secondes. Le raccourci de PCSX2 qui fait ce dump est à vérifier.
 Décidé : l'enregistrement du GS dump à chaque capture est fait par défaut (il ne coûte presque rien) ; le rejeu en rendu
 logiciel reste un choix proposé dans le rapport, à côté de chaque différence, jamais imposé.
+Le rejeu se déclenche depuis la page HTML du rapport : `bench.py --review` lance un mini-serveur local (127.0.0.1
+seulement, rien d'ouvert vers l'extérieur) et ouvre le rapport ; un bouton « Rejouer en rendu logiciel » à côté de
+chaque différence lance le rejeu du GS dump, et l'image s'affiche dans la page.
