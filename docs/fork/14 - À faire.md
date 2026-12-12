@@ -1723,3 +1723,10 @@ haut (dans les pixels du jeu) que celle de PCSX2. Le banc ne tolérait qu'un pix
 différent (14,4 %). Une fois l'image du portage replacée sur celle de PCSX2 : 1,7 %. Le banc cherche maintenant ce
 décalage (jusqu'à 8 pixels de chaque côté) avant de comparer, et le note (« moved +0,-3 »). À regarder : pourquoi
 l'image du portage est 3 pixels plus haut que sur la console (position verticale de l'affichage).
+
+Cinquième essai (12/12) : les captures sont calées. Menu des modes 1,1 %, livre Solo 1,1 %, titre 2,8 % de différence ;
+l'image du portage 3 pixels plus haut partout. Écart visible restant : dans le menu des modes, le libellé « Combat VS »
+est gris foncé chez PCSX2 et blanc chez le portage (Magasin et Options blancs des deux côtés). À trancher : un effet du
+jeu sur les libellés (clignotement, balayage) que le portage ne fait pas ou pas au même moment, ou un libellé que le
+portage n'assombrit pas. Les captures de la fenêtre du portage s'appellent maintenant `nom__at<image>.png` (le « ~ »
+était refusé par le pont vers la machine de test) : les images autour du moment pourront être regardées.
