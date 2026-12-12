@@ -1858,3 +1858,5 @@ disparaît, c'est PCSX2 qui se trompait ; si elle reste, c'est le portage. Idée
 des bugs et sans relancer tout le parcours : à chaque capture, PCSX2 enregistre aussi un « GS dump » d'une frame (les
 ordres de dessin de cette frame, que PCSX2 sait rejouer seul) ; pendant la revue, une commande rejoue ce dump avec le
 rendu logiciel et donne l'image en quelques secondes. Le raccourci de PCSX2 qui fait ce dump est à vérifier.
+Décidé : l'enregistrement du GS dump à chaque capture est fait par défaut (il ne coûte presque rien) ; le rejeu en rendu
+logiciel reste un choix proposé dans le rapport, à côté de chaque différence, jamais imposé.
