@@ -1981,3 +1981,13 @@ hasard (0x153138-0x154300) qui tire de trois sources : rand() de la bibliothèqu
 games/sc3_pal/state.txt (adresses directes ou « *pointeur+décalage ») et recopié chez PCSX2 par `replay.py` avant
 chaque appui de menu (seuls les mots différents sont écrits). À faire pour d'autres jeux : apprendre à
 `discover.py` à reconnaître un Mersenne Twister ou un TT800 (bloc de 624 ou 25 mots), sans lire le code.
+
+Cinquième rejeu (12/12) : avec la lecture du disque sans délai, PCSX2 arrive au choix du personnage chargé, et le
+hasard est recopié à chaque appui de menu (16 fois). Mais l'écran de choix du personnage reste plus lent chez PCSX2
+(environ 240 frames) : un appui droite est tombé avant qu'il soit prêt, curseur sur Mitsurugi au lieu de Siegfried,
+d'où un autre combat (Mitsurugi contre Rock). Correction : le curseur des menus est trouvé tout seul. Dans la mémoire du
+portage, juste avant et 4 frames après chaque direction, ce sont les mots qui changent à chaque direction de l'écran
+et ne bougent pas entre deux (écrans de 12 directions au plus : un menu, pas un combat). Au rejeu, avant chaque
+direction, PCSX2 tourne jusqu'à ce que son curseur soit là où était celui du portage (menu chargé et prêt). Après,
+si son curseur n'a pas bougé, la direction est refaite jusqu'à ce qu'il bouge (60 fois au plus). Les appuis suivants
+de l'écran gardent leur écart avec ce moment.
