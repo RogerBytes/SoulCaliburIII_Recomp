@@ -1819,3 +1819,9 @@ les mêmes frames de scène à chaque passage, et la logique du jeu (les astéro
 depuis l'arrivée de l'écran titre. Le décalage de −41 vient du chargement avant l'image (plus rapide chez le portage).
 Conséquence dans le banc : le décalage trouvé est appliqué une seule fois (plus de boucle de recalage), et les petits
 écarts (1 ou 2 frames) sont corrigés comme les autres.
+
+Tests sans fenêtre (12/12) : option `--hidden` du portage (fenêtre jamais affichée, les captures lisent directement
+l'image du moteur), et option `--hidden` du banc (`bench.py`, `probe.py`, `port.py`, `capture_test.py`) : PCSX2 lancé
+dans un compositeur Wayland sans écran (weston en mode headless, `headless.py`), qui marche que le bureau soit en X11
+ou en Wayland. Rien n'apparaît sur le bureau et rien ne prend le focus. À valider par le test de capture en mode caché
+(les frames doivent rester exactes) avant d'en faire le mode par défaut. Paquet nécessaire : weston.
