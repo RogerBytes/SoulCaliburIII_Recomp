@@ -1863,3 +1863,7 @@ logiciel reste un choix proposé dans le rapport, à côté de chaque différenc
 Le rejeu se déclenche depuis la page HTML du rapport : `bench.py --review` lance un mini-serveur local (127.0.0.1
 seulement, rien d'ouvert vers l'extérieur) et ouvre le rapport ; un bouton « Rejouer en rendu logiciel » à côté de
 chaque différence lance le rejeu du GS dump, et l'image s'affiche dans la page.
+Premier passage du banc avec les rafales (12/12) : l'écran titre retombe sur le décalage validé (−41). Mais j'avais
+remplacé l'attente « au repos » des captures « still » par 120 frames fixes : chez PCSX2, le menu des modes était encore
+en chargement (écran noir), l'appui sur CROSS est tombé pendant ce chargement et a été perdu, et PCSX2 n'est jamais
+arrivé sur Solo (le portage, qui charge plus vite, si). L'attente « au repos » est remise avant chaque rafale.
