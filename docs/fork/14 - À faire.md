@@ -1828,3 +1828,7 @@ ou en Wayland. Rien n'apparaît sur le bureau et rien ne prend le focus. À vali
 Mode caché validé (12/12) : le test de capture en mode caché donne les mêmes frames qu'en mode visible (PCSX2 3824 à
 3843 = portage 3467 à 3486, −41), vérifié à l'œil ; les captures du portage sont identiques au bit près dans les deux
 modes. Le banc tourne désormais sans fenêtre par défaut (`--visible` pour les montrer).
+Banc corrigé (12/12) : le banc choisissait encore ses frames avec son ancienne comparaison (départage vers la frame
+demandée), pas celle du test de capture validé : sur l'écran titre il prenait 3697 au lieu d'environ 3688. Les deux
+utilisent désormais la même fonction (`shots.py`, image grise, image entière, un seul recalage, l'image la plus
+proche, rien d'autre) ; sur les images du test validé elle redonne bien 3824→3467, 3834→3477, 3843→3486.
