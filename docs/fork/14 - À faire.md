@@ -1798,3 +1798,7 @@ Au passage, la coupe forcée de 16 lignes sur la fenêtre 640×480 du portage es
 entier, sans bandes, et cette coupe décalait l'échelle des deux images (menu Solo passé de 0,8 % à 12,9 % d'écart).
 Constaté aussi : les éclats de pierre de l'écran titre ne sont pas aux mêmes places chez PCSX2 et chez le portage
 (hasard possible, à vérifier).
+Premier passage du test de capture (12/12) : échec, mais pas à cause de la capture. À 40 frames dans la scène des
+logos (0x1d), PCSX2 fait encore disparaître le logo namco en fondu, alors que le portage n'affiche aucune nouvelle image
+pendant 63 frames (481 à 543 : rien de présenté) puis passe aux logos Sofdec/ADX. Le fondu de sortie du logo namco
+semble absent chez le portage : à vérifier dans le jeu. Le test se place maintenant à 120 frames, sur Sofdec/ADX.
