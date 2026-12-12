@@ -1894,3 +1894,16 @@ Aussi à faire après la validation de la méthode :
 - Resserrer les filets : garder le décalage de chaque écran d'un passage à l'autre tant que le jeu et le parcours ne
   changent pas, le portage lancé une seule fois sans fenêtres autour des moments, plus de rafales de mesure chez
   PCSX2 quand le cache est valable, PCSX2 et le portage lancés en même temps.
+
+Constat validé à l'œil (12/12) : sur l'ouverture du livre Solo, la frame est bonne pour le livre (la logique du jeu,
+comptée depuis l'appui sur CROSS) mais l'eau du fond suit un autre déroulé (le temps, les vblanks). Même chose à
+l'envers sur l'écran titre (astéroïdes : temps ; « APPUYEZ SUR LA TOUCHE START » : logique). Dans le portage, la
+logique et le temps ne gardent pas le rapport qu'ils ont sur la console : aucune frame du portage ne colle partout avec
+PCSX2. C'est un vrai défaut de rythme du portage, à étudier (et peut-être la cause du halo et du fond gris ? non, ceux-là
+sont du rendu).
+Décidé : le banc se cale sur la logique du jeu, chaque action au même nombre de frames depuis le début de son écran que
+chez PCSX2, sans aucune recherche dans les images (c'était déjà le principe du banc au départ ; ses différences
+visibles étaient ce défaut de rythme, pas de mauvaises frames). Plus besoin de fenêtres ni de rafales : le portage
+tourne une fois. L'ancienne recherche par les images reste disponible (BENCH_LINE_UP_BY_PICTURES=1).
+À faire : signaler dans le rapport les fonds et animations qui suivent le temps comme « rythme différent ».
+Prochaine vérification : en jeu, dans un combat.
