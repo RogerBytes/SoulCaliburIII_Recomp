@@ -1763,3 +1763,9 @@ cette image-là. Sept captures de suite (images 3826 à 3832) : le portage retro
 
 Suite : faire prendre au banc toutes ses captures et ses relevés de mémoire ainsi (pause, capture, une image), puis
 laisser PCSX2 aller à pleine vitesse le reste du temps ; plus besoin de la recherche par fenêtre.
+
+Intégré au banc (12/12) : `probe.py` tient maintenant PCSX2 sur l'image exacte pour chaque appui (le bouton enfoncé
+exactement pendant ses images, image par image), chaque capture et chaque relevé de mémoire, et le laisse aller à pleine
+vitesse entre les deux. `--live` garde l'ancienne façon. Le portage garde sa recherche de l'image la plus proche : elle
+sert désormais à trouver l'écart dû aux chargements de chaque écran (un seul nombre par écran), plus à rattraper le
+retard des captures de PCSX2.
