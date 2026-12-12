@@ -2022,3 +2022,19 @@ seul, et en combat les appuis sont partis 1300 frames trop tard. Cause trouvée 
 pixels) n'était calculé que sur la première capture, souvent encore noire (chargement) ; faux, il éloignait toutes les
 captures suivantes de celle du portage. Correction : décalage cherché sur chaque capture ; le journal donne aussi la
 plus petite différence vue et le nombre de captures quand une attente échoue.
+
+Décidé pour le banc (13/12) :
+- Il reste pour l'instant dans tools/bench (branche tools/bench du fork de BozoEngine). Une fois stable, il deviendra
+  un dépôt à part (par exemple RogerBytes/bozo-bench), avec un dossier par jeu : ce n'est pas du code de l'engine, il
+  pilote PCSX2 et le portage de l'extérieur, a son propre setup (Linux, Lutris, AppImage de PCSX2, WinBoat) et des
+  réglages propres à chaque jeu. Un lien pourra être proposé aux mainteneurs.
+- Le manuel (README du banc, chapitre de la doc du fork) s'écrit à la fin, quand l'outil sera stable, à partir de ces
+  notes. D'ici là, chaque étape, découverte et décision est notée ici au fur et à mesure, assez complètement pour
+  reprendre le travail sans rien d'autre que cette doc.
+- Ordre de travail : 1) caler le combat du rejeu de « partie1 » ; 2) accélérer le rejeu (PCSX2 à vitesse normale le plus
+  possible, image par image seulement aux captures) ; 3) une longue partie, 20-30 min puis 2 h ; 4) le sens PCSX2 →
+  portage, surtout utile pour un portage débutant (on joue sur PCSX2, le banc montre où le portage diverge). Ce sens
+  réutilise la synchronisation par écrans, les curseurs et les attentes, plus PS2X_POKE pour donner le hasard au portage.
+- Le but visé : un enregistrement de plusieurs heures rejoué à l'identique. Un combat qui diverge alors que tout est
+  synchronisé (mêmes appuis, même hasard au départ) est un vrai bug du portage, à montrer, pas à masquer ; le banc se
+  recale ensuite aux écrans suivants (écran, hasard, curseurs).
