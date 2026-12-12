@@ -1882,3 +1882,15 @@ Méthode retenue : un décalage par écran, mesuré sur la rafale de cet écran 
 « au repos » prend désormais une rafale de 5 frames tous les 100 frames), et appliqué à toutes les actions de l'écran
 (captures, mémoire, appuis). La capture comparée est celle de ce moment, plus jamais remplacée par « l'image la plus
 proche ».
+
+À faire, banc clé en main pour n'importe quel jeu (12/12) : plus aucun réglage propre au jeu, le développeur ne donne
+que son ISO et ses parcours.
+- Le compteur de frames du jeu trouvé automatiquement : PCSX2 avancé d'une frame à la fois, la variable qui augmente
+  d'une unité à chaque fois (aujourd'hui l'adresse est écrite à la main dans games/sc3_pal.toml).
+- Le découpage en écrans trouvé automatiquement sur l'image (fondus, coupures nettes), au lieu de la variable de scène
+  propre à SC3 (aujourd'hui écrite à la main aussi). Il sert à mesurer un décalage par écran.
+Aussi à faire après la validation de la méthode :
+- Une barre de progression avec le temps restant (durées des étapes gardées d'un passage à l'autre).
+- Resserrer les filets : garder le décalage de chaque écran d'un passage à l'autre tant que le jeu et le parcours ne
+  changent pas, le portage lancé une seule fois sans fenêtres autour des moments, plus de rafales de mesure chez
+  PCSX2 quand le cache est valable, PCSX2 et le portage lancés en même temps.
