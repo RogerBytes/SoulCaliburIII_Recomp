@@ -1832,3 +1832,10 @@ Banc corrigé (12/12) : le banc choisissait encore ses frames avec son ancienne 
 demandée), pas celle du test de capture validé : sur l'écran titre il prenait 3697 au lieu d'environ 3688. Les deux
 utilisent désormais la même fonction (`shots.py`, image grise, image entière, un seul recalage, l'image la plus
 proche, rien d'autre) ; sur les images du test validé elle redonne bien 3824→3467, 3834→3477, 3843→3486.
+
+Idée pour plus tard (12/12) : le banc dans Docker. Décidé : les versions sont fixées (PCSX2, GE-Proton, umu, weston,
+Python), la même chez tout le monde : ce point est réglé, inutile d'en reparler. Dans le conteneur : PCSX2 (l'AppImage
+extraite, la FUSE n'existant pas dans Docker), piloté par PINE comme aujourd'hui ; le portage lancé directement par umu
+et GE-Proton (sans Lutris ni Flatpak, qui ne servent sur le host qu'à retrouver ce runner) ; weston sans écran ; la carte
+graphique et /dev/uinput donnés au conteneur ; la VM de compilation (WinBoat, déjà sous Docker) dans le même
+compose.yml. Après la migration, le test de capture doit redonner les mêmes frames (3824→3467) et les mêmes images.
