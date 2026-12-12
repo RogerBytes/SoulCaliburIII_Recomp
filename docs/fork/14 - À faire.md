@@ -1777,3 +1777,14 @@ passait à sa démo (0x8) et le menu des modes n'était jamais atteint. Le banc 
 pendant tout le parcours (`--fast-between` garde l'essai à pleine vitesse). À noter au passage : chez PCSX2, l'écran
 titre lance sa démo vers +760 images ; le portage ne l'a pas fait au même moment (à vérifier quand un trajet ira
 jusque-là).
+
+Passage à la vitesse de la console avec l'image exacte (12/12) : le parcours va jusqu'au bout chez PCSX2 (titre, menu
+des modes, livre Solo), mais trois défauts du banc restaient :
+- le portage était déplacé de −2 images à chaque tour sans jamais converger (−12 au total sur six tours) : un écart de
+  deux images ou moins n'est plus corrigé (la comparaison prend de toute façon l'image la plus proche) ;
+- sur l'écran titre qui s'assombrit, des lignes sombres étaient prises pour des bandes noires d'un côté et pas de
+  l'autre : les deux images étaient mises à l'échelle différemment (« moved +1,-8 », le haut de l'image du portage
+  replié en bas). Les bandes ne sont plus coupées que si elles sont noires, et celles de la fenêtre 640×480 du
+  portage à leur place connue (16 lignes en haut et en bas) ;
+- la série « au repos » prend 27 captures exactes (environ 70 secondes par écran animé, qui ne se pose jamais) : à revoir.
+« Combat VS » reste blanc chez le portage et gris chez PCSX2.
