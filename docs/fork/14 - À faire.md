@@ -1914,3 +1914,10 @@ on joue à la manette puis on ferme le jeu. Les boutons du joueur 1 sont écrits
 portage, SC3_PAD_RECORD, même format que Record.bat et --pad-script) dans games/sc3_pal/records/<nom>/ avec les écrans
 du passage. Réutilisable. À faire ensuite : le rejouer dans le portage (deux fois : déterminisme) et dans PCSX2 à la
 frame exacte, recalé écran par écran, puis comparer les captures.
+
+Décidé (12/12) : synchroniser le hasard entre le portage et PCSX2 plutôt que d'éviter les modes à hasard. Au début de
+chaque écran, le banc recopie dans PCSX2 (écriture mémoire par PINE) l'état du générateur de hasard du jeu tel que le
+portage l'a au même moment : les deux tirent alors la même chose (adversaire de la partie rapide, etc.), et tous les
+modes deviennent comparables. Le portage n'est pas touché. L'adresse du générateur est à trouver une fois par jeu,
+automatiquement (une variable du jeu qui change de façon désordonnée à chaque frame). À faire si le rejeu de
+« partie1 » (partie rapide) montre un autre adversaire chez PCSX2.
