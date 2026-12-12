@@ -1745,3 +1745,21 @@ Sixième essai (12/12), deux constats :
   images près.
 - **« Combat VS » gris foncé chez PCSX2, blanc chez le portage, sur toutes les images du portage** autour du moment
   (de 4000 à 4179) : une vraie différence du portage, pas un décalage.
+
+**Image exacte dans PCSX2 : ça marche (12/12, `exact_test.py`).** Les raccourcis de PCSX2 « TogglePause » et
+« FrameAdvance », liés à une deuxième manette virtuelle (que le jeu ne voit pas), le tiennent sur une image : en pause,
+PINE dit « paused » et le compteur ne bouge plus (3825 sur une seconde) ; chaque avance fait +1 exactement. Une capture
+demandée en pause n'est écrite qu'à l'image suivante affichée : on la demande, puis on avance d'une image, et elle montre
+cette image-là. Sept captures de suite (images 3826 à 3832) : le portage retrouve sept images consécutives (3469 à
+3475), toutes avec le même décalage (−41 images sur cet écran, le chargement plus long chez PCSX2) et la même position
+(3 pixels plus haut). La correspondance image par image est donc exacte.
+
+À cette image exacte, deux vraies différences ressortent sur l'écran titre :
+- **les éclats de pierre n'ont pas leur halo chez le portage** (chez PCSX2 ils brillent fort et éclaircissent le fond) :
+  c'est la lueur de référence 0xDE, qui ne laisse plus rien passer chez le portage (le moteur ne garde pas l'alpha
+  au-delà de 0x80) ;
+- **« APPUYEZ SUR LA TOUCHE START » est affiché chez le portage et éteint chez PCSX2** à la même image : le clignotement
+  n'est pas au même moment (à creuser : son compteur).
+
+Suite : faire prendre au banc toutes ses captures et ses relevés de mémoire ainsi (pause, capture, une image), puis
+laisser PCSX2 aller à pleine vitesse le reste du temps ; plus besoin de la recherche par fenêtre.
