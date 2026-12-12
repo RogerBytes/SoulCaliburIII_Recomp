@@ -2008,3 +2008,9 @@ directions de l'écran des modes ont été jugées « pas prises », refaites, d
 loin et PCSX2 est parti sur un autre écran (0x27), arrêt propre. Certains de ces mots n'existent que dans le portage
 (ex. pile, 0x1ff…). Correction : une direction est prise dès qu'un seul de ses mots a avancé du pas du portage, et elle
 n'est refaite que si aucun mot n'a bougé du tout.
+
+Huitième rejeu (13/12) : plus de double appui, le combat est atteint. Mais au choix du personnage, la première
+direction est tombée pendant que le menu se mettait en place (ses mots bougeaient « autrement » que dans le portage) :
+toujours Mitsurugi au lieu de Siegfried, donc un autre combat (Mitsurugi contre Yun-seong). Correction : avant la
+première direction de chaque menu, PCSX2 tourne jusqu'à ce que les mots du menu restent immobiles 15 frames (menu en
+place), puis la direction part ; les appuis suivants gardent leur écart avec ce moment.
