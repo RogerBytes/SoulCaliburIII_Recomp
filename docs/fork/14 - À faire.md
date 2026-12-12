@@ -2063,3 +2063,12 @@ images (l'état du jeu : écrans, curseurs, hasard), resserrer les seuils, rappo
 « rythme différent » pour ce qui suit le temps), vitesse du rejeu, longues parties, sens PCSX2 → portage, généricité
 (trouver seul le compteur de frames, les écrans, le hasard de type Mersenne Twister ou TT800), puis le manuel et le
 dépôt à part.
+
+Onzième rejeu (13/12) : le calage est bon partout. Au choix du personnage, chaque appui tombe à 25-29 frames près du
+portage, et le combat commence au même moment (écran VS à +45 chez PCSX2, +44 dans le portage). Mais l'adversaire
+change encore (Kilik ; Sophitia dans le portage), arène différente. PCSX2 met 72 frames entre le dernier appui et
+l'écran du combat, le portage 36 (un chargement plus long) : l'adversaire est tiré pendant ou à la fin de ce chargement,
+le hasard donné au dernier appui a eu 36 frames de plus pour avancer chez PCSX2. Correction : pour chaque écran qui
+arrive peu après un appui (120 frames au plus), le portage écrit sa mémoire à la première frame de l'écran ; chez
+PCSX2, depuis l'écran d'avant, le jeu est avancé image par image (600 au plus) jusqu'à la première frame de cet écran,
+et l'état du hasard du portage y est écrit.
