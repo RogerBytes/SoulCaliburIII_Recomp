@@ -1709,3 +1709,11 @@ Le banc mesure maintenant ce retard : le portage capture de 90 images avant à 3
 l'image la plus proche de celle de PCSX2, décale cette capture et ce qui la suit sur le même écran (relevés de mémoire,
 appuis) d'autant, et relance le portage ; une deuxième vérification confirme. La ligne `ended` reste (utile pour
 d'autres jeux où les deux compteurs diffèrent).
+
+Quatrième essai (12/12) : le recalage marche. Six captures sur sept tombent sur la même image (retard résiduel 0) ; les
+écrans du démarrage sont presque identiques (film de l'éditeur 0,9 % de différence, « Produced by NAMCO » 2,3 %, logos
+2,9 %, film d'intro 13 %), le titre 14 % (× 1,08), le livre Solo 7,6 % (× 1,05). Le menu des modes n'a pas été recalé :
+l'image la plus proche était au bord de la fenêtre (90 images avant), le chargement du menu étant plus long dans PCSX2.
+Une fenêtre dont l'image la plus proche est au bord est maintenant élargie de ce côté (× 3, jusqu'à 900 images avant
+et 300 après) et le portage relancé ; parmi des images aussi proches les unes que les autres (écran fixe), celle la
+plus près du moment est gardée (sans quoi le portage était déplacé d'une ou deux images à chaque tour).
