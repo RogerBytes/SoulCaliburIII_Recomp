@@ -2038,3 +2038,13 @@ Décidé pour le banc (13/12) :
 - Le but visé : un enregistrement de plusieurs heures rejoué à l'identique. Un combat qui diverge alors que tout est
   synchronisé (mêmes appuis, même hasard au départ) est un vrai bug du portage, à montrer, pas à masquer ; le banc se
   recale ensuite aux écrans suivants (écran, hasard, curseurs).
+
+Dixième rejeu (13/12) : Siegfried de nouveau, mais adversaire et arène différents (Xianghua) : le hasard n'était bon au
+neuvième rejeu que par chance. Le journal montre que PCSX2 change d'écran (vers le combat) 164 frames après la
+confirmation du personnage, le portage 162 : les deux sont calés. Mais les deux appuis suivants (avant le combat)
+attendaient l'image du portage et ne l'ont jamais trouvée, l'écran a changé pendant l'attente, ils sont partis trop tard
+et le hasard recopié avec eux aussi ; l'adversaire est tiré entre-temps. Au combat, l'attente de l'écran VS a vu une
+différence de 17 (sous le seuil) mais jamais « immobile » : l'écran VS bouge un peu. Corrections : 1) avant d'attendre,
+PCSX2 est posé sur la frame de l'appui comptée depuis l'écran et son image y est regardée : si elle est déjà celle du
+portage, l'appui part tout de suite (plus de retard inutile) ; 2) une image est acceptée quand elle est proche et ne se
+rapproche plus (une petite remontée est permise), au lieu d'exiger qu'elle reste immobile.
