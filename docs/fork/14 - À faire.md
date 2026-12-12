@@ -1825,3 +1825,6 @@ l'image du moteur), et option `--hidden` du banc (`bench.py`, `probe.py`, `port.
 dans un compositeur Wayland sans écran (weston en mode headless, `headless.py`), qui marche que le bureau soit en X11
 ou en Wayland. Rien n'apparaît sur le bureau et rien ne prend le focus. À valider par le test de capture en mode caché
 (les frames doivent rester exactes) avant d'en faire le mode par défaut. Paquet nécessaire : weston.
+Mode caché validé (12/12) : le test de capture en mode caché donne les mêmes frames qu'en mode visible (PCSX2 3824 à
+3843 = portage 3467 à 3486, −41), vérifié à l'œil ; les captures du portage sont identiques au bit près dans les deux
+modes. Le banc tourne désormais sans fenêtre par défaut (`--visible` pour les montrer).
