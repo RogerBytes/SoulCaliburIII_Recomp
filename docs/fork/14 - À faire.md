@@ -1867,3 +1867,9 @@ Premier passage du banc avec les rafales (12/12) : l'écran titre retombe sur le
 remplacé l'attente « au repos » des captures « still » par 120 frames fixes : chez PCSX2, le menu des modes était encore
 en chargement (écran noir), l'appui sur CROSS est tombé pendant ce chargement et a été perdu, et PCSX2 n'est jamais
 arrivé sur Solo (le portage, qui charge plus vite, si). L'attente « au repos » est remise avant chaque rafale.
+Validé à l'œil (12/12) : sur l'écran titre, le banc avec les rafales tombe sur la bonne frame (les astéroïdes aux
+mêmes places). Remarque importante : sur cette même frame, « APPUYEZ SUR LA TOUCHE START » est affiché chez le portage
+et pas chez PCSX2. Le clignotement suit la logique du jeu (son compteur d'images), les astéroïdes suivent son horloge :
+c'est le même écart d'environ 47 frames entre l'image et la logique, trouvé dans la mémoire. Ce n'est pas une erreur
+du banc mais un vrai décalage du portage, à étudier (avec le halo manquant). Les éléments qui clignotent seront
+signalés comme tels dans le rapport.
