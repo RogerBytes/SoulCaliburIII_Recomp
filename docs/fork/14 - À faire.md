@@ -1951,3 +1951,24 @@ droite ont été envoyés : le curseur n'a pas bougé (Zasalamel au lieu de Sieg
 (Ivy au lieu de Sophitia) : c'est le hasard, voir la synchronisation prévue. Correction : chez PCSX2, le disque est
 lu sans délai (« fastCDVD », réglage de PCSX2 seulement pour le rejeu, la logique du jeu n'est pas touchée), comme le
 portage lit ses fichiers ; ses chargements se rapprochent de ceux du portage. Seuil d'attente des menus : 26.
+
+Synchronisation portage ↔ PCSX2 (12/12, décidé). Le portage reste déterministe (ses rejeux identiques au bit près) ;
+ce qui casse l'accord avec PCSX2, ce sont les chargements de durées différentes et le hasard. Principe : se caler sur
+l'état du jeu, plus sur les seuls numéros de frame.
+- Fait : `discover.py <enregistrement>` trouve une fois par jeu l'état du générateur de hasard. Le portage rejoue
+  l'enregistrement et écrit la mémoire du jeu (mêmes adresses que chez PCSX2) sur 8 frames de suite dans ses deux plus
+  longs écrans ; on cherche un mot qui change à chaque frame et dont chaque valeur suit la précédente par un pas de
+  générateur connu (congruentiels usuels 32 et 64 bits, xorshift32), appliqué une ou plusieurs fois par frame. Résultat
+  dans games/<jeu>/state.txt.
+- Fait : `replay.py` lit cet état dans le portage juste avant chaque appui de menu (le premier de chaque écran, ceux
+  qui attendent l'image) et l'écrit chez PCSX2 (PINE) au même appui : mêmes tirages (adversaire, arène). Pas pendant
+  un combat : une différence y reste visible (c'est ce qu'on cherche).
+- Fait (moteur, pour le banc seulement, inactif sans ses variables) : patches/bozoengine-watch-poke.patch.
+  PS2X_WATCH (des mots de la mémoire du jeu dans le journal à chaque frame, lecture seule) et PS2X_POKE (une valeur
+  écrite à une frame donnée). Options `port.py --watch` / `--poke`.
+- À faire : dans l'autre sens (phase alpha d'un portage). On joue dans PCSX2 avec sa manette ; le banc relaie les
+  appuis à la manette virtuelle et note à chaque frame (PINE) l'écran, les boutons et l'état du hasard. Puis le
+  portage rejoue : chaque appui au même nombre de frames depuis le début de son écran, et l'état du hasard de PCSX2
+  donné au portage par PS2X_POKE.
+- À faire : trouver aussi automatiquement le curseur des menus (un mot qui change exactement aux appuis de direction)
+  et attendre, avant un appui, que PCSX2 ait le même curseur que le portage.

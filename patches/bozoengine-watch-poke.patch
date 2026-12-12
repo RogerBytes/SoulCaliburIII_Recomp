@@ -1,0 +1,76 @@
+diff --git a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
+index a534573..fcf6671 100644
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -776,6 +776,71 @@ namespace bozo::host
+         if (vblankLog)
+             std::fprintf(stderr, "[bench] frame %llu vblanks %llu\n", static_cast<unsigned long long>(stats_.frames),
+                          static_cast<unsigned long long>(d_->kernel().vblankCount()));
++        // PS2X_WATCH=<address>[,<address>...] (hexadecimal; the bench, tools/bench): these 32-bit words of the game's
++        // memory at each frame's end, read only ("[bench] frame N watch 0xADDRESS=0xVALUE ..."): the game's state set
++        // beside PCSX2's (its random state, a menu's cursor). PS2X_POKE=<frame>:<address>=<value>[,...] (frame decimal,
++        // address and value hexadecimal): written into the game's memory at the end of that frame (the bench: a state
++        // given as PCSX2 had it, a play recorded there replayed here). Nothing without them.
++        static const std::vector<uint32_t> watchAt = [] {
++            std::vector<uint32_t> at;
++            if (const char *e = std::getenv("PS2X_WATCH"))
++                for (const char *p = e; *p;)
++                {
++                    char *end = nullptr;
++                    const unsigned long a = std::strtoul(p, &end, 16);
++                    if (end == p)
++                        break;
++                    at.push_back(static_cast<uint32_t>(a) & (kRamSize - 4));
++                    p = *end == ',' ? end + 1 : end;
++                }
++            return at;
++        }();
++        struct Poke { uint64_t frame; uint32_t address, value; };
++        static const std::vector<Poke> pokes = [] {
++            std::vector<Poke> out;
++            if (const char *e = std::getenv("PS2X_POKE"))
++                for (const char *p = e; *p;)
++                {
++                    char *end = nullptr;
++                    Poke k{};
++                    k.frame = std::strtoull(p, &end, 10);
++                    if (end == p || *end != ':')
++                        break;
++                    k.address = static_cast<uint32_t>(std::strtoul(end + 1, &end, 16)) & (kRamSize - 4);
++                    if (*end != '=')
++                        break;
++                    k.value = static_cast<uint32_t>(std::strtoul(end + 1, &end, 16));
++                    out.push_back(k);
++                    p = *end == ',' ? end + 1 : end;
++                }
++            std::sort(out.begin(), out.end(), [](const Poke &a, const Poke &b) { return a.frame < b.frame; });
++            return out;
++        }();
++        static size_t pokeNext = 0;
++        if (!watchAt.empty() || pokeNext < pokes.size())
++        {
++            uint8_t *mem = d_->runtime().memory.ram();
++            while (pokeNext < pokes.size() && stats_.frames >= pokes[pokeNext].frame)
++            {
++                const Poke &k = pokes[pokeNext++];
++                uint32_t before = 0;
++                std::memcpy(&before, mem + k.address, 4);
++                std::memcpy(mem + k.address, &k.value, 4);
++                std::fprintf(stderr, "[bench] frame %llu poke 0x%08x=0x%08x (was 0x%08x)\n",
++                             static_cast<unsigned long long>(stats_.frames), k.address, k.value, before);
++            }
++            if (!watchAt.empty())
++            {
++                std::string line = std::format("[bench] frame {} watch", stats_.frames);
++                for (const uint32_t a : watchAt)
++                {
++                    uint32_t v = 0;
++                    std::memcpy(&v, mem + a, 4);
++                    line += std::format(" 0x{:08x}=0x{:08x}", a, v);
++                }
++                std::fprintf(stderr, "%s\n", line.c_str());
++            }
++        }
+         if (stopRequested_.load(std::memory_order_relaxed))
+         {
+             endReason_ = "stopped";
