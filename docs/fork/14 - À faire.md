@@ -1807,3 +1807,15 @@ décalage 0 (806-807, 814-817, 822-827) : la capture paraît exacte. Les écarts
 à partir de sa frame 551 (logos Sofdec/ADX), le fond de l'écran passe du noir à un gris foncé, alors qu'il reste noir
 chez PCSX2 ; un fondu ne permet alors plus de reconnaître la bonne frame. Le test se fait maintenant sur le film de
 l'éditeur (scène 0x1e), dont les images bougent, et accepte une image affichée deux frames de suite.
+
+Capture à la frame près : VALIDÉE (12/12). Test de capture sur l'écran titre (intro passée avec START, 300 frames
+dans le titre, 20 frames consécutives) : chaque frame PCSX2 (3824 à 3843) retrouve sa frame du portage (3467 à 3486),
+toutes au même décalage −41, vérifié à l'œil image par image (les astéroïdes aux mêmes places). Les écarts visibles
+sur ces images sont du rendu (halo des astéroïdes absent chez le portage, teinte du fond), pas un décalage de frame.
+Point de référence : jusqu'à cet endroit du jeu, la synchronisation est bonne ; une désynchronisation plus loin se
+cherchera à partir de là.
+Déterminisme constaté : deux passages PCSX2 donnent la même image au bit près à la même frame (4042), le portage refait
+les mêmes frames de scène à chaque passage, et la logique du jeu (les astéroïdes du titre) avance pareil des deux côtés
+depuis l'arrivée de l'écran titre. Le décalage de −41 vient du chargement avant l'image (plus rapide chez le portage).
+Conséquence dans le banc : le décalage trouvé est appliqué une seule fois (plus de boucle de recalage), et les petits
+écarts (1 ou 2 frames) sont corrigés comme les autres.
