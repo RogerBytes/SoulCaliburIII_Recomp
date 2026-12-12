@@ -2048,3 +2048,18 @@ différence de 17 (sous le seuil) mais jamais « immobile » : l'écran VS bouge
 PCSX2 est posé sur la frame de l'appui comptée depuis l'écran et son image y est regardée : si elle est déjà celle du
 portage, l'appui part tout de suite (plus de retard inutile) ; 2) une image est acceptée quand elle est proche et ne se
 rapproche plus (une petite remontée est permise), au lieu d'exiger qu'elle reste immobile.
+
+Règle du banc (13/12), à ne pas confondre :
+1. Images pour se synchroniser (savoir quand appuyer chez PCSX2 : écran chargé, même écran que le portage). Une
+   tolérance est nécessaire : les deux images ne sont jamais identiques (défauts de rendu du portage comme le halo,
+   animations qui suivent le temps et pas la logique : le défaut de rythme). Critère actuel : parties fixes et éclairées
+   de l'image seulement, décalage de quelques pixels cherché sur chaque capture, différence sous 26 (même menu 10 à 22,
+   autre menu ou chargement 34 et plus) et qui ne se rapproche plus (une petite remontée permise). Le risque (appuyer
+   pendant un fondu) est rattrapé par les contrôles d'écran et de curseur, qui refont un appui raté.
+2. Images pour comparer (le résultat du banc, la recherche de bugs) : aucune tolérance. Les planches montrent la frame
+   exacte de chaque côté, toute différence est un défaut à montrer.
+Phase prévue à la fin (amélioration du banc, après le gros œuvre) : rendre la synchronisation moins dépendante des
+images (l'état du jeu : écrans, curseurs, hasard), resserrer les seuils, rapport automatique des différences (rendu,
+« rythme différent » pour ce qui suit le temps), vitesse du rejeu, longues parties, sens PCSX2 → portage, généricité
+(trouver seul le compteur de frames, les écrans, le hasard de type Mersenne Twister ou TT800), puis le manuel et le
+dépôt à part.
