@@ -1839,3 +1839,14 @@ extraite, la FUSE n'existant pas dans Docker), piloté par PINE comme aujourd'hu
 et GE-Proton (sans Lutris ni Flatpak, qui ne servent sur le host qu'à retrouver ce runner) ; weston sans écran ; la carte
 graphique et /dev/uinput donnés au conteneur ; la VM de compilation (WinBoat, déjà sous Docker) dans le même
 compose.yml. Après la migration, le test de capture doit redonner les mêmes frames (3824→3467) et les mêmes images.
+
+Recherche d'une horloge commune dans la mémoire du jeu (12/12) : abandonnée. Sur les frames appariées par l'image
+(validées à l'œil), aucune variable propre du jeu ne compte le temps de la même façon des deux côtés ; seules des
+variables qui tournent en boucle (toutes les 5 ou 10 frames) concordent. Le compteur « temps sur l'écran titre »
+(0x473dbc) vaut 302 chez PCSX2 à la frame 3824, et environ 255 chez le portage sur la frame à l'image identique :
+l'image et la logique du jeu ne sont pas au même point au même moment (environ 47 frames d'écart), à garder en tête
+pour la comparaison de la mémoire. Le portage n'est pas modifié pour le banc.
+Méthode retenue pour le banc : chaque capture de PCSX2 est une rafale de 10 frames consécutives exactes (au lieu d'une
+seule image, et au lieu de la série « au repos » de 6 images), et la frame du portage est choisie pour toute la rafale à
+la fois (`shots.burst_choice`, la même fonction pour le banc et le test de capture). Une capture « still » laisse
+120 frames à l'image pour se poser, puis prend sa rafale. Ne dépend d'aucune adresse ni d'aucun écran propre au jeu.
