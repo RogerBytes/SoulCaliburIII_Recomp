@@ -1,0 +1,16 @@
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -742,6 +742,13 @@
+             std::fprintf(stderr, "[bench] ram frame %llu (asked %llu): %s%s\n", static_cast<unsigned long long>(stats_.frames),
+                          static_cast<unsigned long long>(asked), name.c_str(), written ? "" : " NOT WRITTEN");
+         }
++        // PS2X_VBLANK_LOG=1 (the bench, tools/bench): each frame's end with the vblanks the kernel counted by then (the
++        // console's time, what the game's animations follow), read only: the bench lines the port's frames up on
++        // PCSX2's by that time. Off by default.
++        static const bool vblankLog = [] { const char *v = std::getenv("PS2X_VBLANK_LOG"); return v && *v == '1'; }();
++        if (vblankLog)
++            std::fprintf(stderr, "[bench] frame %llu vblanks %llu\n", static_cast<unsigned long long>(stats_.frames),
++                         static_cast<unsigned long long>(d_->kernel().vblankCount()));
+         if (stopRequested_.load(std::memory_order_relaxed))
+         {
+             endReason_ = "stopped";
