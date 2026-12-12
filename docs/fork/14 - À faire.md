@@ -1972,3 +1972,12 @@ l'état du jeu, plus sur les seuls numéros de frame.
   donné au portage par PS2X_POKE.
 - À faire : trouver aussi automatiquement le curseur des menus (un mot qui change exactement aux appuis de direction)
   et attendre, avant un appui, que PCSX2 ait le même curseur que le portage.
+
+Hasard de SC3 trouvé (12/12). `discover.py` n'a reconnu aucun générateur simple ; son relevé montrait un bloc de
+650 mots tirés au hasard à chaque frame (0x5f9a98-0x5fa4c0). Le code du jeu (SCES_533.12) a une bibliothèque de
+hasard (0x153138-0x154300) qui tire de trois sources : rand() de la bibliothèque C (newlib, état de 64 bits à
+*0x579de0 + 0xa8), un Mersenne Twister (MT19937, 624 mots à 0x5f9a98, index à 0x4b5c10) et un TT800 (25 mots à
+0x5fa460, index à 0x5fa4c4), ses autres variables à 0x4b5c10-0x4b5c57. Tout est décrit dans
+games/sc3_pal/state.txt (adresses directes ou « *pointeur+décalage ») et recopié chez PCSX2 par `replay.py` avant
+chaque appui de menu (seuls les mots différents sont écrits). À faire pour d'autres jeux : apprendre à
+`discover.py` à reconnaître un Mersenne Twister ou un TT800 (bloc de 624 ou 25 mots), sans lire le code.
