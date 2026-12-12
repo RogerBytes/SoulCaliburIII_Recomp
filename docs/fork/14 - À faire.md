@@ -1921,3 +1921,9 @@ portage l'a au même moment : les deux tirent alors la même chose (adversaire d
 modes deviennent comparables. Le portage n'est pas touché. L'adresse du générateur est à trouver une fois par jeu,
 automatiquement (une variable du jeu qui change de façon désordonnée à chaque frame). À faire si le rejeu de
 « partie1 » (partie rapide) montre un autre adversaire chez PCSX2.
+
+Rejeu de « partie1 » (12/12) : le portage rejoue la partie deux fois à l'identique (mêmes écrans, 16 images sur 16
+identiques au bit près) : déterminisme confirmé. Chez PCSX2, les appuis des menus sont tombés pendant ses chargements
+(plus longs que ceux du portage) et ont été perdus : PCSX2 est resté sur le menu des modes. Correction : un appui fait
+sur un écran immobile (qui attend le joueur), et le premier appui de chaque écran, attendent chez PCSX2 que son image
+soit celle du portage à cet appui ; les appuis suivants (un combat) gardent leur écart, frame pour frame.
