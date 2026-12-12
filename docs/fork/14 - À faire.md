@@ -2002,3 +2002,9 @@ la direction n'a pas été prise (écran encore en chargement) et elle est refai
 la même valeur que le portage » est retirée (les compteurs peuvent partir d'ailleurs). À vérifier aussi plus tard pour
 nous : Greed (modèle Namco d'origine, selon Zephix) et Abelia, cheveux qui traversent, probablement un défaut du
 portage.
+
+Septième rejeu (12/12) : curseurs trouvés (écran des modes : 6 mots, choix du personnage : 4). Mais les trois
+directions de l'écran des modes ont été jugées « pas prises », refaites, donc prises deux fois : le menu est allé trop
+loin et PCSX2 est parti sur un autre écran (0x27), arrêt propre. Certains de ces mots n'existent que dans le portage
+(ex. pile, 0x1ff…). Correction : une direction est prise dès qu'un seul de ses mots a avancé du pas du portage, et elle
+n'est refaite que si aucun mot n'a bougé du tout.
