@@ -1850,3 +1850,11 @@ Méthode retenue pour le banc : chaque capture de PCSX2 est une rafale de 10 fra
 seule image, et au lieu de la série « au repos » de 6 images), et la frame du portage est choisie pour toute la rafale à
 la fois (`shots.burst_choice`, la même fonction pour le banc et le test de capture). Une capture « still » laisse
 120 frames à l'image pour se poser, puis prend sa rafale. Ne dépend d'aucune adresse ni d'aucun écran propre au jeu.
+
+Important, à faire (12/12) : départager les différences douteuses. Le banc compare le portage à PCSX2, mais le rendu
+matériel de PCSX2 (carte graphique) a lui-même des défauts. Quand une différence est trouvée, il faut pouvoir refaire
+la capture PCSX2 avec son rendu logiciel, le plus fidèle à la console (sans être exact à 100 %) : si la différence
+disparaît, c'est PCSX2 qui se trompait ; si elle reste, c'est le portage. Idée retenue, à la demande pendant la revue
+des bugs et sans relancer tout le parcours : à chaque capture, PCSX2 enregistre aussi un « GS dump » d'une frame (les
+ordres de dessin de cette frame, que PCSX2 sait rejouer seul) ; pendant la revue, une commande rejoue ce dump avec le
+rendu logiciel et donne l'image en quelques secondes. Le raccourci de PCSX2 qui fait ce dump est à vérifier.
