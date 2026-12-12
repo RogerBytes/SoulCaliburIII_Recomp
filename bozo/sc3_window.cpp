@@ -414,6 +414,8 @@ int main(int argc, char **argv)
             window.quitAfterFrames = std::stoull(value());
         else if (a == "--lockstep")
             window.lockstep = true; // each game frame presented once, in order: --capture-frames named by the picture's own frame
+        else if (a == "--hidden")
+            window.hidden = true; // tests: the window never shown, the captures read the engine's own picture
         else if (a == "--print")
             opt.printGameOutput = true;
         else if (a == "--no-sound")
@@ -425,7 +427,7 @@ int main(int argc, char **argv)
         else if (!sc3::stateOption(a, value, opt))
         {
             std::fprintf(stderr, "usage: sc3 [--iso image] [--elf path] [--card-dir dir] [--width w] [--height h] [--fullscreen] "
-                                 "[--no-vsync] [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--lockstep] "
+                                 "[--no-vsync] [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--lockstep] [--hidden] "
                                  "[--pad-script [n=]file]... [--print] [--no-sound] [--audio-latency ms] [--wav file] "
                                  "[--save-state file --save-state-at n] [--load-state file [--load-state-at n]]\n");
             return 2;
