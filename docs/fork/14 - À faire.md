@@ -1873,3 +1873,12 @@ et pas chez PCSX2. Le clignotement suit la logique du jeu (son compteur d'images
 c'est le même écart d'environ 47 frames entre l'image et la logique, trouvé dans la mémoire. Ce n'est pas une erreur
 du banc mais un vrai décalage du portage, à étudier (avec le halo manquant). Les éléments qui clignotent seront
 signalés comme tels dans le rapport.
+
+Validé à l'œil (12/12) : à 522 frames dans l'écran titre (là où le banc s'était trompé), la frame du portage donnée
+par le calcul (3687 pour PCSX2 4044) est la bonne. Dans un même écran le décalage ne bouge pas : −41 de 300 à 520
+frames dans le titre, par le temps (les vblanks, option moteur PS2X_VBLANK_LOG, lecture seule) comme par les frames.
+L'erreur venait de la comparaison d'images à un moment où l'écran bouge peu.
+Méthode retenue : un décalage par écran, mesuré sur la rafale de cet écran qui bouge le plus (chez PCSX2, l'attente
+« au repos » prend désormais une rafale de 5 frames tous les 100 frames), et appliqué à toutes les actions de l'écran
+(captures, mémoire, appuis). La capture comparée est celle de ce moment, plus jamais remplacée par « l'image la plus
+proche ».
