@@ -1769,3 +1769,11 @@ exactement pendant ses images, image par image), chaque capture et chaque relev�
 vitesse entre les deux. `--live` garde l'ancienne façon. Le portage garde sa recherche de l'image la plus proche : elle
 sert désormais à trouver l'écart dû aux chargements de chaque écran (un seul nombre par écran), plus à rattraper le
 retard des captures de PCSX2.
+
+Image exacte dans le banc, premiers passages (12/12) : en pause, une capture n'est écrite que si le bouton de capture a
+été vu par PCSX2 avant l'avance d'une image (0,1 s ne suffisait pas, 0,5 s oui). À pleine vitesse entre les moments,
+PCSX2 mettait environ 100 images à ralentir puis à se mettre en pause : les captures tombaient trop tard, l'écran titre
+passait à sa démo (0x8) et le menu des modes n'était jamais atteint. Le banc reste donc à la vitesse de la console
+pendant tout le parcours (`--fast-between` garde l'essai à pleine vitesse). À noter au passage : chez PCSX2, l'écran
+titre lance sa démo vers +760 images ; le portage ne l'a pas fait au même moment (à vérifier quand un trajet ira
+jusque-là).
