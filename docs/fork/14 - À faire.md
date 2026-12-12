@@ -1802,3 +1802,8 @@ Premier passage du test de capture (12/12) : échec, mais pas à cause de la cap
 logos (0x1d), PCSX2 fait encore disparaître le logo namco en fondu, alors que le portage n'affiche aucune nouvelle image
 pendant 63 frames (481 à 543 : rien de présenté) puis passe aux logos Sofdec/ADX. Le fondu de sortie du logo namco
 semble absent chez le portage : à vérifier dans le jeu. Le test se place maintenant à 120 frames, sur Sofdec/ADX.
+Troisième passage (12/12) : là où les deux images sont pareilles, chaque frame PCSX2 tombe sur la frame du portage au
+décalage 0 (806-807, 814-817, 822-827) : la capture paraît exacte. Les écarts viennent d'un vrai défaut du portage :
+à partir de sa frame 551 (logos Sofdec/ADX), le fond de l'écran passe du noir à un gris foncé, alors qu'il reste noir
+chez PCSX2 ; un fondu ne permet alors plus de reconnaître la bonne frame. Le test se fait maintenant sur le film de
+l'éditeur (scène 0x1e), dont les images bougent, et accepte une image affichée deux frames de suite.
