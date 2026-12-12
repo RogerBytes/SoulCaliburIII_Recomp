@@ -1936,3 +1936,11 @@ immobile attendent en plus l'image du portage juste avant l'appui (jamais plus t
 20 secondes, abandon si l'écran change). Un écran que le portage atteint par un appui et qui ne vient pas chez PCSX2
 reçoit l'appui à nouveau (jusqu'à 5 fois). Un écran qui ne vient jamais arrête le rejeu tout de suite (« STOPPED » dans
 replay.txt), avec les planches des captures déjà prises. PCSX2 tourne à pleine vitesse entre les appuis.
+
+Troisième rejeu (12/12) : PCSX2 suit jusqu'au menu des modes puis s'arrête proprement (« STOPPED », 2 minutes) : ses
+appuis pour entrer dans Solo partent pendant son chargement du livre (plus long que celui du portage) et sont perdus.
+Correction : un appui attend l'image du portage quand celle-ci est surtout faite de parties fixes (un menu : 60 à 90 %
+de l'image ; un combat : 10 à 25 %, il n'attend jamais). La comparaison ne porte que sur ces parties fixes et
+éclairées (le livre, les textes), pas sur le fond animé (l'eau suit le temps et diffère chez PCSX2) ni sur le noir
+(un chargement noir ressemblerait sinon à tout). Mesuré sur des images réelles : même menu ≈ 10, autre menu ou
+chargement 34 et plus ; seuil 20.
