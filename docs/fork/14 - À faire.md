@@ -1944,3 +1944,10 @@ de l'image ; un combat : 10 à 25 %, il n'attend jamais). La comparaison ne port
 éclairées (le livre, les textes), pas sur le fond animé (l'eau suit le temps et diffère chez PCSX2) ni sur le noir
 (un chargement noir ressemblerait sinon à tout). Mesuré sur des images réelles : même menu ≈ 10, autre menu ou
 chargement 34 et plus ; seuil 20.
+
+Quatrième rejeu (12/12) : PCSX2 va jusqu'au combat. Les menus (choix du mode, livre Solo, Combats d'arènes)
+correspondent. Mais à l'écran de choix du personnage, PCSX2 chargeait encore (portraits absents) quand les appuis
+droite ont été envoyés : le curseur n'a pas bougé (Zasalamel au lieu de Siegfried). L'adversaire diffère aussi
+(Ivy au lieu de Sophitia) : c'est le hasard, voir la synchronisation prévue. Correction : chez PCSX2, le disque est
+lu sans délai (« fastCDVD », réglage de PCSX2 seulement pour le rejeu, la logique du jeu n'est pas touchée), comme le
+portage lit ses fichiers ; ses chargements se rapprochent de ceux du portage. Seuil d'attente des menus : 26.
