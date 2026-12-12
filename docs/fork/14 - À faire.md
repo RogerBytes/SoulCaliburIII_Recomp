@@ -1717,3 +1717,9 @@ l'image la plus proche était au bord de la fenêtre (90 images avant), le charg
 Une fenêtre dont l'image la plus proche est au bord est maintenant élargie de ce côté (× 3, jusqu'à 900 images avant
 et 300 après) et le portage relancé ; parmi des images aussi proches les unes que les autres (écran fixe), celle la
 plus près du moment est gardée (sans quoi le portage était déplacé d'une ou deux images à chaque tour).
+
+Le titre « pas sur la même image » à l'œil (12/12) : c'était bien la même image, mais celle du portage est 3 pixels plus
+haut (dans les pixels du jeu) que celle de PCSX2. Le banc ne tolérait qu'un pixel de décalage : tout le titre sortait
+différent (14,4 %). Une fois l'image du portage replacée sur celle de PCSX2 : 1,7 %. Le banc cherche maintenant ce
+décalage (jusqu'à 8 pixels de chaque côté) avant de comparer, et le note (« moved +0,-3 »). À regarder : pourquoi
+l'image du portage est 3 pixels plus haut que sur la console (position verticale de l'affichage).
