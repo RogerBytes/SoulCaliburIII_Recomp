@@ -1730,3 +1730,18 @@ est gris foncé chez PCSX2 et blanc chez le portage (Magasin et Options blancs d
 jeu sur les libellés (clignotement, balayage) que le portage ne fait pas ou pas au même moment, ou un libellé que le
 portage n'assombrit pas. Les captures de la fenêtre du portage s'appellent maintenant `nom__at<image>.png` (le « ~ »
 était refusé par le pont vers la machine de test) : les images autour du moment pourront être regardées.
+
+Sixième essai (12/12), deux constats :
+
+- **Écran titre : il manque le halo brillant sur les éclats de pierre qui tournent** (remarqué à l'œil). Piste : c'est
+  la lueur de référence 0xDE (FIX 0x88). Depuis la correction de la lueur, elle ne laisse plus rien passer chez le
+  portage, car le moteur ne garde pas l'alpha de l'image au-delà de 0x80, alors que les éclats sont sans doute
+  dessinés avec un alpha plus haut (c'est ce qui les fait briller sur la console). À corriger : garder l'alpha jusqu'à
+  0xFF dans l'image du moteur (ou au moins pour ce test).
+- **Menu des modes, le libellé « Solo » qui clignote** (jaune / blanc) : jaune chez PCSX2, blanc sur l'image retenue du
+  portage, alors que les images voisines du portage (une ou deux images avant ou après) sont jaunes. Le calage tombe
+  donc à une ou deux images près, ce qu'on ne peut pas faire mieux avec la capture de PCSX2 ; un élément qui clignote
+  ou bouge vite en ressort différent. Piste : comparer chaque pixel à la plus proche des images du portage à deux
+  images près.
+- **« Combat VS » gris foncé chez PCSX2, blanc chez le portage, sur toutes les images du portage** autour du moment
+  (de 4000 à 4179) : une vraie différence du portage, pas un décalage.
