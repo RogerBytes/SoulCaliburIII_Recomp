@@ -619,6 +619,43 @@ namespace sc3::loads
             runtime.registerFunction(0x153c70u, &loggedRandom<11>);
     }
 
+    namespace
+    {
+        // The bench (tools/bench, PS2X_SKIP=<address>[,...], "skip" lines of its state.txt): a game function made to
+        // return at once, in the port as in PCSX2 (a patch there), during the bench's runs only. 0x153ef0, called by
+        // the game's wait loops (0x12e7f0, 0x12ec68, 0x219698), stirs every random generator as many times as the
+        // machine's speed allows and reseeds the twister from rand() at each new frame: the draws after it differed
+        // between the port and PCSX2 (13/12: the CPU's fight went another way). Its result is not read by its callers.
+        void skippedFunction(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
+
+        bool skipListed(const char *list, uint32_t address)
+        {
+            for (const char *p = list; *p;)
+            {
+                char *end = nullptr;
+                const unsigned long value = std::strtoul(p, &end, 16);
+                if (end == p)
+                    return false;
+                if (value == address)
+                    return true;
+                p = *end == ',' ? end + 1 : end;
+            }
+            return false;
+        }
+    }
+
+    void installSkip(Registry &runtime)
+    {
+        const char *list = std::getenv("PS2X_SKIP");
+        if (!list)
+            return;
+        if (skipListed(list, 0x153ef0u))
+        {
+            runtime.registerFunction(0x153ef0u, &skippedFunction);
+            std::fprintf(stderr, "[bench] skip 0x153ef0\n");
+        }
+    }
+
     void install(Registry &runtime)
     {
         runtime.registerFunction(addr::FileRequest, &fileRequest);

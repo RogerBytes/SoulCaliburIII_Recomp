@@ -250,6 +250,8 @@ namespace sc3
         void installCosts(Registry &runtime);
         // The bench (PS2X_RANDOM_LOG): each call of the game's random functions in the log (registered after the costs).
         void installRandomLog(Registry &runtime);
+        // The bench (PS2X_SKIP): the game functions it lists made to return at once (registered last).
+        void installSkip(Registry &runtime);
         // A hook's time, added to `work` when it is the outermost timed call (hooks that call the game calling hooks).
         struct Timed
         {

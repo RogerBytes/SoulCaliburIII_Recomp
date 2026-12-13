@@ -32,6 +32,7 @@ namespace
         sc3::rae::install(runtime);
         sc3::loads::installCosts(runtime);
         sc3::loads::installRandomLog(runtime);
+        sc3::loads::installSkip(runtime);
     }
 }
 
