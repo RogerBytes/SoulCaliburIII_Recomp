@@ -2340,3 +2340,24 @@ Tirage de l'adversaire, suite (13/12) :
   attendent l'écran). Pourtant le combat diverge dès +420 : entrées et hasard identiques, l'écart vient donc de
   l'état du jeu lui-même (calcul différent entre le portage et PCSX2, ou autre source de hasard). Suite : trouver la
   première frame où l'état des combattants diffère, puis le code qui le calcule.
+- Horloge du combat (14/12, ligne `clock 0x4ba6d0 2` de `state.txt`) : le compteur de frames des combattants
+  (demi-mot à 0x4ba6d0 dans le combattant 1, ShadowFighter1 0x4ba07c + 0x654, le même à 0x4d7e50 pour le 2 ; +1 à
+  chaque frame de la logique du combat, remis à 0 à chaque phase). Dans PCSX2, il était 10 frames derrière le
+  portage pendant l'intro et 2 au début du round, alors que les appuis gardaient l'espacement du portage. Chaque
+  moment d'un écran de combat (écran à plus de MATCH_PRESSES appuis) attend maintenant que ce compteur soit celui du
+  portage à la frame d'avant (3e run du portage qui le relève à chaque frame) ; PCSX2 en retard avance, en avance
+  c'est noté. Résultat (321) : combat identique sur les images jusqu'à +1620 (29 s), divergent à +2220.
+- `replay.py --dumps F,...` (14/12) : la mémoire entière de PCSX2 à ces frames du portage (`ram/pcsx2_at_F.bin`) et
+  celle du portage à F - 1 (run 2).
+- Captures du portage (14/12) : une fois sur quatre ou cinq, une capture d'un combat n'a pas la même image d'un
+  lancement à l'autre (caméra et poses légèrement décalées), alors que la mémoire du jeu est identique à l'octet
+  près (`ndet1` contre `ndet5`, frames 2100 et 2400) : le jeu est déterministe, l'image capturée ne l'est pas
+  toujours. Deux variantes seulement (empreintes c3184f et fb8a78 à la frame 2992, la même variante revenue dans deux
+  runs). Essai : retenir le jeu à la fin d'une frame capturée jusqu'à l'écriture de la capture (`onCaptured`,
+  sc3_window.cpp) : aucun effet sur les images décalées, et des attentes de 10 s (la capture ne venait pas, sans
+  doute une frame sans nouvelle image) : retiré. Piste : le rendu de l'image d'une frame dans le moteur (ce qui est
+  publié pour la frame, peut-être une interpolation ou un état de la frame suivante). `replay.py` lance désormais
+  le portage trois fois quand une horloge de combat est donnée, signale « THE PORT IS NOT DETERMINISTIC » et prend
+  pour référence les images des deux runs d'accord.
+- Pour le versus en ligne : le jeu est déterministe dans les relevés (mémoire identique) ; seule la capture d'image
+  varie.
