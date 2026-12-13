@@ -1,0 +1,33 @@
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -828,6 +828,29 @@
+                 std::fprintf(stderr, "[bench] frame %llu poke 0x%08x=0x%08x (was 0x%08x)\n",
+                              static_cast<unsigned long long>(stats_.frames), k.address, k.value, before);
+             }
+-            if (!watchAt.empty())
++            // PS2X_WATCH_FRAMES=<first>-<last>[,...] (the bench): the watched words written on these frames only (a
++            // line of hundreds of words at every frame slowed the port down to a few frames a second).
++            static const std::vector<std::pair<uint64_t, uint64_t>> watchFrames = [] {
++                std::vector<std::pair<uint64_t, uint64_t>> out;
++                if (const char *e = std::getenv("PS2X_WATCH_FRAMES"))
++                    for (const char *p = e; *p;)
++                    {
++                        char *end = nullptr;
++                        const uint64_t a = std::strtoull(p, &end, 10);
++                        if (end == p)
++                            break;
++                        uint64_t b = a;
++                        if (*end == '-')
++                            b = std::strtoull(end + 1, &end, 10);
++                        out.emplace_back(a, b);
++                        p = *end == ',' ? end + 1 : end;
++                    }
++                return out;
++            }();
++            const bool watchNow = watchFrames.empty() ||
++                                  std::any_of(watchFrames.begin(), watchFrames.end(), [&](const auto &r) {
++                                      return stats_.frames >= r.first && stats_.frames <= r.second;
++                                  });
++            if (!watchAt.empty() && watchNow)
+             {
+                 std::string line = std::format("[bench] frame {} watch", stats_.frames);

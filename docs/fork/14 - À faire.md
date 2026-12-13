@@ -2264,3 +2264,9 @@ Tirage de l'adversaire, suite (13/12) :
   de l'état du hasard (`--watch`) et l'état natif de rand ; pendant FOLLOW_AFTER (60) frames après chaque appui
   synchronisé, PCSX2 avance d'une frame à la fois et reçoit avant chacune l'état du portage à la même frame. Ligne
   du rapport : « random state followed frame by frame: N frames ».
+- Encadrement à la frame près (13/12) : rand changé jusqu'à la fin de 1522 change l'adversaire (sauf 1521, où le
+  nouveau tirage retombe par hasard sur Sophitia), à partir de 1523 plus rien : le tirage a lieu pendant la frame
+  1523 du portage (14 frames après l'appui de 1510).
+- Le run 2 du portage avec `--watch` des 670 mots à chaque frame tombe à environ 2,4 frames par seconde (une ligne
+  de 16 Ko par frame) : `patches/bozoengine-watch-frames.patch` (`PS2X_WATCH_FRAMES=a-b,...`, `port.py
+  --watch-frames`) limite le relevé aux fenêtres utiles ; replay.py ne demande plus que [appui - 1, appui + 60].
