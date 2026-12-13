@@ -27,9 +27,7 @@
 #include "bozo/ee/dispatcher.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -37,7 +35,6 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -580,35 +577,6 @@ int main(int argc, char **argv)
             device.push(samples, count);
             wav.write(samples, count);
         };
-
-    // Captures by frame (--capture-frames with --lockstep: the bench, tools/bench): the game held at the end of each
-    // capture frame until the window has saved its picture. Without it the game ran on while the window was about to
-    // present, and a capture now and then was the picture of a frame or so later (14/12: one run in four or five had a
-    // match's screenshot a frame off, the game's memory the same to the byte as the other runs').
-    std::mutex captureMutex;
-    std::condition_variable captureDone;
-    uint64_t capturedFrames = 0;
-    if (window.lockstep && !window.captureFrames.empty())
-    {
-        std::vector<uint64_t> holds = window.captureFrames;
-        std::sort(holds.begin(), holds.end());
-        window.onCaptured = [&](uint64_t frames) {
-            {
-                std::lock_guard<std::mutex> lock(captureMutex);
-                capturedFrames = std::max(capturedFrames, frames);
-            }
-            captureDone.notify_all();
-        };
-        host.onFrame = [&, holds](uint64_t, const R5900Context *) {
-            const uint64_t ended = host.framesEnded();
-            if (!std::binary_search(holds.begin(), holds.end(), ended))
-                return;
-            std::unique_lock<std::mutex> lock(captureMutex);
-            if (!captureDone.wait_for(lock, std::chrono::seconds(10), [&] { return capturedFrames >= ended; }))
-                std::fprintf(stderr, "sc3: the capture of frame %llu did not come within 10 s\n",
-                             static_cast<unsigned long long>(ended));
-        };
-    }
 
     bozo::app::Game game;
     game.run = [&] {
