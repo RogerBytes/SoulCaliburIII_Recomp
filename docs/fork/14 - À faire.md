@@ -2288,3 +2288,15 @@ Tirage de l'adversaire, suite (13/12) :
   en une suite hexadécimale par bloc et par frame (« [bench] frame N range 0xADRESSE <hex> »), bien moins coûteux
   que 670 mots ; `port.py --watch-ranges`. replay.py relève ainsi l'état du hasard et `replay.py --follow-all` le
   donne à PCSX2 à chaque frame jusqu'à la fin (pour le combat, où l'ordinateur tire au hasard en jouant).
+- Trois rejeux avec les lignes `decided` (13/12, 303, 305, 306) : Sophitia dans PCSX2 les trois fois. L'adversaire
+  est synchronisé.
+- Calage dans le combat (13/12, remarque de Harry : l'image du début du combat n'est pas la même frame) : les appuis
+  du combat calés sur l'image (« proche et ne se rapproche plus ») tombaient 1 à 2 frames à côté (rapport : appui 1716
+  à l'écran + 45 contre + 44 dans le portage, 1817 à + 147 contre + 145). Correction (idée de Harry : des points de
+  repère) : les compteurs du jeu. Le run 2 du portage garde sa mémoire 3, 2 et 1 frames avant chaque appui
+  synchronisé ; les mots qui augmentent d'exactement 1 à chaque frame sont des compteurs du jeu (temps du round,
+  frames d'un écran) ; dans PCSX2, au moment de l'appui, l'écart que donne la majorité de ces compteurs (à 120 frames
+  près au plus) place l'appui sur la frame du portage (ligne « by the game's counters » du rapport). L'image reste la
+  méthode quand aucun compteur ne s'accorde.
+- `bench_queue.py` relisait la file seulement quand elle était vide (une demande ajoutée pendant une autre passait
+  après celles déjà vues) : il la relit maintenant après chaque demande (effectif à son prochain lancement).
