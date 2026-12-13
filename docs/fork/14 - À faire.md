@@ -2231,3 +2231,6 @@ Tirage de l'adversaire, suite (13/12) :
   l'adversaire est pris (cf. la note « le curseur de l'ordinateur marche au hasard pendant toute la sélection »).
   Test décisif dans le portage seul : 7 écrit dans les deux mots à la fin de la frame 1635 ; si l'adversaire devient
   Xianghua, c'est lui.
+- Test du curseur (13/12, `20261213-041151-diag-cpu-cursor`) : 7 écrit à 0x5315a8/0x5315ac à la fin de 1635
+  (journal « was 0x9 ») : toujours Sophitia. Trop tard (le mot est figé dès 1580, après l'appui de 1574) ou mauvais
+  mot. Suite : le même avant l'appui de 1574 (à 1560) et avant celui de 1510 (à 1500).
