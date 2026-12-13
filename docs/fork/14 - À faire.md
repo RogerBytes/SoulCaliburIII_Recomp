@@ -2300,3 +2300,24 @@ Tirage de l'adversaire, suite (13/12) :
   méthode quand aucun compteur ne s'accorde.
 - `bench_queue.py` relisait la file seulement quand elle était vide (une demande ajoutée pendant une autre passait
   après celles déjà vues) : il la relit maintenant après chaque demande (effectif à son prochain lancement).
+- Rejeu avec les compteurs (13/12, 308) : ÉCHEC. Dans les menus, des compteurs qui ne sont pas ceux de l'écran
+  disaient PCSX2 de 3 à 12 frames en avance ; un appui est tombé trop tôt, PCSX2 est resté sur l'écran 0x7 et le
+  rejeu s'est arrêté (moment 25/249, « screen 0xb never came »). Correction (14/12) : l'écart des compteurs n'est
+  plus pris que s'il tombe à CLOCK_AGREE (3) frames au plus du compte fait sur l'écran ; sinon le rapport le note
+  (« not taken ») et l'appui reste calé sur l'image.
+- Divergence du combat (14/12, remarque de Harry : ce n'est pas un décalage de frames, le combat part dans une autre
+  direction) : cause trouvée dans le code. 0x153ef0, appelé par les trois boucles d'attente du jeu (0x12e7f0,
+  0x12ec68, 0x219698), ressème le twister avec rand() à chaque nouvelle frame (mot 0x473e10 comparé à 0x4b5c28) puis
+  remue tous les générateurs tant que le jeu attend (selon l'octet 0x473e18) : environ 11 000 fois par frame dans le
+  portage, un autre nombre dans PCSX2, aussi au milieu d'une frame. Aucun rejeu à la frame près ne peut reproduire
+  cela. Son résultat n'est pas lu par ses appelants.
+- Lignes `skip` (14/12) : une fonction du jeu rendue immédiatement, des deux côtés, pendant les tests du banc
+  seulement. Ligne de `state.txt` : `skip 0x153ef0 random-stirring-while-waiting`. Portage : `PS2X_SKIP=<adresse>,...`
+  (`port.py --skip`), lu par `sc3::loads::installSkip` (sc3_loads.cpp, enregistré en dernier ; seule 0x153ef0 est
+  connue). PCSX2 : replay.py écrit un patch `.pnach` (`jr ra` puis `nop` sur les deux premiers mots de la fonction,
+  `patch=1,EE,...`) dans un dossier `cheats` propre au run, nommé `SCES-53312_240E8377.pnach` et `240E8377.pnach`
+  (240E8377 : le numéro de l'exécutable pour PCSX2, tous ses mots de 32 bits combinés par XOR, `ps2_disc.elf_crc`),
+  active les cheats pour ce run (`EnableCheats`, `Folders/Cheats`) et remet les deux réglages d'avant à la fin. Au
+  premier écran repère, replay.py relit la fonction par PINE : si le patch n'est pas en place, le rejeu s'arrête.
+  Le jeu ne tire plus au hasard que dans sa logique, pareil des deux côtés ; le rendu n'est pas touché. Rejeu
+  (309 : compilation, 310 : `replay.py partie1`) à vérifier sur les images du combat côte à côte.
