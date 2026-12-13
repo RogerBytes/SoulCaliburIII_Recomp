@@ -2118,3 +2118,12 @@ tirés (0x474b20, 8 octets) sont recopiés avec le hasard à chaque appui synchr
 endroit), mais jamais au début de l'écran du tirage (un mauvais tirage doit rester visible) ; 2) le hasard est tenu à
 la valeur du portage dès le dernier moment avant son tirage (le relâché du dernier appui), image par image, jusqu'au
 tirage de PCSX2, avant ou après le changement d'écran.
+
+Quinzième rejeu (13/12) : les trois premiers tirages (titre, menu des modes, choix du personnage) sont les mêmes que
+dans le portage, hasard tenu. Le tirage de l'adversaire diffère encore (PCSX2 : 0x0f pour J2, le portage 0x14), alors
+que le hasard et les mots tirés étaient ceux du portage juste avant : ce tirage dépend donc d'autre chose que de ce qu'on
+recopie (piste : la fonction de hasard appelée une fois par frame, 0x153ef0, compare 0x4b5c28 au compteur de frames du
+jeu 0x473e10, qui n'a pas la même valeur des deux côtés ; ou l'état de la sélection de l'ordinateur). À chercher.
+En attendant : quand le tirage de PCSX2 diffère, le banc le note (« ANOTHER draw … to look into », et un total
+« DRAWS: n the same, m different » dans replay.txt) puis écrit le tirage du portage par-dessus, pour que la suite (le
+combat) se compare avec les mêmes personnages. Le tirage différent reste signalé, il n'est pas caché.
