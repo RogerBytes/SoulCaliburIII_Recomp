@@ -2321,3 +2321,22 @@ Tirage de l'adversaire, suite (13/12) :
   premier écran repère, replay.py relit la fonction par PINE : si le patch n'est pas en place, le rejeu s'arrête.
   Le jeu ne tire plus au hasard que dans sa logique, pareil des deux côtés ; le rendu n'est pas touché. Rejeu
   (309 : compilation, 310 : `replay.py partie1`) à vérifier sur les images du combat côte à côte.
+- Rejeux 310-319 (14/12) avec les lignes `skip` : patch pris dans PCSX2 (relu par PINE au premier appui ; au premier
+  écran repère, le code du jeu n'est pas encore chargé : zéros lus), adversaire et avant-combat identiques, combat
+  encore divergent.
+- `replay.py --match` (14/12) : la mémoire de PCSX2 comparée à celle du portage (frames attendue ± 2) sur les mots que
+  le jeu change, seulement ceux que PCSX2 a comme l'une de ces frames ; données gardées dans `match/` du run. Au début
+  du round (+420), PCSX2 ressemblait à 94 % au portage mais 2 frames en arrière.
+- Calage des appuis d'un combat sur les compteurs du jeu (14/12, 3e run du portage qui relève les compteurs à chaque
+  frame) : essayé puis réduit à une simple mention dans le rapport ; il décalait un appui d'une frame (voir ligne
+  suivante).
+- Ligne `pad 0x4733a0` de `state.txt` (14/12) : la copie des boutons du joueur 1 par le jeu (0x4733a2, 16 bits, bit à
+  0 = bouton tenu ; dans le portage un appui prévu à la frame f y apparaît à la fin de f+1). Relue à chaque frame des
+  deux côtés (`--follow-all`) ; `pad.txt` du résultat liste ses changements, le rapport les écarts entre changements
+  qui ne sont pas les mêmes. `PAD_SETTLE` (0,25 s) entre un changement de la manette virtuelle et la frame suivante
+  de PCSX2.
+- Résultat (319, 14/12) : dans le combat, tous les appuis arrivent au jeu avec exactement les mêmes écarts que dans
+  le portage (plus aucun écart après la frame 1829 du portage ; ceux d'avant sont dans les menus, où les appuis
+  attendent l'écran). Pourtant le combat diverge dès +420 : entrées et hasard identiques, l'écart vient donc de
+  l'état du jeu lui-même (calcul différent entre le portage et PCSX2, ou autre source de hasard). Suite : trouver la
+  première frame où l'état des combattants diffère, puis le code qui le calcule.
