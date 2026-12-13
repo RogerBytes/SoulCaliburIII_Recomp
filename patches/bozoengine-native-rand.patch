@@ -1,0 +1,16 @@
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -838,6 +838,13 @@
+                 std::fprintf(stderr, "%s\n", line.c_str());
+             }
+         }
++        // PS2X_RAND_STATE=1 (the bench, tools/bench): the native rand's state (libs::Rand, the port's answer to the
++        // game's rand: kept here, not in the game's memory, whose copy stays at 1) at each frame's end, read only
++        // ("[bench] frame N rand 0x<state>"): given to PCSX2 in the game's memory as the port has it. Nothing without it.
++        static const bool randStateLog = [] { const char *v = std::getenv("PS2X_RAND_STATE"); return v && *v == '1'; }();
++        if (randStateLog)
++            std::fprintf(stderr, "[bench] frame %llu rand 0x%016llx\n", static_cast<unsigned long long>(stats_.frames),
++                         static_cast<unsigned long long>(libraries().rand.state));
+         if (stopRequested_.load(std::memory_order_relaxed))
+         {
+             endReason_ = "stopped";

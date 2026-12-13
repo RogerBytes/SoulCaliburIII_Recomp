@@ -2199,3 +2199,17 @@ Tirage de l'adversaire, suite (13/12) :
   1635 (journal « poke … was … »), l'écran de présentation à 1792 montre toujours Siegfried contre Sophitia. Les
   compteurs à 1635 ne décident pas de l'adversaire. Suite : perturber plus tôt (compteurs à 800, avant le menu des
   modes ; états du hasard à 1300, à l'entrée des Combats d'arènes) pour encadrer le moment où il est fixé.
+- Perturbations dans le portage (13/12, `20261213-034939-diag-early-counters` : compteurs à 800 ;
+  `20261213-034958-diag-early-random` : TT800/générateur à décalages et début du twister à 1300) : toujours
+  Sophitia. Le portage tire donc son adversaire de quelque chose que ces écritures ne touchent pas.
+- CAUSE TROUVÉE : dans le portage, l'état de rand() dans la mémoire du jeu (*0x579de0+0xa8 = 0x579b98) vaut 1 à
+  toutes les frames (1280-1670), alors que rand est appelé sans arrêt ; dans PCSX2 il vaut par exemple
+  0xf36be6c8eb1978b5. Le moteur répond lui-même à rand/srand (`libs::Rand`, `runtime/libs/libc.cpp`, même
+  générateur que newlib) et garde l'état chez lui, pas dans la mémoire du jeu. Le banc copiait donc « 1 » dans
+  PCSX2 à chaque appui synchronisé : le hasard de PCSX2 repartait d'un état que le portage n'avait pas, et comme
+  0x153ef0 ressème le twister depuis rand() à chaque frame, tout le reste divergeait.
+- Correction (lecture seule) : `patches/bozoengine-native-rand.patch` (appliqué après watch-poke par
+  `scripts/fork_build.sh`) écrit l'état natif de rand à la fin de chaque frame avec `PS2X_RAND_STATE=1`
+  (« [bench] frame N rand 0x... ») ; `port.py --native-rand` ; replay.py le passe toujours au portage et, pour une
+  ligne de `state.txt` marquée `native-rand`, prend l'état dans ce journal à la frame du relevé au lieu de la
+  mémoire. La ligne « draw 0x474b20 » est retirée de `state.txt` (fausse).
