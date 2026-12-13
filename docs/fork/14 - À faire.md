@@ -2234,3 +2234,13 @@ Tirage de l'adversaire, suite (13/12) :
 - Test du curseur (13/12, `20261213-041151-diag-cpu-cursor`) : 7 écrit à 0x5315a8/0x5315ac à la fin de 1635
   (journal « was 0x9 ») : toujours Sophitia. Trop tard (le mot est figé dès 1580, après l'appui de 1574) ou mauvais
   mot. Suite : le même avant l'appui de 1574 (à 1560) et avant celui de 1510 (à 1500).
+- Test du curseur avant l'appui de 1574 (13/12, `20261213-041402-diag-cpu-cursor2`, 7 écrit à 1570, journal « was
+  0x8 / 0x9 ») : toujours Sophitia. 0x5315a8/0x5315ac ne décident pas de l'adversaire. Piste abandonnée.
+- Bilan des perturbations dans le portage : rien de ce qui est dans la mémoire du jeu et qui a été touché (compteurs
+  à 800 et 1635, générateurs à 1300, 0x5315a8 à 1570 et 1635) ne change l'adversaire. Ce qui reste : l'état natif de
+  rand (hors de la mémoire du jeu), qu'aucun essai n'a pu toucher. Prochaine étape, à reprendre à tête reposée :
+  pouvoir écrire l'état natif de rand dans le portage (une extension de PS2X_POKE, par exemple « rand=<valeur> »),
+  puis le changer à différentes frames pour encadrer le moment où l'adversaire est fixé (une dichotomie : chaque
+  essai d'une minute coupe l'intervalle en deux). Ensuite, à ce moment-là, comparer la mémoire des deux runs donne la
+  case de l'adversaire sans hypothèse. La synchronisation frame par frame du hasard (validée par Harry) reste à
+  faire ensuite.
