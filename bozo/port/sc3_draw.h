@@ -248,6 +248,8 @@ namespace sc3
         bool timing(); // SC3_AUDIO_STATS on
         // Costs (SC3_AUDIO_STATS): the main loop's calls timed (registered last: an override there is wrapped).
         void installCosts(Registry &runtime);
+        // The bench (PS2X_RANDOM_LOG): each call of the game's random functions in the log (registered after the costs).
+        void installRandomLog(Registry &runtime);
         // A hook's time, added to `work` when it is the outermost timed call (hooks that call the game calling hooks).
         struct Timed
         {

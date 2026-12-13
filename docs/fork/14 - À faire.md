@@ -2145,3 +2145,20 @@ tirage) : 0x475441 (portage 20, comme le J2 tiré à 0x474b24 ; PCSX2 0), 0x4753
 préparation du combat (personnages, arène) : à étudier en premier. Méthode suivante : comparer deux runs PCSX2 qui ont
 tiré deux adversaires différents (Sophitia au 13e rejeu, Xianghua aux autres), ou suivre dans le code du jeu qui écrit
 0x475441.
+
+Tirage de l'adversaire, suite (13/12) :
+- La zone 0x474ad0-0x4763f0 (0x1920 octets, remise à zéro par 0x147e90, pointée par 0x4763f0/0x4763f4) est une
+  réserve de mémoire allouée à la volée : 0x475441 et ses voisines n'y sont pas des variables fixes (aucun code ne
+  les adresse directement). Piste abandonnée.
+- Les identifiants des personnages suivent la table des noms du jeu (0x494058 : Mitsurugi 0, Seong Mi-na 1, Taki 2,
+  Maxi 3, Voldo 4, Sophitia 5, Siegfried 6, Rock 7, Ivy 8, Kilik 9, Xianghua 10, Lizardman 11...). Partie1 : Siegfried
+  contre Sophitia (portage) ou Xianghua (PCSX2), mode « Combats d'arènes ».
+- Aucun octet de 0x46c900-0x660000 ne vaut 5 dans le portage et 10 dans PCSX2 : l'adversaire n'y est pas rangé sous
+  cette forme. Le bloc 0x61f000-0x623400 qui diffère est une banque de sons (en-têtes « PHDp ») : une conséquence de
+  l'adversaire chargé, pas la cause.
+- Comparer les mémoires ne suffit pas : le portage journalise désormais chaque appel des fonctions de hasard du jeu
+  (`PS2X_RANDOM_LOG`, `port.py --random-log`, lecture seule, rien sans la variable ; `bozo/port/sc3_loads.cpp`,
+  `installRandomLog`) : « [bench] random <fonction> from <appelant> a0 <argument> -> <résultat> » pour 0x153138
+  (l'enveloppe de rand), 0x4329f8 (rand), 0x153150 (Mersenne Twister), 0x153a60 (TT800), entre les lignes
+  « [bench] frame N » de `--vblank-log`. But : l'appelant qui tire l'adversaire (argument = nombre de personnages),
+  la frame du tirage, puis où le résultat est rangé (lu dans le code à cet appelant).

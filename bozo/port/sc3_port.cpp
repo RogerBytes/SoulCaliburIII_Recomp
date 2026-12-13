@@ -31,6 +31,7 @@ namespace
         sc3::audio::install(runtime);
         sc3::rae::install(runtime);
         sc3::loads::installCosts(runtime);
+        sc3::loads::installRandomLog(runtime);
     }
 }
 

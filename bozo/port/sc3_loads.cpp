@@ -548,6 +548,48 @@ namespace sc3::loads
             runtime.registerFunction(0x12f4d8u, &timedCallee<29>);
     }
 
+    namespace
+    {
+        // The bench (tools/bench, PS2X_RANDOM_LOG set): each call of the game's random functions, read only, in the
+        // log beside the engine's "[bench] frame N" lines: "[bench] random <function> from <caller> a0 <argument> ->
+        // <result>" (rand's wrapper 0x153138, rand 0x4329f8, the Mersenne Twister 0x153150, TT800 0x153a60): which
+        // code draws what and when, the port beside PCSX2. Nothing without it.
+        constexpr uint32_t kRandomCalls[] = {0x153138u, 0x4329f8u, 0x153150u, 0x153a60u};
+        RecompiledFunction g_randomInner[std::size(kRandomCalls)] = {};
+
+        template <size_t I>
+        void loggedRandom(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t from = getRegU32(ctx, 31), a0 = getRegU32(ctx, 4);
+            g_randomInner[I](rdram, ctx, runtime);
+            std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x\n", kRandomCalls[I], from, a0, getRegU32(ctx, 2));
+        }
+
+        template <size_t I>
+        void logRandom(Registry &runtime)
+        {
+            RecompiledFunction inner = runtime.find(kRandomCalls[I]);
+            if (!inner)
+                for (size_t k = 0; k < sc3_function_count; ++k)
+                    if (sc3_function_table[k].address == kRandomCalls[I])
+                        inner = sc3_function_table[k].function;
+            if (!inner)
+                return;
+            g_randomInner[I] = inner;
+            runtime.registerFunction(kRandomCalls[I], &loggedRandom<I>);
+        }
+    }
+
+    void installRandomLog(Registry &runtime)
+    {
+        if (!std::getenv("PS2X_RANDOM_LOG"))
+            return;
+        logRandom<0>(runtime);
+        logRandom<1>(runtime);
+        logRandom<2>(runtime);
+        logRandom<3>(runtime);
+    }
+
     void install(Registry &runtime)
     {
         runtime.registerFunction(addr::FileRequest, &fileRequest);
