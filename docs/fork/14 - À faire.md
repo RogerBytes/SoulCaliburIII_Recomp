@@ -2135,3 +2135,13 @@ same » restent à revoir avec ce doute. Prochain diagnostic : `--state-dumps` g
 avant chaque appui synchronisé (portage ram_<appui - 1>.bin, PCSX2 pcsx2_press_<appui>.bin) ; au premier appui du
 combat (1716), les personnages sont chargés : chercher les mots égaux au portage quand PCSX2 joue Sophitia et
 différents quand il joue Xianghua, puis retrouver dans le portage quand ils sont écrits.
+
+Dix-septième rejeu (13/12, diagnostic `--state-dumps`) : mémoire des deux côtés à chaque appui synchronisé (dossiers
+runs/sc3_pal/20261213-024802-replay-partie1-2/ram et 20261213-024920-pcsx2-replay-partie1/ram, gardés pour la suite).
+Au premier appui du combat (1716), PCSX2 charge encore (beaucoup de zéros chez lui) : comparer plutôt à 1817. Pistes
+relevées (octets égaux des deux côtés à 1636, différents à 1817, écrits dans le portage entre 1650 et 1660, c.-à-d. au
+tirage) : 0x475441 (portage 20, comme le J2 tiré à 0x474b24 ; PCSX2 0), 0x4753e6/0x4753ea/0x4753f6 (39, 17, 39),
+0x475471 (45), 0x475482/0x475486 (46), 0x4b7812/0x4b7819 (34, 32). La zone 0x475400-0x475500 ressemble à la
+préparation du combat (personnages, arène) : à étudier en premier. Méthode suivante : comparer deux runs PCSX2 qui ont
+tiré deux adversaires différents (Sophitia au 13e rejeu, Xianghua aux autres), ou suivre dans le code du jeu qui écrit
+0x475441.
