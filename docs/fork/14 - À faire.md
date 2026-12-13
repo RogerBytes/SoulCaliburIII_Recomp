@@ -2247,3 +2247,11 @@ Tirage de l'adversaire, suite (13/12) :
 - `patches/bozoengine-native-rand-poke.patch` (après native-rand) : `PS2X_RAND_POKE=<frame>:<état>[,...]` change
   l'état natif de rand à la fin de cette frame (« [bench] frame N rand poke … (was …) ») ; `port.py --rand-poke`.
   Premier encadrement : trois runs du portage, l'état changé à 1300, 1500 et 1600, capture à 1792.
+- PREMIER RÉSULTAT NET (13/12, `dice-1300`, `dice-1500`, `dice-1600`) : l'état natif de rand changé à 1300 ou à
+  1500 donne Kilik ; changé à 1600, Sophitia comme sans changement. L'adversaire dépend donc bien de rand et il est
+  fixé entre les frames 1500 et 1600 (autour de l'appui de 1574, la validation du joueur). Encadrement plus fin lancé
+  (1520 à 1590).
+- `bench_queue.py` (13/12) : file d'attente du banc. Lancé une fois dans un terminal du host, il exécute l'une
+  après l'autre les demandes déposées dans `queue/` (`<nom>.cmd`, une ligne : un outil du banc et ses arguments ;
+  seulement port.py, replay.py, build.py, discover.py, probe.py, capture_test.py, exact_test.py, lancés sans shell,
+  ou `kill-port`), sortie dans `<nom>.out`, fin dans `<nom>.done`. Permet d'enchaîner les essais sans intervention.
