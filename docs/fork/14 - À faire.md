@@ -2107,3 +2107,14 @@ PCSX2 « the same draw » à chaque fois (le titre : 38 frames après le début 
 après). Reste : l'écran de combat était calé sur son début chez PCSX2, alors que PCSX2 tire 166 frames plus tard que
 le portage par rapport à ce début : ses images du combat sont en avance d'un écran (l'intro de l'arène au lieu du VS).
 Correction : après un tirage, l'écran se cale sur le tirage (même écart en frames depuis le tirage des deux côtés).
+
+Quatorzième rejeu (13/12) : le calage du combat sur le tirage marche (écran VS au même moment, « COMBAT 2 COMBATTRE!! »
+à la même frame des deux côtés), mais l'adversaire redevient Xianghua : Harry avait raison de se méfier, le Sophitia du
+13e rejeu pouvait être de la chance. Cette fois PCSX2 avait tiré AVANT le début de son écran de combat (au 13e, 166
+frames après) : ses chargements varient d'un run à l'autre. Et ses mots tirés n'étaient même pas ceux du portage avant
+le tirage : en Combats d'arènes, le curseur de l'ordinateur se promène au hasard sur les personnages pendant tout le
+choix, et son choix part de là où il est ; ce curseur avait suivi un autre chemin chez PCSX2. Corrections : 1) les mots
+tirés (0x474b20, 8 octets) sont recopiés avec le hasard à chaque appui synchronisé (les curseurs repartent du même
+endroit), mais jamais au début de l'écran du tirage (un mauvais tirage doit rester visible) ; 2) le hasard est tenu à
+la valeur du portage dès le dernier moment avant son tirage (le relâché du dernier appui), image par image, jusqu'au
+tirage de PCSX2, avant ou après le changement d'écran.
