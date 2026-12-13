@@ -2162,3 +2162,10 @@ Tirage de l'adversaire, suite (13/12) :
   (l'enveloppe de rand), 0x4329f8 (rand), 0x153150 (Mersenne Twister), 0x153a60 (TT800), entre les lignes
   « [bench] frame N » de `--vblank-log`. But : l'appelant qui tire l'adversaire (argument = nombre de personnages),
   la frame du tirage, puis où le résultat est rangé (lu dans le code à cet appelant).
+- Première compilation (13/12) refusée par `scripts/sc3_overrides_list.py` : un `registerFunction` doit nommer une
+  adresse de `sc3_addresses.txt` (`addr::`) ou une adresse écrite en clair (`--literals`), pas une case de tableau.
+  Les quatre adresses sont donc écrites en clair. Le message « la rustine ne s'applique pas …free_host.cpp:708 » du
+  même journal est sans effet : c'est `bozoengine-ram-dump.patch`, déjà appliqué, que `--reverse --check` ne
+  reconnaît plus depuis que `bozoengine-vblank-log.patch` a été ajouté juste après lui (son contexte de fin a
+  changé) ; il retente alors de l'appliquer, ce qui échoue sans rien toucher. Même chose à prévoir pour vblank-log
+  maintenant suivi de watch-poke.

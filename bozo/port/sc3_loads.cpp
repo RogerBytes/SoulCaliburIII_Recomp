@@ -565,18 +565,16 @@ namespace sc3::loads
             std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x\n", kRandomCalls[I], from, a0, getRegU32(ctx, 2));
         }
 
-        template <size_t I>
-        void logRandom(Registry &runtime)
+        // The code a random function had (another override, or the generated function): what its log runs.
+        bool findRandom(Registry &runtime, size_t i)
         {
-            RecompiledFunction inner = runtime.find(kRandomCalls[I]);
+            RecompiledFunction inner = runtime.find(kRandomCalls[i]);
             if (!inner)
                 for (size_t k = 0; k < sc3_function_count; ++k)
-                    if (sc3_function_table[k].address == kRandomCalls[I])
+                    if (sc3_function_table[k].address == kRandomCalls[i])
                         inner = sc3_function_table[k].function;
-            if (!inner)
-                return;
-            g_randomInner[I] = inner;
-            runtime.registerFunction(kRandomCalls[I], &loggedRandom<I>);
+            g_randomInner[i] = inner;
+            return inner != nullptr;
         }
     }
 
@@ -584,10 +582,14 @@ namespace sc3::loads
     {
         if (!std::getenv("PS2X_RANDOM_LOG"))
             return;
-        logRandom<0>(runtime);
-        logRandom<1>(runtime);
-        logRandom<2>(runtime);
-        logRandom<3>(runtime);
+        if (findRandom(runtime, 0))
+            runtime.registerFunction(0x153138u, &loggedRandom<0>);
+        if (findRandom(runtime, 1))
+            runtime.registerFunction(0x4329f8u, &loggedRandom<1>);
+        if (findRandom(runtime, 2))
+            runtime.registerFunction(0x153150u, &loggedRandom<2>);
+        if (findRandom(runtime, 3))
+            runtime.registerFunction(0x153a60u, &loggedRandom<3>);
     }
 
     void install(Registry &runtime)
