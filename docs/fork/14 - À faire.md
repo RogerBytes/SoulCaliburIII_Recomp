@@ -2127,3 +2127,11 @@ jeu 0x473e10, qui n'a pas la même valeur des deux côtés ; ou l'état de la s�
 En attendant : quand le tirage de PCSX2 diffère, le banc le note (« ANOTHER draw … to look into », et un total
 « DRAWS: n the same, m different » dans replay.txt) puis écrit le tirage du portage par-dessus, pour que la suite (le
 combat) se compare avec les mêmes personnages. Le tirage différent reste signalé, il n'est pas caché.
+
+Seizième rejeu (13/12) : « DRAWS: 3 the same, 1 different ». Mais écrire le tirage du portage par-dessus chez PCSX2
+n'a rien changé (toujours Xianghua) : 0x474b20/0x474b24 ne sont PAS les personnages chargés pour le combat (sans doute
+un affichage ou un curseur de la sélection ; chez PCSX2 ils ont même bougé puis sont revenus). Les trois tirages « the
+same » restent à revoir avec ce doute. Prochain diagnostic : `--state-dumps` garde aussi la mémoire des deux côtés juste
+avant chaque appui synchronisé (portage ram_<appui - 1>.bin, PCSX2 pcsx2_press_<appui>.bin) ; au premier appui du
+combat (1716), les personnages sont chargés : chercher les mots égaux au portage quand PCSX2 joue Sophitia et
+différents quand il joue Xianghua, puis retrouver dans le portage quand ils sont écrits.
