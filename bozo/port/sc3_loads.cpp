@@ -552,9 +552,10 @@ namespace sc3::loads
     {
         // The bench (tools/bench, PS2X_RANDOM_LOG set): each call of the game's random functions, read only, in the
         // log beside the engine's "[bench] frame N" lines: "[bench] random <function> from <caller> a0 <argument> ->
-        // <result>" (rand's wrapper 0x153138, rand 0x4329f8, the Mersenne Twister 0x153150, TT800 0x153a60): which
-        // code draws what and when, the port beside PCSX2. Nothing without it.
-        constexpr uint32_t kRandomCalls[] = {0x153138u, 0x4329f8u, 0x153150u, 0x153a60u};
+        // <result> f0 <float result>" (every entry of the random library 0x152dd0..0x154300 called from elsewhere, and
+        // rand 0x4329f8): which code draws what and when, the port beside PCSX2. Nothing without it.
+        constexpr uint32_t kRandomCalls[] = {0x153138u, 0x4329f8u, 0x153150u, 0x153a60u, 0x153338u, 0x1533d0u,
+                                             0x1534d0u, 0x153728u, 0x153760u, 0x153988u, 0x153ba0u, 0x153c70u};
         RecompiledFunction g_randomInner[std::size(kRandomCalls)] = {};
         unsigned long long g_randomStirs = 0;
 
@@ -570,8 +571,8 @@ namespace sc3::loads
                 ++g_randomStirs;
                 return;
             }
-            std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x stirred %llu\n", kRandomCalls[I], from, a0,
-                         getRegU32(ctx, 2), g_randomStirs);
+            std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x f0 %g stirred %llu\n", kRandomCalls[I], from, a0,
+                         getRegU32(ctx, 2), static_cast<double>(ctx->f[0]), g_randomStirs);
             g_randomStirs = 0;
         }
 
@@ -600,6 +601,22 @@ namespace sc3::loads
             runtime.registerFunction(0x153150u, &loggedRandom<2>);
         if (findRandom(runtime, 3))
             runtime.registerFunction(0x153a60u, &loggedRandom<3>);
+        if (findRandom(runtime, 4))
+            runtime.registerFunction(0x153338u, &loggedRandom<4>);
+        if (findRandom(runtime, 5))
+            runtime.registerFunction(0x1533d0u, &loggedRandom<5>);
+        if (findRandom(runtime, 6))
+            runtime.registerFunction(0x1534d0u, &loggedRandom<6>);
+        if (findRandom(runtime, 7))
+            runtime.registerFunction(0x153728u, &loggedRandom<7>);
+        if (findRandom(runtime, 8))
+            runtime.registerFunction(0x153760u, &loggedRandom<8>);
+        if (findRandom(runtime, 9))
+            runtime.registerFunction(0x153988u, &loggedRandom<9>);
+        if (findRandom(runtime, 10))
+            runtime.registerFunction(0x153ba0u, &loggedRandom<10>);
+        if (findRandom(runtime, 11))
+            runtime.registerFunction(0x153c70u, &loggedRandom<11>);
     }
 
     void install(Registry &runtime)

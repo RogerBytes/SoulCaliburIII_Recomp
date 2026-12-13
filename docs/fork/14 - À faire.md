@@ -2176,3 +2176,11 @@ Tirage de l'adversaire, suite (13/12) :
   nombre de tours de cette boucle, donc selon la vitesse du processeur (PCSX2 : selon les cycles émulés) ; le
   copier à un appui ne suffit pas si le tirage a lieu plus tard. Le journal ne compte plus que ces appels internes
   (0x152dd0-0x154300) et les donne avec l'appel suivant venu d'ailleurs (« stirred N »).
+- Deuxième essai de `--random-log` (13/12, `20261213-032648-diag-random`, 1720 frames en moins d'une minute) :
+  seuls des appels à TT800 (0x153a60) venus d'ailleurs, depuis 0x1eb14c, 0x28ab30/0x28ab38/0x28ac40 (jusqu'à 1541)
+  et 0x15ccf0-0x15cef8 (frame 1651, trois fois neuf appels : des particules, résultats flottants). Aucun tirage
+  d'adversaire visible : la bibliothèque a d'autres entrées appelées depuis le reste du jeu (lu dans le code :
+  0x153138 100 appelants, 0x153150 23, 0x153338 2, 0x1533d0 32, 0x1534d0 15, 0x153728 397 (rand ramené à un
+  flottant), 0x153760 90, 0x153988 59, 0x153a60 139, 0x153ba0 122 (un générateur à décalages, état 0x4b5c30),
+  0x153c70 60), et 0x153728 appelle rand depuis la bibliothèque (donc compté comme brassage). Le journal couvre
+  désormais ces douze entrées, avec le résultat flottant (f0) en plus.
