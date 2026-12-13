@@ -2100,3 +2100,10 @@ partir du début de l'écran, il avance image par image en réécrivant cet éta
 PCSX2 tire à son tour, et note si le tirage est le même. À rendre automatique plus tard (trouver seul les mots tirés).
 Au passage : le jeu sème son hasard une seule fois au démarrage, avec un nombre de 0 à 4095 tiré de compteurs de la
 machine (compteurs de performance du processeur + minuterie 3, 0x12d5dc-0x12d604) ; tout le hasard en découle.
+
+Treizième rejeu (13/12) : MÊME ADVERSAIRE ET MÊME ARÈNE. Siegfried contre Sophitia des deux côtés. Le journal donne
+chaque tirage du portage (écran titre frame 723, menu des modes 794, choix du personnage 1270, combat 1653) et chez
+PCSX2 « the same draw » à chaque fois (le titre : 38 frames après le début de son écran ; le combat : 166 frames
+après). Reste : l'écran de combat était calé sur son début chez PCSX2, alors que PCSX2 tire 166 frames plus tard que
+le portage par rapport à ce début : ses images du combat sont en avance d'un écran (l'intro de l'arène au lieu du VS).
+Correction : après un tirage, l'écran se cale sur le tirage (même écart en frames depuis le tirage des deux côtés).
