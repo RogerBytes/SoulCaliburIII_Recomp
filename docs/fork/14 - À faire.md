@@ -2225,3 +2225,9 @@ Tirage de l'adversaire, suite (13/12) :
   décalages : à vérifier).
 - Même rejeu : « direction at the port's frame 1119: PCSX2's menu never stood still » (menu des modes), sans
   conséquence ici (le menu s'est posé à 2941), à surveiller.
+- Piste suivante (13/12) : un mot qui erre au hasard pendant la sélection des personnages puis se fige après le
+  choix du joueur : 0x5315a8/0x5315ac (portage : 13, 4, 12, 2, 5 entre 1330 et 1540, puis 9 dès 1580 ; PCSX2 :
+  7 à l'appui de 1636, quand il a tiré Xianghua ; 0x53160c suit aussi). Ce serait le curseur de l'ordinateur, dont
+  l'adversaire est pris (cf. la note « le curseur de l'ordinateur marche au hasard pendant toute la sélection »).
+  Test décisif dans le portage seul : 7 écrit dans les deux mots à la fin de la frame 1635 ; si l'adversaire devient
+  Xianghua, c'est lui.
