@@ -556,13 +556,23 @@ namespace sc3::loads
         // code draws what and when, the port beside PCSX2. Nothing without it.
         constexpr uint32_t kRandomCalls[] = {0x153138u, 0x4329f8u, 0x153150u, 0x153a60u};
         RecompiledFunction g_randomInner[std::size(kRandomCalls)] = {};
+        unsigned long long g_randomStirs = 0;
 
         template <size_t I>
         void loggedRandom(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t from = getRegU32(ctx, 31), a0 = getRegU32(ctx, 4);
             g_randomInner[I](rdram, ctx, runtime);
-            std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x\n", kRandomCalls[I], from, a0, getRegU32(ctx, 2));
+            // The random library's own calls (0x152dd0..0x154300: 0x153ef0 stirs the generators thousands of times a
+            // frame, in the game's wait loop) only counted, told with the next call from elsewhere ("stirred N").
+            if (from >= 0x152dd0u && from < 0x154300u)
+            {
+                ++g_randomStirs;
+                return;
+            }
+            std::fprintf(stderr, "[bench] random %#x from %#x a0 %#x -> %#x stirred %llu\n", kRandomCalls[I], from, a0,
+                         getRegU32(ctx, 2), g_randomStirs);
+            g_randomStirs = 0;
         }
 
         // The code a random function had (another override, or the generated function): what its log runs.

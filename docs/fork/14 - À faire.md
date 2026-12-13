@@ -2169,3 +2169,10 @@ Tirage de l'adversaire, suite (13/12) :
   reconnaît plus depuis que `bozoengine-vblank-log.patch` a été ajouté juste après lui (son contexte de fin a
   changé) ; il retente alors de l'appliquer, ce qui échoue sans rien toucher. Même chose à prévoir pour vblank-log
   maintenant suivi de watch-poke.
+- Premier essai de `--random-log` (13/12) : beaucoup trop lent (environ 1,5 frame par minute, arrêté à la frame 20).
+  Le portage appelle les générateurs environ 11 000 fois par frame, presque tous depuis 0x153ef0 (appelants
+  0x153f98, 0x153fb0, 0x153fc0) : cette fonction « remue » le hasard dans la boucle d'attente du jeu (rand, puis
+  1 à 4 tirages de chaque générateur, à chaque tour). Conséquence importante : l'état du hasard avance selon le
+  nombre de tours de cette boucle, donc selon la vitesse du processeur (PCSX2 : selon les cycles émulés) ; le
+  copier à un appui ne suffit pas si le tirage a lieu plus tard. Le journal ne compte plus que ces appels internes
+  (0x152dd0-0x154300) et les donne avec l'appel suivant venu d'ailleurs (« stirred N »).
