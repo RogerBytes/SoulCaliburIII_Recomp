@@ -1,0 +1,37 @@
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -850,5 +850,34 @@
+             std::fprintf(stderr, "[bench] frame %llu rand 0x%016llx\n", static_cast<unsigned long long>(stats_.frames),
+                          static_cast<unsigned long long>(libraries().rand.state));
++        // PS2X_RAND_POKE=<frame>:<state>[,...] (frame decimal, state hexadecimal; the bench): the native rand's state
++        // set at the end of that frame (what the game draws from changed on purpose, to find when a draw is made).
++        struct RandPoke { uint64_t frame, state; };
++        static const std::vector<RandPoke> randPokes = [] {
++            std::vector<RandPoke> out;
++            if (const char *e = std::getenv("PS2X_RAND_POKE"))
++                for (const char *p = e; *p;)
++                {
++                    char *end = nullptr;
++                    RandPoke k{};
++                    k.frame = std::strtoull(p, &end, 10);
++                    if (end == p || *end != ':')
++                        break;
++                    k.state = std::strtoull(end + 1, &end, 16);
++                    out.push_back(k);
++                    p = *end == ',' ? end + 1 : end;
++                }
++            std::sort(out.begin(), out.end(), [](const RandPoke &a, const RandPoke &b) { return a.frame < b.frame; });
++            return out;
++        }();
++        static size_t randPokeNext = 0;
++        while (randPokeNext < randPokes.size() && stats_.frames >= randPokes[randPokeNext].frame)
++        {
++            const RandPoke &k = randPokes[randPokeNext++];
++            std::fprintf(stderr, "[bench] frame %llu rand poke 0x%016llx (was 0x%016llx)\n",
++                         static_cast<unsigned long long>(stats_.frames), static_cast<unsigned long long>(k.state),
++                         static_cast<unsigned long long>(libraries().rand.state));
++            libraries().rand.state = k.state;
++        }
+         if (stopRequested_.load(std::memory_order_relaxed))
+         {
+             endReason_ = "stopped";

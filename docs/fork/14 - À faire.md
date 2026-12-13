@@ -2244,3 +2244,6 @@ Tirage de l'adversaire, suite (13/12) :
   essai d'une minute coupe l'intervalle en deux). Ensuite, à ce moment-là, comparer la mémoire des deux runs donne la
   case de l'adversaire sans hypothèse. La synchronisation frame par frame du hasard (validée par Harry) reste à
   faire ensuite.
+- `patches/bozoengine-native-rand-poke.patch` (après native-rand) : `PS2X_RAND_POKE=<frame>:<état>[,...]` change
+  l'état natif de rand à la fin de cette frame (« [bench] frame N rand poke … (was …) ») ; `port.py --rand-poke`.
+  Premier encadrement : trois runs du portage, l'état changé à 1300, 1500 et 1600, capture à 1792.
