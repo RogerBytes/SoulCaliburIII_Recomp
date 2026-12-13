@@ -2270,3 +2270,12 @@ Tirage de l'adversaire, suite (13/12) :
 - Le run 2 du portage avec `--watch` des 670 mots à chaque frame tombe à environ 2,4 frames par seconde (une ligne
   de 16 Ko par frame) : `patches/bozoengine-watch-frames.patch` (`PS2X_WATCH_FRAMES=a-b,...`, `port.py
   --watch-frames`) limite le relevé aux fenêtres utiles ; replay.py ne demande plus que [appui - 1, appui + 60].
+- Rejeu avec le hasard suivi image par image (13/12, `20261213-045109-pcsx2-replay-partie1`, 868 frames suivies) :
+  PCSX2 tire encore Kilik. Le jeu remue aussi le hasard pendant ses attentes au milieu d'une frame (0x153ef0 est
+  appelé par trois boucles d'attente : 0x12e7f0, 0x12ec68, 0x219698), donc l'état donné au début d'une frame
+  n'est pas forcément celui que voit un tirage plus loin dans la même frame.
+- Cases de l'adversaire (13/12, `pick-base` contre `pick-other` : même run du portage, rand changé à 1500 dans le
+  second, mémoire à 1522 et 1524) : sept demi-mots à 0x4d77e0 (Sophitia 6, Kilik 12, Xianghua 13 ; vérifié sur les
+  mémoires des runs de PCSX2 qui avaient tiré Xianghua), 0x4f6bcc/0x4f6bd2 (même numéro), 0x4f2e48/0x4f2e4c (une
+  autre numérotation : 3, 15, 22), 0xc48802. Lignes `decided` de `state.txt` : ces mots sont donnés avec l'état du
+  hasard (à chaque appui synchronisé et image par image après), les valeurs du portage écrites sur celles de PCSX2.
