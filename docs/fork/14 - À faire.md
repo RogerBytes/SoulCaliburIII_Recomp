@@ -2087,3 +2087,16 @@ Outil de diagnostic ajouté (13/12) : `replay.py NAME --state-dumps` garde la m�
 première frame de chaque écran qui suit un appui (portage : ram/ram_<frame>.bin du 2e passage ; PCSX2 :
 ram/pcsx2_<frame du portage>.bin, lue par PINE avant que le hasard ne soit donné). Comparer les deux au début du combat
 montre où est rangé l'adversaire tiré ; la mémoire du portage à d'autres frames dira quand il est écrit.
+
+Tirage de l'adversaire trouvé (13/12). Mémoire entière comparée au début du combat (portage / PCSX2, `--state-dumps`)
+et mémoire du portage seul à 13 moments entre le choix du personnage et le combat (`port.py --ram`) : les personnages
+des deux joueurs sont à 0x474b20 (J1) et 0x474b24 (J2, choisi par l'ordinateur en Combats d'arènes). Le portage y écrit
+le choix final entre ses frames 1650 et 1660, avant l'écran du combat (1672) ; PCSX2 l'écrit après le début de son
+écran de combat (à ce moment il a encore les anciennes valeurs) : son chargement est plus long, et le tirage se fait à
+la fin du chargement. Le hasard n'était donc jamais le même au moment du tirage. Correction : games/sc3_pal/state.txt
+déclare ces mots (« draw 0x474b20 8 ») ; le banc fait écrire au portage sa mémoire sur chaque frame autour de chaque
+écran qui suit un appui, repère la frame où ces mots changent et garde l'état du hasard juste avant ; chez PCSX2, à
+partir du début de l'écran, il avance image par image en réécrivant cet état avant chaque image, jusqu'à ce que
+PCSX2 tire à son tour, et note si le tirage est le même. À rendre automatique plus tard (trouver seul les mots tirés).
+Au passage : le jeu sème son hasard une seule fois au démarrage, avec un nombre de 0 à 4095 tiré de compteurs de la
+machine (compteurs de performance du processeur + minuterie 3, 0x12d5dc-0x12d604) ; tout le hasard en découle.
