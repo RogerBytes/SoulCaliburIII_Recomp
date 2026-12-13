@@ -2195,3 +2195,7 @@ Tirage de l'adversaire, suite (13/12) :
   de ces compteurs. Test : dans le portage seul, ces compteurs décalés (+1000, +500 pour 0x473e14) à la fin de la
   frame 1635 (`--poke`), capture de l'écran de présentation du combat à 1792 : si l'adversaire change, c'est un
   compteur.
+- Test des compteurs (13/12, `20261213-034608-diag-counters`) : les cinq valeurs bien écrites à la fin de la frame
+  1635 (journal « poke … was … »), l'écran de présentation à 1792 montre toujours Siegfried contre Sophitia. Les
+  compteurs à 1635 ne décident pas de l'adversaire. Suite : perturber plus tôt (compteurs à 800, avant le menu des
+  modes ; états du hasard à 1300, à l'entrée des Combats d'arènes) pour encadrer le moment où il est fixé.
