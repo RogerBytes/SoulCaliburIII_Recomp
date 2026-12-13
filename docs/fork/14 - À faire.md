@@ -2072,3 +2072,14 @@ le hasard donné au dernier appui a eu 36 frames de plus pour avancer chez PCSX2
 arrive peu après un appui (120 frames au plus), le portage écrit sa mémoire à la première frame de l'écran ; chez
 PCSX2, depuis l'écran d'avant, le jeu est avancé image par image (600 au plus) jusqu'à la première frame de cet écran,
 et l'état du hasard du portage y est écrit.
+
+Douzième rejeu (13/12) : calage toujours bon (combat à +45/+44), hasard donné aussi à la première frame de chaque
+écran qui suit un appui (0x1e, 0x7, 0xb, 0x8), mais l'adversaire diffère encore (Xianghua ; Sophitia dans le portage).
+Donc le tirage ne se joue pas seulement sur l'état du générateur à ces moments-là. Lu dans le code : le hasard est semé
+une seule fois au démarrage (0x12d5dc-0x12d604) à partir de compteurs matériels (compteurs de performance du
+processeur et minuterie 3, 0x10001800), différents entre le portage et PCSX2 ; la bibliothèque de hasard a aussi une
+fonction appelée une fois par frame de jeu (0x153ef0, elle compare 0x4b5c28 au compteur 0x473e10). Pistes : 1) le
+tirage (adversaire, arène) se fait à un moment où PCSX2 n'est pas calé (pendant un chargement plus long chez lui) ;
+2) il dépend d'une donnée calculée plus tôt (ordre des adversaires du mode préparé à l'entrée du mode). Prochaine
+étape : trouver le mot mémoire de l'adversaire choisi en comparant la mémoire du portage et celle de PCSX2 (lue par
+PINE) au début du combat, puis, dans le portage seul, à quelle frame ce mot est écrit : on saura quand le tirage a lieu.
