@@ -2284,3 +2284,7 @@ Tirage de l'adversaire, suite (13/12) :
   loin (port 2692) elles divergent (pas le même endroit ni la même situation) : le combat lui-même diverge (l'IA de
   l'ordinateur tire au hasard pendant le combat, pas couvert par les lignes `decided`). Deux rejeux de plus en file
   (304, 305) pour vérifier que l'adversaire n'est pas un hasard (consigne : plusieurs runs avant de conclure).
+- `patches/bozoengine-watch-ranges.patch` (13/12) : `PS2X_WATCH_RANGES=adresse:octets,...` écrit des blocs de mémoire
+  en une suite hexadécimale par bloc et par frame (« [bench] frame N range 0xADRESSE <hex> »), bien moins coûteux
+  que 670 mots ; `port.py --watch-ranges`. replay.py relève ainsi l'état du hasard et `replay.py --follow-all` le
+  donne à PCSX2 à chaque frame jusqu'à la fin (pour le combat, où l'ordinateur tire au hasard en jouant).

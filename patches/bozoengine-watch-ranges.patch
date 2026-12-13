@@ -1,0 +1,74 @@
+--- a/BozoEngine/runtime/host/free_host.cpp
++++ b/BozoEngine/runtime/host/free_host.cpp
+@@ -880,8 +880,71 @@
+             std::fprintf(stderr, "[bench] frame %llu rand poke 0x%016llx (was 0x%016llx)\n",
+                          static_cast<unsigned long long>(stats_.frames), static_cast<unsigned long long>(k.state),
+                          static_cast<unsigned long long>(libraries().rand.state));
+             libraries().rand.state = k.state;
+         }
++        // PS2X_WATCH_RANGES=<address>:<bytes>[,...] (hexadecimal; the bench): these bytes of the game's memory at each
++        // frame's end, read only, as one hexadecimal run per range ("[bench] frame N range 0xADDRESS <hex>"); with
++        // PS2X_WATCH_FRAMES, on those frames only. Cheaper than PS2X_WATCH for a block (a random state of 2.7 KB).
++        struct WatchRange { uint32_t address, bytes; };
++        static const std::vector<WatchRange> watchRanges = [] {
++            std::vector<WatchRange> out;
++            if (const char *e = std::getenv("PS2X_WATCH_RANGES"))
++                for (const char *p = e; *p;)
++                {
++                    char *end = nullptr;
++                    WatchRange r{};
++                    r.address = static_cast<uint32_t>(std::strtoul(p, &end, 16)) & (kRamSize - 1);
++                    if (end == p || *end != ':')
++                        break;
++                    r.bytes = static_cast<uint32_t>(std::strtoul(end + 1, &end, 16));
++                    if (r.address + r.bytes > kRamSize)
++                        r.bytes = kRamSize - r.address;
++                    out.push_back(r);
++                    p = *end == ',' ? end + 1 : end;
++                }
++            return out;
++        }();
++        if (!watchRanges.empty())
++        {
++            static const std::vector<std::pair<uint64_t, uint64_t>> rangeFrames = [] {
++                std::vector<std::pair<uint64_t, uint64_t>> out;
++                if (const char *e = std::getenv("PS2X_WATCH_FRAMES"))
++                    for (const char *p = e; *p;)
++                    {
++                        char *end = nullptr;
++                        const uint64_t a = std::strtoull(p, &end, 10);
++                        if (end == p)
++                            break;
++                        uint64_t b = a;
++                        if (*end == '-')
++                            b = std::strtoull(end + 1, &end, 10);
++                        out.emplace_back(a, b);
++                        p = *end == ',' ? end + 1 : end;
++                    }
++                return out;
++            }();
++            const bool now = rangeFrames.empty() || std::any_of(rangeFrames.begin(), rangeFrames.end(), [&](const auto &r) {
++                                 return stats_.frames >= r.first && stats_.frames <= r.second;
++                             });
++            if (now)
++            {
++                static const char digits[] = "0123456789abcdef";
++                const uint8_t *mem = d_->runtime().memory.ram();
++                std::string line;
++                for (const WatchRange &r : watchRanges)
++                {
++                    line.assign(std::format("[bench] frame {} range 0x{:08x} ", stats_.frames, r.address));
++                    line.reserve(line.size() + 2 * r.bytes + 1);
++                    for (uint32_t i = 0; i < r.bytes; ++i)
++                    {
++                        line.push_back(digits[mem[r.address + i] >> 4]);
++                        line.push_back(digits[mem[r.address + i] & 15]);
++                    }
++                    line.push_back('\n');
++                    std::fwrite(line.data(), 1, line.size(), stderr);
++                }
++            }
++        }
+         if (stopRequested_.load(std::memory_order_relaxed))
+         {
+             endReason_ = "stopped";
