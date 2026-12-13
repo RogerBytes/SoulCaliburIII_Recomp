@@ -2184,3 +2184,14 @@ Tirage de l'adversaire, suite (13/12) :
   flottant), 0x153760 90, 0x153988 59, 0x153a60 139, 0x153ba0 122 (un générateur à décalages, état 0x4b5c30),
   0x153c70 60), et 0x153728 appelle rand depuis la bibliothèque (donc compté comme brassage). Le journal couvre
   désormais ces douze entrées, avec le résultat flottant (f0) en plus.
+- Troisième essai de `--random-log` (13/12, `20261213-034153-diag-random`, les douze entrées) : entre 1300 et 1720,
+  aucun tirage entier ; tous les appels venus d'ailleurs donnent des flottants pour des effets (particules,
+  balancements : 0x1eb14c, 0x28ab30-0x28b800, 0x15c558-0x15cef8, 0x1434c4-0x143644, 0x1ef86c-0x1ef8b0, 0x1efa00,
+  0x1efcd8, 0x1d2548-0x1d27c8...). Rien avant 1304 (le compteur de brassage arrive à 8,9 millions à ce moment).
+  Conclusion provisoire : l'adversaire des « Combats d'arènes » n'est pas tiré par la bibliothèque de hasard.
+- Les compteurs du jeu diffèrent beaucoup entre les deux côtés au même appui : à 1636, 0x473e08 vaut 1634 dans le
+  portage et 3523 dans PCSX2 (0x473e10 : 1647 / 3507 ; 0x473e14 : 823 / 1753 ; 0x4b5c28 = 0x473e10). PCSX2 a compté
+  deux fois plus de frames (chargements plus longs, début plus long). Hypothèse suivante : l'adversaire dépend d'un
+  de ces compteurs. Test : dans le portage seul, ces compteurs décalés (+1000, +500 pour 0x473e14) à la fin de la
+  frame 1635 (`--poke`), capture de l'écran de présentation du combat à 1792 : si l'adversaire change, c'est un
+  compteur.
