@@ -2255,3 +2255,12 @@ Tirage de l'adversaire, suite (13/12) :
   après l'autre les demandes déposées dans `queue/` (`<nom>.cmd`, une ligne : un outil du banc et ses arguments ;
   seulement port.py, replay.py, build.py, discover.py, probe.py, capture_test.py, exact_test.py, lancés sans shell,
   ou `kill-port`), sortie dans `<nom>.out`, fin dans `<nom>.done`. Permet d'enchaîner les essais sans intervention.
+- Encadrement fin (13/12, file d'attente) : rand changé à 1520 donne Xianghua, à 1540 et après Sophitia ; le tirage
+  est entre 1521 et 1540. Dans le code : 0x38fc04 appelle 0x153c70 (un générateur de la bibliothèque, flottant entre
+  0 et 1), le multiplie par la longueur d'une liste de personnages (s6, terminée par -1), en prend l'élément et le
+  range à s4+2 : c'est le tirage de l'adversaire des Combats d'arènes. Le journal de hasard du portage l'avait vu
+  à la frame 1524 (« 0x153c70 from 0x38fc0c »), 14 frames après l'appui de 1510 (la validation du joueur).
+- replay.py (13/12) : le hasard suivi image par image. Le run 2 du portage note à chaque fin de frame les 670 mots
+  de l'état du hasard (`--watch`) et l'état natif de rand ; pendant FOLLOW_AFTER (60) frames après chaque appui
+  synchronisé, PCSX2 avance d'une frame à la fois et reçoit avant chacune l'état du portage à la même frame. Ligne
+  du rapport : « random state followed frame by frame: N frames ».
