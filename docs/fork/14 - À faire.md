@@ -2213,3 +2213,15 @@ Tirage de l'adversaire, suite (13/12) :
   (« [bench] frame N rand 0x... ») ; `port.py --native-rand` ; replay.py le passe toujours au portage et, pour une
   ligne de `state.txt` marquée `native-rand`, prend l'état dans ce journal à la frame du relevé au lieu de la
   mémoire. La ligne « draw 0x474b20 » est retirée de `state.txt` (fausse).
+- Dix-huitième rejeu (13/12, état natif de rand donné) : l'état natif est bien lu (« [bench] frame N rand 0x… » à
+  chaque frame du run 2 du portage) et donné à PCSX2 à 16 appuis ; le portage reste déterministe (16/16 images
+  identiques). Adversaire : Sophitia dans le portage, Kilik dans PCSX2 (Xianghua avant la correction) : le
+  changement d'état a bien changé le tirage de PCSX2, mais pas encore le bon. Raison : l'état avance à chaque frame
+  d'un nombre de tirages qui dépend de la vitesse de la machine (0x153ef0 remue rand et les générateurs dans la
+  boucle d'attente : environ 11 000 fois par frame dans le portage), donc l'état donné à l'appui de 1636 n'est plus
+  celui du portage au moment du tirage (vers 1652). Il faut donner l'état à chaque frame jusqu'au tirage, à la frame
+  correspondante du portage (l'état natif de rand est déjà dans le journal à chaque frame ; pour les générateurs du
+  twister, réensemencé depuis rand à chaque frame par 0x153ef0, rand suffit peut-être ; TT800 et le générateur à
+  décalages : à vérifier).
+- Même rejeu : « direction at the port's frame 1119: PCSX2's menu never stood still » (menu des modes), sans
+  conséquence ici (le menu s'est posé à 2941), à surveiller.
