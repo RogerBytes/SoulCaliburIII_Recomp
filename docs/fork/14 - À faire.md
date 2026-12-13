@@ -2083,3 +2083,7 @@ tirage (adversaire, arène) se fait à un moment où PCSX2 n'est pas calé (pend
 2) il dépend d'une donnée calculée plus tôt (ordre des adversaires du mode préparé à l'entrée du mode). Prochaine
 étape : trouver le mot mémoire de l'adversaire choisi en comparant la mémoire du portage et celle de PCSX2 (lue par
 PINE) au début du combat, puis, dans le portage seul, à quelle frame ce mot est écrit : on saura quand le tirage a lieu.
+Outil de diagnostic ajouté (13/12) : `replay.py NAME --state-dumps` garde la mémoire entière du jeu des deux côtés à la
+première frame de chaque écran qui suit un appui (portage : ram/ram_<frame>.bin du 2e passage ; PCSX2 :
+ram/pcsx2_<frame du portage>.bin, lue par PINE avant que le hasard ne soit donné). Comparer les deux au début du combat
+montre où est rangé l'adversaire tiré ; la mémoire du portage à d'autres frames dira quand il est écrit.
