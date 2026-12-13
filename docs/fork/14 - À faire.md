@@ -2279,3 +2279,8 @@ Tirage de l'adversaire, suite (13/12) :
   mémoires des runs de PCSX2 qui avaient tiré Xianghua), 0x4f6bcc/0x4f6bd2 (même numéro), 0x4f2e48/0x4f2e4c (une
   autre numérotation : 3, 15, 22), 0xc48802. Lignes `decided` de `state.txt` : ces mots sont donnés avec l'état du
   hasard (à chaque appui synchronisé et image par image après), les valeurs du portage écrites sur celles de PCSX2.
+- PREMIER SUCCÈS (13/12, `20261213-053038-pcsx2-replay-partie1`, lignes `decided`) : PCSX2 tire Sophitia comme le
+  portage ; au début du combat (port 2092) les deux images montrent la même scène, la même pose au même moment. Plus
+  loin (port 2692) elles divergent (pas le même endroit ni la même situation) : le combat lui-même diverge (l'IA de
+  l'ordinateur tire au hasard pendant le combat, pas couvert par les lignes `decided`). Deux rejeux de plus en file
+  (304, 305) pour vérifier que l'adversaire n'est pas un hasard (consigne : plusieurs runs avant de conclure).
