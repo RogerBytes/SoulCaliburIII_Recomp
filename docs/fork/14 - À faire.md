@@ -2379,3 +2379,17 @@ Tirage de l'adversaire, suite (13/12) :
 - État (14/12) : un combat contre l'ordinateur est identique entre PCSX2 et le portage pendant environ 29 s ; au-delà,
   les écarts d'arrondi de PCSX2 font diverger le combat. La comparaison d'un combat long demande soit un PCSX2 plus
   fidèle sur les flottants, soit des comparaisons repartant d'états identiques.
+- Recopie limitée aux combattants (14/12, ligne `resync 0x4ba000 0x3b000`, `--resync 30`) : aucun effet, divergence au
+  même endroit avec la même image. Les écarts de derniers bits ne sont donc pas la cause de la divergence de
+  `partie1`.
+- Cause probable dans `partie1` : une pause en plein round (START aux frames 3478 et 3498 du portage). Relevés
+  (`--dumps`, run `20261214-015138`) : l'horloge des combattants n'avance que de 9 frames entre 3470 et 3490 (jeu en
+  pause), la première vraie différence apparaît là (0x4c29f4 : -0,969 dans PCSX2, -0,977 dans le portage). Avant,
+  seulement des derniers bits et des signes de zéro (+0 dans PCSX2, -0 dans le portage, des matrices des combattants
+  à 0x4bd11c, 0x4da844...).
+- À FAIRE : gérer une pause pendant un combat. Pendant la pause, l'horloge des combattants est arrêtée : le banc ne
+  peut pas caler sur elle la reprise (START de sortie), qui tombe alors sur une autre frame que dans le portage. Piste :
+  une horloge qui avance aussi en pause (celle du menu de pause, ou le compteur de frames du jeu à l'écran de pause),
+  ou caler la sortie de pause sur l'image du menu comme dans les menus.
+- `partie2` (14/12) : un combat sans pause pendant les rounds (START seulement pour passer les intros et entre les
+  rounds), pour vérifier le rejeu sans ce cas.
