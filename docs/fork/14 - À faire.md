@@ -2568,3 +2568,9 @@ L'outil est considéré fini quand A, B et C sont faits.
   des requêtes de flux disque (son) encore en cours dans PCSX2 et vides dans le portage, où la lecture du disque est
   instantanée. Piste pour le START de 1261 : l'intro attend la fin de ces flux. Essai 395 : `fastCDVD` dans PCSX2
   (aide d'environnement, visible au rapport).
+- Option de banc `PS2X_CD_TIMED` (portage, inactive sans la variable) : les lectures du disque se terminent après le
+  temps d'un lecteur, le jeu continue de tourner pendant ce temps. Premier effet (test 401) : écran 0x1 à la frame 131
+  au lieu de 95 (PCSX2 : 235), écart 0x1→0x23 de 32 frames au lieu de 21 (PCSX2 : 40). Un enregistrement fait sans
+  l'option ne convient plus (ses appuis tombent trop tôt) : `replay.py NOM --retime NOUVEAU` (outil `retime.py`) recale
+  les appuis écran par écran. Le cache des passages du portage se fonde désormais sur le contenu du programme (un build
+  de même taille avait réutilisé d'anciens passages, test 400).
