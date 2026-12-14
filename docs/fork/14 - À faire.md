@@ -2588,3 +2588,12 @@ L'outil est considéré fini quand A, B et C sont faits.
   START de 1260 passe ; le combat est suivi jusqu'à la frame 1405 du portage. Arrêt suivant à 1406, sur le combattant 2
   (0x4d7858 et voisins) : les appuis d'après (1313, 1322, 1352) arrivaient en retard dans PCSX2. Leur calage est
   recalculé après la reprise (test 411).
+- Tests 411 à 420 (réglage de `--press-until-taken`) : meilleur résultat avec le recalage sur l'horloge du combat
+  + 1 frame après le START répété (tests 413, 415, 416) ; le START de 1260 passe. Arrêt suivant à 1314 : le START de
+  1313 atteint le jeu de PCSX2 une frame avant celui du portage (drapeaux d'appui 0x473310 et voisins), signe d'un
+  recalage décalé d'une frame. Le recalage se lit sur l'horloge 0x4ba6d0, qui est dans les compteurs donnés depuis le
+  portage : elle ne suffit pas à trouver la frame exacte tant que les combattants sont immobiles. Essais écartés :
+  recalage + 0 et + 2, appuis suivants décalés d'une frame (arrêt plus tôt). Piste suivante : trouver la frame du
+  portage par l'état complet du jeu (pas seulement les combattants).
+- A0 : le relevé par appui des menus sépare désormais les mots « temps » (qui bougent des deux côtés depuis l'appui
+  précédent) des autres, et écrit tout dans `menus.txt` du passage PCSX2 (test 421).
