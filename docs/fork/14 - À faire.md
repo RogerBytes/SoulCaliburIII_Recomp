@@ -2504,3 +2504,34 @@ Constats SC3 :
 4. **Méthode.** Comparaison mémoire frame par frame, arrêt au premier écart, recherche de la cause plutôt que masquage.
    Quand l'écart vient du portage, on corrige le portage (option de banc inactive sans variable d'environnement si
    c'est une question de banc, correction normale sinon). Les images servent à confirmer, pas à juger.
+
+## Banc d'essai : feuille de route (validée le 14/12)
+
+Une étape n'est validée que si le banc passe sans écart, images à l'appui.
+
+**Partie A — Mode Arcade (partie rapide) : enchaîner les combats sans écart**
+- A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours : bloqué à la frame 1261 (second START de
+  l'intro), étape d'intro 0x4f2ee8 en avance dans le portage.
+- A2. Deux combats d'affilée (nouvel enregistrement).
+- A3. Un parcours Arcade complet, jusqu'à la fin.
+- A4. Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
+
+**Partie B — Les autres modes, un par un**
+- B1. Versus contre l'ordinateur.
+- B2. Tales of Souls.
+- B3. Chronicles of the Sword.
+- B4. Les autres modes (entraînement, Soul Arena, World Competition…).
+
+**Partie C — Outil rapide et propre (en parallèle, quand c'est utile)**
+- C1. Sauvegardes d'état des deux côtés, pour repartir juste avant le problème. Fait côté portage
+  (`port.py --save-state-at` / `--load-state`), mais la reprise n'est pas encore identique à une partie complète
+  (l'état du son et quelques compteurs de temps diffèrent, les combattants sont identiques). Reste : côté PCSX2, et la
+  reprise de `replay.py` depuis les deux sauvegardes.
+- C2. Refactorisation : retirer les anciennes méthodes de calage (après A2).
+- C3. Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
+
+L'outil est considéré fini quand A, B et C sont faits.
+
+**Partie D — Prochaine version de l'outil : autres jeux**
+- D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
+- D2. Un premier autre jeu.
