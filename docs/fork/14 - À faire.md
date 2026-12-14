@@ -2559,3 +2559,6 @@ L'outil est considéré fini quand A, B et C sont faits.
   remplit pas ces structures de voix côté EE (son traité nativement), le jeu le croit libre plus tôt et accepte
   START ; PCSX2 joue la voix et ne l'accepte pas. Ce serait un écart du portage (son), à corriger dans le moteur ou le
   jeu, pas dans le banc. À vérifier : quelle fonction écrit 0x563390 dans PCSX2, et ce que le portage fait à sa place.
+- Essai `PS2X_NUSOUND_DELAY` (14/12, tests 392-393) : la fonction de délai de NUSOUND.IRX (0x21510) laissée telle que
+  compilée bloque le portage (116 frames seulement, aucun écran au-delà) : piste abandonnée sous cette forme. L'état
+  du son reste la piste principale ; il faudra un délai modelé sur le temps de l'IOP plutôt que le retour immédiat.
