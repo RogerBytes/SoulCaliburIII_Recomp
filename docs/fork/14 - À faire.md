@@ -2361,3 +2361,21 @@ Tirage de l'adversaire, suite (13/12) :
   pour référence les images des deux runs d'accord.
 - Pour le versus en ligne : le jeu est déterministe dans les relevés (mémoire identique) ; seule la capture d'image
   varie.
+- Divergence vers +1620/+1920 (14/12, `--dumps 3300,3350,3400`) : horloge des combattants, appuis et hasard
+  identiques ; les seules nouvelles différences entre PCSX2 et le portage sont des flottants des combattants
+  (animation) décalés de 1 à 3 unités sur leurs derniers bits (8,55134 contre 8,55137). Le moteur calcule les
+  flottants comme la console (ops_fpu.h, d'après des captures de référence : addition tronquée avec un bit de garde,
+  multiplication arrondie au plus proche, VU0 au plus proche) ; PCSX2 les approche par ses modes d'arrondi SSE. Ces
+  écarts existent dès le début du combat et finissent par changer un coup.
+- `--pcsx2-set SECTION/KEY=VALUE` (14/12) : un réglage de PCSX2 pour un seul run. Essai `EmuCore/CPU/VU0.Roundmode=0`
+  (au plus proche) : aucun effet, mêmes images. PCSX2 réécrit ses réglages en quittant (processus de l'AppImage encore
+  là après le lanceur) : la remise en place attend maintenant qu'aucun processus PCSX2 ne reste (30 s au plus).
+- `--resync N` (14/12) : toutes les N frames du dernier écran, les flottants de PCSX2 qui ne diffèrent de ceux du
+  portage que par leurs derniers bits (même signe et exposant 0x60-0x9f, mantisses à 64 près) remplacés par ceux du
+  portage. Premier essai : l'exposant n'était pas borné, des pointeurs du tas ont été écrasés, PCSX2 a pris de plus
+  en plus de retard. Second essai (bornes 0x60-0x9f) : le combat diverge plus tôt qu'avant (+1620 différent). Les
+  flottants recopiés ne sont pas tous de la même frame logique (caméra, effets) : l'option reste mais n'est pas à
+  utiliser telle quelle.
+- État (14/12) : un combat contre l'ordinateur est identique entre PCSX2 et le portage pendant environ 29 s ; au-delà,
+  les écarts d'arrondi de PCSX2 font diverger le combat. La comparaison d'un combat long demande soit un PCSX2 plus
+  fidèle sur les flottants, soit des comparaisons repartant d'états identiques.
