@@ -2562,3 +2562,9 @@ L'outil est considéré fini quand A, B et C sont faits.
 - Essai `PS2X_NUSOUND_DELAY` (14/12, tests 392-393) : la fonction de délai de NUSOUND.IRX (0x21510) laissée telle que
   compilée bloque le portage (116 frames seulement, aucun écran au-delà) : piste abandonnée sous cette forme. L'état
   du son reste la piste principale ; il faudra un délai modelé sur le temps de l'IOP plutôt que le retour immédiat.
+- A0, premier relevé par appui (test 394) : beaucoup d'écarts dans les menus, surtout des compteurs et des animations
+  qui avancent pendant les chargements (PCSX2 arrive au combat à sa frame 1727, le portage à 984). Ce relevé doit être
+  filtré (mots « temps ») et calé écran par écran. Écart utile repéré : 0x563330-0x5633e8 et 0x575790-0x5757f8 sont
+  des requêtes de flux disque (son) encore en cours dans PCSX2 et vides dans le portage, où la lecture du disque est
+  instantanée. Piste pour le START de 1261 : l'intro attend la fin de ces flux. Essai 395 : `fastCDVD` dans PCSX2
+  (aide d'environnement, visible au rapport).
