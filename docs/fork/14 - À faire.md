@@ -2574,3 +2574,13 @@ L'outil est considéré fini quand A, B et C sont faits.
   l'option ne convient plus (ses appuis tombent trop tôt) : `replay.py NOM --retime NOUVEAU` (outil `retime.py`) recale
   les appuis écran par écran. Le cache des passages du portage se fonde désormais sur le contenu du programme (un build
   de même taille avait réutilisé d'anciens passages, test 400).
+- Cause du START de 1261 (lecture du code du jeu, l'exécutable sorti du disque par `replay.py elf --save-elf`) :
+  0x575790 est une réserve de 16 requêtes de lecture disque asynchrones (0x44 octets chacune, premier octet = occupée,
+  allocation en 0x3f27c8). À la frame 1259, PCSX2 a encore des lectures en cours (vers 0x17ab000 et 0x1293000) ; dans
+  le portage, la lecture est synchrone et déjà finie, et l'intro accepte START plus tôt. Ce n'est pas une erreur de
+  logique du portage mais une différence de durée de lecture.
+- `PS2X_CD_TIMED` mis de côté : le portage tourne normalement avec (compteur de jeu à une unité par frame), mais avec
+  l'enregistrement recalé, PCSX2 ne prend plus certains appuis dans la sélection des personnages (0x7) et s'y perd
+  (tests 403-404, aussi avec `fastCDVD=false`).
+- Aide `--press-until-taken` (test 407) : un appui du combat pris par le portage et pas par PCSX2 est répété dans
+  PCSX2 jusqu'à ce que son jeu le prenne ; le retard ainsi pris est rattrapé par le contrôle et écrit au rapport.
