@@ -528,12 +528,11 @@ int main(int argc, char **argv)
         return 2;
     }
     // Bench option (PS2X_CD_TIMED, off without it): disc reads that end after the drive's time, as on a PS2 (sceCdRead
-    // returns at once, its callback when the sectors have come; a far read seeks first). The game's other threads go on
+    // returns at once, its callback when the sectors have come). The game's other threads go on
     // meanwhile, so a load lasts frames, as on PCSX2. The port's own choice stays the synchronous read.
     if (std::getenv("PS2X_CD_TIMED"))
     {
         host.libraries().cd.timedCompletion = true;
-        host.libraries().cd.seekTime = true;
         std::fprintf(stderr, "[bench] disc reads timed as a drive's (PS2X_CD_TIMED)\n");
     }
     // The processor, in the log (the determinism test on another PC compares runs by processor).
