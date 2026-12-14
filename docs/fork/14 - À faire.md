@@ -2597,3 +2597,9 @@ L'outil est considéré fini quand A, B et C sont faits.
   portage par l'état complet du jeu (pas seulement les combattants).
 - A0 : le relevé par appui des menus sépare désormais les mots « temps » (qui bougent des deux côtés depuis l'appui
   précédent) des autres, et écrit tout dans `menus.txt` du passage PCSX2 (test 421).
+- Tests 420 à 424 : faire une frame plus tard le premier appui qui suit un START répété n'apporte rien. À 1313, PCSX2
+  diffère déjà du portage avant l'appui lui-même (48 mots du combattant 1, drapeau 0x8000 à 0x473310 dans PCSX2
+  seulement). Option laissée inactive (`PAD_LATE_AFTER_RETRY`). Piste : l'appui START maintenu par les répétitions,
+  relâché tard (le relâché du portage à 1273 passe 16 frames après) ; à vérifier en relâchant après chaque répétition.
+- Image de contrôle (test 424) : écran d'intro du combat, frame 1184 du portage contre la frame 1958 de PCSX2,
+  identiques (un seul mot noté du combattant 2).
