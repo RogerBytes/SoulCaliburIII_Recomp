@@ -1,6 +1,6 @@
 diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.cpp
 --- a/BozoEngine/runtime/ee/kernel.cpp	2026-12-14 14:27:39.646099911 +0000
-+++ b/BozoEngine/runtime/ee/kernel.cpp	2026-12-14 14:27:39.681840247 +0000
++++ b/BozoEngine/runtime/ee/kernel.cpp	2026-12-14 14:52:13.256702277 +0000
 @@ -1,5 +1,7 @@
  // BozoEngine's EE kernel. See bozo/ee/kernel.h and docs/specs/kernel.md.
  #include "bozo/ee/kernel.h"
@@ -9,35 +9,32 @@ diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.
  #include "bozo/runtime.h"
  
  #include <bit>
-@@ -41,6 +43,16 @@
+@@ -41,6 +43,20 @@
          fieldCycles_ = fieldCycles(60000, 1001); // NTSC until the game sets its field rate
          nextStart_ = fieldCycles_;
          nextEnd_ = nextStart_ + kVblankLength;
 +        fieldPerFrame_ = std::getenv("PS2X_FIELD_PER_FRAME") != nullptr;
 +    }
 +
-+    bool Kernel::frameComputing() const
++    bool Kernel::holdVblank() const
 +    {
-+        if (!fieldPerFrame_ || !frameThread_)
++        if (!fieldPerFrame_ || !frameThread_ || vblanksThisFrame_ == 0)
 +            return false;
 +        const auto it = threads_.find(frameThread_);
-+        return it != threads_.end() && it->second->state != ThreadState::Waiting &&
-+               it->second->state != ThreadState::WaitSuspended;
++        if (it == threads_.end())
++            return false;
++        const Thread &t = *it->second;
++        const bool waitsForVblank = (t.state == ThreadState::Waiting || t.state == ThreadState::WaitSuspended) &&
++                                    t.waitReason == kWaitVblank;
++        return !waitsForVblank;
      }
  
      void Kernel::emit(uint32_t op, std::initializer_list<uint32_t> args, uint64_t wide)
-@@ -419,6 +431,8 @@
-         t->waitCompletion = completion;
-         if (running_ == id)
-             running_ = 0;
-+        if (held_ && id == frameThread_)
-+            nextStart_ = 0; // the held vblank now (PS2X_FIELD_PER_FRAME)
-     }
- 
-     void Kernel::wake(int32_t id, uint32_t result, bool completion, uint32_t reason)
-@@ -883,6 +897,13 @@
+@@ -882,7 +898,15 @@
+     void Kernel::vblankStart()
      {
          ++vblankCount_;
++        ++vblanksThisFrame_;
          nextStart_ = static_cast<uint64_t>(vblankCount_ + 1) * fieldCycles_;
 +        if (held_)
 +        {
@@ -49,7 +46,7 @@ diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.
          // Threads waiting for this vblank, by thread id (calllog: not in the order they blocked).
          std::vector<int32_t> woken;
          for (const auto &[id, t] : threads_)
-@@ -969,6 +990,7 @@
+@@ -969,6 +993,7 @@
  
      void Kernel::processEvents(uint64_t cycle)
      {
@@ -57,23 +54,21 @@ diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.
          while (nextEvent() <= cycle)
              processNextEvent();
      }
-@@ -994,7 +1016,24 @@
+@@ -994,7 +1019,22 @@
              return;
          }
          if (nextStart_ <= nextEnd_)
 +        {
-+            if (!held_ && frameComputing())
++            if (!held_ && holdVblank())
 +            {
-+                // the frame's thread still running: the vblank waits for it to wait (PS2X_FIELD_PER_FRAME), a
-+                // field at most (a thread that polls for the vblank instead of waiting gets it then)
 +                if (!heldOnce_)
 +                {
 +                    heldOnce_ = true;
-+                    std::fprintf(stderr, "[bench] field-per-frame: a vblank held (thread %d still running)\n",
++                    std::fprintf(stderr, "[bench] field-per-frame: a vblank held (a second in a frame of thread %d)\n",
 +                                 frameThread_);
 +                }
 +                held_ = true;
-+                nextStart_ += fieldCycles_;
++                nextStart_ += 4 * fieldCycles_;
 +                nextEnd_ = ~0ull;
 +                return;
 +            }
@@ -84,7 +79,7 @@ diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.
      }
 diff -ruN -U2 a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
 --- a/BozoEngine/runtime/host/free_host.cpp	2026-12-14 14:27:39.649103650 +0000
-+++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-14 14:27:39.682136717 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-14 14:52:13.256855294 +0000
 @@ -657,6 +657,7 @@
              bozo::app::debug::pressDoneNs.store(frameEndNs_.load(std::memory_order_relaxed), std::memory_order_relaxed);
          libs_.framesEnded = static_cast<uint32_t>(stats_.frames);
@@ -95,26 +90,35 @@ diff -ruN -U2 a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/
              requestSave(opt_.saveState);
 diff -ruN -U2 a/BozoEngine/runtime/include/bozo/ee/kernel.h b/BozoEngine/runtime/include/bozo/ee/kernel.h
 --- a/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-14 14:27:39.647561492 +0000
-+++ b/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-14 14:27:39.679216816 +0000
-@@ -360,6 +360,10 @@
++++ b/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-14 14:52:13.254231528 +0000
+@@ -360,6 +360,18 @@
          int32_t releaseAlarm(int32_t id, bool interruptSafe);
          // Processes every event due at or before `cycle`, in order (origin: events).
          void processEvents(uint64_t cycle);
-+        // Bench option (PS2X_FIELD_PER_FRAME set, off otherwise): a frame never takes more than one field. A vblank
-+        // due while the thread that ends the frames is still running is held until that thread waits, a field at
-+        // most (SC3, the match's load: two fields in one frame by the engine's accounting of cycles, one on PCSX2).
-+        void frameEnded() { frameThread_ = running_; }
++        // Bench option (PS2X_FIELD_PER_FRAME set, off otherwise): one vblank at most between two ends of the game's
++        // frame, unless the game waits for vblanks itself (a load's sceCdSync and the like). A further vblank due in
++        // the frame is held until the frame ends (then it comes at once), four fields at most. (SC3, the match's
++        // load: two fields in one frame by the engine's accounting of cycles, one on PCSX2: the game's time a field
++        // apart.)
++        void frameEnded()
++        {
++            frameThread_ = running_;
++            vblanksThisFrame_ = 0;
++            if (held_)
++                nextStart_ = 0;
++        }
          // Processes the next event whatever its cycle (pinned mode: the host says when; kernel.md section 4).
          void processNextEvent();
  
-@@ -414,6 +418,10 @@
+@@ -414,6 +426,11 @@
          uint64_t fieldCycles_ = 0;
          uint32_t lines_ = 525;
          uint64_t nextStart_ = 0, nextEnd_ = 0;
 +        bool fieldPerFrame_ = false, held_ = false, heldOnce_ = false; // PS2X_FIELD_PER_FRAME (see frameEnded)
 +        int32_t frameThread_ = 0;
++        uint32_t vblanksThisFrame_ = 0;
 +        uint64_t lastCycle_ = 0;
-+        bool frameComputing() const;
++        bool holdVblank() const;
          struct Deadline
          {
              uint64_t cycle = 0;

@@ -36,6 +36,7 @@ git apply --reverse --check patches/bozoengine-native-rand-poke.patch 2>/dev/nul
 git apply --reverse --check patches/bozoengine-watch-frames.patch 2>/dev/null || git apply patches/bozoengine-watch-frames.patch
 git apply --reverse --check patches/bozoengine-watch-ranges.patch 2>/dev/null || git apply patches/bozoengine-watch-ranges.patch
 git apply --reverse --check patches/bozoengine-frame-alpha.patch 2>/dev/null || git apply patches/bozoengine-frame-alpha.patch
+git show 05cddc1:patches/bozoengine-field-per-frame.patch > /tmp/fpf1.patch && { git apply --reverse --check /tmp/fpf1.patch 2>/dev/null && git apply --reverse /tmp/fpf1.patch; true; }
 git apply --reverse --check patches/bozoengine-field-per-frame.patch 2>/dev/null || git apply patches/bozoengine-field-per-frame.patch
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
 python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-rae03
