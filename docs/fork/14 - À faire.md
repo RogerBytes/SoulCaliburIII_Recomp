@@ -2393,3 +2393,54 @@ Tirage de l'adversaire, suite (13/12) :
   ou caler la sortie de pause sur l'image du menu comme dans les menus.
 - `partie2` (14/12) : un combat sans pause pendant les rounds (START seulement pour passer les intros et entre les
   rounds), pour vérifier le rejeu sans ce cas.
+
+## Banc d'essai : l'arrêt au premier écart, les frames sautées, les étiquettes des captures (14/12)
+
+- Les enregistrements faits avant le 14/12 (`partie1`, `partie2`) l'ont été sans la ligne `skip` : le rejeu tirait un
+  autre adversaire (Xianghua au lieu de Sophitia). `port.py --record` applique maintenant les lignes `skip` du
+  `state.txt` (« record: skipped as in the replays »). `partie3` (Kilik) est le premier enregistrement valable.
+- Curseurs des menus : les mots trouvés dans la mémoire allouée sont relus à travers un pointeur statique (début de
+  `.data` à la fin de l'ELF), sous la forme (pointeur, décalage) ; 8 essais au plus (`CURSOR_TRIES`).
+- Alertes en direct : chaque ligne du rapport est affichée dès qu'elle est écrite (avant : seulement à la fin, une
+  demi-heure plus tard).
+- Captures de PCSX2 prises une frame trop tôt (relevé : toujours -1 par l'horloge des combattants) : prises
+  maintenant quand PCSX2 joue la frame du portage elle-même.
+- L'horloge des combattants revient à 0 à chaque nouvelle action : un retour à 0 une frame plus tôt d'un côté faisait
+  croire à un écart de 50 à 100 frames, et le banc avançait PCSX2 d'autant (combat cassé, run 344 à la frame 3026).
+  Seuls les écarts de 4 frames au plus sont rattrapés (`CLOCK_MOVE`).
+- L'horloge ne suffit pas : run 344, image 10 (frame 2984), même horloge des deux côtés mais poses différentes. Le
+  combat avait déjà divergé.
+- Nouveau (14/12) : lignes `check ADRESSE OCTETS` dans `state.txt` (pour SC3 : 0x4b9f80 et 0x4d7700, 0x1000 octets
+  chacune : le début des deux combattants, l'horloge, la file d'actions de l'ordinateur à 0x4d8050). La troisième
+  passe du portage relève ces blocs à chaque frame du combat ; avec `--stop-on-divergence`, PCSX2 est comparé à
+  chaque frame suivie et le rejeu s'arrête à la première différence (hors derniers bits des flottants et signes de
+  zéro), avec les adresses en cause et la mémoire de PCSX2 dans `ram/pcsx2_diverged_F.bin`.
+- Frames sautées : si la mémoire de PCSX2 est celle du portage une ou deux frames avant, PCSX2 n'a pas joué une frame
+  de logique ; elle est rattrapée tout de suite, chaque frame avec son état aléatoire (avant : au moment suivant
+  seulement, ce qui cassait le round 2 vers la frame 2930).
+- Captures étiquetées par la mémoire des combattants (« the SAME as the port's », « the port's of frame N »,
+  « DIFFERENT ») au lieu de l'horloge.
+- À FAIRE : repartir d'une sauvegarde d'état PCSX2 prise avant le point de rupture, pour ne pas rejouer depuis le
+  début à chaque essai (méthode : arrêt au premier écart, correction, relance, le point de rupture repoussé à chaque
+  fois).
+
+## Banc d'essai : protocole pour trouver le `state.txt` d'un autre jeu (idée du 14/12, après SC3)
+
+L'outil est générique ; ce qui est propre à chaque jeu, c'est son `state.txt`. Pour SC3, le trouver a pris le plus de
+temps. Presque tout a été trouvé par la même méthode (deux passes du portage avec une seule chose changée, mémoires
+comparées) : elle peut devenir un outil (par exemple `discover.py --state`) qui propose un `state.txt` à vérifier.
+
+1. Frames et écrans : `discover.py` le fait déjà.
+2. Manette (`pad`) : le mot qui change exactement aux appuis d'un enregistrement.
+3. Aléatoire (`random`) : deux passes avec une graine différente ; les zones qui diffèrent juste après sont l'état
+   aléatoire.
+4. Brassage pendant les attentes (`skip`) : le nombre d'appels de chaque fonction par frame sur deux passes ; celle
+   dont le compte change d'une passe à l'autre brasse au rythme de la machine.
+5. Horloge d'un combat ou d'une phase de jeu (`clock`) : un mot qui augmente de 1 à chaque frame de logique et revient
+   à 0 au début d'une phase.
+6. Blocs comparés (`check`) : les zones écrites à chaque frame pendant le jeu et qui changent avec les entrées du
+   joueur.
+7. Validation : deux rejeux du portage identiques, puis un rejeu PCSX2 sans écart.
+
+Restent des cas particuliers à regarder à la main (pour SC3 : les numéros de l'adversaire tiré, à 0x4d77e0 et
+ailleurs). À faire une fois SC3 fini, avant un deuxième jeu.
