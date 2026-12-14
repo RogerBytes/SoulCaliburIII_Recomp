@@ -2542,3 +2542,20 @@ L'outil est considéré fini quand A, B et C sont faits.
 **Partie D — Prochaine version de l'outil : autres jeux**
 - D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
 - D2. Un premier autre jeu.
+
+## Banc d'essai : piste du START de 1261 (14/12, soir)
+
+- Le réessai d'appui (sauvegarde d'état PCSX2) n'est pas en cause : sans lui (`--no-press-retry`), même arrêt.
+- Appuis décalés d'une frame dans PCSX2 (`PAD_LATER`) : faux, l'appui de 1105 arrive alors en retard (arrêt à 1107).
+  La copie de manette de PCSX2 paraît une frame plus tôt à cause du moment de la pause, sans effet sur la logique.
+- Les mots d'étape de l'intro (0x4f2ee8 = 7 portage / 6 PCSX2, 0x4f2eec, 0x4f30b4, 0x50e93c) ne diffèrent qu'à 1261 :
+  conséquence du START accepté par le portage, pas cause.
+- Mémoire complète des deux côtés à 1200, 1230, 1245, 1255 et 1259 (test 391) : les combattants restent identiques (2
+  ou 3 mots connus). Ce qui se sépare dans les données du jeu entre 1200 et 1259 relève surtout du son : des
+  structures de voix (0x563330-0x5633e8, 0x565548-0x56559c, 0x575790-0x5757bc : 513, 512, 256, 9966, 10240, 60…)
+  remplies dans PCSX2 et à 0 dans le portage, 0x51a4f4 (910 / 0), 0x46f204/0x46f20c (+256 dans PCSX2),
+  0x46f23c/0x46f2dc (523 / 8, 10).
+- Hypothèse principale : l'intro n'accepte START que selon l'état du son (la voix de l'annonceur). Le portage ne
+  remplit pas ces structures de voix côté EE (son traité nativement), le jeu le croit libre plus tôt et accepte
+  START ; PCSX2 joue la voix et ne l'accepte pas. Ce serait un écart du portage (son), à corriger dans le moteur ou le
+  jeu, pas dans le banc. À vérifier : quelle fonction écrit 0x563390 dans PCSX2, et ce que le portage fait à sa place.
