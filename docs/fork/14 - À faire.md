@@ -2491,3 +2491,16 @@ Constats SC3 :
 - Suite, à décider : une option de banc dans le moteur (inactive sans variable d'environnement) pour que le mode
   déterministe ne compte jamais plus d'un top par frame. Ou l'accepter et rejouer une partie sans START pendant
   l'intro (un enregistrement qui ne saute pas l'intro).
+
+## Banc d'essai : règles de l'outil (validées le 14/12)
+
+1. **Référence.** PCSX2 fait foi par défaut. Exception : un écart connu de PCSX2 lui-même (ses propres frames lentes,
+   par exemple), noté dans le `state.txt` du jeu avec sa justification.
+2. **Aides données à PCSX2.** Le banc n'aide que pour ce qui dépend de l'environnement : l'aléatoire, et le minutage
+   (chargements, compteurs de temps, tops d'écran). Jamais pour la logique du jeu. Chaque aide apparaît dans le
+   rapport.
+3. **Zone comparée.** À chaque frame : les blocs `check` (les combattants pour SC3). À l'arrêt : analyse automatique
+   de toute la mémoire des deux côtés, l'état du jeu (valeurs de ses données) listé en premier.
+4. **Méthode.** Comparaison mémoire frame par frame, arrêt au premier écart, recherche de la cause plutôt que masquage.
+   Quand l'écart vient du portage, on corrige le portage (option de banc inactive sans variable d'environnement si
+   c'est une question de banc, correction normale sinon). Les images servent à confirmer, pas à juger.
