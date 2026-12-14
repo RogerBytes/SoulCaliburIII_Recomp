@@ -145,6 +145,7 @@ jobs:
     permissions:
       contents: write # the draft release and its files
     env:
+      PYTHONIOENCODING: utf-8
       TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || (github.event_name == 'push' && github.ref_name || '') }}
       TEST_VERSION: ${{ inputs.version }}
     defaults:
