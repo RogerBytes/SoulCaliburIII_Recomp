@@ -2584,3 +2584,7 @@ L'outil est considéré fini quand A, B et C sont faits.
   (tests 403-404, aussi avec `fastCDVD=false`).
 - Aide `--press-until-taken` (test 407) : un appui du combat pris par le portage et pas par PCSX2 est répété dans
   PCSX2 jusqu'à ce que son jeu le prenne ; le retard ainsi pris est rattrapé par le contrôle et écrit au rapport.
+- Test 410 : avec `--press-until-taken` (comparaison recalée sur l'horloge du combat après chaque nouvel appui), le
+  START de 1260 passe ; le combat est suivi jusqu'à la frame 1405 du portage. Arrêt suivant à 1406, sur le combattant 2
+  (0x4d7858 et voisins) : les appuis d'après (1313, 1322, 1352) arrivaient en retard dans PCSX2. Leur calage est
+  recalculé après la reprise (test 411).
