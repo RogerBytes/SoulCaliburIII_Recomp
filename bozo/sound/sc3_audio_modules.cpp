@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -91,11 +92,17 @@ namespace sc3::audio
             names.push_back(image.name);
             g_host->addImage(std::move(image));
         }
-        g_host->bindNative(kNuSoundDelay, [](bozo::native::irx::Env &e)
-                         {
-                             e.cpu.gpr[2] = 1;
-                             e.cpu.pc = e.cpu.gpr[31];
-                         });
+        // Bench option (PS2X_NUSOUND_DELAY set, off otherwise): NUSOUND's own delay function left to run as compiled,
+        // to see whether the sound's state the game reads (its voices, the intro's START taken or not: docs/fork/14)
+        // follows the PS2's then.
+        if (std::getenv("PS2X_NUSOUND_DELAY") == nullptr)
+            g_host->bindNative(kNuSoundDelay, [](bozo::native::irx::Env &e)
+                             {
+                                 e.cpu.gpr[2] = 1;
+                                 e.cpu.pc = e.cpu.gpr[31];
+                             });
+        else
+            std::fprintf(stderr, "[bench] NUSOUND's delay function as compiled (PS2X_NUSOUND_DELAY)\n");
         auto *h = g_host.get();
         g_otherModules = 0;
         libraries.sif.moduleLoaderWithArguments = [h, names](const std::string &path, const std::vector<std::string> &arguments)
