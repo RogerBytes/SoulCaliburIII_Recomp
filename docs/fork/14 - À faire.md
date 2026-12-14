@@ -2510,6 +2510,9 @@ Constats SC3 :
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
 **Partie A — Mode Arcade (partie rapide) : enchaîner les combats sans écart**
+- A0. Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
+  sa logique, puis comparé à chaque frame, comme le combat. Un écart né dans les menus (ex. 0x4d7828 du combattant 2,
+  différent dès le début du combat) est vu là où il naît.
 - A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours : bloqué à la frame 1261 (second START de
   l'intro), étape d'intro 0x4f2ee8 en avance dans le portage.
 - A2. Deux combats d'affilée (nouvel enregistrement).
@@ -2527,6 +2530,10 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   (`port.py --save-state-at` / `--load-state`), mais la reprise n'est pas encore identique à une partie complète
   (l'état du son et quelques compteurs de temps diffèrent, les combattants sont identiques). Reste : côté PCSX2, et la
   reprise de `replay.py` depuis les deux sauvegardes.
+- C1 bis. Paliers (« crans ») : une sauvegarde d'état des deux côtés à chaque palier validé (à chaque changement
+  d'écran, et dans le combat environ toutes les 300 frames, soit 5 secondes de jeu). Les tests suivants repartent du
+  dernier palier validé ; le parcours entier depuis le début n'est refait qu'à un nouveau build, à un nouvel
+  enregistrement, ou une fois sur 10.
 - C2. Refactorisation : retirer les anciennes méthodes de calage (après A2).
 - C3. Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
 
