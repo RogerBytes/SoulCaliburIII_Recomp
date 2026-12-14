@@ -2447,43 +2447,47 @@ ailleurs). À faire une fois SC3 fini, avant un deuxième jeu.
 
 ## Banc d'essai : suivi autonome du 14/12 (tests 349 à 367)
 
-Recording `partie3`, `replay.py partie3 --follow-all --stop-on-divergence 20`. The fighters' memory (`check` lines)
-is compared at every frame of the match; the run stops at the first word that differs.
+Enregistrement `partie3`, `replay.py partie3 --follow-all --stop-on-divergence 20`. La mémoire des combattants
+(lignes `check`) est comparée à chaque frame du combat ; le rejeu s'arrête au premier mot différent.
 
-Changes to the bench (generic, `replay.py`):
-- Match screen lined up on the start of its logic (the fighters' clock ticking), not on the screen's first frame:
-  PCSX2's slower loads are absorbed (it reaches the screen 7 to 11 frames later). Nothing is compared while it loads.
-- Not compared:
-  - pointers into the game's memory on both sides (PCSX2 lays its heap out a few KB elsewhere);
-  - a pointer still null on one side (a load's timing).
-- `timer` lines: counters moved by the time a frame took (for SC3, the fighters' counters 0x4ba6d0 and 0x4d7e50,
-  0xf8 bytes). Given from the port to PCSX2 after each compared frame and not compared. Timers outside the check
-  blocks are watched on their own.
-- A frame lost or gained is looked for with the timers compared: with them masked, frames of fighters standing
-  still looked alike and PCSX2 was wrongly moved 3 frames ahead. A lost frame is looked for first.
-- Once the match is lined up, its presses follow that count only (no picture wait, no clock moment).
-- Savestates: SaveStateToSlot and LoadStateFromSlot on the control pad (SDL-1/FaceNorth, SDL-1/FaceWest), saved in
-  the run's `sstates` folder. A frame before each press of the match, PCSX2's state is saved. If the memory differs
-  in the 4 frames after the press, the state is loaded back and the press is tried a frame earlier, then a frame
-  later. This works (state saved and loaded back), but it did not solve frame 1261.
-- `vblank` lines: the port's extra fields in a frame are added to PCSX2's count (before the frame, then a frame
-  ahead). No effect seen (see below).
+Changements du banc (génériques, `replay.py`) :
+- Écran du combat calé sur le démarrage de sa logique (l'horloge des combattants qui tourne), pas sur sa première
+  frame : les chargements plus lents de PCSX2 (écran atteint 7 à 11 frames plus tard) sont absorbés. Rien n'est
+  comparé pendant le chargement.
+- Non comparés :
+  - les pointeurs vers la mémoire du jeu des deux côtés (le tas de PCSX2 est rangé quelques Ko plus loin) ;
+  - un pointeur encore nul d'un côté (moment d'un chargement).
+- Lignes `timer` : compteurs avancés selon la durée d'une frame (pour SC3 : compteurs des combattants 0x4ba6d0 et
+  0x4d7e50, 0xf8 octets). Recopiés du portage dans PCSX2 après chaque frame comparée, non comparés. Les timers hors
+  des blocs comparés sont relevés à part.
+- Frame perdue ou gagnée cherchée timers compris : timers masqués, les frames de combattants immobiles se
+  ressemblaient et PCSX2 était décalé à tort de 3 frames. La frame perdue est cherchée en premier.
+- Combat calé : les appuis suivent ce calage seul (plus d'attente d'image ni de calage par l'horloge).
+- Sauvegardes d'état : SaveStateToSlot et LoadStateFromSlot sur la manette de contrôle (SDL-1/FaceNorth,
+  SDL-1/FaceWest), dans le dossier `sstates` du run. Une frame avant chaque appui du combat, l'état de PCSX2 est
+  sauvegardé. Si la mémoire diffère dans les 4 frames qui suivent l'appui, l'état est rechargé et l'appui
+  réessayé une frame plus tôt, puis une frame plus tard. Fonctionne (sauvegarde et rechargement), sans régler la
+  frame 1261.
+- Lignes `vblank` : les tops d'écran que le portage compte en plus dans une frame sont ajoutés au compte de PCSX2
+  (avant la frame, puis une frame en avance). Sans effet constaté (voir plus bas).
 
-SC3 findings:
-- Fade factors: 18 floats 0.9, 0.81, 0.73… at 0x4b9f80-0x4b9fc7 (before fighter 1) and 0x4d7700-0x4d7747 (before
-  fighter 2). The port sets them at its frames 1165 and 1162; they are still 0 in PCSX2. They are left out of the
-  comparison. To look into: does the port write something the PS2 game does not, or does PCSX2 write them later?
-- The port counts 2 vertical blanks between its frames 1073 and 1074 (0x473e10: 1086 then 1088), PCSX2 counts 1.
-  This is the engine's accounting of the match's load in deterministic mode. The game's time step (floats 0x46f80c
-  and 0x46f850: 1/59.94, then 2/59.94 at 1074) and every count of time in the game (0x473dbc, the fighters'
-  counters…) are then a field apart.
-- `EECycleRate=1` (PCSX2's EE a little faster, given for the run with `--pcsx2-set`) removes PCSX2's own slow frames
-  around 1230 (the odd "1 frame later / before" at 1229-1232).
-- Stopping point: frame 1261. The intro's second START (pressed at 1260) is taken by the port (flags 0x800000 at
-  0x4ba018…) and not by PCSX2, whether pressed a frame earlier or later. The fighters are the same to the word up
-  to 1260 (190 frames of the match, picture 1184 the same).
-- Adding the field to PCSX2's count (0x473e10, 0x473dbc, before the frame or a frame ahead) does not change its
-  time step: the fighters' counters still move by 1. The game's step cannot be driven from outside to the frame.
-- Next step, a decision: a bench option in the engine (off without an environment variable) so that the
-  deterministic mode never counts more than one field per frame. Or accept it, and replay the intro without
-  START (a recording that does not skip the intro).
+Constats SC3 :
+- Facteurs de fondu : 18 flottants 0,9 ; 0,81 ; 0,73… à 0x4b9f80-0x4b9fc7 (avant le combattant 1) et
+  0x4d7700-0x4d7747 (avant le combattant 2). Le portage les pose à ses frames 1165 et 1162 ; ils restent à 0 dans
+  PCSX2. Exclus de la comparaison. À étudier : le portage écrit-il quelque chose que le jeu PS2 n'écrit pas, ou
+  PCSX2 les écrit-il plus tard ?
+- Le portage compte 2 tops d'écran entre ses frames 1073 et 1074 (0x473e10 : 1086 puis 1088), PCSX2 un seul. C'est
+  la comptabilité du chargement du combat par le moteur en mode déterministe. Le pas de temps du jeu (flottants
+  0x46f80c et 0x46f850 : 1/59,94, puis 2/59,94 à 1074) et tous les comptes de temps du jeu (0x473dbc, compteurs des
+  combattants…) sont alors décalés d'un top.
+- `EECycleRate=1` (EE de PCSX2 un peu plus rapide, donné pour le run avec `--pcsx2-set`) supprime les frames lentes
+  de PCSX2 lui-même vers 1230 (les « 1 frame plus tard / plus tôt » vers 1229-1232).
+- Point d'arrêt : frame 1261. Le second START de l'intro (appuyé à 1260) est pris par le portage (drapeaux 0x800000
+  à 0x4ba018…) et pas par PCSX2, que l'appui soit fait une frame plus tôt ou plus tard. Les combattants sont
+  identiques au mot près jusqu'à 1260 (190 frames de combat, image 1184 identique).
+- Ajouter le top au compte de PCSX2 (0x473e10, 0x473dbc, avant la frame ou une frame en avance) ne change pas son
+  pas de temps : les compteurs des combattants avancent toujours de 1. Le pas de temps du jeu ne se pilote pas de
+  l'extérieur à la frame près.
+- Suite, à décider : une option de banc dans le moteur (inactive sans variable d'environnement) pour que le mode
+  déterministe ne compte jamais plus d'un top par frame. Ou l'accepter et rejouer une partie sans START pendant
+  l'intro (un enregistrement qui ne saute pas l'intro).
