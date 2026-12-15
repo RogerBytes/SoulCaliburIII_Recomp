@@ -2634,3 +2634,13 @@ L'outil est considéré fini quand A, B et C sont faits.
   l'image, nom du processeur, `BOZO_WATCH`, `registerDebugOptions` pour les options d'un portage ; la PR de latence y
   est jointe). Reportés de l'onglet Debug du moteur : la liste des textures sans HD (le moteur ne compte pas encore les
   remplacements manquants) et le niveau du mélangeur.
+- Liste des PR restantes (15/12) :
+  - moteur : `app/debug-tab` (mesures, latence de l'appui à l'image, processeur, `BOZO_WATCH`, textures sans HD listées
+    dans `textures_without_hd.txt`, niveau du mélangeur) ; suite facultative de #319 (prévenir qu'un export pendant une
+    sauvegarde du jeu peut prendre une sauvegarde à moitié écrite) ;
+  - jeu : `pr/chronicle-cheats`, `pr/hd-recolour`, `pr/upscale-off-with-pack`, `pr/preview-movies`,
+    `pr/determinism-test`, `pr/modern-followups` (parenthèses de `sc3_wide.cpp`) ; à voir en jeu sur une version
+    officielle : les polices Modern sur les menus (actives seulement avec l'interface Moderne) et Moderne contre
+    Standard en 4:3 sur les combats ; plus tard, l'onglet Debug propre à SC3, branché sur celui du moteur.
+  - Essai en jeu d'une PR : `build.py --branch <branche> --try` (sa version installée dans le dossier du jeu de
+    Lutris ; `build.py --install` remet la version du fork).
