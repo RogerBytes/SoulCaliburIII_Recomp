@@ -1902,9 +1902,9 @@ namespace sc3::draw::wide
             // its tower in Standard). Left where the game puts them, each piece at the Modern's proportions about its own
             // middle. (Moved before as if the game had narrowed them: brought towards the screen's middle by as much as they
             // were from it, the selector off its target, the dots off their paths.)
-            if (textured && (((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
-                                 x1 - x0 <= 40.0f && y1 - y0 <= 40.0f ||
-                             (texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull && x1 - x0 <= 16.0f && y1 - y0 <= 16.0f))
+            if (textured && ((((texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d40ull || (texture & 0xFFFFFFFF00000FFFull) == 0x001315c000000d00ull) &&
+                                  x1 - x0 <= 40.0f && y1 - y0 <= 40.0f) ||
+                             ((texture & 0xFFFFFFFF00000FFFull) == 0x001315c100000e40ull && x1 - x0 <= 16.0f && y1 - y0 <= 16.0f)))
             {
                 const float middle = (x0 + x1) * 0.5f, shape = across / kGameNarrow;
                 for (size_t i = 0; i < count; ++i)
