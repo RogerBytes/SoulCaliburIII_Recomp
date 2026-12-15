@@ -2556,6 +2556,17 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   lent que le portage). Probablement un état de chargement, à confirmer (qui lit ce mot). Reste à faire pour finir A0 :
   la comparaison frame par frame de chaque écran calé sur le début de sa logique (aujourd'hui : seulement aux appuis).
   Premier écart suivant : 1425, dans l'intro du combat (A1), plus loin qu'avant (1261).
+- A0, 0x4d7828 expliqué (15/12, après-midi) : nouvelle option de banc du moteur PS2X_WRITE_WATCH=<adresse>:<octets>
+  (inactive sans elle) : chaque écriture dans la zone (code traduit et bibliothèques natives) notée avec sa fonction.
+  Dans la sélection des personnages, 0x4d7816/0x4d7818 (joueur 1) passent à -1 pendant le chargement du personnage
+  puis reviennent à 1 ; le jeu les recopie à chaque frame en 0x4d7828 tant que la sélection n'est pas confirmée. Le
+  portage finit de charger à la frame 1019, avant l'appui de confirmation (1041) : 0x4d7828 = 1. PCSX2 finit après
+  l'appui : la recopie s'arrête avant, 0x4d7828 garde -1 jusqu'au combat. PS2X_CD_TIMED n'y change rien (le temps en
+  plus de la PS2 n'est pas la lecture du disque). Essayé : faire attendre PCSX2 que ses données rejoignent le portage
+  avant chaque appui de menu : retiré, l'attente décale tout et la sélection part ailleurs (le jeu enchaîne seul après
+  la confirmation). Décision à prendre : écart connu (le portage charge plus vite, sans effet visible) ou portage
+  ralenti comme la PS2 sur ce chargement (option de banc). Le combat diverge ensuite à 1425 (A1), peut-être à cause
+  de ce mot (« noted before: 0x4d7828 »).
 - Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
