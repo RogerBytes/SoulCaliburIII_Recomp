@@ -296,15 +296,19 @@ namespace sc3::settings
                     g_saved.modernUi = mode == 1;
                     saved();
                 }
-                ImGui::BeginDisabled(!modern || !kLatinDisc);
-                option("Modern fonts (alpha)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
+                // A sub-option of the Modern interface: shown under it, only while it is on.
+                if (twoD::modernUi() && kLatinDisc)
+                {
+                    ImGui::Indent();
+                    option("Modern fonts (alpha)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
                        kLatinDisc ? "With the Modern interface: on the mode menu and its books, the menus' letters written with EB "
                                     "Garamond SemiBold and the help's (the help band, the descriptions) with BIZ UDPMincho Regular; "
                                     "on the title screen and in fights (names, PAUSE, the pause menu), EB Garamond SemiBold; a "
                                     "fight's timer and the big titles, Della Respira (applies at once). Off: the game's letters. An "
                                     "alpha, still being tested: please do not report its bugs yet."
                                   : "Latin fonts: not with the Korean disc.");
-                ImGui::EndDisabled();
+                    ImGui::Unindent();
+                }
             }
             ui::heading("Controller");
             {
