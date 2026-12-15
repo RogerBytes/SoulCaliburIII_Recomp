@@ -2621,3 +2621,16 @@ L'outil est considéré fini quand A, B et C sont faits.
   `sc3.exe` : des passages d'un ancien programme étaient réutilisés. Corrigé (15/12).
 - C1 : la reprise d'un état du portage est identique au passage complet (tests 443-445, avec field-per-frame dont
   l'état est désormais sauvegardé) ; points de reprise PCSX2 + banc écrits par `replay.py` (`--resume-at F`), à valider.
+- C1, côté PCSX2 (tests 448 et 450, 15/12) : six points de reprise écrits (écrans et combat). La reprise au point de
+  758 du portage dure 3 min 16 au lieu de 9 min 30, mais n'est pas encore identique : à la pression 821, 35 mots
+  diffèrent du portage au lieu de 36 dans tous les passages complets, puis le choix du personnage part autrement (écran
+  du combat à 2047 au lieu de 1831). Chaque point garde maintenant la mémoire de PCSX2 (`.ram`) et la reprise la compare
+  juste après le chargement (tests 456 et 457). `--dumps` n'entre plus dans la clé des points de reprise.
+- PR préparées depuis `master` d'origine (branches poussées sur le fork, compilation de vérification dans la VM) :
+  jeu `pr/chronicle-cheats`, `pr/hd-recolour`, `pr/upscale-off-with-pack` (partie jeu de #311),
+  `pr/preview-movies` (films d'aperçu du menu des modes), `pr/determinism-test` (`scripts/sc3_determinism.py` : Windows
+  et Linux, remplace `DeterminismFight.bat` et `Record.bat` ; `SC3_PAD_RECORD` par le `RecordInput` du moteur,
+  `SC3_PACED`) ; moteur `app/debug-tab` (onglet Debug du moteur : mesures des images et du son, latence de l'appui à
+  l'image, nom du processeur, `BOZO_WATCH`, `registerDebugOptions` pour les options d'un portage ; la PR de latence y
+  est jointe). Reportés de l'onglet Debug du moteur : la liste des textures sans HD (le moteur ne compte pas encore les
+  remplacements manquants) et le niveau du mélangeur.
