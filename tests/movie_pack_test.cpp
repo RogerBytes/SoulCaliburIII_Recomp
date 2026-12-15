@@ -39,4 +39,7 @@ int main()
     assert(!packTimed(ntsc, 243.678, ntsc, 250.0));
     assert(!packTimed(ntsc, 243.678, 0.0, 243.678));
     assert(!packTimed(0.0, 243.678, ntsc, 243.678));
+
+    assert(packThreads(true) == 2);
+    assert(packThreads(false) == 0);
 }
