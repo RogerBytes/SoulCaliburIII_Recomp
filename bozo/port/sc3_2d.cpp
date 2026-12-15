@@ -5,6 +5,7 @@
 #include "sc3_state.h"
 #include "sc3_wipe.h"
 #include "sc3_texture_dump.h"
+#include "sc3_recolour.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -618,6 +619,8 @@ namespace sc3
                 ++stats.noBlock;
                 return false;
             }
+            const uint64_t ownPalette = palette;
+            const uint32_t ownCbp = static_cast<uint32_t>((out.tex0 >> 37) & 0x3FFFu);
             if (cbp != ~0u && cbp != ((out.tex0 >> 37) & 0x3FFFu))
             {
                 if (other == kNoRecord)
@@ -644,6 +647,21 @@ namespace sc3
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
+                    // Drawn with another CLUT the file uploads (a portrait's, a gauge's, a font's colours): the same
+                    // texels as the page in its own palette, whose HD is recoloured to these (sc3_recolour.h).
+                    if (palette != ownPalette && cbp != ownCbp && packs::psmIndexed(t.psm) && ownPalette < records->size() && palette < records->size())
+                    {
+                        auto [base, fresh] = s.decoded.try_emplace({image.index, block - image.base, ownCbp});
+                        uint32_t first[256] = {};
+                        std::memcpy(first, (*records)[ownPalette].texels.data(), std::min<size_t>(sizeof(first), (*records)[ownPalette].texels.size()));
+                        if (fresh)
+                        {
+                            base->second = std::make_shared<bozo::render::Texture>();
+                            packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
+                            base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
+                        }
+                        recolour::note(it->second, base->second, first, colours, packs::psmEightBit(t.psm) ? 256u : 16u);
+                    }
                 }
                 if (!it->second->rgba.empty())
                 {
