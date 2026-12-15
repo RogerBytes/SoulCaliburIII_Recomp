@@ -409,8 +409,19 @@ mid-run.
 | `PS2X_SHOW_FPS=1`, `PS2X_FRAME_STATS=1` | Start with the overlay on; frame pacing statistics in the log |
 | `PS2X_INPUT_CONFIG`, `PS2X_VIDEO_CONFIG`, `PS2X_GAMEPAD_DB` | Other `input.ini`, `video.ini`, controller database |
 | `PS2X_RUMBLE=0` | No vibration |
+| `SC3_PAD_RECORD=<file>` | Player 1's buttons written as a `--pad-script` script while a person plays (the engine's `RecordInput`) |
+| `SC3_PACED=1` | Paced to the screen even in deterministic mode (`PS2X_DETERMINISTIC=1`), so a person can play a run to record |
 
 </details>
+
+### Determinism test
+
+A test to run before merging a change that could alter the game's logic (it needs your disc, so it is not in CI):
+`python scripts/sc3_determinism.py record --game <folder of sc3.exe>` freezes the memory card and settings, then you
+play a match and close the game (player 1's buttons and a state hash every 60 frames are kept);
+`python scripts/sc3_determinism.py check --game <same folder>` replays it twice from the frozen card and settings and
+says "OK: the same match, bit for bit, as the recording", or the first frame apart. Its files are in the user folder's
+`debug/determinism` (`--folder` for another). Windows and Linux, Python's standard library only.
 
 Every run prints `[sc3:acknowledged] N hits` at its end: the game's accesses to device registers, which have no device
 behind them. It is 0 on every route checked; a non-zero count names a site still to replace (`--profile-io` lists them).
