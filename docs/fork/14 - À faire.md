@@ -2853,3 +2853,18 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     au rapport. Constat (560) : la relation tient jusqu'aux START de l'intro, puis après les START répétés elle se
     décale par moments d'une frame (PCSX2 en retard), d'où l'appui d'une frame perdu et l'arrêt à 1770. C'est le
     délai variable de la manette virtuelle de PCSX2 ; piste : `padread` avec le décalage +1 (test 561).
+  - Test 561 (`--padread --padread-shift 1`) : arrêt dès la première frame injectée (1515). Bilan de `padread` :
+    décalage -1 → 1516, 0 → 1552, +1 → 1515 ; aucun ne fait mieux que la manette virtuelle (1770). Le jeu de PCSX2
+    ne lit sans doute pas ce tampon au même moment de sa frame que le portage (ordre des tâches différent) : à
+    étudier dans le code du jeu avant de reprendre cette piste (où la logique des combattants lit 0x4733a0, et à quel
+    moment de la frame `scePadRead` est appelée).
+- État au soir du 15/12 : A1 s'arrête à 1770 (1er round), cause connue (délai de la manette virtuelle de PCSX2 qui
+  varie d'une frame après les START répétés de l'intro), outils en place pour la voir frame par frame (contrôle de
+  la copie de la manette). Prochaines pistes, dans l'ordre :
+  1. Lire dans le code du jeu où et quand la logique des combattants lit la manette (0x4733a0 et ses copies
+     0x473378...), pour savoir à quel moment injecter.
+  2. Sinon : quand la copie de la manette de PCSX2 se décale (contrôle), recharger l'état sauvé avant l'appui et le
+     refaire une frame plus tôt ou plus tard (le mécanisme `press_state` existe pour les appuis ; l'étendre aux
+     relâchements).
+  3. Rendre les START de l'intro sans répétition (cause du décalage) : ils sont répétés parce que la lecture du
+     disque de PCSX2 est plus lente ; le mot de phase et l'aide après un changement de phase pourraient suffire.
