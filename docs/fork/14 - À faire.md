@@ -2536,6 +2536,12 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   enregistrement, ou une fois sur 10.
 - C2. Refactorisation : retirer les anciennes méthodes de calage (après A2).
 - C3. Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
+- C4. Le rapport en fin de passage, remis en place (demandé le 15/12) : comme `bench.py` le faisait (11/12), le
+  rapport HTML s'ouvre seul dans le navigateur à la fin de chaque passage (`replay.py` compris), avec le lien
+  `file://` affiché dans le terminal.
+- C5. Optimisation finale de l'outil (demandée le 15/12, après A, B, C1 à C4) : le rapport propose d'ouvrir
+  directement chaque rapport de bug (pour chaque écart : images PCSX2 et portage côte à côte, mémoire, journal),
+  et l'ensemble est rendu plus rapide et plus simple à utiliser.
 
 L'outil est considéré fini quand A, B et C sont faits.
 
