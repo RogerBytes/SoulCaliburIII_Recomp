@@ -7,6 +7,11 @@ namespace sc3::texture_dump
     bool exportStopping() { return false; }
 }
 
+namespace sc3::recolour
+{
+    void note(const TexturePtr &, const TexturePtr &, const uint32_t *, const uint32_t *, uint32_t) {}
+}
+
 int main()
 {
     using namespace bozo::render::packs;
