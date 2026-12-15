@@ -188,6 +188,17 @@ namespace sc3
         // opponent's, a hit they take knocks the opponent out (their bar filled again).
         uint32_t sendBack();
         void setSendBack(uint32_t sides);
+        // The Chronicle's map (R-AE builds only: SC3_RAE; the addresses were found there). Units: the player's lose no
+        // health from a blow (SC3_CHRONICLE_UNITS=1 or 12), the enemy's fall at the first one (=2 or 12). Fortresses: the
+        // player's kept at their most durability (SC3_CHRONICLE_FORTS=1 or 12), the enemy's held at 1 (=2 or 12). Bit 0 the
+        // player's, bit 1 the enemy's.
+        uint32_t chronicleUnits();
+        void setChronicleUnits(uint32_t which);
+        uint32_t chronicleForts();
+        void setChronicleForts(uint32_t which);
+        // The Chronicle's map: a blow to a unit (R-AE's 0x2D0098, registered by sc3_rae.cpp), its loss changed as
+        // chronicleUnits says, then the game's own.
+        void chronicleMapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
         // As the last frame end found them: a side's health (< 0 outside a fight), whether the computer plays it.
         float health(uint32_t side);
         bool computerSide(uint32_t side);

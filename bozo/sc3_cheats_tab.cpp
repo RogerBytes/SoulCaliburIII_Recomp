@@ -46,6 +46,26 @@ namespace sc3::settings
             set(sides);
         }
 
+#ifdef SC3_RAE
+        // The Chronicle's cheats: "Yours" and "The enemy's" in place of the fight's sides.
+        void bySide2(const char *label, const char *variable, const char *text, uint32_t (*get)(), void (*set)(uint32_t))
+        {
+            uint32_t which = get();
+            ui::beginRow(label, atLaunch(text, variable).c_str());
+            const char *names[2] = {"Yours", "The enemy's"};
+            for (uint32_t i = 0; i < 2u; ++i)
+            {
+                if (i)
+                    ImGui::SameLine(0.0f, 24.0f * ImGui::GetStyle().FontScaleDpi);
+                bool on = which >> i & 1u;
+                if (ui::checkbox(names[i], &on))
+                    which = on ? which | 1u << i : which & ~(1u << i);
+            }
+            ui::endRow();
+            set(which);
+        }
+#endif
+
         void draw()
         {
 #ifdef SC3_INPUT_ASSIST
@@ -83,6 +103,14 @@ namespace sc3::settings
                    "That side cannot lose a round, a ring out of its own is counted as the opponent's and a hit it takes knocks the "
                    "opponent out.",
                    &cheats::sendBack, &cheats::setSendBack);
+#ifdef SC3_RAE
+            ui::heading("Chronicle's map");
+            bySide2("Units", "SC3_CHRONICLE_UNITS", "Yours lose no health from a blow; the enemy's fall at the first one.",
+                    &cheats::chronicleUnits, &cheats::setChronicleUnits);
+            bySide2("Fortresses", "SC3_CHRONICLE_FORTS",
+                    "Yours kept at their most durability; the enemy's held at 1, taken at the first blow.", &cheats::chronicleForts,
+                    &cheats::setChronicleForts);
+#endif
             if (fight)
                 for (uint32_t side = 0; side < cheats::kSides; ++side)
                     ImGui::Text("%uP (%s): health %.0f of 240", side + 1, cheats::computerSide(side) ? "computer" : "pad",
