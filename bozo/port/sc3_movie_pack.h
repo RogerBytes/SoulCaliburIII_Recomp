@@ -32,6 +32,10 @@ namespace sc3::movies
 
     // One pack picture is shown for each of the disc's: the same frame rate, and the same length where both are known
     // (0: not known) to half a second (FFmpeg's length of a disc movie is a few pictures off).
+    // The decoder's threads for a pack's file: a preview (a menu's, looping, in a texture) on two at a low priority, the
+    // cursor held starting four a second; a full-screen movie on one a core (0).
+    inline int packThreads(bool preview) { return preview ? 2 : 0; }
+
     inline bool packTimed(double discRate, double discSeconds, double rate, double seconds)
     {
         if (!(discRate > 0.0) || !(rate > 0.0) || std::fabs(rate - discRate) > discRate * 0.01)
