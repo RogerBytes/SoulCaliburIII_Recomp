@@ -658,7 +658,7 @@ namespace sc3::movies
                     // thread, starved, made frames of 25 to 30 ms, the sound crackling (measured).
                     if (m_loop)
                         bozo::render::lowerWorkerPriority();
-                    std::string why = pack->open(m_pack, m_loop ? 2 : 0);
+                    std::string why = pack->open(m_pack, packThreads(m_loop));
                     const AVStream *disc = format->streams[videoIndex];
                     if (why.empty() && packScale(m_fullScreen, static_cast<uint32_t>(video->width), static_cast<uint32_t>(video->height), pack->width(),
                                                  pack->height()) == 0u)
