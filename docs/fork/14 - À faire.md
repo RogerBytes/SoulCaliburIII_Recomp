@@ -2534,6 +2534,10 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   d'écran, et dans le combat environ toutes les 300 frames, soit 5 secondes de jeu). Les tests suivants repartent du
   dernier palier validé ; le parcours entier depuis le début n'est refait qu'à un nouveau build, à un nouvel
   enregistrement, ou une fois sur 10.
+- Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
+  des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
+  validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
+  démarrage.
 - C2. Refactorisation : retirer les anciennes méthodes de calage (après A2).
 - C3. Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
 - C4. Le rapport en fin de passage, remis en place (demandé le 15/12) : comme `bench.py` le faisait (11/12), le
