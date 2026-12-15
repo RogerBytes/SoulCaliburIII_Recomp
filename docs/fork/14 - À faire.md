@@ -2644,3 +2644,8 @@ L'outil est considéré fini quand A, B et C sont faits.
     Standard en 4:3 sur les combats ; plus tard, l'onglet Debug propre à SC3, branché sur celui du moteur.
   - Essai en jeu d'une PR : `build.py --branch <branche> --try` (sa version installée dans le dossier du jeu de
     Lutris ; `build.py --install` remet la version du fork).
+- Règles pour la suite (15/12, validées) : (1) toute nouvelle fonction part tout de suite en PR, sur une branche tirée
+  de la version officielle ; ce qui ne va pas chez les mainteneurs (le banc, les outils de test) reste en petits patchs
+  séparés ; (2) à chaque nouvelle version officielle, le fork est remis dessus aussitôt (quelques conflits à la fois,
+  jamais des centaines). Ordre décidé : finir toutes les PR, remettre les deux forks sur les versions officielles une
+  fois les PR fusionnées, ne garder que les patchs du banc, refaire les points de reprise, revalider C1, puis A0.
