@@ -337,7 +337,13 @@ namespace sc3::frame
             const double field = clock::fieldSeconds(runtime);
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
-            g_pacer.setPaced(bozo::port::realTime(runtime) && !loading::active());
+            // SC3_PACED=1: paced to the screen even off real time (PS2X_DETERMINISTIC=1), so a player can play the run
+            // SC3_PAD_RECORD writes (scripts/sc3_determinism.py record); the game's own frames are the same either way.
+            static const bool pacedAnyway = [] {
+                const char *e = std::getenv("SC3_PACED");
+                return e && *e == '1';
+            }();
+            g_pacer.setPaced((bozo::port::realTime(runtime) || pacedAnyway) && !loading::active());
             g_pacer.frameEnd();
             ot::holdStill();
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
