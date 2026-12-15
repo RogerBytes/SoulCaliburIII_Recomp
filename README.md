@@ -178,6 +178,12 @@ render scale: that one sets the 3D's resolution, upscaling the detail of the tex
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
 
+**Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
+(Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
+pack. Their HD copy is made from the pack's texture in its first colours (`<identity>.dds`, else `.png`): each HD
+texel moved by its nearest colour's change, its shading and detail kept (`sc3_recolour.cpp`). The copies are made in
+the background, at most 768 MB kept in memory.
+
 **Anti-flicker filter and mip levels** (both on by default, as on the PS2): the Game tab (F2) turns them off, at once,
 and keeps them in `sc3.ini` (`deflicker`, `mipmaps`). The anti-flicker filter is the PS2's blur of each line over
 three, made for a TV; off, the picture is sharper. The mip levels are the stage textures' smaller copies the game
@@ -485,5 +491,7 @@ repository. Never commit or redistribute it.
   with Reserved Font Name "Della Respira"; as it is for the fights' timer, and a modified copy named "SC3 Titres", two
   glyphs redrawn, for the big titles). They are read with [stb_truetype](https://github.com/nothings/stb) 1.28 by Sean
   Barrett and contributors (public domain or MIT, `bozo/port/third_party/stb_truetype.h`).
+- [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai (MIT or public domain, `bozo/port/third_party/bcdec.h`)
+  reads the texture pack's BC7 `.dds` files for the recoloured textures.
 - The controller buttons (`SC3_BUTTONS`): [Input Prompts](https://kenney.nl/assets/input-prompts) by Kenney (CC0).
 - *Soulcalibur III* © Bandai Namco Entertainment, developed by Project Soul. This is an unofficial fan project, not affiliated with or endorsed by them.
