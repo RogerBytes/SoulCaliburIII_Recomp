@@ -2808,3 +2808,31 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   reste moins de 30 Go.
 - À faire ensuite : le banc testé seul (une partie enregistrée et rejouée dans PCSX2), les captures du portage pas
   toujours de la bonne frame, un second enregistrement court pour contrôle.
+
+## Banc d'essai : captures, A0 frame par frame, 15/12 (soir, tests 537 à 550)
+
+- Captures du portage : l'affichage n'attendait pas la fin de la frame, une capture pouvait montrer la frame
+  suivante sous le numéro de la précédente. Option du moteur `PS2X_LOCKSTEP=1` (`runtime/app/window.cpp`, active
+  seulement si la variable est posée ; `port.py` la pose) : l'affichage attend la fin de chaque frame. Deux passages
+  du portage donnent désormais 17 images sur 17 identiques au bit près (avant : 5 différentes). L'étiquette du portage
+  sur les planches donne la frame réelle de l'image, en rouge si ce n'est pas celle demandée.
+- Captures de PCSX2 : sa capture d'écran montrait l'image de la frame d'avant (mesuré : dans le combat, toujours la
+  frame d'avant). `--pcsx2-shot-later 1`, désormais par défaut : la frame jouée et sa mémoire lue d'abord, la capture
+  prise à la frame suivante. Planche de la frame 1547 : poses identiques. Contrôle sur chaque planche : la frame du
+  portage la plus proche de l'image de PCSX2 (f-1, f, f+1) est indiquée quand ce n'est pas f. Reste : la capture de
+  l'intro (1247) et celles des menus (235, 685, 930) encore à une frame près.
+- Cache des passages du portage : il prenait l'empreinte du programme du joueur, pas celui de la version banc
+  (`[port] folder`) ; des passages d'un ancien programme étaient réutilisés (test 543). Corrigé (`game_folder`).
+- `port.py` du dépôt `bench` avait perdu `game_folder` (présent sur `tools/bench`) : `build.py` échouait. Rétabli.
+- Ménage automatique : avant chaque passage, les dossiers de passages et de points de reprise inutilisés depuis 2 h
+  sont supprimés (sauf les passages encore utilisés par le cache).
+- A0, menus frame par frame (tests 547 à 549) : un passage du portage de plus surveille à chaque frame des menus
+  les compteurs des menus et les mots des curseurs ; PCSX2 comparé à chaque frame qu'il joue, calé sur l'écran
+  (différence des compteurs prise à la première frame comparée de l'écran). Résultat : logique des menus de PCSX2 à
+  0 à 2 frames de celle du portage selon l'écran ; seuls écarts : 0x5bc468 et 0x614e70, un compte des appuis reçus,
+  décalé d'une frame autour de chaque appui (PCSX2 le prend une frame avant ou après le portage), puis de nouveau
+  égal. Mêmes choix des deux côtés. Les appuis des menus attendent l'image de PCSX2 : leur réception reste à une frame
+  près. À affiner plus tard (placer l'appui sur la frame de logique), sans effet sur la suite.
+- A1, 1770 : un appui d'une seule frame perdu dans PCSX2 (le portage : DROITE à 1609, bouton relâché à 1610 ; PCSX2 :
+  les deux dans la même frame, après une frame rattrapée). Règle ajoutée : deux changements de manette jamais en moins
+  de frames de PCSX2 que de frames du portage. Test 550.
