@@ -2513,8 +2513,8 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 - A0. Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
   sa logique, puis comparé à chaque frame, comme le combat. Un écart né dans les menus (ex. 0x4d7828 du combattant 2,
   différent dès le début du combat) est vu là où il naît.
-- A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours : bloqué à la frame 1261 (second START de
-  l'intro), étape d'intro 0x4f2ee8 en avance dans le portage.
+- A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours (15/12, après-midi) : passé 1161, arrêt à 1425
+  dans l'intro (voir « Banc d'essai : A1, 15/12 » plus bas).
 - A2. Deux combats d'affilée (nouvel enregistrement).
 - A3. Un parcours Arcade complet, jusqu'à la fin.
 - A4. Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
@@ -2755,3 +2755,27 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   option du banc : très lents (10 à 50 fois), surtout faits pour le débogage et moins entretenus. Ils ne serviront que
   si un écart de calcul semble venir de PCSX2 (un arrondi de nombre à virgule, par exemple) : un passage essayé sur ce
   cas précis avec `--pcsx2-set`, sans plus.
+
+## Banc d'essai : A1, 15/12 (après-midi, tests 515 à 522)
+
+- 0x4d7828 classé écart connu (ligne `loaded` de `state.txt`) : la divergence de 1161 n'en venait pas (516, 517).
+- Points de reprise : gardés d'une version du banc à l'autre, ceux écrits au-delà d'une divergence supprimés, et une
+  reprise qui diverge plus tôt que la dernière partie complète fait de la suivante une partie complète (515 était
+  reparti d'un point écrit par l'essai raté du 514). `CP_VERSION` dans `replay.py` pour tout jeter à la main.
+- File de tests : un fichier `queue/stop` arrête la requête en cours (actif au prochain lancement de la file).
+- 1161 (erreur du banc) : le premier appui du combat était placé depuis le début de l'écran, alors que la logique du
+  combat démarre 12 frames après dans PCSX2 contre 1 dans le portage : appui 10 frames trop tôt. Corrigé : avant le
+  premier appui, PCSX2 avance image par image jusqu'au démarrage de l'horloge du match (518).
+- 1425 (erreur du banc) : le script de manette du portage pousse le stick gauche avec la croix
+  (`libs/pad.cpp`, `applyButtons`), la manette virtuelle de PCSX2 non. Corrigé : le stick suit la croix dans PCSX2
+  aussi ; les mots de manette du jeu (0x473378...) redeviennent identiques (521). L'arrêt à 1425 reste : seul écart
+  restant avant lui, 0x4751ec (PCSX2 0x3f7fffff, le portage 1.0). Piste : l'arrondi du FPU de l'EE (la PS2 et PCSX2
+  arrondissent vers zéro, le portage au plus proche dans ses multiplications). Test 522 : PCSX2 réglé au plus proche.
+- Règle 1 (deux repères de temps d'accord avant un appui) : sans effet pour l'instant, l'horloge du match 0x4ba6d0
+  est dans les compteurs recopiés du portage à chaque frame. Un autre repère reste à trouver.
+- Règle 2 : une divergence précédée d'un appui reçu par le jeu de PCSX2 à un autre espacement que dans le portage est
+  signalée « THE BENCH, likely » dans le rapport.
+- Options habituelles de `replay.py` appliquées par défaut (`--no-defaults` pour s'en passer) : une commande se
+  réduit à `replay.py partie3-b050`.
+- À faire ensuite : le banc testé seul (une partie enregistrée et rejouée dans PCSX2), les captures du portage pas
+  toujours de la bonne frame, un second enregistrement court pour contrôle.
