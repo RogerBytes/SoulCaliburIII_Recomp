@@ -6,10 +6,10 @@
 // count target), 0x1F7530 (the count resolved) and 0x1F6C48 (the frame blended toward the shadow colour where it counted): the
 // count is the Renderer's stencil.
 #include "sc3_draw.h"
+#include "sc3_glow.h"
 
 #include "bozo/app/determinism.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -129,16 +129,16 @@ namespace sc3::offscreen
             // up to 0x80: a reference above it lets nothing through, as on the console for every pixel drawn at 0x80 or
             // below. Reference 0 (the layer's end, 0x1725C0) passes everything: the copy as it was.
             bozo::render::Material toHalf = targetCopy(kHalf, 0u);
-            if (glow.reference != 0u)
+            if (const GlowCopy copy = glowCopy(glow.reference); copy.clearFirst)
             {
                 bozo::render::Material clear = targetCopy(kHalf, 0u);
                 clear.textured = false;
                 clear.fromFrame = 0u;
                 wholeTarget(renderer, clear, 0x80000000u, 0.0f, 0.0f);
                 toHalf.frameAlpha = true;
-                toHalf.alphaTest = true;
+                toHalf.alphaTest = copy.alphaTest;
                 toHalf.alphaFunc = bozo::render::Material::AlphaFunc::GreaterEqual;
-                toHalf.alphaRef = static_cast<uint8_t>(std::min<uint32_t>(glow.reference, 0xFFu));
+                toHalf.alphaRef = copy.reference;
             }
             wholeTarget(renderer, toHalf, kWhite, 0.0f, 0.0f);
             wholeTarget(renderer, targetCopy(kQuarter, kHalf), kWhite, 0.0f, 0.0f);
