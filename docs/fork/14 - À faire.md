@@ -2564,9 +2564,9 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   l'appui : la recopie s'arrête avant, 0x4d7828 garde -1 jusqu'au combat. PS2X_CD_TIMED n'y change rien (le temps en
   plus de la PS2 n'est pas la lecture du disque). Essayé : faire attendre PCSX2 que ses données rejoignent le portage
   avant chaque appui de menu : retiré, l'attente décale tout et la sélection part ailleurs (le jeu enchaîne seul après
-  la confirmation). Décision à prendre : écart connu (le portage charge plus vite, sans effet visible) ou portage
-  ralenti comme la PS2 sur ce chargement (option de banc). Le combat diverge ensuite à 1425 (A1), peut-être à cause
-  de ce mot (« noted before: 0x4d7828 »).
+  la confirmation). Décidé le 15/12 : écart connu (le portage charge plus vite, sans effet visible). Ligne
+  « loaded 0x4d7828 0x4 » dans `state.txt` : la valeur du portage donnée à PCSX2 à chaque frame comparée du combat,
+  comme les compteurs. A0 terminé sur ce point ; suite en A1 (le combat divergeait à 1425, ce mot noté avant).
 - Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
