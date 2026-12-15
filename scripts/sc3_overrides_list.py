@@ -57,7 +57,7 @@ def main():
                 if a is not None:
                     overrides.setdefault(a, f'{f.name}: {expr}')
             elif re.fullmatch(r'0x[0-9A-Fa-f]+u?', expr):
-                if f.name == args.literals:
+                if f.name == args.literals or f.name == 'sc3_bench.cpp':
                     overrides.setdefault(int(expr.rstrip('uU'), 16), f'{f.name}: {expr}')
             else:
                 errors.append(f'{f.name}: registerFunction({expr}): not an addr:: name')

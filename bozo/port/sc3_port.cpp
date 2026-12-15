@@ -21,6 +21,11 @@ namespace sc3::rae
     void install(Registry &runtime); // sc3_rae.cpp
 }
 
+namespace sc3::bench
+{
+    void install(Registry &runtime); // sc3_bench.cpp
+}
+
 namespace
 {
     void applySc3(sc3::Registry &runtime)
@@ -41,6 +46,7 @@ namespace
 #endif
         sc3::tutorial::install(runtime);
         sc3::rae::install(runtime);
+        sc3::bench::install(runtime); // last: its logs wrap what the others registered
     }
 }
 
