@@ -2530,10 +2530,22 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   (`port.py --save-state-at` / `--load-state`), mais la reprise n'est pas encore identique à une partie complète
   (l'état du son et quelques compteurs de temps diffèrent, les combattants sont identiques). Reste : côté PCSX2, et la
   reprise de `replay.py` depuis les deux sauvegardes.
+- C1 validé le 15/12 sur le build bench (0.5.0 + nos PR, moteur 0.7.64) : une partie complète (test 497) et une
+  reprise depuis le point de la sélection des personnages (498) s'arrêtent au même endroit, frame 1161 au début du
+  combat, sur les mêmes 7 mots des combattants (0x4ba018…, 0x4ba948) ; la mémoire de PCSX2 est identique après chaque
+  chargement. Seuls 3 pointeurs de tampons diffèrent entre les deux (tampons qui tournent selon la frame de PCSX2).
+- Corrigé en chemin (15/12) : une seule règle pour les menus : chaque appui de menu attend que PCSX2 montre l'image du
+  portage juste avant lui (le livre Solo et la sélection des personnages s'affichent plus tôt dans le portage 0.5.0 :
+  jusqu'à 207 frames d'écart) ; une image encore en fondu attend la même clarté ; une direction qui a attendu son
+  image n'est plus ré-appuyée (8 RIGHT de trop menaient PCSX2 à Voldo au lieu de Siegfried). Les points de reprise :
+  un dossier par jeu d'options, les options sans effet sur PCSX2 (relevés, cache) ne changent plus la clé.
 - C1 bis. Paliers (« crans ») : une sauvegarde d'état des deux côtés à chaque palier validé (à chaque changement
   d'écran, et dans le combat environ toutes les 300 frames, soit 5 secondes de jeu). Les tests suivants repartent du
   dernier palier validé ; le parcours entier depuis le début n'est refait qu'à un nouveau build, à un nouvel
   enregistrement, ou une fois sur 10.
+  Fait le 15/12 : `replay.py --auto-resume` repart du dernier point de reprise avant le premier écart de la partie
+  précédente (`checkpoints/<enregistrement>/<clé>/auto.json`), une partie complète une fois sur 10 ; points de
+  reprise à chaque écran et toutes les 300 frames de combat. À vérifier sur un test (499).
 - Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
