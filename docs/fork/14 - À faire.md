@@ -2603,3 +2603,9 @@ L'outil est considéré fini quand A, B et C sont faits.
   relâché tard (le relâché du portage à 1273 passe 16 frames après) ; à vérifier en relâchant après chaque répétition.
 - Image de contrôle (test 424) : écran d'intro du combat, frame 1184 du portage contre la frame 1958 de PCSX2,
   identiques (un seul mot noté du combattant 2).
+- Tests 426 à 431 : à 1290-1313, PCSX2 avait START encore enfoncé (copie du pad 0x4733a0 fff77300, portage ffff7300) ;
+  les START répétés défaisaient le relâché du script. Le pad est désormais remis comme le script l'a après chaque
+  répétition. L'horloge du combat ne sert plus au recalage (elle est donnée depuis le portage et sautait d'une frame à
+  l'autre) : après chaque START répété, la frame du portage est cherchée par l'état complet des blocs contrôlés
+  (test 429 : START pris après 10 appuis, état = frame 1317 du portage, frame unique ; combat suivi jusqu'à 1361).
+  Arrêt à 1362 : le START de 1313, dépassé, n'avait pas été fait ; il l'est de nouveau (test 431).
