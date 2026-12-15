@@ -443,6 +443,9 @@ namespace sc3::settings
             buttons::setChoice(g_saved.prompts);
         buttons::setFilled(g_saved.buttonsFilled);
         bozo::app::ui::registerTab("Game", &draw);
+        // The texture pack has every texture in HD: the Video tab's texture upscaling off and greyed out while it is on
+        // (at the launch too: sc3_window.cpp).
+        bozo::app::ui::setUpscaleOffWithTexturePack(true);
     }
 
     std::string saveInputAssist(bool on)
