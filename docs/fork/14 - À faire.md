@@ -2545,7 +2545,9 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   enregistrement, ou une fois sur 10.
   Fait le 15/12 : `replay.py --auto-resume` repart du dernier point de reprise avant le premier écart de la partie
   précédente (`checkpoints/<enregistrement>/<clé>/auto.json`), une partie complète une fois sur 10 ; points de
-  reprise à chaque écran et toutes les 300 frames de combat. À vérifier sur un test (499).
+  reprise à chaque écran et toutes les 300 frames de combat. Validé le 15/12 (test 499 : reparti seul du point de la
+  sélection des personnages, même écart au début du combat). L'écart du début du combat bouge selon le minutage
+  (1160, 1161, 1425 avec des relevés en plus) : il cite 0x4d7828 (combattant 2), né dans les menus : c'est A0.
 - Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
