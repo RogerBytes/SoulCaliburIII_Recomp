@@ -1,5 +1,6 @@
 // HD textures for the textures SC3 recolours as it plays (sc3_recolour.h).
 #include "sc3_recolour.h"
+#include "sc3_recolour_texels.h"
 
 #include "bozo/render/png_read.h"
 #include "bozo/render/texture_replace.h"
@@ -104,8 +105,6 @@ namespace sc3::recolour
             return out;
         }
 
-        int channel(uint32_t c, int i) { return static_cast<int>((c >> (i * 8)) & 0xFFu); }
-
         // The top level of a BC7 .dds as sc3_dds.py writes it (DX10 header, BC7_UNORM or _SRGB), decoded to RGBA (red in the
         // low byte, as readPng gives it): the recolouring works from the .dds, so the pack's .png can go (18 GB of 31).
         bool readDds(const std::string &path, uint32_t &width, uint32_t &height, std::vector<uint32_t> &rgba)
@@ -155,54 +154,10 @@ namespace sc3::recolour
             if (factor < 2u || (factor & (factor - 1u)) != 0u || factor > 8u || width != base.width * factor || height != base.height * factor ||
                 width > bozo::render::kUpscaleMaxSide || height > bozo::render::kUpscaleMaxSide)
                 return nullptr;
-            // The palette entries the base's texels use (their colours as decoded: the first palette's).
-            std::vector<uint32_t> entries;
-            {
-                std::vector<bool> used(info.from.size(), false);
-                std::unordered_map<uint32_t, uint32_t> entryOf;
-                for (uint32_t e = 0; e < info.from.size(); ++e)
-                    entryOf.emplace(info.from[e], e);
-                for (uint32_t c : base.rgba)
-                    if (const auto it = entryOf.find(c); it != entryOf.end())
-                        used[it->second] = true;
-                for (uint32_t e = 0; e < used.size(); ++e)
-                    if (used[e])
-                        entries.push_back(e);
-            }
+            const std::vector<uint32_t> entries = usedEntries(base.rgba, info.from);
             if (entries.empty())
                 return nullptr;
-            // Nearest entry by colour, looked up by its quantised colour (5 bits a colour, 4 of alpha).
-            std::vector<int16_t> nearest(size_t(1) << 19, int16_t(-1));
-            const auto entryFor = [&](uint32_t c)
-            {
-                const uint32_t q = ((c >> 3) & 0x1Fu) | (((c >> 11) & 0x1Fu) << 5) | (((c >> 19) & 0x1Fu) << 10) | (((c >> 28) & 0xFu) << 15);
-                int16_t &e = nearest[q];
-                if (e < 0)
-                {
-                    long best = -1;
-                    for (uint32_t i : entries)
-                    {
-                        const uint32_t p = info.from[i];
-                        long d = 0;
-                        for (int ch = 0; ch < 4; ++ch)
-                        {
-                            const long v = channel(c, ch) - channel(p, ch);
-                            d += v * v * (ch == 3 ? 2 : 1);
-                        }
-                        if (best < 0 || d < best)
-                            best = d, e = static_cast<int16_t>(i);
-                    }
-                }
-                return static_cast<uint32_t>(e);
-            };
-            for (uint32_t &c : hd)
-            {
-                const uint32_t e = entryFor(c), from = info.from[e], to = info.to[e];
-                uint32_t out = 0;
-                for (int ch = 0; ch < 4; ++ch)
-                    out |= static_cast<uint32_t>(std::clamp(channel(to, ch) + channel(c, ch) - channel(from, ch), 0, 255)) << (ch * 8);
-                c = out;
-            }
+            recolourTexels(hd, info.from, info.to, entries);
             auto copy = std::make_shared<Texture>();
             copy->width = width;
             copy->height = height;
