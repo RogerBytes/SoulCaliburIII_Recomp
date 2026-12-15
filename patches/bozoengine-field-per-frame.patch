@@ -1,6 +1,6 @@
 diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.cpp
---- a/BozoEngine/runtime/ee/kernel.cpp	2026-12-14 14:27:39.646099911 +0000
-+++ b/BozoEngine/runtime/ee/kernel.cpp	2026-12-14 14:52:13.256702277 +0000
+--- a/BozoEngine/runtime/ee/kernel.cpp	2026-12-15 01:21:43.786740022 +0000
++++ b/BozoEngine/runtime/ee/kernel.cpp	2026-12-15 01:21:43.815502864 +0000
 @@ -1,5 +1,7 @@
  // BozoEngine's EE kernel. See bozo/ee/kernel.h and docs/specs/kernel.md.
  #include "bozo/ee/kernel.h"
@@ -77,9 +77,18 @@ diff -ruN -U2 a/BozoEngine/runtime/ee/kernel.cpp b/BozoEngine/runtime/ee/kernel.
          else
              vblankEnd();
      }
+@@ -1081,6 +1121,8 @@
+                 deadlines_[key] = std::move(d);
+             }
+         }
++        if (fieldPerFrame_) // PS2X_FIELD_PER_FRAME's state, in its states only (a reload the same as the run it came from)
++            state::fields(a, held_, frameThread_, vblanksThisFrame_, lastCycle_);
+         a.end();
+     }
+ }
 diff -ruN -U2 a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/free_host.cpp
---- a/BozoEngine/runtime/host/free_host.cpp	2026-12-14 14:27:39.649103650 +0000
-+++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-14 14:52:13.256855294 +0000
+--- a/BozoEngine/runtime/host/free_host.cpp	2026-12-15 01:21:43.789510962 +0000
++++ b/BozoEngine/runtime/host/free_host.cpp	2026-12-15 01:21:43.799725314 +0000
 @@ -657,6 +657,7 @@
              bozo::app::debug::pressDoneNs.store(frameEndNs_.load(std::memory_order_relaxed), std::memory_order_relaxed);
          libs_.framesEnded = static_cast<uint32_t>(stats_.frames);
@@ -89,8 +98,8 @@ diff -ruN -U2 a/BozoEngine/runtime/host/free_host.cpp b/BozoEngine/runtime/host/
          if (!opt_.saveState.empty() && stats_.frames == opt_.saveStateFrame)
              requestSave(opt_.saveState);
 diff -ruN -U2 a/BozoEngine/runtime/include/bozo/ee/kernel.h b/BozoEngine/runtime/include/bozo/ee/kernel.h
---- a/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-14 14:27:39.647561492 +0000
-+++ b/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-14 14:52:13.254231528 +0000
+--- a/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-15 01:21:43.792615532 +0000
++++ b/BozoEngine/runtime/include/bozo/ee/kernel.h	2026-12-15 01:21:43.800020935 +0000
 @@ -360,6 +360,18 @@
          int32_t releaseAlarm(int32_t id, bool interruptSafe);
          // Processes every event due at or before `cycle`, in order (origin: events).
