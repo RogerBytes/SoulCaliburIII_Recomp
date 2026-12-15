@@ -2836,3 +2836,20 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
 - A1, 1770 : un appui d'une seule frame perdu dans PCSX2 (le portage : DROITE à 1609, bouton relâché à 1610 ; PCSX2 :
   les deux dans la même frame, après une frame rattrapée). Règle ajoutée : deux changements de manette jamais en moins
   de frames de PCSX2 que de frames du portage. Test 550.
+- Tests 551 à 560 (soir) :
+  - Lecture de la manette par le jeu : `scePadRead` (0x427700), appelée en 0x130934, remplit 0x4733a0 (8 octets).
+    Essai `padread` (`state.txt`, désormais en commentaire, `--padread` pour l'utiliser) : l'appel neutralisé dans
+    PCSX2 une fois le combat calé, et les 8 octets du portage écrits par le banc avant chaque frame. Arrêts à 1516,
+    1551 ou 1552 selon le décalage (552 à 554), et en partie complète la course partait ailleurs dès l'intro (556).
+    Laissé de côté pour l'instant ; essai 561 avec le décalage +1 (voir plus bas).
+  - `--pcsx2-shot-later` : la version « capture demandée au moment suivant » faisait diverger à 1326 ; la version
+    d'origine (une frame jouée en plus, suivie normalement) est remise.
+  - `PAD_LATER` (chaque changement de manette une frame plus tard) : le premier appui du combat n'est plus pris
+    (558). Laissé désactivé.
+  - Règle d'espacement des changements de manette : après une attente de 2 frames (PCSX2 en avance, 1294), elle
+    faisait avancer PCSX2 de 2 frames avant le START de l'intro (1326, tests 557 et 559). Désactivée (`SPACING_RULE`).
+  - Nouveau contrôle : la copie de la manette du jeu (0x4733a0) comparée à chaque frame du combat. Dans PCSX2 elle
+    change une frame avant celle du portage (relation normale : PCSX2 à f égal au portage à f + 1) ; écarts signalés
+    au rapport. Constat (560) : la relation tient jusqu'aux START de l'intro, puis après les START répétés elle se
+    décale par moments d'une frame (PCSX2 en retard), d'où l'appui d'une frame perdu et l'arrêt à 1770. C'est le
+    délai variable de la manette virtuelle de PCSX2 ; piste : `padread` avec le décalage +1 (test 561).
