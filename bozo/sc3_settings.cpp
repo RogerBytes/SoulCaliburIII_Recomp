@@ -443,8 +443,9 @@ namespace sc3::settings
             buttons::setChoice(g_saved.prompts);
         buttons::setFilled(g_saved.buttonsFilled);
         bozo::app::ui::registerTab("Game", &draw);
-        // The texture pack has every texture in HD: the Video tab's texture upscaling off and greyed out while it is on
-        // (at the launch too: sc3_window.cpp).
+        // The texture pack has every texture in HD: the textures' upscaling off and greyed out in the Video tab while a
+        // pack is on (the upscaler only made copies of what the pack lacks, 86 ms each on the game's thread: the menus
+        // stuttered). The engine applies it at the launch too; the saved factor comes back with the pack off.
         bozo::app::ui::setUpscaleOffWithTexturePack(true);
     }
 
