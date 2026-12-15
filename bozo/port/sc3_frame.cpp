@@ -223,7 +223,7 @@ namespace sc3::frame
             fn::VblankHandler(rdram, ctx, runtime);
         }
 
-        void traceScene(const uint8_t *rdram)
+        void traceScene(const uint8_t *rdram, PS2Runtime *runtime)
         {
             static const bool on = std::getenv("SC3_TRACE_SCENE") != nullptr;
             static const std::vector<uint32_t> clocks = [] {
@@ -245,7 +245,10 @@ namespace sc3::frame
             if (get<uint32_t>(rdram, addr::Scene) != last)
             {
                 last = get<uint32_t>(rdram, addr::Scene);
-                std::fprintf(stderr, "[sc3:scene] frame %u scene 0x%x\n", frame, last);
+                // "ended": the engine's frames ended (the count pad scripts, --capture-frames and PS2X_RAM_DUMP are keyed
+                // on), not the game's own counter (the comparison bench places its presses and captures by it).
+                std::fprintf(stderr, "[sc3:scene] frame %u scene 0x%x ended %u\n", frame, last,
+                             static_cast<unsigned>(bozo::port::libraries(runtime).framesEnded));
             }
             for (size_t i = 0; i < clocks.size(); ++i)
             {
@@ -329,7 +332,7 @@ namespace sc3::frame
                 startPresses(runtime);
             if (g_frameSound != nullptr)
                 g_frameSound(rdram, get<uint32_t>(rdram, addr::Scene));
-            traceScene(rdram);
+            traceScene(rdram, runtime);
             cheats::frame(rdram);
             skipLogos(rdram, runtime);
             loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram, runtime) : ~0u, twoD::shownWide());
