@@ -177,6 +177,8 @@ the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_ups
 render scale: that one sets the 3D's resolution, upscaling the detail of the textures drawn in it. Movie pictures and
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
+With a texture pack on, upscaling is off and greyed out (the pack has every texture in HD); the saved setting comes
+back when the pack is turned off.
 
 **Anti-flicker filter and mip levels** (both on by default, as on the PS2): the Game tab (F2) turns them off, at once,
 and keeps them in `sc3.ini` (`deflicker`, `mipmaps`). The anti-flicker filter is the PS2's blur of each line over
