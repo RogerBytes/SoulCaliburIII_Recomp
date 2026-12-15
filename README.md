@@ -276,6 +276,12 @@ side too): that side cannot lose a round, its ring out is counted as the opponen
 opponent out. With both sides on (`12`), the first side whose round would end wins it. A round won by Perfect with them:
 `reference/cheats/perfect.sh` (reference/README.md).
 
+**The Chronicle's map** (R-AE builds only, under "Chronicle's map" in the Cheats tab, by side: the player's and the
+enemy's): **Units** (`SC3_CHRONICLE_UNITS`): the player's lose no health from a blow, the enemy's fall at the first one.
+**Fortresses** (`SC3_CHRONICLE_FORTS`): the player's kept at their most durability, the enemy's held at 1. Both take
+`1` (the player's), `2` (the enemy's) or `12`. The player's side is the one holding the fewest fortresses when a map
+starts.
+
 ### Saves, settings and logs
 
 | | Linux | Windows |
@@ -385,6 +391,8 @@ mid-run.
 | `SC3_NO_AI=1` | (Also the Cheats tab, F2, not saved.) The computer's fighters do nothing: their pad held released (the attract mode's demo fights too) |
 | `SC3_INFINITE_HEALTH=1\|2\|12` | (Also the Cheats tab.) That side's health filled again after each hit: `1` the 1P side, `2` the 2P side, `12` both |
 | `SC3_ONE_HIT_KO=1\|2\|12` | (Also the Cheats tab.) That side's health held at 1 of 240: the first hit it takes ends the round |
+| `SC3_CHRONICLE_UNITS=1\|2\|12` | R-AE builds (also the Cheats tab): on the Chronicle's map, `1` the player's units lose no health, `2` the enemy's fall at the first blow |
+| `SC3_CHRONICLE_FORTS=1\|2\|12` | R-AE builds (also the Cheats tab): on the Chronicle's map, `1` the player's fortresses kept at their most, `2` the enemy's held at 1 |
 | `SC3_SEND_BACK=1\|2\|12` | (Also the Cheats tab.) That side sends back what would end its round: its ring out is counted as the opponent's, a hit it takes knocks the opponent out; with `12`, the first side whose round would end wins it |
 | `SC3_CHEATS_LOG=1` | Each fighter's health, as each frame end finds it, in the log whenever it changes in a fight (`[sc3:cheats]`) |
 | `SC3_INPUT_ASSIST=1` | USA builds: Input Assist on at launch (also the Cheats tab, F2; overrides `sc3.ini`'s `input_assist`) |
