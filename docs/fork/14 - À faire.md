@@ -2609,3 +2609,15 @@ L'outil est considéré fini quand A, B et C sont faits.
   l'autre) : après chaque START répété, la frame du portage est cherchée par l'état complet des blocs contrôlés
   (test 429 : START pris après 10 appuis, état = frame 1317 du portage, frame unique ; combat suivi jusqu'à 1361).
   Arrêt à 1362 : le START de 1313, dépassé, n'avait pas été fait ; il l'est de nouveau (test 431).
+- Suites de la PR #110 (interface Modern, fusionnée avec des corrections du mainteneur) : (1) les polices Modern ne
+  changent rien sur les menus capturés (images identiques avec ou sans `SC3_TTF_FONTS=1`, aucune lettre remplacée au
+  journal) : cause à trouver ; (2) en 4:3, Modern avec ses polices diffère de Standard de quelques centaines de pixels
+  sur les images de combat ; (3) avertissement `-Wparentheses` à `sc3_wide.cpp:1906` (`&&` dans un `||`).
+- PR #319 du moteur (cartes mémoire) : fusionnée avec des durcissements du mainteneur. Reste ouvert : un export fait
+  pendant une sauvegarde du jeu peut prendre une sauvegarde à moitié écrite (le texte de l'onglet pourrait le dire).
+- À faire après les tests de reprise : remettre les deux forks sur les versions officielles (moteur 0.7.64, portage
+  0.5.0), retirer de `patches/` ce qui y est intégré, garder les patchs du banc et vérifier qu'ils s'appliquent.
+- Banc : le cache des passages du portage se fondait sur le lanceur de Lutris (toujours le même fichier) au lieu de
+  `sc3.exe` : des passages d'un ancien programme étaient réutilisés. Corrigé (15/12).
+- C1 : la reprise d'un état du portage est identique au passage complet (tests 443-445, avec field-per-frame dont
+  l'état est désormais sauvegardé) ; points de reprise PCSX2 + banc écrits par `replay.py` (`--resume-at F`), à valider.
