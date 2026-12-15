@@ -22,6 +22,7 @@
 #include "bozo/app/window.h"
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
+#include "bozo/libs/pad.h"
 
 #include <algorithm>
 #include <chrono>
@@ -381,8 +382,24 @@ int main(int argc, char **argv)
     bool scripted = !opt.padScript.empty();
     for (const std::string &script : opt.playerScripts)
         scripted = scripted || !script.empty();
+    // SC3_PAD_RECORD=<file> (scripts/sc3_determinism.py record): player 1's buttons, as the game reads them, written as a
+    // pad script (the --pad-script format) to replay the same run (the determinism test).
+    bozo::libs::RecordInput recorder(&pad);
     if (!scripted)
+    {
         host.libraries().pad.input = &pad;
+        if (const char *record = std::getenv("SC3_PAD_RECORD"); record && *record)
+        {
+            std::string error;
+            if (recorder.open(record, error))
+            {
+                host.libraries().pad.input = &recorder;
+                std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", record);
+            }
+            else
+                std::fprintf(stderr, "sc3: the pad record not written: %s\n", error.c_str());
+        }
+    }
     std::fprintf(stderr, "sc3: %s, %zu overrides, ELF %s, disc %s, user folder %s, memory cards in %s\n", bozo::port::port()->title,
                  registry.functions().size(), opt.elf.c_str(), opt.iso.c_str(), bozo::app::userDirectory().string().c_str(),
                  opt.cardDir.empty() ? "memory" : opt.cardDir.c_str());
