@@ -21,6 +21,7 @@
 // - The fortresses: a table from 0x539394, 0x4C each: + 0 its id (a pointer, 0x1Axxxxx), + 4 its size (1 to 4), + 8 its
 //   durability, + 0xC its most (250 to 400), + 0x28 its side (0 none; the player's number changes from one chronicle to
 //   another: taken at each map's start as the side holding the fewest fortresses).
+#include "sc3_draw.h"
 #include "sc3_port.h"
 
 #include <atomic>
@@ -82,15 +83,8 @@ namespace sc3::cheats
         }
 
         std::atomic<uint32_t> g_chronicleUnits{0u}, g_chronicleForts{0u}; // bit 0 the player's, bit 1 the enemy's
-        constexpr uint32_t kChronicleMap = 0x2Cu, kMapDamage = 0x002D0098u;
+        constexpr uint32_t kChronicleMap = 0x2Cu, kMapDamage = 0x002D0098u; // sc3_rae.cpp registers it
 
-        RecompiledFunction originalOf(uint32_t address)
-        {
-            for (size_t i = 0; i < sc3_function_count; ++i)
-                if (sc3_function_table[i].address == address)
-                    return sc3_function_table[i].function;
-            return nullptr;
-        }
 
         // A blow on the map: none for the player's units, a million for the enemy's (one blow ends any of them).
         void mapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -106,7 +100,7 @@ namespace sc3::cheats
                 else if (!mine && (which & 2u))
                     setRegU32(ctx, 5, 1000000u);
             }
-            static const RecompiledFunction original = originalOf(kMapDamage);
+            static const RecompiledFunction original = guestFunction(kMapDamage);
             original(rdram, ctx, runtime);
         }
 
@@ -275,6 +269,8 @@ namespace sc3::cheats
                          computerSide(0) ? "computer" : "pad", s_logged[0], computerSide(1) ? "computer" : "pad", s_logged[1]);
     }
 
+    void chronicleMapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { mapDamage(rdram, ctx, runtime); }
+
     void install(Registry &runtime)
     {
         const char *noAiValue = std::getenv("SC3_NO_AI");
@@ -288,7 +284,6 @@ namespace sc3::cheats
 #ifdef SC3_RAE
         g_chronicleUnits.store(envSides("SC3_CHRONICLE_UNITS"));
         g_chronicleForts.store(envSides("SC3_CHRONICLE_FORTS"));
-        runtime.registerFunction(kMapDamage, &mapDamage);
 #endif
     }
 }

@@ -196,6 +196,9 @@ namespace sc3
         void setChronicleUnits(uint32_t which);
         uint32_t chronicleForts();
         void setChronicleForts(uint32_t which);
+        // The Chronicle's map: a blow to a unit (R-AE's 0x2D0098, registered by sc3_rae.cpp), its loss changed as
+        // chronicleUnits says, then the game's own.
+        void chronicleMapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
         // As the last frame end found them: a side's health (< 0 outside a fight), whether the computer plays it.
         float health(uint32_t side);
         bool computerSide(uint32_t side);
