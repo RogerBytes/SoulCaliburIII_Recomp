@@ -205,7 +205,9 @@ Turn it on in the Game tab (F2, kept in `sc3.ini` as `thx_film`) or set `SC3_THX
 file, its sound still the disc's. A file is `movie_pack/<index>_<key>.mp4`: H.264, one picture for each of the disc's
 (the same frame rate and length), a full-screen movie at most 4 times the disc's size each way, a preview a whole
 multiple of its size (8 at most). Its colours follow the file's own tags (BT.601 when it has none). A file that does
-not fit is left out, with a line in the log saying why, and the disc's pictures are shown.
+not fit is left out, with a line in the log saying why, and the disc's pictures are shown. A menu's previews decode
+on two threads at a low priority and a preview left behind by the cursor is stopped in the background, so holding the
+cursor on the mode menu does not slow the game.
 `scripts/sc3_movies_extract.py <disc> <folder>` writes the disc's movies under those names (as `.sfd`) for an upscaler
 to start from, with `movies.txt` listing them. Nothing of the game is in the repository: a pack is the player's own.
 Turn it off in the Game tab (F2, kept in `sc3.ini` as `movie_pack`, from the next movie) or set `SC3_MOVIE_PACK=0`,
