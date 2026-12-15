@@ -2584,6 +2584,7 @@ L'outil est considéré fini quand A, B et C sont faits.
 
 **Partie D — Prochaine version de l'outil : autres jeux**
 - D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
+  - Classer seul les écarts nés d'un chargement : valeur écrite pendant un chargement, portage qui finit avant PCSX2, rien de changé à l'écran. Premier cas : 0x4d7828 (A0). Chaque nouvel écart de ce genre rencontré en A et B est noté ici pour caler la règle sur plusieurs cas avant de l'écrire.
 - D2. Un premier autre jeu.
 
 ## Outils envisageables après le banc (idées du 15/12, rien d'urgent)
