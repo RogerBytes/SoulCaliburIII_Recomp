@@ -2674,3 +2674,7 @@ L'outil est considéré fini quand A, B et C sont faits.
 - Fidélité de PCSX2 en cas de doute (15/12, rappelé) : le banc reste rapide (rendu matériel de PCSX2) ; en cas de doute
   sur une différence, il propose de vérifier avec le rendu logiciel de PCSX2, le plus fidèle (le rejeu de la capture en
   rendu logiciel décidé le 12/12, son bouton dans le rapport, jamais imposé).
+- En réserve (15/12, validé) : les interpréteurs de PCSX2 (EE, IOP, VU au lieu des recompilateurs) ne sont pas une
+  option du banc : très lents (10 à 50 fois), surtout faits pour le débogage et moins entretenus. Ils ne serviront que
+  si un écart de calcul semble venir de PCSX2 (un arrondi de nombre à virgule, par exemple) : un passage essayé sur ce
+  cas précis avec `--pcsx2-set`, sans plus.
