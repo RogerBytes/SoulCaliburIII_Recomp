@@ -2649,3 +2649,17 @@ L'outil est considéré fini quand A, B et C sont faits.
   séparés ; (2) à chaque nouvelle version officielle, le fork est remis dessus aussitôt (quelques conflits à la fois,
   jamais des centaines). Ordre décidé : finir toutes les PR, remettre les deux forks sur les versions officielles une
   fois les PR fusionnées, ne garder que les patchs du banc, refaire les points de reprise, revalider C1, puis A0.
+- Règles des PR, tirées des retouches des mainteneurs (15/12, validées) :
+  1. un test automatique avec chaque PR (moteur : `tests/…_tests.cpp` dans `tests/CMakeLists.txt` ; jeu :
+     `tests/*_test.cpp` qui n'incluent qu'un en-tête, ou `tests/test_*.py`) ; pour tester une règle du jeu, la sortir
+     dans un petit en-tête sans dépendances (`sc3_chronicle.h`, `sc3_glow.h`, `sc3_recolour_texels.h`) ;
+  2. pas de `static` caché dans une fonction pour garder un état : un membre (de l'hôte, de la fenêtre, du panneau)
+     ou une variable de module nommée `g_…` ;
+  3. tout fichier lu est vu comme non fiable (tailles, boucles, noms, échec à mi-chemin) ;
+  4. une nouvelle fonction coupée par défaut, l'ancien comportement gardé ; le travail de débogage seulement quand on
+     l'active ; un réglage du joueur jamais écrasé au lancement (le moteur applique ses propres restrictions) ;
+  5. la doc avec la PR (README : la fonction, la variable d'environnement, la clé de `sc3.ini`) et le crédit de tout
+     code tiers ; le CHANGELOG reste aux mainteneurs (ils l'écrivent à la sortie) ;
+  6. des commits par sujet au format `type(portée): …` (`fix`, `feat`, `refactor`, `test`, `docs`).
+  Appliquées le 15/12 aux 9 PR ouvertes (tests, `static` retirés, crédit de bcdec, doc) ; la PR du suréchantillonnage
+  ne modifie plus le réglage au lancement (le moteur le fait déjà en gardant le réglage enregistré).
