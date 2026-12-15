@@ -2549,6 +2549,39 @@ L'outil est considéré fini quand A, B et C sont faits.
 - D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
 - D2. Un premier autre jeu.
 
+## Outils envisageables après le banc (idées du 15/12, rien d'urgent)
+
+But : rendre un portage BozoEngine plus rapide et plus complet, le travail humain devenant surtout de la relecture.
+Le banc reste le socle : la plupart de ces outils s'appuient sur lui.
+
+- [ ] E1. **Diagnostic avant portage** (léger) : à partir de l'ISO d'un nouveau jeu, la liste des bibliothèques de
+  Sony et des moteurs tiers (RenderWare…) qu'il utilise, ce que BozoEngine couvre déjà et ce qui manque. S'appuie sur
+  `symbolmap` et `discovery` du moteur.
+- [ ] E2. **Catalogue des programmes VU** (léger pour le catalogue) : chaque programme VU identifié par une empreinte,
+  rangé avec sa version native ; un autre jeu du même studio ou du même moteur le récupère tout seul. Les versions
+  natives se font de toute façon en portant les jeux (TMB en a huit pour VU0).
+- [ ] E3. **Explorateur automatique** (lourd) : un robot qui parcourt seul menus et modes. Avec lui, une mesure de
+  couverture (facile) : les fonctions du jeu exécutées pendant les tests, et celles jamais atteintes.
+- [ ] E4. **Comparer ce qui est dessiné et joué** (le plus lourd) : les listes de dessin envoyées à l'affichage et le
+  son, des deux côtés, en plus de la mémoire. C'est ce qui attraperait les erreurs VU1 (résultats envoyés à
+  l'affichage, peu visibles en mémoire). Sans reprendre de code de PCSX2 (licence).
+- [ ] E5. **Non-régression de tous les jeux portés** (léger une fois le banc fini) : à chaque version du moteur, le
+  banc rejoue chaque jeu déjà porté ; une correction pour un jeu ne doit pas en casser un autre.
+- [ ] E6. **Boucle de correction assistée** (moyen) : le banc trouve un écart, une correction est proposée, le banc la
+  valide seul, un humain relit à la fin. Garde-fou : refuser toute correction qui masque un écart au lieu de le
+  corriger.
+
+**Ce que prévoit déjà le plan du moteur** (`docs/PLAN.md` de BozoEngine, lu le 15/12) : sa section 5 compare frame par
+frame contre un enregistrement de référence d'un build qui marche (empreinte de la RAM, appels au noyau et aux
+bibliothèques, liste de dessin du rendu natif, sortie du mixeur) ; chaque port de la phase 5 a « sa propre
+recording de référence ». C'est la comparaison portage contre portage, pas contre PCSX2 : E4 en serait le pendant
+côté PCSX2. Le plan ne parle ni de diagnostic avant portage, ni de catalogue VU, ni de non-régression entre jeux, ni
+d'explorateur, ni de boucle assistée.
+
+**Ordre de proposition au moteur** : rien avant la fusion du banc. Ensuite des issues, une à la fois : E5 d'abord
+(prolongement direct du banc), puis E1. E2 quand il y aura de vrais programmes VU à ranger. E3, E4 et E6 :
+prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (il change).
+
 ## Banc d'essai : piste du START de 1261 (14/12, soir)
 
 - Le réessai d'appui (sauvegarde d'état PCSX2) n'est pas en cause : sans lui (`--no-press-retry`), même arrêt.
