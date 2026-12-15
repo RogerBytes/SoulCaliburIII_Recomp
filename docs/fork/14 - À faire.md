@@ -2514,7 +2514,7 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   sa logique, puis comparé à chaque frame, comme le combat. Un écart né dans les menus (ex. 0x4d7828 du combattant 2,
   différent dès le début du combat) est vu là où il naît.
 - A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours (15/12, après-midi) : passé 1161, arrêt à 1425
-  dans l'intro en reprise, à 1298 en partie complète (voir « Banc d'essai : A1, 15/12 » plus bas).
+  dans l'intro en reprise, puis 1298 passé : arrêt à 1770, 1er round (voir « Banc d'essai : A1, 15/12 » plus bas).
 - A2. Deux combats d'affilée (nouvel enregistrement).
 - A3. Un parcours Arcade complet, jusqu'à la fin.
 - A4. Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
@@ -2791,5 +2791,20 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   PCSX2 n'est pas tout à fait reproductible ici. Essai 530-531 : son de PCSX2 sans sortie (`Backend=Null`,
   `SyncMode=Disabled`), deux passages pour voir si l'arrêt devient stable.
 - `replay.py --full` : une partie complète depuis le démarrage même avec `--auto-resume`.
+- Mot de phase (`state.txt`, ligne `phase 0x4f2ee8 0x4`, l'étape de l'intro) : tant qu'il diffère entre les deux
+  côtés, les compteurs sont laissés de côté pour retrouver la frame du portage où en est PCSX2 (vers l'avant
+  seulement : vers l'arrière, l'intro immobile semblait identique à chaque frame et PCSX2 avançait sans fin, test 532).
+  Lecture du mot par `read32` (une lecture de 4 octets par `read_block` bloquait PINE, tests 532-534, arrêtés par
+  `queue/stop`).
+- Aide après un changement de phase (test 536) : dans les 20 frames qui suivent, si 8 mots au plus diffèrent, ils sont
+  donnés une fois du portage à PCSX2, avec la liste au rapport. 1298 passé, START de l'intro passé, combat comparé
+  jusqu'à la frame 1770 (1er round, chrono à 49 : images identiques à 1547, mémoire des combattants identique).
+- Arrêt à 1770 : les mêmes 6 mots du combattant 1 (0x4ba0d8...), qui semblent liés aux commandes. Un appui relâché
+  une frame plus tôt dans PCSX2 (port 1747/1750/1757, PCSX2 2759/2761/2769 : écarts 3-7 contre 2-8). Piste : un
+  compteur de frames de logique non recopié (0x51b1f0 ? 0x536c78 ?) pour placer aussi les relâchements. La règle 2
+  comparait les écarts de manette depuis les menus (première paire déjà différente) : désormais depuis le calage du
+  combat. Test 537 : partie complète pour le confirmer.
+- Disque : `replay.py` supprime seul les dossiers de passages et de points de reprise inutilisés depuis 2 h quand il
+  reste moins de 30 Go.
 - À faire ensuite : le banc testé seul (une partie enregistrée et rejouée dans PCSX2), les captures du portage pas
   toujours de la bonne frame, un second enregistrement court pour contrôle.
