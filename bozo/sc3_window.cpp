@@ -276,6 +276,10 @@ int main(int argc, char **argv)
             window.quitAfterFrames = std::stoull(value());
         else if (a == "--print")
             opt.printGameOutput = true;
+        else if (a == "--lockstep")
+            window.lockstep = true; // bench: each game frame presented once, in order: --capture-frames named by the picture's own frame
+        else if (a == "--hidden")
+            window.hidden = true; // bench: the window never shown, the captures read the engine's own picture
         else if (a == "--no-sound")
             sound = false;
         else if (a == "--audio-latency")
@@ -377,6 +381,13 @@ int main(int argc, char **argv)
     {
         std::fprintf(stderr, "sc3: %s\n", error.c_str());
         return 2;
+    }
+    // Bench option (PS2X_CD_TIMED, off without it): disc reads that end after the drive's time, as on a PS2 (sceCdRead
+    // returns at once, its callback when the sectors have come). The port's own choice stays the synchronous read.
+    if (std::getenv("PS2X_CD_TIMED"))
+    {
+        host.libraries().cd.timedCompletion = true;
+        std::fprintf(stderr, "[bench] disc reads timed as a drive's (PS2X_CD_TIMED)\n");
     }
     bozo::app::DevicePad pad;
     bool scripted = !opt.padScript.empty();
