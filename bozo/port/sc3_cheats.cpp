@@ -13,6 +13,14 @@
 //   gauge's, going down after).
 // - How it is out of the round, a word at + 0x37CC: 0 still in, 1 knocked out, 3 out of the ring; the game deals no
 //   more blows to one that is out (0x1D9650).
+//
+// The Chronicle's map (scene 0x2C; found in R-AE's code and memory):
+// - A blow on the map, 0x2D0098 (a0: the unit, a1: the health it loses), through 0x2D0040 (health plus a1, at least 0)
+//   and 0x2CFFF8 (its setter). The unit's + 0x48 not 0: one of the player's (its health by its character at + 0x36,
+//   0x2C1D00); else the enemy's (at + 0x38, 0x2C6FF8).
+// - The fortresses: a table from 0x539394, 0x4C each: + 0 its id (a pointer, 0x1Axxxxx), + 4 its size (1 to 4), + 8 its
+//   durability, + 0xC its most (250 to 400), + 0x28 its side (0 none; the player's number changes from one chronicle to
+//   another: taken at each map's start as the side holding the fewest fortresses).
 #include "sc3_port.h"
 
 #include <atomic>
@@ -73,6 +81,90 @@ namespace sc3::cheats
             return mask;
         }
 
+        std::atomic<uint32_t> g_chronicleUnits{0u}, g_chronicleForts{0u}; // bit 0 the player's, bit 1 the enemy's
+        constexpr uint32_t kChronicleMap = 0x2Cu, kMapDamage = 0x002D0098u;
+
+        RecompiledFunction originalOf(uint32_t address)
+        {
+            for (size_t i = 0; i < sc3_function_count; ++i)
+                if (sc3_function_table[i].address == address)
+                    return sc3_function_table[i].function;
+            return nullptr;
+        }
+
+        // A blow on the map: none for the player's units, a million for the enemy's (one blow ends any of them).
+        void mapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t which = g_chronicleUnits.load(std::memory_order_relaxed);
+            const uint32_t unit = getRegU32(ctx, 4);
+            const int32_t lost = static_cast<int32_t>(getRegU32(ctx, 5));
+            if (which && get<uint32_t>(rdram, addr::Scene) == kChronicleMap && lost > 0 && (unit & 0x1FFFFFFFu) < 0x02000000u)
+            {
+                const bool mine = get<uint32_t>(rdram, unit + 0x48u) != 0u;
+                if (mine && (which & 1u))
+                    setRegU32(ctx, 5, 0u);
+                else if (!mine && (which & 2u))
+                    setRegU32(ctx, 5, 1000000u);
+            }
+            static const RecompiledFunction original = originalOf(kMapDamage);
+            original(rdram, ctx, runtime);
+        }
+
+        void chronicleForts(uint8_t *rdram)
+        {
+            constexpr uint32_t kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
+            static uint32_t playerSide = 0u;
+            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            // Taken again at a new map (0x29, the chronicle's screens between its maps) or out of the mode (0x6, 0x7); an
+            // event in the middle of a map (0x11) keeps it.
+            if (scene == 0x29u || scene == 0x6u || scene == 0x7u)
+                playerSide = 0u;
+            const uint32_t which = g_chronicleForts.load(std::memory_order_relaxed);
+            if (!which || scene != kChronicleMap)
+                return;
+            auto valid = [&](uint32_t at)
+            {
+                const uint32_t id = get<uint32_t>(rdram, at), size = get<uint32_t>(rdram, at + 4u);
+                const int32_t now = get<int32_t>(rdram, at + 8u), most = get<int32_t>(rdram, at + 0xCu);
+                return id >= 0x1000000u && id < 0x2000000u && size != 0u && size <= 8u && most > 0 && most <= 5000 && now <= most;
+            };
+            if (playerSide == 0u)
+            {
+                uint32_t count[16] = {};
+                for (uint32_t i = 0; i < kMost && valid(kFirst + i * kStride); ++i)
+                {
+                    const uint32_t side = get<uint32_t>(rdram, kFirst + i * kStride + 0x28u);
+                    if (side != 0u && side < 16u)
+                        ++count[side];
+                }
+                uint32_t sides = 0u;
+                for (uint32_t side = 1; side < 16u; ++side)
+                    if (count[side] != 0u)
+                    {
+                        ++sides;
+                        if (playerSide == 0u || count[side] < count[playerSide])
+                            playerSide = side;
+                    }
+                if (sides < 2u)
+                {
+                    playerSide = 0u; // one side only: not known yet
+                    return;
+                }
+                if (g_log)
+                    std::fprintf(stderr, "[sc3:cheats] chronicle: the player's side %u (%u fortresses)\n", playerSide, count[playerSide]);
+            }
+            for (uint32_t i = 0; i < kMost && valid(kFirst + i * kStride); ++i)
+            {
+                const uint32_t at = kFirst + i * kStride;
+                const int32_t now = get<int32_t>(rdram, at + 8u), most = get<int32_t>(rdram, at + 0xCu);
+                const uint32_t side = get<uint32_t>(rdram, at + 0x28u);
+                if (side == playerSide && (which & 1u) && now < most)
+                    put<int32_t>(rdram, at + 8u, most);
+                else if (side != playerSide && side != 0u && (which & 2u) && now > 1)
+                    put<int32_t>(rdram, at + 8u, 1);
+            }
+        }
+
         void fighterInput(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t fighter = getRegU32(ctx, 4);
@@ -90,11 +182,18 @@ namespace sc3::cheats
     void setOneHitKo(uint32_t sides) { g_oneHitKo.store(sides & kAllSides, std::memory_order_relaxed); }
     uint32_t sendBack() { return g_sendBack.load(std::memory_order_relaxed); }
     void setSendBack(uint32_t sides) { g_sendBack.store(sides & kAllSides, std::memory_order_relaxed); }
+    uint32_t chronicleUnits() { return g_chronicleUnits.load(std::memory_order_relaxed); }
+    void setChronicleUnits(uint32_t which) { g_chronicleUnits.store(which & 3u, std::memory_order_relaxed); }
+    uint32_t chronicleForts() { return g_chronicleForts.load(std::memory_order_relaxed); }
+    void setChronicleForts(uint32_t which) { g_chronicleForts.store(which & 3u, std::memory_order_relaxed); }
     float health(uint32_t side) { return g_health[side].load(std::memory_order_relaxed); }
     bool computerSide(uint32_t side) { return g_computer[side].load(std::memory_order_relaxed); }
 
     void frame(uint8_t *rdram)
     {
+#ifdef SC3_RAE
+        chronicleForts(rdram);
+#endif
         const bool fight = get<uint32_t>(rdram, addr::Scene) == kFightScene;
         const uint32_t infinite = g_infiniteHealth.load(std::memory_order_relaxed), oneHit = g_oneHitKo.load(std::memory_order_relaxed);
         static float s_logged[kSides] = {-1.0f, -1.0f};
@@ -186,5 +285,10 @@ namespace sc3::cheats
         const char *log = std::getenv("SC3_CHEATS_LOG");
         g_log = log && *log && *log != '0';
         runtime.registerFunction(addr::FighterInput, &fighterInput);
+#ifdef SC3_RAE
+        g_chronicleUnits.store(envSides("SC3_CHRONICLE_UNITS"));
+        g_chronicleForts.store(envSides("SC3_CHRONICLE_FORTS"));
+        runtime.registerFunction(kMapDamage, &mapDamage);
+#endif
     }
 }
