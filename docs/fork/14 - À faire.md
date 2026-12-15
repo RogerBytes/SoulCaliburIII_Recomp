@@ -2671,3 +2671,9 @@ L'outil est considéré fini quand A, B et C sont faits.
   (`C:/sc3/bench-engine`, `C:/sc3/build-bench`) et installée dans un dossier à part, `SC3 bench`, du même préfixe
   (`[port] folder` du banc ; disque et ELF liés depuis le dossier du jeu) : le jeu du joueur (`rae-support`) n'est pas
   touché. Réglages du banc ajoutés pour la 0.5.0 : `SC3_THX_FILM=1`, `SC3_WIDE_START=0` (départ en 4:3 comme le disque).
+- Fidélité de PCSX2 en cas de doute (15/12, demandé) : en plus du rejeu d'une capture en rendu logiciel (les images,
+  décidé le 12/12), une option du banc pour refaire un passage avec PCSX2 dans ses réglages les plus fidèles : rendu
+  logiciel, et interpréteurs au lieu des recompilateurs (EE, IOP, VU), sans hack de vitesse. Plus lent, réservé aux
+  différences douteuses de la logique du jeu (pas seulement des images) : si l'écart disparaît, c'est PCSX2 qui se
+  trompait. Déjà possible à la main avec `--pcsx2-set SECTION/CLÉ=VALEUR` ; à faire : un préréglage unique
+  (`--pcsx2-accurate`) et son bouton dans le rapport, à côté du rejeu en rendu logiciel.
