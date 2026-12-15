@@ -2548,6 +2548,14 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   reprise à chaque écran et toutes les 300 frames de combat. Validé le 15/12 (test 499 : reparti seul du point de la
   sélection des personnages, même écart au début du combat). L'écart du début du combat bouge selon le minutage
   (1160, 1161, 1425 avec des relevés en plus) : il cite 0x4d7828 (combattant 2), né dans les menus : c'est A0.
+- A0, où on en est (15/12) : les menus passent tous, de l'écran titre au combat, avec les mêmes choix des deux côtés
+  (Siegfried, images à l'appui). Corrigé en chemin : l'attente de l'image plafonnée à 300 frames de PCSX2 (le titre
+  attendait 648 frames et lançait sa démo), une image en fondu attend seulement d'être assez claire. 0x4d7828 (deux
+  demi-mots, un par joueur) diffère entre le CROSS de 929 (choix de Siegfried) et celui de 1041 : 1 dans le portage,
+  -1 (0xffff) pour le joueur 1 dans PCSX2, qui affiche le modèle de Siegfried ~35 frames plus tard (chargement plus
+  lent que le portage). Probablement un état de chargement, à confirmer (qui lit ce mot). Reste à faire pour finir A0 :
+  la comparaison frame par frame de chaque écran calé sur le début de sa logique (aujourd'hui : seulement aux appuis).
+  Premier écart suivant : 1425, dans l'intro du combat (A1), plus loin qu'avant (1261).
 - Ordre décidé le 15/12 : C1, puis C1 bis, puis A0. C1 bis est déjà en partie là (un point de reprise à chaque écran
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
