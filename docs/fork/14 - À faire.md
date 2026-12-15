@@ -2663,3 +2663,11 @@ L'outil est considéré fini quand A, B et C sont faits.
   6. des commits par sujet au format `type(portée): …` (`fix`, `feat`, `refactor`, `test`, `docs`).
   Appliquées le 15/12 aux 9 PR ouvertes (tests, `static` retirés, crédit de bcdec, doc) ; la PR du suréchantillonnage
   ne modifie plus le réglage au lancement (le moteur le fait déjà en gardant le réglage enregistré).
+- Banc sur la version officielle (15/12) : branche `bench` du portage = `master` d'origine (0.5.0) + nos 7 PR du jeu +
+  les options du banc (`--lockstep`, `--hidden`, `PS2X_CD_TIMED`, `PS2X_NUSOUND_DELAY`, `PS2X_RANDOM_LOG` et
+  `PS2X_SKIP` dans `sc3_bench.cpp`, trace des scènes avec les images du moteur) ; branche `bench` du moteur = 0.7.64
+  + nos 2 PR du moteur + ses options du banc (vblanks, surveillance, écritures, hasard natif, field-per-frame v4 adapté
+  au calendrier des vblanks de la 0.7.64, son état sauvegardé). Compilée dans la VM par `scripts/bench_build.sh`
+  (`C:/sc3/bench-engine`, `C:/sc3/build-bench`) et installée dans un dossier à part, `SC3 bench`, du même préfixe
+  (`[port] folder` du banc ; disque et ELF liés depuis le dossier du jeu) : le jeu du joueur (`rae-support`) n'est pas
+  touché. Réglages du banc ajoutés pour la 0.5.0 : `SC3_THX_FILM=1`, `SC3_WIDE_START=0` (départ en 4:3 comme le disque).
