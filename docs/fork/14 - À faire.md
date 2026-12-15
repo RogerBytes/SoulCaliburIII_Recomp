@@ -2514,7 +2514,7 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   sa logique, puis comparé à chaque frame, comme le combat. Un écart né dans les menus (ex. 0x4d7828 du combattant 2,
   différent dès le début du combat) est vu là où il naît.
 - A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours (15/12, après-midi) : passé 1161, arrêt à 1425
-  dans l'intro (voir « Banc d'essai : A1, 15/12 » plus bas).
+  dans l'intro en reprise, à 1298 en partie complète (voir « Banc d'essai : A1, 15/12 » plus bas).
 - A2. Deux combats d'affilée (nouvel enregistrement).
 - A3. Un parcours Arcade complet, jusqu'à la fin.
 - A4. Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
@@ -2777,5 +2777,19 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   signalée « THE BENCH, likely » dans le rapport.
 - Options habituelles de `replay.py` appliquées par défaut (`--no-defaults` pour s'en passer) : une commande se
   réduit à `replay.py partie3-b050`.
+- 0x4751ec n'est pas le stick : 0x4751e0 est un vecteur écrit par 0x102fa0 (VU0 en mode macro : VMULAw, VMSUBAx,
+  VMADDx, soit a + (b - a) × s), composante w 1.0 dans le portage, 0x3f7fffff dans PCSX2. Le moteur arrondit
+  l'additionneur du VU0 au plus proche (`ops_vu0.h`, d'après sa référence), PCSX2 vers zéro par défaut. Question
+  pour les mainteneurs du moteur, pas un bug du portage. Les essais d'arrondi au plus proche dans PCSX2 (FPU : 522,
+  VU0 : 524) n'ont pas fait passer l'arrêt.
+- Le 1425 n'était atteint qu'en reprise : une partie complète s'arrête à 1298 (525, et 526 avec `fastCDVD`, sans
+  effet). Mémoire des deux côtés (527) : à 1290 PCSX2 a encore une lecture de disque en cours (0x575790), à 1294
+  0x46f2dc passe à 0x20b et 0x47665c à 0x528 (le portage ne l'écrit jamais : 0x46f2dc reste 0xa, test 528), et à
+  1296 PCSX2 entre dans l'étape 6 de l'intro (0x4f2ee8, posée par 0x1a5f98 appelée de 0x1a5944) ; le portage y entre
+  vers 1300 (test 529). L'intro suit des lectures et des sons, pas seulement la logique : même famille que les
+  chargements. L'endroit de l'arrêt varie avec la durée réelle du passage (1296 avec relevés de mémoire, 1298 sans) :
+  PCSX2 n'est pas tout à fait reproductible ici. Essai 530-531 : son de PCSX2 sans sortie (`Backend=Null`,
+  `SyncMode=Disabled`), deux passages pour voir si l'arrêt devient stable.
+- `replay.py --full` : une partie complète depuis le démarrage même avec `--auto-resume`.
 - À faire ensuite : le banc testé seul (une partie enregistrée et rejouée dans PCSX2), les captures du portage pas
   toujours de la bonne frame, un second enregistrement court pour contrôle.
