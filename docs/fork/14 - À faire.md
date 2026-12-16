@@ -2945,4 +2945,16 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     émulé trop lent). Essai 590 : `EECycleRate=3`. Essai 589 : le drapeau « le jeu accepte les commandes ».
   - Tour des idées empruntées fait (TAS, netplay, débogage par rejeu, vérification des processeurs) ; le reste est en
     E7 à E12.
+  - Essai 590 (`EECycleRate=3`, processeur émulé de PCSX2 accéléré) : arrêt plus tôt (1263, 83 mots en pleine
+    intro, allure d'un écart de chargement). Le portage n'a pas de notion de vitesse de processeur ; accélérer PCSX2
+    l'éloigne d'une vraie PS2. Écarté, `EECycleRate=1` gardé.
+  - Essai 589 (drapeau « le jeu accepte les commandes », idée TAS) : relevé du portage de 1280 à 1530. Les six mots
+    0x4ba0d8… suivent les animations (allumés 4 frames après chaque étape, éteints ensuite) ; les commandes des
+    combattants (0x4ba018) changent à d'autres moments (1324, 1337, 1498). Pas un verrou des commandes : écarté pour
+    SC3, idée gardée pour d'autres jeux.
+  - Le banc continue désormais sur chaque écart (par défaut) : ligne `DIFFERENCE n` (frame, mots), valeurs du portage
+    recopiées dans PCSX2, résumé `DIFFERENCES` à la fin ; arrêt seulement si PCSX2 quitte l'enregistrement ou après 200
+    écarts (`--no-keep-going` : arrêt au premier). Toujours la même frame comparée des deux côtés. Ce que la
+    comparaison laisse de côté (derniers bits des nombres à virgule, pointeurs rangés ailleurs, pointeur présent d'un
+    seul côté, +0 et -0) est compté et montré à la fin du rapport, plus rien en silence.
 
