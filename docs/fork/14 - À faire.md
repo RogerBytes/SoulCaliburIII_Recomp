@@ -3077,4 +3077,24 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       chaque rattrapage (630). 631 : même code que 630, contrôle de reproductibilité.
     - 632 : test témoin. `PS2X_POKE=1400:4ba2f8=00abcdef` (un mot nul du bloc du combattant 1 écrit dans le portage à
       la fin de sa frame 1400) ; attendu : premier écart à 1400 (±1) sur 0x4ba2f8 seul, rien de nouveau avant.
+  - Tests 633 à 648 (16/12, soir) :
+    - 633 à 636 : clé « logic » (compteur de frames de logique 0x473e10) : la clé bouge à 1294, 1340, 1355, 1522,
+      1025 écarts : gardée en option (`--pad-key logic`), pas par défaut. 633 recalé avant la première lecture du
+      petit code : corrigé.
+    - 637 à 641 : **reproductibilité prouvée** depuis un même point de reprise (frame 1168) : 639, 640 et 641
+      identiques (799 écarts, même résumé). Depuis le démarrage, les menus se jouent en temps réel (attente des
+      chargements) et varient d'une passe à l'autre : la comparaison de deux passes se fait depuis un point de reprise,
+      comme pour les TAS.
+    - Le fichier `queue/stop` arrête aussi la demande suivante si elle démarre avant qu'il soit retiré (637 perdu).
+    - 642 à 645 : option `PS2X_VU0_ADD=truncate` (branche `bench` du moteur, désactivée par défaut) testée depuis un
+      même point de reprise : 847 écarts avec et sans, premier écart à 1624 dans les deux cas (0x5267d8 : PCSX2
+      3d95e91f, portage 3d95e66a sans, 3d95e68a avec). L'arrondi des additions du VU0 n'est pas la cause.
+    - Option `--cp-any-port-env` : les points de reprise partagés par des passes qui ne changent que les réglages du
+      portage.
+    - Remontée d'un écart : option du moteur `PS2X_READ_WATCH_FN=<fonction>:<frames>` (lectures d'une fonction sur des
+      frames données, désactivée par défaut), la frame dans les lignes de `PS2X_WRITE_WATCH`, et `replay.py --trace
+      ADDR@FRAME` (qui écrit le mot pendant la frame, ce que la fonction a lu, lesquelles de ces valeurs différaient
+      déjà avant la frame ; avec `--dumps FRAME`). Premier essai : 648 sur 0x5267d8 à 1624.
+    - File du banc : un seul `bench_queue.py` à la fois (verrou), une demande coupée par un arrêt de l'ordinateur
+      relancée une fois au redémarrage ; lancement à l'ouverture de session par `~/.config/autostart`.
 
