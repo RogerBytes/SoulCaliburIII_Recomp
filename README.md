@@ -365,10 +365,16 @@ Windows).
 
 ### Running
 
-**Checking frame rate.** The log records the game’s target as `[sc3:video] game timing` and measured performance
-as `[window]` game frames per second. A European boot can start at 50 Hz before switching to 59.94 Hz. For a
-slowdown report, include both lines from the affected scene, the disc region, CPU, GPU, RAM, render scale, and
-whether texture or movie packs are active.
+**Checking frame rate.** Press F3 during a fight to show the frame rate. In the [log](#saves-settings-and-logs),
+compare the latest `[sc3:video] game timing` with a few `[window]` lines from that fight. A European boot can
+start at 50 Hz before switching to 59.94 Hz. In PAL50 mode, 50 game frames per second is full speed.
+
+If `game frames/s` stays near 60 but `presents/s` drops to 40, the game is advancing faster than the window can
+show it. Press F2, open **Video** and set **Render scale** to **100%**. At 200% the renderer draws four times
+as many pixels. Compare the same fight at the same window size before and after the change.
+
+For a slowdown report, include those log lines, the `[window] OpenGL` line, disc region, CPU, GPU, RAM, window
+size, render scale, and whether texture or movie packs are active.
 
 ```
 sc3 [--iso image] [--elf SLUS_212.16|SCES_533.12|SCKA_200.59] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
