@@ -562,6 +562,14 @@ class ReleaseTests(unittest.TestCase):
 
 
 class LinuxBuildTests(unittest.TestCase):
+    def test_cachyos_missing_only_cmake(self):
+        with patch.object(sc3_build, 'linux_family', lambda: 'arch'):
+            message = sc3_build.linux_missing_message(['cmake'])
+            self.assertIn('sudo pacman -S --needed cmake', message)
+            self.assertIn('PATH', message)
+            self.assertNotIn('base-devel', message)
+            self.assertIn('base-devel', sc3_build.linux_missing_message(['cmake', 'gcc']))
+
     def test_missing_tools_are_named_with_the_distribution_command(self):
         with patch.object(sc3_build.shutil, 'which', lambda name, **_k: None if name == 'ninja' else '/usr/bin/' + name), \
                 patch.object(sc3_build.subprocess, 'run', lambda cmd, **_k: SimpleNamespace(
