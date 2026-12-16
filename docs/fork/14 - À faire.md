@@ -2989,4 +2989,11 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     (même chrono, 48) les postures diffèrent légèrement. Le relevé de manette signale aussi un appui différent
     (PCSX2 4335 / portage 1837). Reste à trouver la cause de ces écarts (aide de chargement entre manches,
     bloc 0x4b9fc8).
+  - Cause du retard de la fin (605) : à 4096 (chargement du combat suivant), PCSX2 ne rejoignait pas l'étape du
+    portage en 30 frames (attente plafonnée), puis restait quelques frames derrière jusqu'à la fin (même animation à
+    un autre moment, image 17). L'attente va maintenant jusqu'à 900 frames (`PHASE_WAIT_MAX`), le regard en arrière
+    sur la valeur d'étape restant de 30. Le relevé de manette, après une reprise, part du point de reprise (sinon
+    fausse alerte « not the same buttons »). Points de reprise effacés (`CP_VERSION` 8). Test 606 en cours.
+  - Encore à voir : écarts juste après la fin de manche (3613 à 3703, 0x4ba0b4/0x4ba10c/0x4ba160/0x4ba1b8, deux
+    entrées de 0xac octets, PCSX2 à 1 et le portage à 0, écrits par 0x1b2160) et étape décalée vers 3892 à 3925.
 
