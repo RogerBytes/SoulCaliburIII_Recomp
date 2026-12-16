@@ -2509,24 +2509,62 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
+### Avancement (mis à jour le 16/12/2026)
+
+Estimations, à mettre à jour à chaque étape franchie.
+
+```
+Partie A — Mode Arcade
+A0   Menus frame par frame        ██████████ 100 %
+A1   Un combat entier sans écart  ███████░░░  70 %
+A2   Deux combats d'affilée       ░░░░░░░░░░   0 %
+A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
+A4   Cas particuliers             ░░░░░░░░░░   0 %
+
+Partie B — Autres modes
+B1   Versus contre l'ordinateur   ░░░░░░░░░░   0 %
+B2   Tales of Souls               ░░░░░░░░░░   0 %
+B3   Chronicles of the Sword      ░░░░░░░░░░   0 %
+B4   Autres modes                 ░░░░░░░░░░   0 %
+
+Partie C — Outil rapide et propre
+C1   Sauvegardes d'état           ██████████ 100 %
+C1b  Paliers, reprise auto        ██████████ 100 %
+C2   Nettoyage                    ░░░░░░░░░░   0 %
+C3   Réglages automatiques        ░░░░░░░░░░   0 %
+C4   Rapport HTML                 █░░░░░░░░░  10 %
+C5   Optimisation finale          ░░░░░░░░░░   0 %
+
+Partie D — Autres jeux
+D1   state.txt trouvé seul        █░░░░░░░░░   5 %
+D2   Steambot Chronicles          █░░░░░░░░░   5 %   (choisi)
+
+Partie E — Idées pour après
+E1–E12                            ░░░░░░░░░░   0 %
+```
+
+A1 à 70 % : le banc va au bout de l'enregistrement, il est reproductible (trois passes identiques depuis le même
+point de reprise, tests 639 à 641) et il trouve un défaut volontaire à la bonne frame (test témoin 632). Reste :
+les écarts de l'ordinateur (Sophitia) dès 1624, l'option d'arrondi des additions du VU0 en test (642 à 645).
+
 **Partie A — Mode Arcade (partie rapide) : enchaîner les combats sans écart**
-- A0. Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
+- A0 (100 %). Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
   sa logique, puis comparé à chaque frame, comme le combat. Un écart né dans les menus (ex. 0x4d7828 du combattant 2,
   différent dès le début du combat) est vu là où il naît.
-- A1. Un combat entier, les 3 rounds, sans écart (`partie3`). En cours (15/12, après-midi) : passé 1161, arrêt à 1425
+- A1 (70 %). Un combat entier, les 3 rounds, sans écart (`partie3`). En cours (15/12, après-midi) : passé 1161, arrêt à 1425
   dans l'intro en reprise, puis 1298 passé : arrêt à 1770, 1er round (voir « Banc d'essai : A1, 15/12 » plus bas).
-- A2. Deux combats d'affilée (nouvel enregistrement).
-- A3. Un parcours Arcade complet, jusqu'à la fin.
-- A4. Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
+- A2 (0 %). Deux combats d'affilée (nouvel enregistrement).
+- A3 (0 %). Un parcours Arcade complet, jusqu'à la fin.
+- A4 (0 %). Les cas particuliers : pause pendant un round, round perdu, combat perdu suivi de « continuer ».
 
 **Partie B — Les autres modes, un par un**
-- B1. Versus contre l'ordinateur.
-- B2. Tales of Souls.
-- B3. Chronicles of the Sword.
-- B4. Les autres modes (entraînement, Soul Arena, World Competition…).
+- B1 (0 %). Versus contre l'ordinateur.
+- B2 (0 %). Tales of Souls.
+- B3 (0 %). Chronicles of the Sword.
+- B4 (0 %). Les autres modes (entraînement, Soul Arena, World Competition…).
 
 **Partie C — Outil rapide et propre (en parallèle, quand c'est utile)**
-- C1. Sauvegardes d'état des deux côtés, pour repartir juste avant le problème. Fait côté portage
+- C1 (100 %). Sauvegardes d'état des deux côtés, pour repartir juste avant le problème. Fait côté portage
   (`port.py --save-state-at` / `--load-state`), mais la reprise n'est pas encore identique à une partie complète
   (l'état du son et quelques compteurs de temps diffèrent, les combattants sont identiques). Reste : côté PCSX2, et la
   reprise de `replay.py` depuis les deux sauvegardes.
@@ -2539,7 +2577,7 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   jusqu'à 207 frames d'écart) ; une image encore en fondu attend la même clarté ; une direction qui a attendu son
   image n'est plus ré-appuyée (8 RIGHT de trop menaient PCSX2 à Voldo au lieu de Siegfried). Les points de reprise :
   un dossier par jeu d'options, les options sans effet sur PCSX2 (relevés, cache) ne changent plus la clé.
-- C1 bis. Paliers (« crans ») : une sauvegarde d'état des deux côtés à chaque palier validé (à chaque changement
+- C1 bis (100 %). Paliers (« crans ») : une sauvegarde d'état des deux côtés à chaque palier validé (à chaque changement
   d'écran, et dans le combat environ toutes les 300 frames, soit 5 secondes de jeu). Les tests suivants repartent du
   dernier palier validé ; le parcours entier depuis le début n'est refait qu'à un nouveau build, à un nouvel
   enregistrement, ou une fois sur 10.
@@ -2571,21 +2609,21 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
   des menus) ; restent les points toutes les 300 frames du combat et la reprise automatique depuis le dernier point
   validé. A0 demande beaucoup de passages dans les menus : sans points de reprise, chaque essai referait tout le
   démarrage.
-- C2. Refactorisation : retirer les anciennes méthodes de calage (après A2).
-- C3. Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
-- C4. Le rapport en fin de passage, remis en place (demandé le 15/12) : comme `bench.py` le faisait (11/12), le
+- C2 (0 %). Refactorisation : retirer les anciennes méthodes de calage (après A2).
+- C3 (0 %). Réglages automatiques au lieu des réglages à la main (calage du combat, zones exclues, compteurs de temps).
+- C4 (10 %). Le rapport en fin de passage, remis en place (demandé le 15/12) : comme `bench.py` le faisait (11/12), le
   rapport HTML s'ouvre seul dans le navigateur à la fin de chaque passage (`replay.py` compris), avec le lien
   `file://` affiché dans le terminal.
-- C5. Optimisation finale de l'outil (demandée le 15/12, après A, B, C1 à C4) : le rapport propose d'ouvrir
+- C5 (0 %). Optimisation finale de l'outil (demandée le 15/12, après A, B, C1 à C4) : le rapport propose d'ouvrir
   directement chaque rapport de bug (pour chaque écart : images PCSX2 et portage côte à côte, mémoire, journal),
   et l'ensemble est rendu plus rapide et plus simple à utiliser.
 
 L'outil est considéré fini quand A, B et C sont faits.
 
 **Partie D — Prochaine version de l'outil : autres jeux**
-- D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
+- D1 (5 %). Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
   - Classer seul les écarts nés d'un chargement : valeur écrite pendant un chargement, portage qui finit avant PCSX2, rien de changé à l'écran. Premier cas : 0x4d7828 (A0). Chaque nouvel écart de ce genre rencontré en A et B est noté ici pour caler la règle sur plusieurs cas avant de l'écrire.
-- D2. Un premier autre jeu. Choix du 16/12 (Harry a tous les disques) : **Steambot Chronicles** (portage récent,
+- D2 (5 %). Un premier autre jeu. Choix du 16/12 (Harry a tous les disques) : **Steambot Chronicles** (portage récent,
   versions déjà publiées, jeu varié : exploration, combats en véhicule, mini-jeux musicaux, dialogues ; Harry le
   connaît, utile pour les enregistrements et la lecture des images ; sa longue introduction ne coûte qu'une fois grâce
   aux points de reprise). En réserve : Champions of Norrath (récent, ses auteurs enregistrent déjà des parcours,
