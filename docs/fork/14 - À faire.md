@@ -2608,6 +2608,21 @@ Le banc reste le socle : la plupart de ces outils s'appuient sur lui.
 - [ ] E6. **Boucle de correction assistée** (moyen) : le banc trouve un écart, une correction est proposée, le banc la
   valide seul, un humain relit à la fin. Garde-fou : refuser toute correction qui masque un écart au lieu de le
   corriger.
+- [ ] E7. **Jeu automatique** (idée du 16/12) : des appuis inventés plutôt qu'enregistrés, rejouables à l'identique
+  (graine fixe) : un robot qui joue au hasard en combat, un robot qui parcourt menus et options, des scénarios écrits
+  (personnage, arène, mode) lancés en série. Plus besoin de jouer pour créer des tests (voisin de E3).
+- [ ] E8. **Un troisième avis** (16/12) : quand le portage et PCSX2 ne sont pas d'accord et qu'on ne sait pas qui a
+  raison (l'arrondi de VU0), trancher avec un autre émulateur (Play!) ou une vraie PS2.
+- [ ] E9. **Commit fautif retrouvé seul** (16/12, `git bisect` des intégrations continues) : quand une version du
+  moteur casse un enregistrement, le banc essaie les versions intermédiaires et désigne le commit responsable.
+- [ ] E10. **Réduction de cas** (16/12, « delta debugging ») : à partir d'un long enregistrement qui diverge, retirer
+  des appuis tant que l'écart reste, jusqu'au plus petit enregistrement qui le reproduit (un cas simple à donner aux
+  mainteneurs).
+- [ ] E11. **Comparaison d'images tolérante** (16/12, tests de rendu) : pour B, signaler une vraie différence
+  visuelle sans s'arrêter sur un pixel près.
+- [ ] E12. **Comparer la suite des fonctions appelées** (16/12, co-simulation des processeurs) : la première fonction
+  qui diffère plutôt qu'un mot de mémoire. Bloqué : PCSX2 ne trace pas les fonctions du jeu par son interface. Côté
+  portage, le banc donne déjà la fonction qui a écrit le mot (voir le 16/12 plus bas).
 
 **Ce que prévoit déjà le plan du moteur** (`docs/PLAN.md` de BozoEngine, lu le 15/12) : sa section 5 compare frame par
 frame contre un enregistrement de référence d'un build qui marche (empreinte de la RAM, appels au noyau et aux
@@ -2868,3 +2883,48 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
      relâchements).
   3. Rendre les START de l'intro sans répétition (cause du décalage) : ils sont répétés parce que la lecture du
      disque de PCSX2 est plus lente ; le mot de phase et l'aide après un changement de phase pourraient suffire.
+
+## Banc d'essai : A1, 16/12 (tests 563 à 587)
+
+- **Manette par la table (`padtable`)** : l'appel du jeu à `scePadRead` (0x130934) est détourné dans PCSX2 vers un
+  petit code écrit par le banc (0x1d7fe00), qui recopie dans le tampon du jeu les octets de la manette du portage
+  rangés dans une table (0x1d80000) selon l'horloge du combat (0x4ba6d0). C'est le principe des TAS : l'appui donné au
+  moment où le jeu lit la manette, réglé sur le jeu et non sur l'émulateur. Décalage d'une frame (la case d'une
+  valeur d'horloge reçoit les octets de la frame suivante du portage) : le CERCLE de 1168, jamais pris jusque-là,
+  passe (563 à 565). Avec la table, le banc ne réappuie plus sur la manette virtuelle (le jeu ne la lit plus).
+- La table est tenue à jour 30 frames autour de la frame jouée (et non plus phase par phase, en retard au saut
+  d'horloge de 1325, test 572).
+- **Changements d'étape** : si PCSX2 est encore dans l'étape que le portage vient de quitter, il est joué seul jusqu'à
+  30 frames pour la rattraper (575 : 7 frames au « FIGHT » de 1324). Un redémarrage de l'horloge du combat compte
+  aussi comme un changement d'étape (1378). Après un changement d'étape, jusqu'à 16 mots donnés du portage, 3 fois au
+  plus (les six drapeaux d'intro 0x4ba0d8… allumés 3 frames après chaque étape, plus tard dans PCSX2).
+- **État de l'étape donné (`phasestate`)** : l'intro du combat dure 6 à 7 frames de plus dans PCSX2 (ses chargements)
+  et ses combattants y jouent des frames d'animation de plus ; au « FIGHT », leur état diffère. Un passage du
+  portage de plus (passage 5) garde sa mémoire à chaque changement d'étape du combat (20 dans l'enregistrement) ; quand
+  PCSX2 atteint l'étape en retard, il reçoit l'état des combattants du portage (`phasestate 0x4b5000 0x3d000`,
+  12 830 mots au « FIGHT »), puis 0 mot d'écart (578). Aide née des chargements, à classer en D1 ; le rapport dit
+  combien de mots sont donnés.
+- **Horloge bloquée** : au début du round, l'horloge reste à 0 de 1509 à 1514 (six frames sur une case de la table,
+  arrêt à 1515). Essais : la table selon le compteur de frames du jeu (0x473e08, `padtick`, 581 à 583 : 1337 au mieux,
+  ce compteur compte les rafraîchissements de l'écran et saute de 2 quand la logique de PCSX2 est en retard) ; puis
+  l'horloge avec le compteur pour départager (`padhold`, 584 : 1320 ; 585 : 1515, CARRÉ lu une frame trop tôt). Dernier
+  essai (586) : le petit code compte lui-même ses lectures de la manette (idée des TAS : par lecture et non par frame).
+- Ordre des arrêts : 1213 (563), 1325 (565 à 574), 1333 (575, 576), 1327 (578), 1380 (579), 1515 (580, 585).
+- **Idées reprises d'ailleurs (16/12)** :
+  - TAS : boutons au moment de la lecture (fait) ; par lecture plutôt que par frame (mesure en cours : le banc note
+    le nombre de lectures contre le compteur de frames tous les 25 frames, pour savoir si SC3 lit la manette pendant
+    ses chargements) ; drapeau « le jeu accepte les commandes » (à chercher : les six drapeaux d'intro ?).
+  - Netplay (« sync test » de GGPO) : le combat joué deux fois par le portage, les blocs comparés frame par frame,
+    avant d'accuser PCSX2 (`--no-sync-test` pour s'en passer).
+  - Débogage par rejeu : à chaque arrêt, les valeurs des mots en cause des deux côtés, et un passage du portage avec
+    surveillance d'écriture sur le premier d'entre eux : ses dernières écritures, la fonction et son appelant
+    (`--no-why` pour s'en passer).
+- Corrigé en route : le nettoyage du disque effaçait les points de reprise de plus de 2 h (gardé : le dossier le plus
+  récent de chaque enregistrement) ; `build.py --try` installait la version d'essai dans le dossier du banc (désormais
+  dans le jeu Lutris) ; l'estimation « min left » compte tout l'enregistrement, pas le temps jusqu'à l'arrêt.
+- Branches remises sur les versions officielles (16/12) : `master` des deux forks = version officielle ; `bench` des
+  deux = version officielle + le banc ; branches des PR fusionnées supprimées.
+- PR envoyées le 16/12 : jeu, `pr/debug-options` (onglet Debug : « 2D draw notes » et « Texture dump ») ; moteur,
+  `render/texture-pack-memory` (« Texture pack memory » dans l'onglet Video, `texture_memory`, `PS2X_TEXTURE_MEMORY`).
+  À faire plus tard : une PR « mesures de SC3 » (écrans et chargements, images lentes des combats) dans l'onglet Debug.
+
