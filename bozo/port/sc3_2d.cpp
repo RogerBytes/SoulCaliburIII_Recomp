@@ -659,6 +659,7 @@ namespace sc3
                             base->second = std::make_shared<bozo::render::Texture>();
                             packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
                             base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
+                            texture_dump::write(*base->second);
                         }
                         recolour::note(it->second, base->second, first, colours, packs::psmEightBit(t.psm) ? 256u : 16u);
                     }
