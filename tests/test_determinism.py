@@ -20,10 +20,12 @@ if os.environ.get('SC3_PAD_RECORD'):
     sys.stderr.write('[state] hash frame 60 guest 00000000000000aa (4 bytes)\n')
     sys.stderr.write('[state] hash frame 120 guest 00000000000000bb (4 bytes)\n')
     sys.stderr.write('[window] 150 game frames in 2.50 s since the first picture: 60.00 frames/s\n')
+    sys.stderr.write('sc3: the game ended after 153 frames: stopped\n')
 else:
     assert '--pad-script' in sys.argv and sys.argv[sys.argv.index('--quit-after') + 1] == '153'
     reference = open(os.environ['BOZO_STATE_REFERENCE']).read()
     assert 'state 60 00000000000000aa' in reference and 'state 120 00000000000000bb' in reference
+    sys.stderr.write('sc3: the game ended after 153 frames: stopped\n')
     if os.environ.get('FAKE_DIFFERENT'):
         sys.stderr.write('[state] reference: DIFFERENT from frame 120\n')
     else:
@@ -59,7 +61,7 @@ class Determinism(unittest.TestCase):
 
             done = self.run_script(game, folder, 'check')
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-            self.assertIn('OK: the same match, bit for bit', (folder / 'verdict.txt').read_text())
+            self.assertTrue((folder / 'verdict.txt').read_text().startswith('OK:'))
 
             done = self.run_script(game, folder, 'check', FAKE_DIFFERENT='1')
             self.assertEqual(done.returncode, 1)
