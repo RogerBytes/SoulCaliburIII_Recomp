@@ -1,6 +1,7 @@
 #include "sc3_texture_pack.h"
 #include "sc3_crc32.h"
 #include "sc3_texture_dump.h"
+#include "sc3_recolour.h"
 
 
 #include <algorithm>
@@ -232,7 +233,16 @@ namespace sc3
         auto changed = m_changed.find(id);
         if (changed == m_changed.end())
         {
-            changed = m_changed.emplace(id, texture_keys::decodeInto(key, (*list.records)[key.texels], palette, id)).first;
+            const bozo::render::packs::TextureRecord &texels = (*list.records)[key.texels];
+            changed = m_changed.emplace(id, texture_keys::decodeInto(key, texels, palette, id)).first;
+            // Its HD texture: its first colours' (the pack's palette) recoloured to these (sc3_recolour.h).
+            if (bozo::render::packs::psmIndexed(texels.psm))
+            {
+                uint32_t first[256];
+                texture_keys::packPalette(*list.records, key.palette, first);
+                recolour::note(changed->second, decoded(list, key), first, palette,
+                               bozo::render::packs::psmEightBit(texels.psm) ? 256u : 16u);
+            }
         }
         return live.texture = changed->second->rgba.empty() ? nullptr : changed->second;
     }
