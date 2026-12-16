@@ -3007,5 +3007,17 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   - 610 : une reprise par lecture se recalait de 3 frames (arrêt à 3352). Le recalage est maintenant gardé dans le
     point de reprise (`CP_VERSION` 9). La clé de manette fait partie de la clé des points de reprise.
   - Premier écart restant : 3487, manette inchangée depuis 3447 des deux côtés (0x4d7798 : PCSX2 0, portage
-    0x2000). Test 612 : origine (banc ou portage).
-
+    0x2000). Tests 612 à 618 :
+    - 612 : la reprise par lecture arrive au même premier écart (3487) que la passe complète. L'analyse d'arrêt ne
+      se faisait pas dans une passe reprise (mémoire du recalage absente) : corrigé.
+    - 613 : 0x4d7798 est le masque « bouton nouvellement appuyé » du combattant 2 (fonction 0x2439fc,
+      (courant ^ précédent) & courant), Maxi joué par l'ordinateur. Manette du joueur (octets 0 à 7, sticks compris)
+      inchangée de 3447 à 3500 des deux côtés.
+    - 614 (`--give-floats`, les flottants des blocs comparés recopiés du portage) : même arrêt. 615 et 616 (compteurs
+      de frames du jeu donnés du portage) : le banc perd sa place (0x473e08 est son repère de frame), abandonné.
+    - 617 et 618 (`--why-word`, surveillance d'écriture sur un mot quelconque) : l'entrée de l'ordinateur vient de
+      l'objet 0x525104 (+0x15e8 : 1 dans le portage, 0 dans PCSX2). Dans cet objet, des flottants de l'IA diffèrent
+      déjà au-delà des derniers bits (+0x18, +0x20, +0x16cc à +0x16e0), et la fin de l'état aléatoire 0x4b5c3c
+      diffère (tirages en nombre différent pendant la frame). Piste : les arrondis du FPU (positions 0x4d7ae0 à
+      quelques bits près depuis 3370) font prendre une autre décision à l'IA. Ce serait un écart du portage
+      (précision des calculs flottants), pas du banc.
