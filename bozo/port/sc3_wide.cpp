@@ -2790,14 +2790,17 @@ namespace sc3::draw::wide
             // The last screen's help band not taken for this one's.
             g_helpLast = Help{}, g_helpLastFrame = 0;
         }
-        // SC3_2D_DUMP: one frame's 2D on demand, when a file named draws.txt appears in the current folder (looked for
-        // every 15 frames; its first line names the dump, the file is removed). No dump otherwise.
+        // SC3_2D_DUMP: one frame's 2D on demand, when the Debug tab's button asks for it (twoD::requestDraws) or a file
+        // named draws.txt appears in the current folder (looked for every 15 frames; its first line names the dump, the
+        // file is removed). No dump otherwise.
         g_dumping = false;
         std::string tag;
         if (g_frames <= g_traceUntil)
             log::printf("[sc3:trace] frame %llu help %.1f..%.1f before %.1f..%.1f items %zu\n",
                          static_cast<unsigned long long>(g_frames), g_helpBefore.y0 - kTop, g_helpBefore.y1 - kTop,
                          g_helpLast.y0 - kTop, g_helpLast.y1 - kTop, g_helpItemsBefore.size());
+        if (twoD::takeDrawsRequest(tag) && twoD::dump2d())
+            g_dumping = true;
         if (!g_dumping && twoD::dump2d() && g_frames % 15u == 0u)
         {
             std::error_code error;

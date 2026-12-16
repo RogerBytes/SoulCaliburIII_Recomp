@@ -1,4 +1,5 @@
 #include "sc3_texture_dump.h"
+#include "sc3_texture_dump_names.h"
 
 #include "bozo/app/png.h"
 #include "bozo/render/texture.h"
@@ -39,6 +40,7 @@ namespace sc3::texture_dump
             static constexpr size_t kExportQueue = 256, kGameQueue = 1024;
             std::string folder;
             bool exportAll = false;
+            std::atomic<bool> active{false};
             std::mutex mutex;
             std::condition_variable wake, room;
             std::deque<Job> jobs;
@@ -51,31 +53,46 @@ namespace sc3::texture_dump
                 const char *env = std::getenv("SC3_TEXTURE_DUMP");
                 if (!env || !*env)
                     return;
-                folder = env;
                 const char *all = std::getenv("SC3_TEXTURE_EXPORT");
                 exportAll = all != nullptr && *all != '\0' && *all != '0';
-                std::error_code error;
-                std::filesystem::create_directories(std::filesystem::path(folder), error);
-                // What is already in the folder is not written again (a dump grows over several sessions); a .tmp is
-                // a write the last session's quit cut short.
-                std::vector<std::filesystem::path> unfinished;
-                for (const char *sub : {"", "2d", "3d"})
-                    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                open(env);
+            }
+
+            // The dump on in `to` (SC3_TEXTURE_DUMP's folder, or the Debug tab's): the folder's names read once, the
+            // writer started once. A later start keeps the first folder.
+            void open(const std::string &to)
+            {
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    if (folder.empty())
                     {
-                        const std::string name = entry.path().filename().string();
-                        if (name.size() == 20 && name.compare(16, 4, ".png") == 0)
-                            seen.insert(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16));
-                        else if (name.size() == 24 && name.compare(16, 8, ".png.tmp") == 0)
-                            unfinished.push_back(entry.path());
+                        folder = to;
+                        std::error_code error;
+                        std::filesystem::create_directories(std::filesystem::path(folder), error);
+                        // What is already in the folder is not written again (a dump grows over several sessions); a
+                        // .tmp is a write the last session's quit cut short.
+                        std::vector<std::filesystem::path> unfinished;
+                        for (const char *sub : {"", "2d", "3d"})
+                            for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                            {
+                                const std::string name = entry.path().filename().string();
+                                uint64_t identity = 0;
+                                if (names::finished(name, identity))
+                                    seen.insert(identity);
+                                else if (names::unfinished(name))
+                                    unfinished.push_back(entry.path());
+                            }
+                        for (const std::filesystem::path &path : unfinished)
+                            std::filesystem::remove(path, error);
+                        std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
+                                     exportAll ? ", every texture of the packs exported" : "");
+                        // A worker per core but one (at least one): the export decodes faster than one thread compresses.
+                        const unsigned workers = std::max(1u, std::thread::hardware_concurrency() > 1u ? std::thread::hardware_concurrency() - 1u : 1u);
+                        for (unsigned w = 0; w < (exportAll ? workers : 1u); ++w)
+                            std::thread([this] { run(); }).detach();
                     }
-                for (const std::filesystem::path &path : unfinished)
-                    std::filesystem::remove(path, error);
-                std::fprintf(stderr, "[sc3:dump] textures to %s (%zu already there)%s\n", folder.c_str(), seen.size(),
-                             exportAll ? ", every texture of the packs exported" : "");
-                // A worker per core but one (at least one): the export decodes faster than one thread compresses.
-                const unsigned workers = std::max(1u, std::thread::hardware_concurrency() > 1u ? std::thread::hardware_concurrency() - 1u : 1u);
-                for (unsigned w = 0; w < (exportAll ? workers : 1u); ++w)
-                    std::thread([this] { run(); }).detach();
+                }
+                active.store(true, std::memory_order_release);
             }
 
             void run()
@@ -122,7 +139,7 @@ namespace sc3::texture_dump
     void write(const bozo::render::Texture &texture)
     {
         Dumper &d = dumper();
-        if (d.folder.empty() || !texture.asset || texture.width == 0u || texture.height == 0u ||
+        if (!d.active.load(std::memory_order_acquire) || !texture.asset || texture.width == 0u || texture.height == 0u ||
             texture.rgba.size() != static_cast<size_t>(texture.width) * texture.height)
             return;
         const uint64_t identity = bozo::render::textureIdentity(texture);
@@ -140,7 +157,7 @@ namespace sc3::texture_dump
     bool exportWanted()
     {
         const Dumper &d = dumper();
-        return !d.folder.empty() && d.exportAll;
+        return d.active.load(std::memory_order_acquire) && d.exportAll;
     }
 
     void startExport(const char *what, const char *subfolder, std::function<void()> work)
@@ -178,5 +195,29 @@ namespace sc3::texture_dump
             if (t.joinable())
                 t.join();
         g_stopping = false;
+    }
+
+    void start(const std::string &folder)
+    {
+        if (!folder.empty())
+            dumper().open(folder);
+    }
+
+    void stop() { dumper().active.store(false, std::memory_order_release); }
+
+    bool on() { return dumper().active.load(std::memory_order_acquire); }
+
+    std::string folder()
+    {
+        Dumper &d = dumper();
+        std::lock_guard<std::mutex> lock(d.mutex);
+        return d.folder;
+    }
+
+    uint64_t written()
+    {
+        Dumper &d = dumper();
+        std::lock_guard<std::mutex> lock(d.mutex);
+        return d.written;
     }
 }

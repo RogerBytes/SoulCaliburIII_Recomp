@@ -6,7 +6,9 @@
 // builds while it runs (a costume's edited colours) are written as they are drawn, as without it.
 #pragma once
 
+#include <cstdint>
 #include <functional>
+#include <string>
 
 namespace bozo::render
 {
@@ -28,4 +30,13 @@ namespace sc3::texture_dump
     bool exportStopping();
     // Stops the exports and waits for them (before the packs they read are released).
     void stopExports();
+
+    // The Debug tab's texture dump (F2): on from now in `folder` (a dump already on keeps its folder), off from now (the
+    // textures already queued still written). Any thread.
+    void start(const std::string &folder);
+    void stop();
+    bool on();
+    // The dump's folder ("" before any start) and the textures written this session.
+    std::string folder();
+    uint64_t written();
 }
