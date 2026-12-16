@@ -2623,6 +2623,9 @@ Le banc reste le socle : la plupart de ces outils s'appuient sur lui.
 - [ ] E12. **Comparer la suite des fonctions appelées** (16/12, co-simulation des processeurs) : la première fonction
   qui diffère plutôt qu'un mot de mémoire. Bloqué : PCSX2 ne trace pas les fonctions du jeu par son interface. Côté
   portage, le banc donne déjà la fonction qui a écrit le mot (voir le 16/12 plus bas).
+  Décision (16/12, validée) : les versions des outils restent fixées (PCSX2, Proton). Le jour où un vrai bug du
+  portage résiste à « qui a écrit ce mot », on fera notre propre version de PCSX2, elle aussi figée, avec un petit
+  ajout qui trace les fonctions du jeu. Pas avant.
 
 **Ce que prévoit déjà le plan du moteur** (`docs/PLAN.md` de BozoEngine, lu le 15/12) : sa section 5 compare frame par
 frame contre un enregistrement de référence d'un build qui marche (empreinte de la RAM, appels au noyau et aux
