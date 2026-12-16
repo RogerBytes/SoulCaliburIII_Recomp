@@ -2964,4 +2964,22 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     écarts (`--no-keep-going` : arrêt au premier). Toujours la même frame comparée des deux côtés. Ce que la
     comparaison laisse de côté (derniers bits des nombres à virgule, pointeurs rangés ailleurs, pointeur présent d'un
     seul côté, +0 et -0) est compté et montré à la fin du rapport, plus rien en silence.
+- Tests 591 à 604 (16/12, Harry absent, le banc continué seul) :
+  - Méthode « par lecture » (`--pad-key read`, ou `padkey read` dans `state.txt`) : le petit code compte les lectures
+    du joueur 1, chaque lecture prend la manette suivante du portage. Sur SC3 (une lecture par frame), elle doit
+    donner la même chose que l'horloge : 592, arrêt à 1669 comme l'horloge (588) ; décalage 0 : 1170 (593). Validée.
+  - Sécurité : si le compteur de frames du jeu dans PCSX2 ne bouge plus, PCSX2 est laissé tourner seul jusqu'à 60 s
+    (attente d'un chargement ou de la carte mémoire), puis le banc s'arrête en le disant (`Stuck`), avec la mémoire
+    de PCSX2 (`ram/pcsx2_stuck.bin`). 591 était resté bloqué 30 min sans rien écrire.
+  - Points de reprise : ceux écrits avant une correction du petit code ou du recalage gardaient l'ancien état
+    (8 manettes, 595 ; reprise qui réécrivait le petit code en pleine horloge bloquée, 597). `CP_VERSION` monté à
+    chaque fois ; à la reprise, un petit code déjà en place est gardé tel quel.
+  - Le recalage d'étape (`phasestate`) ne recopie plus de pointeur du portage (les tas sont rangés autrement).
+  - Blocage de PCSX2 au premier coup du combat (port ~1664, 591 à 601) : sans la table des boutons, plus de blocage
+    (602, jusqu'à 3997 avec 200 écarts notés, les appuis de la manette virtuelle décalés). La mémoire de PCSX2 au
+    blocage (601) montre le petit code et la table (0x1d7fe00, 0x1d80000) écrasés par le jeu : la zone, vide à 1550,
+    sert au premier coup. Déplacés dans le corps mort de 0x153ef0 (rendu inactif par la ligne `skip`, 784 octets) :
+    petit code à 0x153ef8, table de 64 cases à 0x153fe0, réécrite 3 frames autour de la frame jouée. Le petit code
+    fait aussi la vraie lecture du joueur 1 et ne remplace que boutons et sticks (octets 2 à 7), l'état et le mode de
+    la manette restant ceux de la vraie lecture. Test 604 en cours.
 
