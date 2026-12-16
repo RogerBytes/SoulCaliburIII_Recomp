@@ -2585,7 +2585,14 @@ L'outil est considéré fini quand A, B et C sont faits.
 **Partie D — Prochaine version de l'outil : autres jeux**
 - D1. Outil qui trouve seul le `state.txt` d'un nouveau jeu (protocole plus haut).
   - Classer seul les écarts nés d'un chargement : valeur écrite pendant un chargement, portage qui finit avant PCSX2, rien de changé à l'écran. Premier cas : 0x4d7828 (A0). Chaque nouvel écart de ce genre rencontré en A et B est noté ici pour caler la règle sur plusieurs cas avant de l'écrire.
-- D2. Un premier autre jeu.
+- D2. Un premier autre jeu. Choix du 16/12 (Harry a tous les disques) : **Steambot Chronicles** (portage récent,
+  versions déjà publiées, jeu varié : exploration, combats en véhicule, mini-jeux musicaux, dialogues ; Harry le
+  connaît, utile pour les enregistrements et la lecture des images ; sa longue introduction ne coûte qu'une fois grâce
+  aux points de reprise). En réserve : Champions of Norrath (récent, ses auteurs enregistrent déjà des parcours,
+  action vite atteinte). Plus tard : Twisted Metal: Black, premier jeu du moteur et seul avec des programmes VU0
+  (micro-programmes écrits à la main dans le moteur), pour ce cas particulier. À l'arrivée, vérifier l'état de chaque
+  dépôt. Premier relevé sur le nouveau jeu : les lectures de la manette contre les frames (règle des TAS, voir le
+  16/12) pour choisir le rangement des boutons.
 
 ## Outils envisageables après le banc (idées du 15/12, rien d'urgent)
 
