@@ -192,6 +192,7 @@ namespace sc3
         // health from a blow (SC3_CHRONICLE_UNITS=1 or 12), the enemy's fall at the first one (=2 or 12). Fortresses: the
         // player's kept at their most durability (SC3_CHRONICLE_FORTS=1 or 12), the enemy's held at 1 (=2 or 12). Bit 0 the
         // player's, bit 1 the enemy's.
+        void resetChronicleSide();
         uint32_t chronicleUnits();
         void setChronicleUnits(uint32_t which);
         uint32_t chronicleForts();

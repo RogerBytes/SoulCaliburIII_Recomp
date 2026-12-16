@@ -37,6 +37,7 @@ namespace sc3
         clock::stateLoaded();
         ot::stateLoaded();
         movies::stateLoaded();
+        cheats::resetChronicleSide();
         draw::releaseKeyed();
     }
 

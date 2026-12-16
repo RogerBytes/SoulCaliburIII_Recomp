@@ -22,24 +22,38 @@ namespace sc3::chronicle
             if (f.side != 0u && f.side < 16u)
                 ++count[f.side];
         uint32_t player = 0u, sides = 0u;
+        bool tied = false;
         for (uint32_t side = 1; side < 16u; ++side)
             if (count[side] != 0u)
             {
                 ++sides;
                 if (player == 0u || count[side] < count[player])
+                {
                     player = side;
+                    tied = false;
+                }
+                else if (count[side] == count[player])
+                    tied = true;
             }
-        return sides < 2u ? 0u : player;
+        return tied || sides < 2u ? 0u : player;
     }
 
     // A fortress's durability as the cheat holds it: the player's at its most, the enemy's at 1.
     inline int32_t heldDurability(const Fortress &f, uint32_t player, uint32_t which)
     {
+        if (!player || !f.side || f.side >= 16u)
+            return f.now;
         if (f.side == player && (which & 1u) && f.now < f.most)
             return f.most;
-        if (f.side != player && f.side != 0u && (which & 2u) && f.now > 1)
+        if (f.side != player && (which & 2u) && f.now > 1)
             return 1;
         return f.now;
+    }
+
+    inline bool validUnit(uint32_t address)
+    {
+        const uint32_t offset = address & 0x1FFFFFFFu;
+        return offset != 0 && offset <= 0x02000000u - 0x4Cu;
     }
 
     // A blow's loss on the map: none for the player's units, enough to end any of the enemy's.
