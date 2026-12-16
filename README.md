@@ -177,6 +177,8 @@ the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_ups
 render scale: that one sets the 3D's resolution, upscaling the detail of the textures drawn in it. Movie pictures and
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
+With a texture pack on, upscaling is off and greyed out (the pack has every texture in HD); the saved setting comes
+back when the pack is turned off.
 
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
