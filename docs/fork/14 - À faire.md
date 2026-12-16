@@ -2981,5 +2981,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     sert au premier coup. Déplacés dans le corps mort de 0x153ef0 (rendu inactif par la ligne `skip`, 784 octets) :
     petit code à 0x153ef8, table de 64 cases à 0x153fe0, réécrite 3 frames autour de la frame jouée. Le petit code
     fait aussi la vraie lecture du joueur 1 et ne remplace que boutons et sticks (octets 2 à 7), l'état et le mode de
-    la manette restant ceux de la vraie lecture. Test 604 en cours.
+    la manette restant ceux de la vraie lecture. Test 604 : plus de blocage, arrêt à 3627 seulement sur la limite de 200 écarts ; combattants identiques aux images 2147 à 3347, 194 appuis du combat à l'heure.
+  - Test 605 (limite d'écarts retirée, tous toujours comptés et listés) : **le banc va au bout de l'enregistrement
+    (5428) sans s'arrêter**, repris du point de 3347. 535 écarts notés, presque tous dans le bloc 0x4b9fc8
+    (0x4ba018 à 0x4ba354). Combattants identiques à 3347 et 3647, différents de 3947 à 5147 (3 à 5 mots) :
+    à 4247 (présentation de la manche suivante) PCSX2 n'est pas au même point de la caméra que le portage, et à 5147
+    (même chrono, 48) les postures diffèrent légèrement. Le relevé de manette signale aussi un appui différent
+    (PCSX2 4335 / portage 1837). Reste à trouver la cause de ces écarts (aide de chargement entre manches,
+    bloc 0x4b9fc8).
 
