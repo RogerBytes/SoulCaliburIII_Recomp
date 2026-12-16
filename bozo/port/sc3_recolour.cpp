@@ -56,6 +56,7 @@ namespace sc3::recolour
             std::unordered_map<const Texture *, Result> results;
             std::unordered_map<uint64_t, bool> hasPng; // a base's <identity>.dds or .png in the folder
             size_t bytes = 0;
+            uint64_t generation = 0;
             uint64_t clock = 0, made = 0;
             unsigned running = 0;
         };
@@ -188,6 +189,14 @@ namespace sc3::recolour
             const auto info = globals().infos.find(source.get());
             if (info == globals().infos.end() || info->second.source.lock() != source)
                 return nullptr;
+            const uint64_t generation = bozo::render::TextureReplacements::instance().generation();
+            if (globals().generation != generation)
+            {
+                globals().results.clear();
+                globals().hasPng.clear();
+                globals().bytes = 0;
+                globals().generation = generation;
+            }
             Result &r = globals().results[source.get()];
             if (r.source.lock() != source)
             {
@@ -233,12 +242,14 @@ namespace sc3::recolour
             r.busy = true;
             ++globals().running;
             Info job = info->second;
-            std::thread([path, job, source]
+            std::thread([path, job, source, generation]
                         {
                             bozo::render::lowerWorkerPriority();
                             TexturePtr copy = make(path, job, source);
                             std::lock_guard<std::mutex> hold(globals().mutex);
                             --globals().running;
+                            if (generation != globals().generation)
+                                return;
                             Result &r = globals().results[source.get()];
                             if (r.source.lock() != source)
                                 return;
