@@ -14,6 +14,7 @@
 #include <optional>
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -4691,10 +4692,33 @@ namespace sc3
     void twoD::setModernUi(bool on) { g_modernUi.store(on, std::memory_order_relaxed); }
     void twoD::setWide2d(float amount) { g_wide2d.store(std::clamp(amount, 0.0f, 1.0f), std::memory_order_relaxed); }
 
-    bool twoD::dump2d()
+    namespace
     {
-        static const bool on = wideSetting("SC3_2D_DUMP", 0.0f, 0.0f, 1.0f) >= 0.5f;
-        return on;
+        std::atomic<bool> g_dump2d{wideSetting("SC3_2D_DUMP", 0.0f, 0.0f, 1.0f) >= 0.5f};
+    }
+    bool twoD::dump2d() { return g_dump2d.load(std::memory_order_relaxed); }
+    void twoD::setDump2d(bool on) { g_dump2d.store(on, std::memory_order_relaxed); }
+
+    namespace
+    {
+        std::mutex g_drawsMutex;
+        std::string g_drawsTag;
+        bool g_drawsAsked = false;
+    }
+    void twoD::requestDraws(const char *tag)
+    {
+        std::lock_guard<std::mutex> lock(g_drawsMutex);
+        g_drawsTag = tag ? tag : "";
+        g_drawsAsked = true;
+    }
+    bool twoD::takeDrawsRequest(std::string &tag)
+    {
+        std::lock_guard<std::mutex> lock(g_drawsMutex);
+        if (!g_drawsAsked)
+            return false;
+        g_drawsAsked = false;
+        tag = g_drawsTag;
+        return true;
     }
 
     void twoD::setMoviePictures(MoviePicture pictures) { g_state.moviePictures = pictures; }
