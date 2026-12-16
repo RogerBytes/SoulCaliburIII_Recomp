@@ -16,6 +16,7 @@
 #include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
 #include "bozo/render/renderer.h"
+#include "bozo/render/worker_priority.h"
 
 
 #include <cstdlib>
@@ -205,7 +206,8 @@ namespace sc3::movies
             ~PackMovie() { close(); }
 
             // Why it cannot be played, nothing when it can.
-            std::string open(const std::filesystem::path &path)
+            // threads: the decoder's (0: one a core, a full-screen film's; a preview's few: see decode).
+            std::string open(const std::filesystem::path &path, int threads)
             {
                 if (!m_file.open(path))
                     return "cannot be opened";
@@ -231,7 +233,7 @@ namespace sc3::movies
                 m_video = avcodec_alloc_context3(codec);
                 if (!m_video || avcodec_parameters_to_context(m_video, parameters) < 0)
                     return "cannot be decoded";
-                m_video->thread_count = 0;
+                m_video->thread_count = threads;
                 if (avcodec_open2(m_video, codec, nullptr) < 0)
                     return "cannot be decoded";
                 m_packet = av_packet_alloc();
@@ -353,6 +355,16 @@ namespace sc3::movies
 
             void stop()
             {
+                retire();
+                if (m_thread.joinable())
+                    m_thread.join();
+                report();
+            }
+
+            // At once (the game's thread): its decoder told to stop, its picture off the screen. The rest (waiting for the
+            // decoder to finish the picture it is on, freeing it) in the background: stopPlayer.
+            void retire()
+            {
                 {
                     std::lock_guard<std::mutex> lock(m_mutex);
                     m_quit = true;
@@ -360,9 +372,6 @@ namespace sc3::movies
                     clearBackdropLocked();
                 }
                 m_wake.notify_all();
-                if (m_thread.joinable())
-                    m_thread.join();
-                report();
             }
 
             // At the frame ends: the clock moves on, the picture of that time is the current one. A deterministic run, and a
@@ -644,7 +653,12 @@ namespace sc3::movies
                 if (video && !m_pack.empty())
                 {
                     pack = std::make_unique<PackMovie>();
-                    std::string why = pack->open(m_pack);
+                    // A preview (the mode menu's, in a texture, looping) on two threads at a low priority: the cursor held
+                    // started four HD films a second, each decoder taking every core (one a core), and the game's own
+                    // thread, starved, made frames of 25 to 30 ms, the sound crackling (measured).
+                    if (m_loop)
+                        bozo::render::lowerWorkerPriority();
+                    std::string why = pack->open(m_pack, packThreads(m_loop));
                     const AVStream *disc = format->streams[videoIndex];
                     if (why.empty() && packScale(m_fullScreen, static_cast<uint32_t>(video->width), static_cast<uint32_t>(video->height), pack->width(),
                                                  pack->height()) == 0u)
@@ -823,9 +837,41 @@ namespace sc3::movies
             const auto it = g_players.find(handle);
             if (it == g_players.end())
                 return;
-            const std::shared_ptr<SfdPlayer> player = std::move(it->second);
+            std::shared_ptr<SfdPlayer> player = std::move(it->second);
             g_players.erase(it);
-            player->stop();
+            // Stopped at once, joined and freed in the background: the game waited here for the decoder to finish the
+            // picture it was on (an HD preview's 1024x1536: decoded, converted), each move of the mode menu's cursor a new
+            // film, held down four a second: frames of 40 ms, 47 a second, the sound starved (measured).
+            player->retire();
+            struct Reaper
+            {
+                std::mutex mutex;
+                std::condition_variable wake;
+                std::deque<std::shared_ptr<SfdPlayer>> players;
+            };
+            static Reaper *reaper = [] {
+                auto *r = new Reaper(); // never destroyed: its thread may still be freeing a film when the program ends
+                std::thread([r] {
+                    for (;;)
+                    {
+                        std::shared_ptr<SfdPlayer> next;
+                        {
+                            std::unique_lock<std::mutex> lock(r->mutex);
+                            r->wake.wait(lock, [r] { return !r->players.empty(); });
+                            next = std::move(r->players.front());
+                            r->players.pop_front();
+                        }
+                        next->stop();
+                        next.reset();
+                    }
+                }).detach();
+                return r;
+            }();
+            {
+                std::lock_guard<std::mutex> lock(reaper->mutex);
+                reaper->players.push_back(std::move(player));
+            }
+            reaper->wake.notify_one();
         }
 
         void start(uint8_t *, R5900Context *ctx, PS2Runtime *)
