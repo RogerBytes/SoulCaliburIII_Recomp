@@ -2930,4 +2930,19 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
 - PR envoyées le 16/12 : jeu, `pr/debug-options` (onglet Debug : « 2D draw notes » et « Texture dump ») ; moteur,
   `render/texture-pack-memory` (« Texture pack memory » dans l'onglet Video, `texture_memory`, `PS2X_TEXTURE_MEMORY`).
   À faire plus tard : une PR « mesures de SC3 » (écrans et chargements, images lentes des combats) dans l'onglet Debug.
+- Suite du 16/12 (tests 586 à 590) :
+  - Bug du banc trouvé par le compteur de lectures (idée TAS) : l'appel détourné lit les 8 manettes possibles à chaque
+    frame (deux prises, quatre sous-prises) ; le petit code de PCSX2 répondait aux 8 avec les octets du joueur 1 et
+    « manette branchée ». Corrigé : seule la lecture du joueur 1 (tampon 0x4733a0) passe par la table, les autres
+    vont au `scePadRead` du jeu. Arrêt reculé de 1515 à 1669 (588).
+  - Mesure TAS (588) : une lecture de la manette du joueur 1 par frame, chargements compris. Ranger les boutons par
+    lecture n'apporte donc rien à SC3. Règle pour D2 : au premier autre jeu, mesurer d'abord les lectures contre les
+    frames (le compteur existe), et ranger par lecture si le jeu ne lit pas pendant ses chargements ou lit plusieurs
+    fois par frame ; le tester sur ce jeu-là.
+  - Sync test (587, 588) : le portage identique à lui-même sur les 4306 frames du combat.
+  - « Qui a écrit » (587) : 0x4ba018 écrit par 0x1d6bb8 (appelé de 0x1d6358) ; (588) 0x4ba0d4 par 0x1b2160.
+  - 1669 : juste avant, deux frames où la logique de PCSX2 n'a pas tourné (ses propres « lag frames », processeur
+    émulé trop lent). Essai 590 : `EECycleRate=3`. Essai 589 : le drapeau « le jeu accepte les commandes ».
+  - Tour des idées empruntées fait (TAS, netplay, débogage par rejeu, vérification des processeurs) ; le reste est en
+    E7 à E12.
 
