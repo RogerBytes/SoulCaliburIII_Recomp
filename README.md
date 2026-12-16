@@ -142,6 +142,10 @@ ELF, `ROOT.OLK`, three sound modules), builds BozoEngine's recompiler, generates
 disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of them the packs; the work folder takes
 8.9 GB.
 
+**Direct launch and Steam.** After the first build, open `sc3.exe` on Windows or `sc3` on Linux. You can also add
+that executable to Steam as a non-Steam game. Keep the boot ELF, `disc.iso` and `packs/` beside it. The game finds
+them even when Steam starts it from another working directory. An explicit `--elf` or `--iso` selects a different file.
+
 **RecompLauncher.** Releases carry a [`recomplauncher.json`](recomplauncher.json), so
 [RecompLauncher](https://recomplauncher.com) can install SoulCaliburIII_Recomp, check your disc, prepare the game with the
 same build (its setup step), show the video settings (display mode, frame rate, render scale, texture upscaling) and the
@@ -177,8 +181,9 @@ the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_ups
 render scale: that one sets the 3D's resolution, upscaling the detail of the textures drawn in it. Movie pictures and
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
-With a texture pack on, upscaling is off and greyed out (the pack has every texture in HD); the saved setting comes
-back when the pack is turned off.
+While a texture pack is active, the game disables upscaling to avoid extra work as you move through menus.
+Your saved setting returns when you turn the pack off. For a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or
+`PS2X_TEXTURE_UPSCALE=4x` to upscale textures the pack leaves out. Pack replacements still take priority.
 
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
@@ -290,7 +295,7 @@ opponent out. With both sides on (`12`), the first side whose round would end wi
 enemy's): **Units** (`SC3_CHRONICLE_UNITS`): the player's lose no health from a blow, the enemy's fall at the first one.
 **Fortresses** (`SC3_CHRONICLE_FORTS`): the player's kept at their most durability, the enemy's held at 1. Both take
 `1` (the player's), `2` (the enemy's) or `12`. The player's side is the one holding the fewest fortresses when a map
-starts.
+starts. If two sides tie for the fewest fortresses, the game waits for a unique result before changing durability.
 
 ### Saves, settings and logs
 
@@ -359,6 +364,11 @@ both on a version tag (the Linux one on Ubuntu 22.04) and makes a draft release 
 Windows).
 
 ### Running
+
+**Checking frame rate.** The log records the game’s target as `[sc3:video] game timing` and measured performance
+as `[window]` game frames per second. A European boot can start at 50 Hz before switching to 59.94 Hz. For a
+slowdown report, include both lines from the affected scene, the disc region, CPU, GPU, RAM, render scale, and
+whether texture or movie packs are active.
 
 ```
 sc3 [--iso image] [--elf SLUS_212.16|SCES_533.12|SCKA_200.59] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
