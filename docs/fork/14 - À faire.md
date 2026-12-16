@@ -3021,3 +3021,22 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       diffère (tirages en nombre différent pendant la frame). Piste : les arrondis du FPU (positions 0x4d7ae0 à
       quelques bits près depuis 3370) font prendre une autre décision à l'IA. Ce serait un écart du portage
       (précision des calculs flottants), pas du banc.
+  - Tests 619 à 632 (16/12, après-midi) :
+    - 619 (`--follow-all`, hasard du portage donné à chaque frame) : même premier écart à 3487 ; le hasard n'en est
+      pas la cause. 620 : l'objet d'entrée de l'ordinateur (0x525104, ajouté aux blocs comparés) diffère dès 3349,
+      flottants écrits par 0x1fb5cc après des calculs VU0 (soustractions, produits vectoriels).
+    - 621 (`VU0.Roundmode=0` dans PCSX2) et 622 (réglage normal) : résultats identiques, le réglage de PCSX2 sans effet.
+      Leurs 799 écarts viennent de l'objet ajouté aux comparaisons (premier à 1624), pas de l'arrondi.
+    - Option du moteur `PS2X_VU0_ADD=truncate` (additions du VU0 tronquées comme celles du FPU, désactivée par défaut),
+      branche `vu0-add-option` du fork du moteur, retirée de la branche `bench` en attendant un test propre.
+    - 622, 625, 627 (même code ou presque) : résultats différents. Cause mesurée : le recalage de la manette par
+      lecture (après l'attente d'étape à 1324) tombait sur la lecture …097 ou …096 selon l'instant de la pause
+      (lecture de la frame faite ou pas encore) ; avec …096 un écart sur les entrées du combattant 1 à 1336.
+      Correction : le petit code note à chaque lecture le compteur de frames du jeu (table−20), le recalage en
+      tient compte (`CP_VERSION` 10). 628 : l'écart de 1336 disparaît.
+    - 628 et 629 (même code) : identiques sur les 655 premiers écarts, séparés à 4014. Les rattrapages de frames
+      (logique du jeu sautée par PCSX2) varient d'une passe à l'autre ; le recalage de la manette est refait après
+      chaque rattrapage (630). 631 : même code que 630, contrôle de reproductibilité.
+    - 632 : test témoin. `PS2X_POKE=1400:4ba2f8=00abcdef` (un mot nul du bloc du combattant 1 écrit dans le portage à
+      la fin de sa frame 1400) ; attendu : premier écart à 1400 (±1) sur 0x4ba2f8 seul, rien de nouveau avant.
+
