@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -385,7 +386,7 @@ namespace sc3::movies
                 if (!m_active)
                     return;
                 const auto ready = [&] { return m_quit || m_decoderDone || fullLocked(); };
-                if (!realTime || !m_opened || m_fullScreen)
+                if (!realTime || m_fullScreen || (!m_opened && !m_loop))
                     m_wake.wait(lock, ready);
                 m_now = now;
                 advanceLocked();
@@ -804,6 +805,7 @@ namespace sc3::movies
         };
 
         std::map<uint32_t, std::shared_ptr<SfdPlayer>> g_players;
+        std::future<void> g_retiring;
         uint64_t g_audioTicks = 0, g_audioPushed = 0;
 
         std::shared_ptr<SfdPlayer> find(uint32_t handle)
@@ -839,39 +841,13 @@ namespace sc3::movies
                 return;
             std::shared_ptr<SfdPlayer> player = std::move(it->second);
             g_players.erase(it);
-            // Stopped at once, joined and freed in the background: the game waited here for the decoder to finish the
-            // picture it was on (an HD preview's 1024x1536: decoded, converted), each move of the mode menu's cursor a new
-            // film, held down four a second: frames of 40 ms, 47 a second, the sound starved (measured).
             player->retire();
-            struct Reaper
-            {
-                std::mutex mutex;
-                std::condition_variable wake;
-                std::deque<std::shared_ptr<SfdPlayer>> players;
-            };
-            static Reaper *reaper = [] {
-                auto *r = new Reaper(); // never destroyed: its thread may still be freeing a film when the program ends
-                std::thread([r] {
-                    for (;;)
-                    {
-                        std::shared_ptr<SfdPlayer> next;
-                        {
-                            std::unique_lock<std::mutex> lock(r->mutex);
-                            r->wake.wait(lock, [r] { return !r->players.empty(); });
-                            next = std::move(r->players.front());
-                            r->players.pop_front();
-                        }
-                        next->stop();
-                        next.reset();
-                    }
-                }).detach();
-                return r;
-            }();
-            {
-                std::lock_guard<std::mutex> lock(reaper->mutex);
-                reaper->players.push_back(std::move(player));
-            }
-            reaper->wake.notify_one();
+            if (g_retiring.valid())
+                g_retiring.get();
+            g_retiring = std::async(std::launch::async, [player = std::move(player)]() mutable {
+                player->stop();
+                player.reset();
+            });
         }
 
         void start(uint8_t *, R5900Context *ctx, PS2Runtime *)
@@ -1137,6 +1113,8 @@ namespace sc3::movies
         for (const auto &entry : g_players)
             entry.second->stop();
         g_players.clear();
+        if (g_retiring.valid())
+            g_retiring.get();
         g_runtime = nullptr;
 #endif
     }
