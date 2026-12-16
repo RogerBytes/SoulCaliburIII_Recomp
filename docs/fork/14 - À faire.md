@@ -2993,7 +2993,19 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     portage en 30 frames (attente plafonnée), puis restait quelques frames derrière jusqu'à la fin (même animation à
     un autre moment, image 17). L'attente va maintenant jusqu'à 900 frames (`PHASE_WAIT_MAX`), le regard en arrière
     sur la valeur d'étape restant de 30. Le relevé de manette, après une reprise, part du point de reprise (sinon
-    fausse alerte « not the same buttons »). Points de reprise effacés (`CP_VERSION` 8). Test 606 en cours.
+    fausse alerte « not the same buttons »). Points de reprise effacés (`CP_VERSION` 8). Test 606 : attente de 74 frames à 4096, la présentation du combat suivant au même moment des deux côtés ; 666 écarts.
   - Encore à voir : écarts juste après la fin de manche (3613 à 3703, 0x4ba0b4/0x4ba10c/0x4ba160/0x4ba1b8, deux
     entrées de 0xac octets, PCSX2 à 1 et le portage à 0, écrits par 0x1b2160) et étape décalée vers 3892 à 3925.
+  - 607 : chaque ligne d'écart donne les valeurs des deux côtés. Les mots qui diffèrent sont des octets à 0/1/ff
+    rangés en petits tableaux par combattant (historique de touches, semble-t-il), pas des compteurs.
+  - 608 (arrêt au premier écart) : la manette vue par le jeu de PCSX2 avec la clé par horloge décalée d'une frame
+    de temps en temps (écarts 5/6, 20/21, 52/53 frames entre deux changements) et un appui de trois boutons manqué à
+    3505 : la cause des écarts de fin de manche (3563). C'est le banc.
+  - 609 et 611 (clé par lecture, `padkey read` maintenant par défaut pour SC3) : 385 écarts au lieu de 666,
+    combattants identiques jusqu'à 3647 (2447 compris). Décalage PCSX2/portage des changements de manette fixe
+    (956 frames) hormis un appui d'une frame manqué à 3504. Deux passes identiques (le banc est reproductible).
+  - 610 : une reprise par lecture se recalait de 3 frames (arrêt à 3352). Le recalage est maintenant gardé dans le
+    point de reprise (`CP_VERSION` 9). La clé de manette fait partie de la clé des points de reprise.
+  - Premier écart restant : 3487, manette inchangée depuis 3447 des deux côtés (0x4d7798 : PCSX2 0, portage
+    0x2000). Test 612 : origine (banc ou portage).
 
