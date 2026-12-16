@@ -338,6 +338,12 @@ namespace sc3::frame
             loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram, runtime) : ~0u, twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
+            static double lastField = 0.0;
+            if (field != lastField)
+            {
+                lastField = field;
+                std::fprintf(stderr, "[sc3:video] game timing %.2f Hz (%.2f ms per field)\n", 1.0 / field, field * 1000.0);
+            }
             g_pacer.setCap(static_cast<uint32_t>(std::lround(1.0 / field)));
             // The screens under the start-up loading screen go as fast as the PC goes (sc3_loading.cpp).
             // SC3_PACED=1: paced to the screen even off real time (PS2X_DETERMINISTIC=1), so a player can play the run

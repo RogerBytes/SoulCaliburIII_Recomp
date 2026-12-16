@@ -2218,7 +2218,7 @@ namespace sc3
         copy(ctx);
     }
 
-    void meshes::state(bozo::state::Archive &a)
+    void meshes::state(bozo::state::Archive &a, Runtime *runtime)
     {
         State &s = g_state;
         imagesState(a, s.loaded, s.pack);
@@ -2246,6 +2246,8 @@ namespace sc3
         bozo::state::fields(a, s.frames, g_depthMasked);
         if (a.loading())
         {
+            s.rdram = runtime->memory.ram();
+            s.scratchpad = bozo::port::scratchpad(runtime);
             s.unflushed.clear();
             s.pendingDraws.clear();
         }

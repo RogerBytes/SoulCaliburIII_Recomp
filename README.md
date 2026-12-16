@@ -142,6 +142,10 @@ ELF, `ROOT.OLK`, three sound modules), builds BozoEngine's recompiler, generates
 disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of them the packs; the work folder takes
 8.9 GB.
 
+**Direct launch and Steam.** After the first build, open `sc3.exe` on Windows or `sc3` on Linux. You can also add
+that executable to Steam as a non-Steam game. Keep the boot ELF, `disc.iso` and `packs/` beside it. The game finds
+them even when Steam starts it from another working directory. An explicit `--elf` or `--iso` selects a different file.
+
 **RecompLauncher.** Releases carry a [`recomplauncher.json`](recomplauncher.json), so
 [RecompLauncher](https://recomplauncher.com) can install SoulCaliburIII_Recomp, check your disc, prepare the game with the
 same build (its setup step), show the video settings (display mode, frame rate, render scale, texture upscaling) and the
@@ -177,8 +181,9 @@ the launcher's settings or the Video tab (F2), kept in `video.ini` (`texture_ups
 render scale: that one sets the 3D's resolution, upscaling the detail of the textures drawn in it. Movie pictures and
 frame effects are never upscaled. The copies are made in the background (a texture shows as it is for a moment the
 first time it appears) and take GPU memory: on the route about 53 MB of textures off, 265 MB at 2x, 1.1 GB at 4x.
-With a texture pack on, upscaling is off and greyed out (the pack has every texture in HD); the saved setting comes
-back when the pack is turned off.
+While a texture pack is active, the game disables upscaling to avoid extra work as you move through menus.
+Your saved setting returns when you turn the pack off. For a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or
+`PS2X_TEXTURE_UPSCALE=4x` to upscale textures the pack leaves out. Pack replacements still take priority.
 
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
@@ -290,7 +295,7 @@ opponent out. With both sides on (`12`), the first side whose round would end wi
 enemy's): **Units** (`SC3_CHRONICLE_UNITS`): the player's lose no health from a blow, the enemy's fall at the first one.
 **Fortresses** (`SC3_CHRONICLE_FORTS`): the player's kept at their most durability, the enemy's held at 1. Both take
 `1` (the player's), `2` (the enemy's) or `12`. The player's side is the one holding the fewest fortresses when a map
-starts.
+starts. If two sides tie for the fewest fortresses, the game waits for a unique result before changing durability.
 
 ### Saves, settings and logs
 
@@ -360,6 +365,11 @@ Windows).
 
 ### Running
 
+**Checking frame rate.** The log records the game’s target as `[sc3:video] game timing` and measured performance
+as `[window]` game frames per second. A European boot can start at 50 Hz before switching to 59.94 Hz. For a
+slowdown report, include both lines from the affected scene, the disc region, CPU, GPU, RAM, render scale, and
+whether texture or movie packs are active.
+
 ```
 sc3 [--iso image] [--elf SLUS_212.16|SCES_533.12|SCKA_200.59] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
     [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--pad-script [n=]file]...
@@ -427,19 +437,31 @@ mid-run.
 | `PS2X_SHOW_FPS=1`, `PS2X_FRAME_STATS=1` | Start with the overlay on; frame pacing statistics in the log |
 | `PS2X_INPUT_CONFIG`, `PS2X_VIDEO_CONFIG`, `PS2X_GAMEPAD_DB` | Other `input.ini`, `video.ini`, controller database |
 | `PS2X_RUMBLE=0` | No vibration |
-| `SC3_PAD_RECORD=<file>` | Player 1's buttons written as a `--pad-script` script while a person plays (the engine's `RecordInput`) |
-| `SC3_PACED=1` | Paced to the screen even in deterministic mode (`PS2X_DETERMINISTIC=1`), so a person can play a run to record |
+| `PS2X_DETERMINISTIC=1` | Use deterministic game timing in the window. Runs uncapped unless `SC3_PACED=1` is set. |
+| `SC3_PAD_RECORD=<file>` | Record player one's buttons and D-pad in `--pad-script` format. Other players and analog stick input are ignored. |
+| `SC3_PACED=1` | Pace deterministic play at the game's frame rate while recording. |
 
 </details>
 
 ### Determinism test
 
-A test to run before merging a change that could alter the game's logic (it needs your disc, so it is not in CI):
-`python scripts/sc3_determinism.py record --game <folder of sc3.exe>` freezes the memory card and settings, then you
-play a match and close the game (player 1's buttons and a state hash every 60 frames are kept);
-`python scripts/sc3_determinism.py check --game <same folder>` replays it twice from the frozen card and settings and
-says "OK: the same match, bit for bit, as the recording", or the first frame apart. Its files are in the user folder's
-`debug/determinism` (`--folder` for another). Windows and Linux, Python's standard library only.
+With a built game and your disc, record a match before changing the game logic. Use the same disc and game
+edition for both commands. Run these from the source tree, replacing `<game>` with the folder containing
+`sc3` or `sc3.exe`, the boot ELF and `disc.iso`.
+
+1. Run `python scripts/sc3_determinism.py record --game <game>`. Play with player one's buttons and D-pad,
+   then close the game. The recording uses copies of your settings and both memory cards, including the
+   separate R-AE cards. Changes made during the recording stay in the temporary copy.
+2. Run `python scripts/sc3_determinism.py check --game <game>`. Each replay starts from a fresh copy of the
+   recorded settings and cards. Two replays run by default. Use `--runs N` to choose another positive count.
+
+The engine samples guest state every 60 frames when the game can save state. It skips samples during movies,
+including menu previews. A pass means every recorded checkpoint matched in every completed replay. A mismatch
+reports the first differing checkpoint. Changes between checkpoints can go undetected.
+
+The recording, `record.txt`, replay logs (`check_1.txt`, etc.) and `verdict.txt` live in `debug/determinism`
+under the user folder. Use the same `--folder <path>` on both commands to keep separate recordings. A successful
+recording replaces the previous one in that folder.
 
 Every run prints `[sc3:acknowledged] N hits` at its end: the game's accesses to device registers, which have no device
 behind them. It is 0 on every route checked; a non-zero count names a site still to replace (`--profile-io` lists them).

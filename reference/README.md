@@ -128,3 +128,10 @@ and sound stay local.
 - Run under a benchlock lease (`benchlock take`): its test environment places both windows; with `RECOMP_TEST` already
   set, the caller's environment is kept. PCSX2 2.8's own capture needs FFmpeg 8, which this system lacks, hence the SDL
   disk driver.
+
+## Chronicle save and reload (R-AE)
+
+Run `python3 reference/cheats/chronicle.py BUILD_DIR GAME_DIR` with an R-AE v0.2 build containing
+`sc3-headless` and `packs/`, and a prepared game folder containing `SCES_533.12` and `disc.iso`.
+The route saves during character creation, starts two fresh processes from that state, and checks all six
+fortresses on the first map with the cheats off and on. It uses a temporary memory card.

@@ -8,6 +8,7 @@
 
 #include "bozo/app/app.h"
 #include "bozo/app/settings_tabs.h"
+#include "bozo/render/texture_upscale.h"
 
 #include <imgui.h>
 
@@ -296,17 +297,15 @@ namespace sc3::settings
                     g_saved.modernUi = mode == 1;
                     saved();
                 }
-                // A sub-option of the Modern interface: shown under it, only while it is on.
                 if (twoD::modernUi() && kLatinDisc)
                 {
                     ImGui::Indent();
                     option("Modern fonts (alpha)", kTtfFonts, &sc3::fonts::on, &sc3::fonts::setOn, &Saved::ttfFonts,
-                       kLatinDisc ? "With the Modern interface: on the mode menu and its books, the menus' letters written with EB "
-                                    "Garamond SemiBold and the help's (the help band, the descriptions) with BIZ UDPMincho Regular; "
-                                    "on the title screen and in fights (names, PAUSE, the pause menu), EB Garamond SemiBold; a "
-                                    "fight's timer and the big titles, Della Respira (applies at once). Off: the game's letters. An "
-                                    "alpha, still being tested: please do not report its bugs yet."
-                                  : "Latin fonts: not with the Korean disc.");
+                           "With the Modern interface: on the mode menu and its books, the menus' letters written with EB "
+                           "Garamond SemiBold and the help's (the help band, the descriptions) with BIZ UDPMincho Regular; "
+                           "on the title screen and in fights (names, PAUSE, the pause menu), EB Garamond SemiBold; a "
+                           "fight's timer and the big titles, Della Respira (applies at once). Off: the game's letters. An "
+                           "alpha, still being tested: please do not report its bugs yet.");
                     ImGui::Unindent();
                 }
             }
@@ -447,10 +446,10 @@ namespace sc3::settings
             buttons::setChoice(g_saved.prompts);
         buttons::setFilled(g_saved.buttonsFilled);
         bozo::app::ui::registerTab("Game", &draw);
-        // The texture pack has every texture in HD: the textures' upscaling off and greyed out in the Video tab while a
-        // pack is on (the upscaler only made copies of what the pack lacks, 86 ms each on the game's thread: the menus
-        // stuttered). The engine applies it at the launch too; the saved factor comes back with the pack off.
-        bozo::app::ui::setUpscaleOffWithTexturePack(true);
+        const char *upscale = std::getenv("PS2X_TEXTURE_UPSCALE");
+        uint8_t factor = 1;
+        const bool explicitUpscale = upscale && bozo::render::parseUpscaleFactor(upscale, factor) && factor > 1;
+        ui::setUpscaleOffWithTexturePack(!explicitUpscale);
     }
 
     std::string saveInputAssist(bool on)

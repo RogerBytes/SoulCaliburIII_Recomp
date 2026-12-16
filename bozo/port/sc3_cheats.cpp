@@ -95,7 +95,7 @@ namespace sc3::cheats
             const uint32_t which = g_chronicleUnits.load(std::memory_order_relaxed);
             const uint32_t unit = getRegU32(ctx, 4);
             const int32_t lost = static_cast<int32_t>(getRegU32(ctx, 5));
-            if (which && get<uint32_t>(rdram, addr::Scene) == kChronicleMap && lost > 0 && (unit & 0x1FFFFFFFu) < 0x02000000u)
+            if (which && get<uint32_t>(rdram, addr::Scene) == kChronicleMap && lost > 0 && chronicle::validUnit(unit))
                 setRegU32(ctx, 5, static_cast<uint32_t>(chronicle::blowLoss(get<uint32_t>(rdram, unit + 0x48u) != 0u, lost, which)));
             static const RecompiledFunction original = guestFunction(kMapDamage);
             original(rdram, ctx, runtime);
@@ -111,7 +111,7 @@ namespace sc3::cheats
             if (scene == 0x29u || scene == 0x6u || scene == 0x7u)
                 playerSide = 0u;
             const uint32_t which = g_chronicleForts.load(std::memory_order_relaxed);
-            if (!which || scene != kChronicleMap)
+            if (scene != kChronicleMap || (!which && playerSide))
                 return;
             auto valid = [&](uint32_t at)
             {
@@ -133,6 +133,8 @@ namespace sc3::cheats
                 if (g_log)
                     std::fprintf(stderr, "[sc3:cheats] chronicle: the player's side %u\n", playerSide);
             }
+            if (!which)
+                return;
             for (uint32_t i = 0; i < forts.size(); ++i)
                 if (const int32_t held = chronicle::heldDurability(forts[i], playerSide, which); held != forts[i].now)
                     put<int32_t>(rdram, kFirst + i * kStride + 8u, held);
@@ -247,6 +249,8 @@ namespace sc3::cheats
             std::fprintf(stderr, "[sc3:cheats] frame %u: 1P %s health %.1f, 2P %s health %.1f\n", get<uint32_t>(rdram, addr::FrameNumber),
                          computerSide(0) ? "computer" : "pad", s_logged[0], computerSide(1) ? "computer" : "pad", s_logged[1]);
     }
+
+    void resetChronicleSide() { g_chronicleSide = 0; }
 
     void chronicleMapDamage(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { mapDamage(rdram, ctx, runtime); }
 

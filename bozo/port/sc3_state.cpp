@@ -21,7 +21,7 @@ namespace sc3
         textures::state(a, runtime->memory.ram());
         a.end();
         a.begin("meshes");
-        meshes::state(a);
+        meshes::state(a, runtime);
         a.end();
         a.begin("2d");
         twoD::state(a, runtime);
@@ -37,6 +37,7 @@ namespace sc3
         clock::stateLoaded();
         ot::stateLoaded();
         movies::stateLoaded();
+        cheats::resetChronicleSide();
         draw::releaseKeyed();
     }
 
