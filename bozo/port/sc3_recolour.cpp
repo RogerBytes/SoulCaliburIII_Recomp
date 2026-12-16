@@ -2,9 +2,7 @@
 #include "sc3_recolour.h"
 #include "sc3_recolour_texels.h"
 
-#include "bozo/render/png_read.h"
 #include "bozo/render/texture_replace.h"
-#include "bozo/render/texture_upscale.h"
 #include "bozo/render/worker_priority.h"
 
 #define BCDEC_IMPLEMENTATION
@@ -12,11 +10,8 @@
 #include "third_party/bcdec.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
@@ -33,8 +28,6 @@ namespace sc3::recolour
             std::weak_ptr<const Texture> source;
             TexturePtr base;
             std::vector<uint32_t> from, to;
-            uint64_t identity = 0; // the base's, once worked out (not again at each present while it waits a worker)
-            bool identified = false;
         };
         struct Result
         {
@@ -54,7 +47,6 @@ namespace sc3::recolour
             std::mutex mutex;
             std::unordered_map<const Texture *, Info> infos;
             std::unordered_map<const Texture *, Result> results;
-            std::unordered_map<uint64_t, bool> hasPng; // a base's <identity>.dds or .png in the folder
             size_t bytes = 0;
             uint64_t generation = 0;
             uint64_t clock = 0, made = 0;
@@ -106,26 +98,12 @@ namespace sc3::recolour
             return out;
         }
 
-        // The top level of a BC7 .dds as sc3_dds.py writes it (DX10 header, BC7_UNORM or _SRGB), decoded to RGBA (red in the
-        // low byte, as readPng gives it): the recolouring works from the .dds, so the pack's .png can go (18 GB of 31).
-        bool readDds(const std::string &path, uint32_t &width, uint32_t &height, std::vector<uint32_t> &rgba)
+        std::vector<uint32_t> decodeBc7(const Texture &replacement)
         {
-            std::ifstream in(path, std::ios::binary);
-            uint8_t header[148] = {};
-            if (!in.read(reinterpret_cast<char *>(header), sizeof(header)))
-                return false;
-            uint32_t h = 0, w = 0, format = 0;
-            std::memcpy(&h, header + 12, 4);
-            std::memcpy(&w, header + 16, 4);
-            std::memcpy(&format, header + 128, 4);
-            if (std::memcmp(header, "DDS ", 4) != 0 || std::memcmp(header + 84, "DX10", 4) != 0 || (format != 98u && format != 99u) ||
-                w == 0u || h == 0u || w > 16384u || h > 16384u)
-                return false;
+            const uint32_t w = replacement.width, h = replacement.height;
             const uint32_t bw = (w + 3u) / 4u, bh = (h + 3u) / 4u;
-            std::vector<uint8_t> blocks(static_cast<size_t>(bw) * bh * 16u);
-            if (!in.read(reinterpret_cast<char *>(blocks.data()), static_cast<std::streamsize>(blocks.size())))
-                return false;
-            rgba.assign(static_cast<size_t>(w) * h, 0u);
+            const auto &blocks = replacement.blocks.front();
+            std::vector<uint32_t> rgba(static_cast<size_t>(w) * h);
             uint8_t texels[4 * 4 * 4];
             for (uint32_t by = 0; by < bh; ++by)
                 for (uint32_t bx = 0; bx < bw; ++bx)
@@ -135,29 +113,22 @@ namespace sc3::recolour
                         for (uint32_t x = 0; x < 4u && bx * 4u + x < w; ++x)
                             std::memcpy(&rgba[static_cast<size_t>(by * 4u + y) * w + bx * 4u + x], texels + (y * 4u + x) * 4u, 4);
                 }
-            width = w;
-            height = h;
-            return true;
+            return rgba;
         }
 
         // The base's HD picture in the game's colours, as texture_replace.cpp's load() makes a copy: levels 1..k-1
         // halved from it, level k the recoloured texture as the game decoded it, then its own levels.
-        TexturePtr make(const std::string &path, const Info &info, const std::shared_ptr<const Texture> &source)
+        TexturePtr make(const Texture &replacement, const Info &info, const TexturePtr &source)
         {
-            uint32_t width = 0, height = 0;
-            std::vector<uint32_t> hd;
-            std::string why;
-            // The .dds first (what the game shows), else the .png; `path` has no extension.
-            if (!readDds(path + ".dds", width, height, hd) && !bozo::render::readPng(path + ".png", width, height, hd, &why))
-                return nullptr;
+            const uint32_t width = replacement.width, height = replacement.height;
             const Texture &base = *info.base;
-            const uint32_t factor = base.width ? width / base.width : 0u;
-            if (factor < 2u || (factor & (factor - 1u)) != 0u || factor > 8u || width != base.width * factor || height != base.height * factor ||
-                width > bozo::render::kUpscaleMaxSide || height > bozo::render::kUpscaleMaxSide)
+            const uint32_t factor = width / base.width;
+            if (factor < 2u)
                 return nullptr;
             const std::vector<uint32_t> entries = usedEntries(base.rgba, info.from);
             if (entries.empty())
                 return nullptr;
+            auto hd = replacement.blocks.empty() ? replacement.rgba : decodeBc7(replacement);
             recolourTexels(hd, info.from, info.to, entries);
             auto copy = std::make_shared<Texture>();
             copy->width = width;
@@ -189,11 +160,11 @@ namespace sc3::recolour
             const auto info = globals().infos.find(source.get());
             if (info == globals().infos.end() || info->second.source.lock() != source)
                 return nullptr;
-            const uint64_t generation = bozo::render::TextureReplacements::instance().generation();
+            auto &replacements = bozo::render::TextureReplacements::instance();
+            const uint64_t generation = replacements.generation();
             if (globals().generation != generation)
             {
                 globals().results.clear();
-                globals().hasPng.clear();
                 globals().bytes = 0;
                 globals().generation = generation;
             }
@@ -214,38 +185,33 @@ namespace sc3::recolour
                 loading = true;
                 return nullptr;
             }
-            const std::string folder = bozo::render::TextureReplacements::instance().folder();
-            if (!info->second.identified)
+            const auto base = info->second.base;
+            r.busy = true;
+            lock.unlock(); // A missing base file calls derived() again.
+            const auto replacement = replacements.find(base, loading);
+            lock.lock();
+            if (globals().generation != generation)
             {
-                info->second.identity = bozo::render::textureIdentity(*info->second.base);
-                info->second.identified = true;
+                loading = true;
+                return nullptr;
             }
-            const uint64_t identity = info->second.identity;
-            char name[24];
-            std::snprintf(name, sizeof(name), "%016llx", static_cast<unsigned long long>(identity));
-            const std::string path = (std::filesystem::path(folder) / name).string(); // + ".dds" or ".png"
-            auto has = globals().hasPng.find(identity);
-            if (has == globals().hasPng.end())
+            if (!replacement)
             {
-                std::error_code ec;
-                has = globals().hasPng.emplace(identity, !folder.empty() && (std::filesystem::exists(path + ".dds", ec) ||
-                                                                             std::filesystem::exists(path + ".png", ec))).first;
-            }
-            if (!has->second)
-            {
-                r.none = true;
+                r.busy = false;
+                r.none = !loading;
                 return nullptr;
             }
             loading = true;
             if (globals().running >= kWorkers)
-                return nullptr; // asked again at a later present
-            r.busy = true;
+            {
+                r.busy = false;
+                return nullptr;
+            }
             ++globals().running;
-            Info job = info->second;
-            std::thread([path, job, source, generation]
+            std::thread([replacement, job = globals().infos.at(source.get()), source, generation]
                         {
                             bozo::render::lowerWorkerPriority();
-                            TexturePtr copy = make(path, job, source);
+                            TexturePtr copy = make(*replacement, job, source);
                             std::lock_guard<std::mutex> hold(globals().mutex);
                             --globals().running;
                             if (generation != globals().generation)
@@ -288,8 +254,6 @@ namespace sc3::recolour
                     ++it;
         }
         Info &info = globals().infos[recoloured.get()];
-        if (info.source.lock() != recoloured || info.base != base)
-            info.identified = false;
         info.source = recoloured;
         info.base = base;
         info.from.assign(from, from + entries);
