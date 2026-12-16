@@ -180,6 +180,7 @@ namespace sc3::rae
         runtime.registerFunction(0x1B4460u, &setMotion);
         runtime.registerFunction(0x18CD48u, &textById);
         runtime.registerFunction(0x2AF128u, &menuSound);
+        runtime.registerFunction(0x2D0098u, &sc3::cheats::chronicleMapDamage); // the Chronicle's map's blows (sc3_cheats.cpp)
 #else
         (void)runtime;
 #endif
