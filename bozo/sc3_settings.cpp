@@ -428,6 +428,7 @@ namespace sc3::settings
                 ImGui::SameLine();
                 ImGui::TextDisabled(twoD::modernUi() ? "In the log ([sc3:2ddump])." : "With the Modern interface.");
             }
+            static bool startFailed = false;
             bool dump = sc3::texture_dump::on();
             const std::string folder = sc3::texture_dump::folder();
             const std::string where = folder.empty() ? (bozo::app::userDirectory() / "texture_dump").string() : folder;
@@ -439,8 +440,11 @@ namespace sc3::settings
                     sc3::texture_dump::start(where);
                 else
                     sc3::texture_dump::stop();
+                startFailed = dump && !sc3::texture_dump::on();
             }
-            if (sc3::texture_dump::on() || !folder.empty())
+            if (startFailed)
+                ImGui::TextWrapped("Could not open %s. Check the log and try again.", where.c_str());
+            else if (sc3::texture_dump::on() || !folder.empty())
                 ImGui::TextDisabled("%s: %llu written this session", where.c_str(),
                                     static_cast<unsigned long long>(sc3::texture_dump::written()));
         }

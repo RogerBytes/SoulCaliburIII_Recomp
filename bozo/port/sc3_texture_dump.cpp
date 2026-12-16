@@ -27,6 +27,7 @@ namespace sc3::texture_dump
         struct Job
         {
             std::string path;
+            uint64_t identity;
             uint32_t width, height;
             std::vector<uint32_t> rgba;
         };
@@ -64,23 +65,32 @@ namespace sc3::texture_dump
             {
                 {
                     std::lock_guard<std::mutex> lock(mutex);
+                    const auto &path = folder.empty() ? to : folder;
+                    std::error_code error;
+                    std::filesystem::create_directories(path, error);
+                    if (error)
+                    {
+                        std::fprintf(stderr, "[sc3:dump] cannot create %s: %s\n", path.c_str(), error.message().c_str());
+                        return;
+                    }
                     if (folder.empty())
                     {
                         folder = to;
-                        std::error_code error;
-                        std::filesystem::create_directories(std::filesystem::path(folder), error);
                         // What is already in the folder is not written again (a dump grows over several sessions); a
                         // .tmp is a write the last session's quit cut short.
                         std::vector<std::filesystem::path> unfinished;
                         for (const char *sub : {"", "2d", "3d"})
-                            for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(folder) / sub, error))
+                            for (std::filesystem::directory_iterator it(std::filesystem::path(folder) / sub, error), end;
+                                 it != end; it.increment(error))
                             {
-                                const std::string name = entry.path().filename().string();
+                                if (!it->is_regular_file(error))
+                                    continue;
+                                const std::string name = it->path().filename().string();
                                 uint64_t identity = 0;
                                 if (names::finished(name, identity))
                                     seen.insert(identity);
                                 else if (names::unfinished(name))
-                                    unfinished.push_back(entry.path());
+                                    unfinished.push_back(it->path());
                             }
                         for (const std::filesystem::path &path : unfinished)
                             std::filesystem::remove(path, error);
@@ -120,7 +130,10 @@ namespace sc3::texture_dump
                     uint64_t count = 0;
                     {
                         std::lock_guard<std::mutex> lock(mutex);
-                        count = ok && !error ? ++written : 0u;
+                        if (ok && !error)
+                            count = ++written;
+                        else
+                            seen.erase(job.identity);
                     }
                     if (count && count % 1000u == 0u)
                         std::fprintf(stderr, "[sc3:dump] %llu textures written\n", static_cast<unsigned long long>(count));
@@ -144,13 +157,13 @@ namespace sc3::texture_dump
             return;
         const uint64_t identity = bozo::render::textureIdentity(texture);
         std::unique_lock<std::mutex> lock(d.mutex);
-        if (!d.seen.insert(identity).second)
+        if (!d.active.load(std::memory_order_relaxed) || !d.seen.insert(identity).second)
             return;
         const size_t limit = t_exporting ? Dumper::kExportQueue : Dumper::kGameQueue;
         d.room.wait(lock, [&] { return d.jobs.size() < limit || g_stopping.load(); });
         char name[24];
         std::snprintf(name, sizeof(name), "%016llx.png", static_cast<unsigned long long>(identity));
-        d.jobs.push_back({(std::filesystem::path(d.folder) / t_subfolder / name).string(), texture.width, texture.height, texture.rgba});
+        d.jobs.push_back({(std::filesystem::path(d.folder) / t_subfolder / name).string(), identity, texture.width, texture.height, texture.rgba});
         d.wake.notify_one();
     }
 
