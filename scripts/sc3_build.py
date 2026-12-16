@@ -1031,6 +1031,9 @@ def linux_missing(toolchain=None):
 
 def linux_missing_message(missing):
     family = linux_family()
+    if family == 'arch' and missing == ['cmake']:
+        return ('CMake was not found on the launcher PATH. Run sudo pacman -S --needed cmake in a terminal, '
+                'then restart the launcher. If CMake is already installed, check that the launcher can run cmake --version.')
     install = LINUX_PACKAGES.get(family)
     return ('the build needs %s. %s' % (', '.join(missing),
             'Install them with: %s' % install if install else
