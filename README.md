@@ -415,8 +415,31 @@ mid-run.
 | `PS2X_SHOW_FPS=1`, `PS2X_FRAME_STATS=1` | Start with the overlay on; frame pacing statistics in the log |
 | `PS2X_INPUT_CONFIG`, `PS2X_VIDEO_CONFIG`, `PS2X_GAMEPAD_DB` | Other `input.ini`, `video.ini`, controller database |
 | `PS2X_RUMBLE=0` | No vibration |
+| `PS2X_DETERMINISTIC=1` | Use deterministic game timing in the window. Runs uncapped unless `SC3_PACED=1` is set. |
+| `SC3_PAD_RECORD=<file>` | Record player one's buttons and D-pad in `--pad-script` format. Other players and analog stick input are ignored. |
+| `SC3_PACED=1` | Pace deterministic play at the game's frame rate while recording. |
 
 </details>
+
+### Determinism test
+
+With a built game and your disc, record a match before changing the game logic. Use the same disc and game
+edition for both commands. Run these from the source tree, replacing `<game>` with the folder containing
+`sc3` or `sc3.exe`, the boot ELF and `disc.iso`.
+
+1. Run `python scripts/sc3_determinism.py record --game <game>`. Play with player one's buttons and D-pad,
+   then close the game. The recording uses copies of your settings and both memory cards, including the
+   separate R-AE cards. Changes made during the recording stay in the temporary copy.
+2. Run `python scripts/sc3_determinism.py check --game <game>`. Each replay starts from a fresh copy of the
+   recorded settings and cards. Two replays run by default. Use `--runs N` to choose another positive count.
+
+The engine samples guest state every 60 frames when the game can save state. It skips samples during movies,
+including menu previews. A pass means every recorded checkpoint matched in every completed replay. A mismatch
+reports the first differing checkpoint. Changes between checkpoints can go undetected.
+
+The recording, `record.txt`, replay logs (`check_1.txt`, etc.) and `verdict.txt` live in `debug/determinism`
+under the user folder. Use the same `--folder <path>` on both commands to keep separate recordings. A successful
+recording replaces the previous one in that folder.
 
 Every run prints `[sc3:acknowledged] N hits` at its end: the game's accesses to device registers, which have no device
 behind them. It is 0 on every route checked; a non-zero count names a site still to replace (`--profile-io` lists them).

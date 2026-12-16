@@ -22,6 +22,7 @@
 #include "bozo/app/window.h"
 #include "bozo/audio/wav.h"
 #include "bozo/ee/dispatcher.h"
+#include "bozo/libs/pad.h"
 
 #include <algorithm>
 #include <chrono>
@@ -215,7 +216,9 @@ int main(int argc, char **argv)
     opt.framePeriodCycles = sc3::clock::kNtscFieldCycles;
     opt.elf = BOZO_RUN_DEFAULT_ELF;
     sc3::useSymbolMap(opt, argv[0]);
-    opt.realTime = true;
+    opt.realTime = !bozo::det::enabled();
+    if (!opt.realTime)
+        std::atexit(bozo::app::flushLog);
     opt.quiet = true;
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
@@ -349,7 +352,6 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "sc3: no disc image (--iso, SC3_ISO, or one .iso beside the ELF)\n");
         return 2;
     }
-    bozo::det::setEnabled(false);
 
     sc3::useDefaultPacks(argv[0]);
     bozo::port::Registry registry;
@@ -381,8 +383,21 @@ int main(int argc, char **argv)
     bool scripted = !opt.padScript.empty();
     for (const std::string &script : opt.playerScripts)
         scripted = scripted || !script.empty();
+    bozo::libs::RecordInput recorder(&pad);
     if (!scripted)
+    {
         host.libraries().pad.input = &pad;
+        if (const char *record = std::getenv("SC3_PAD_RECORD"); record && *record)
+        {
+            if (!recorder.open(record, error))
+            {
+                std::fprintf(stderr, "sc3: %s\n", error.c_str());
+                return 2;
+            }
+            host.libraries().pad.input = &recorder;
+            std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", record);
+        }
+    }
     std::fprintf(stderr, "sc3: %s, %zu overrides, ELF %s, disc %s, user folder %s, memory cards in %s\n", bozo::port::port()->title,
                  registry.functions().size(), opt.elf.c_str(), opt.iso.c_str(), bozo::app::userDirectory().string().c_str(),
                  opt.cardDir.empty() ? "memory" : opt.cardDir.c_str());
