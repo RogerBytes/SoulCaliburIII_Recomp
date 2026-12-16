@@ -65,8 +65,10 @@ class TextureLookup(unittest.TestCase):
             exe = Path(folder) / ('lookup.exe' if os.name == 'nt' else 'lookup')
             subprocess.run([compiler, '-std=c++20', '-I', engine / 'include', root / 'tests/texture_lookup.cpp',
                             root / 'bozo/port/sc3_texture_pack.cpp', engine / 'render/texture_pack.cpp',
-                            engine / 'render/mapped_file.cpp', '-o', exe], check=True)
-            subprocess.run([exe], check=True)
+                            engine / 'render/mapped_file.cpp', root / 'bozo/port/sc3_recolour.cpp',
+                            engine / 'render/texture_replace.cpp', engine / 'render/worker_priority.cpp',
+                            engine / 'render/png_read.cpp', engine / 'render/png_write.cpp', '-pthread', '-o', exe], check=True)
+            subprocess.run([exe], cwd=folder, check=True, timeout=30)
 
 
 if __name__ == '__main__':
