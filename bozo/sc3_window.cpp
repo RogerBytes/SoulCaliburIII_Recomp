@@ -216,7 +216,9 @@ int main(int argc, char **argv)
     opt.framePeriodCycles = sc3::clock::kNtscFieldCycles;
     opt.elf = BOZO_RUN_DEFAULT_ELF;
     sc3::useSymbolMap(opt, argv[0]);
-    opt.realTime = true;
+    opt.realTime = !bozo::det::enabled();
+    if (!opt.realTime)
+        std::atexit(bozo::app::flushLog);
     opt.quiet = true;
     bozo::app::WindowOptions window;
     window.title = "Soulcalibur III (BozoEngine)";
@@ -350,7 +352,6 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "sc3: no disc image (--iso, SC3_ISO, or one .iso beside the ELF)\n");
         return 2;
     }
-    bozo::det::setEnabled(false);
 
     sc3::useDefaultPacks(argv[0]);
     bozo::port::Registry registry;
@@ -382,22 +383,19 @@ int main(int argc, char **argv)
     bool scripted = !opt.padScript.empty();
     for (const std::string &script : opt.playerScripts)
         scripted = scripted || !script.empty();
-    // SC3_PAD_RECORD=<file> (scripts/sc3_determinism.py record): player 1's buttons, as the game reads them, written as a
-    // pad script (the --pad-script format) to replay the same run (the determinism test).
     bozo::libs::RecordInput recorder(&pad);
     if (!scripted)
     {
         host.libraries().pad.input = &pad;
         if (const char *record = std::getenv("SC3_PAD_RECORD"); record && *record)
         {
-            std::string error;
-            if (recorder.open(record, error))
+            if (!recorder.open(record, error))
             {
-                host.libraries().pad.input = &recorder;
-                std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", record);
+                std::fprintf(stderr, "sc3: %s\n", error.c_str());
+                return 2;
             }
-            else
-                std::fprintf(stderr, "sc3: the pad record not written: %s\n", error.c_str());
+            host.libraries().pad.input = &recorder;
+            std::fprintf(stderr, "sc3: player 1's buttons recorded in %s\n", record);
         }
     }
     std::fprintf(stderr, "sc3: %s, %zu overrides, ELF %s, disc %s, user folder %s, memory cards in %s\n", bozo::port::port()->title,
