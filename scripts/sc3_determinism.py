@@ -1,23 +1,10 @@
 #!/usr/bin/env python3
-"""Soulcalibur III's determinism test: a match played once, replayed twice, the same bit for bit (Windows and Linux).
+"""Record a Soulcalibur III match and compare guest state checkpoints on replay.
 
-usage:
-  scripts/sc3_determinism.py record [--game DIR] [--folder DIR]
-  scripts/sc3_determinism.py check  [--game DIR] [--folder DIR] [--runs N]
-
-record: the game in deterministic mode at normal speed (SC3_PACED=1). The memory card and the settings of the moment are
-frozen first in <folder>/frozen (the replays always start again from them: never the card of the moment, which every game
-changes); player 1's buttons are written frame by frame (SC3_PAD_RECORD) and a hash of the game's state every 60 frames
-(BOZO_STATE_HASH). Play a match, then close the game: the reference (frozen/reference.txt) is written.
-
-check: the recorded match replayed (--pad-script) N times (2 by default) from the frozen card and settings, each hash
-compared with the reference by the engine (BOZO_STATE_REFERENCE). Verdict: "OK: the same match, bit for bit, as the
-recording", or not, with the first frame apart (<folder>/check_N.txt). A test to run before merging a change: it needs
-the user's disc, so it cannot run in CI.
-
---game: the folder of sc3(.exe), the executable and disc.iso (default: the current folder). The executable is the one
-found there (SCES_533.12, SLUS_212.16...) unless --elf is given. --folder: where the frozen match lives (default
-<user folder>/debug/determinism).
+record --game DIR copies the settings and memory cards, then starts the game at normal speed.
+Play with player one's buttons and D-pad and close the game to finish recording.
+check --game DIR replays twice by default. Each run must finish and match every saved checkpoint.
+The engine samples every 60 frames when a save is possible, skipping movies and menu previews.
 """
 
 import argparse
