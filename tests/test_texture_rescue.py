@@ -67,6 +67,7 @@ class TextureLookup(unittest.TestCase):
                             root / 'bozo/port/sc3_texture_pack.cpp', engine / 'render/texture_pack.cpp',
                             engine / 'render/mapped_file.cpp', root / 'bozo/port/sc3_recolour.cpp',
                             engine / 'render/texture_replace.cpp', engine / 'render/worker_priority.cpp',
+                            engine / 'render/texture_dump.cpp',
                             engine / 'render/png_read.cpp', engine / 'render/png_write.cpp', '-pthread', '-o', exe], check=True)
             subprocess.run([exe], cwd=folder, check=True, timeout=30)
 
