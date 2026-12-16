@@ -214,7 +214,9 @@ int main(int argc, char **argv)
     bozo::host::FreeOptions opt;
     opt.profileIo = true;
     opt.framePeriodCycles = sc3::clock::kNtscFieldCycles;
-    opt.elf = BOZO_RUN_DEFAULT_ELF;
+    const auto beside = bozo::app::executableDirectory() / sc3::region::kBootElf;
+    std::error_code ec;
+    opt.elf = std::filesystem::is_regular_file(beside, ec) ? beside.string() : BOZO_RUN_DEFAULT_ELF;
     sc3::useSymbolMap(opt, argv[0]);
     opt.realTime = !bozo::det::enabled();
     if (!opt.realTime)
@@ -306,7 +308,6 @@ int main(int argc, char **argv)
     window.videoSettings = true;
     sc3::settings::install();
     sc3::settings::installCheats();
-    std::error_code ec;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {
         std::string searched;
