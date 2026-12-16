@@ -125,7 +125,8 @@ namespace sc3::texture_dump
                     if (!ok || error)
                     {
                         std::error_code ignored;
-                        std::filesystem::remove(std::filesystem::path(tmp), ignored);
+                        if (std::filesystem::is_regular_file(tmp, ignored))
+                            std::filesystem::remove(tmp, ignored);
                     }
                     uint64_t count = 0;
                     {
