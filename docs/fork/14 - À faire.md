@@ -3380,3 +3380,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       `time.sleep` 58 s ; `advance` 164 ms par frame, dont 50 ms d'appui sur la touche d'avance et 50 ms d'attente
       fixe après. Changement : appui de 25 ms, plus d'attente fixe (le compteur de frames est attendu comme avant).
       761 : même mesure ; 762 : témoin ; 763 : trace de 0x4ba354 à 3925.
+    - 761 (appui de 25 ms, sans attente fixe) : aucun gain (63 s pour PCSX2 contre 61) et 50 frames où la logique du
+      jeu n'avait pas encore tourné ; 762 (témoin) : poke manqué ; 763 : 29 lectures de manette fausses. Changement
+      annulé (l'attente de 50 ms laisse la logique de la frame finir). La lenteur n'est donc pas dans l'appui.
+    - 763 (avec ce réglage, à refaire en 764) : 0x4ba354 écrit à 3925 par 0x1b2650, appelée depuis 0x1d5e60 ; la valeur
+      vient de 0x1d5e20-0x1d5e54 : 2·A / (A + B), A = 0x1d43c8(combattant 1), B = 0x1d43c8(son adversaire) ;
+      0x1d43c8 rend le demi-mot en [*(combattant + 0x2148) + 4] en flottant (la vie du combattant, probable). PCSX2
+      1,3953 (A/B = 30/13), portage 1,3187 (A/B = 60/31) : la vie d'un combattant diffère au début de la manche.
