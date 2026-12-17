@@ -3200,4 +3200,17 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       identiques à 688.
     - Le banc garde maintenant le journal de PCSX2 (`pcsx2.log` dans le dossier de la passe), pour lire les réglages
       de la base de jeux qu'il applique à SC3 (arrondi et bornage du FPU et des VU, d'après le wiki de PCSX2).
+    - 711 : la sortie de PCSX2 ne contient pas ses réglages. Le banc écrit maintenant le journal de PCSX2
+      (`emulog.txt`) dans le dossier de la passe (réglage remis après). 712 : PCSX2 2.8.2 signale « Le EE FPU
+      Rounding Mode n'est pas défini sur sa valeur par défaut » et de même pour le VU0 ; sa base de jeux applique à
+      SC3 : bornage VU0 et VU1 en mode 2, correctif `EETiming`, `alignSprite`, `nativeScaling`.
+    - 714 (`probe.py --cpu-settings`) : `FPU.Roundmode = 0` et `VU0.Roundmode = 0` (au plus proche ; défaut 3, vers
+      zéro). Cause : des `--pcsx2-set` de tests précédents (arrondi au plus proche pour une passe) n'étaient pas
+      remis quand une adresse était ignorée des deux côtés, ce qui est toujours le cas pour SC3 (0x153ef0) :
+      `restore` était remplacé au lieu d'être complété. Corrigé. Toutes les comparaisons depuis ces tests ont été
+      faites avec un PCSX2 arrondissant au plus proche.
+    - 715 : `probe.py --cpu-settings --default` (copie de PCSX2.ini gardée, clés retirées : défauts de PCSX2).
+      `CP_VERSION` 12 : points de reprise faits avec l'ancien arrondi abandonnés. 716 : passe depuis le démarrage,
+      717 et 718 : reproductibilité, 719 : témoin, 720 : portage avec `PS2X_FPU_MATH=chop` et `PS2X_VU0_MATH=chop`
+      face au PCSX2 par défaut.
 
