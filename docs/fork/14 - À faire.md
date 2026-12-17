@@ -3279,4 +3279,17 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       (r5900.md, introduction) ; l'arrondi des additions du VU0 (au plus proche) n'a pas de relevé matériel publié
       (ps2autotests n'a, pour les VU, que clip, EFU, divisions et entiers). Projet ps2autotests inactif (dernier
       changement le 16/11/2019).
+    - 738 (trace de 0x4bb840 à 1170) : écrit par 0x1d7e78 (appelée depuis 0x1d8040) ; aucun des 25 mots lus n'était
+      différent avant la frame : l'écart naît dans la fonction. Calcul refait hors du jeu à partir de la mémoire de
+      PCSX2 (`pcsx2_at_1170.bin`) : dx = 0x3f599999, dx² exact 0,72249994 ; arrondi vers zéro 0x3f38f5c1, au plus
+      proche 0x3f38f5c2. Avec les produits vers zéro, la somme vaut 0x3f390ff7 et sa racine 0x3f59a903 (PCSX2) ; avec les
+      produits au plus proche, 0x3f390ff8 et 0x3f59a904 (portage). La racine carrée donne le même résultat dans les deux
+      règles : le premier écart est l'arrondi de `mul.s`, pas celui de `sqrt.s` (correction de la note précédente).
+    - Référence matérielle (ps2autotests, `ee_fpu/muldiv.expected`) : `mul 1.0, 0x3fffffff` donne 0x3ffffffe alors que
+      le produit exact 0x3fffffff est représentable ; la multiplication de la console n'arrondit donc pas au plus proche
+      (elle peut même tomber un cran sous le résultat exact). La règle du moteur (r5900.md Q10, au plus proche) est en
+      contradiction avec ce relevé ; PCSX2 (vers zéro) en est plus proche.
+    - Réglage de comparaison ajouté au moteur (branche `bench`) : `PS2X_FPU_MUL=chop`, les seuls produits du FPU vers
+      zéro. 739 : construction ; 740 : référence avec ce build (attendu : 142 écarts jusqu'à 1760) ; 741 : même passage
+      avec `PS2X_FPU_MUL=chop`.
 
