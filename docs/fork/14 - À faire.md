@@ -3241,4 +3241,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       manette du banc. Le format est simple (en-tête, puis 18 octets par manette et par image), mais d'après le code
       de PCSX2 sa lecture ne se lance que depuis son menu : aucune option de la ligne de commande ni commande PINE ;
       il compte aussi les images de l'émulateur, pas les frames du jeu. Gardé pour mémoire, non utilisé.
+    - Planches de 724 vérifiées à l'œil (17/12) : bonnes sauf la 12 (3647 : même cadrage de caméra, mais l'effet
+      à l'écran diffère) et la 13 (3947 : portage déjà noir, l'image choisie est sa frame 3957, PCSX2 encore sur
+      l'image du fondu). Mémoire des combattants à 2 mots d'écart dans les deux cas.
 
