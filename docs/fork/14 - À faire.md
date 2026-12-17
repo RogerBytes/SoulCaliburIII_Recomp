@@ -3334,3 +3334,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - `--float-drift` étendu : deux flottants tous deux à moins de 1e-4 de zéro sont aussi de la dérive ; seuls les
       mots d'exposant 0x40 à 254 (ou nuls) sont pris pour des flottants (un entier comme 00abcdef, le poke du témoin,
       jamais). 753 : combat entier ; 754 : témoin.
+    - 753 (combat entier, reprise à 1514, `--float-drift 0.01` avec la règle près de zéro) : 1048 écarts, mais un seul
+      avant 3472 : à 1896, des drapeaux du combattant 1 (bloc 0x4b9fc8 : 0x4ba0d8 00000000 / 00010000, 0x4ba10c,
+      0x4ba130, 0x4ba184, 0x4ba1b8, 0x4ba1dc). Ensuite, de 3472 à 3500, 0x4d98f4 (PCSX2 ba83126e, portage 0) et voisins ;
+      de 4400 à 5300, des écarts presque à chaque frame. Planches 14 (port 4248, entre deux manches) et 17 (port 5147,
+      en combat) : images identiques des deux côtés (même minuteur 48, mêmes postures). 31733 mots sortis comme dérive.
