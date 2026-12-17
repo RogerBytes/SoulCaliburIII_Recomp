@@ -3354,3 +3354,14 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       74 mots lus déjà différents sont tous sur la pile (0x1ff…), sans valeur de comparaison. Lecture : un événement
       du jeu atteint une frame plus tôt dans PCSX2 (seuil franchi plus tôt après la dérive des flottants, probable,
       non prouvé). 756 : trace de 0x4d98f4 (combattant 2) à 3472.
+
+## Cartes mémoire : import des cartes « dossier » de PCSX2 (17/12)
+
+- Demande d'un testeur : l'import de l'onglet **Memory cards** (F2) lit les cartes fichier de PCSX2 de 8 Mo (`.ps2`)
+  seulement ; ni les cartes « dossier » de PCSX2 (taille illimitée), ni les cartes fichier plus grandes ne sont lues.
+  Contournement actuel : reconvertir la carte en fichier de 8 Mo dans les réglages **Memory Cards** de PCSX2
+  (Convert), puis l'importer.
+- À étudier : l'import direct d'une carte dossier. Une telle carte range chaque sauvegarde dans un sous-dossier, comme
+  les cartes du portage (`mc0`, une sauvegarde par dossier) ; la copie du dossier de la sauvegarde pourrait suffire
+  (non testé), avec les fichiers propres à PCSX2 (`_pcsx2_superblock`, `_pcsx2_index`, `_pcsx2_meta`) à laisser de
+  côté. Code concerné : `runtime/app/memcard_tab.cpp` et `runtime/libs/mc_image.cpp` du moteur.
