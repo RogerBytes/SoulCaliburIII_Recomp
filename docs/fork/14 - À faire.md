@@ -2509,14 +2509,14 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 16/12/2026)
+### Avancement (mis à jour le 17/12/2026)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  ███████░░░  70 %
+A1   Un combat entier sans écart  ███████▌░░  75 %
 A2   Deux combats d'affilée       ░░░░░░░░░░   0 %
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -2543,9 +2543,11 @@ Partie E — Idées pour après
 E1–E12                            ░░░░░░░░░░   0 %
 ```
 
-A1 à 70 % : le banc va au bout de l'enregistrement, il est reproductible (trois passes identiques depuis le même
-point de reprise, tests 639 à 641) et il trouve un défaut volontaire à la bonne frame (test témoin 632). Reste :
-les écarts de l'ordinateur (Sophitia) dès 1624, l'option d'arrondi des additions du VU0 en test (642 à 645).
+A1 à 75 % : le banc est reproductible (716 à 718 identiques, depuis le démarrage comme depuis une reprise), il
+trouve un défaut volontaire à la bonne frame (719) ; l'écart de l'IA (Sophitia) à 1624 venait de l'arrondi de PCSX2
+laissé au plus proche par le banc (714), il n'existe plus avec les réglages par défaut. Reste : 142 écarts jusqu'à
+1760 à expliquer (premier à 1329, positions à quelques derniers bits), le combat entier à repasser (723), la caméra
+à comparer.
 
 **Partie A — Mode Arcade (partie rapide) : enchaîner les combats sans écart**
 - A0 (100 %). Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
