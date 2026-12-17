@@ -3237,4 +3237,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - Conservation : les 40 derniers dossiers de passes gardés quel que soit leur âge, et les 3 derniers résultats
       (`replay_<enregistrement>.<date>`) au lieu d'un seul. Les points de reprise toutes les 300 frames existent déjà
       pendant le combat ; il manquait une passe complète avec PCSX2 par défaut pour les créer (724).
+    - Écarté (17/12) : l'enregistrement d'entrées de PCSX2 (Input Recording, fichiers `.p2m2`) à la place du code de
+      manette du banc. Le format est simple (en-tête, puis 18 octets par manette et par image), mais d'après le code
+      de PCSX2 sa lecture ne se lance que depuis son menu : aucune option de la ligne de commande ni commande PINE ;
+      il compte aussi les images de l'émulateur, pas les frames du jeu. Gardé pour mémoire, non utilisé.
 
