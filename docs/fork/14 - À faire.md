@@ -3433,3 +3433,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   adversaire (les 34 frames de PCSX2), pas une nouvelle manche du même combat. Sur le premier combat (1514 à ~3900),
   753 n'a relevé qu'un écart (1896, décalage d'une frame). Les écarts restants commencent au changement d'adversaire ;
   la planche 13 (port 3947, écran noir côté portage) tombe aussi dans ce chargement.
+    - 769 (combat entier, `--float-drift 0.01` avec l'écart absolu de 1e-3) : 976 écarts (757 : 1048), dont 23 de
+      décalage. Le groupe 3472-3700 a disparu : le premier combat (contre Sophitia, jusqu'à ~3704) n'a plus que l'écart
+      de 1896 (décalage). Les écarts commencent à 3736, après la fin du premier combat : 0x4ba018 et voisins
+      (combattant 1 + 0x20d8…, PCSX2 04040400 / portage 0), puis le second combat. Lectures de manette fausses : 76,
+      toutes après le chargement de l'adversaire (PCSX2 4890 = portage 3928 et suivantes). 770 (témoin) : poke relevé.
+      771 : trace de 0x4ba018 à 3736.
