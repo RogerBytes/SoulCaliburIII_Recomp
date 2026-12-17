@@ -3448,3 +3448,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       par 0x1d6bb8 (appelée depuis 0x1aa1d4), qui lit 0x473310, 0x473314 et 0x47331c, déjà différents avant la frame
       (PCSX2 04040400, portage 0) : l'état de manette du jeu, à côté de son tampon de manette 0x4733a0. 772 : mémoires de
       3700 à 3734 pour trouver où cet état commence à différer.
+    - 772 (mémoires 3700 à 3734) : 0x473310 (structure de manette du jeu, base de nombreuses fonctions de lecture)
+      identique jusqu'à 3734 ; 0x47339c (7 / 4) et 0x4733bc (5a000000 / 0) différents dès 3700 (tenue de la manette par
+      le banc, probable). pad.txt : l'appui d'après le premier combat arrive dans PCSX2 à sa frame 4696 (= portage
+      3735), dans le portage à 3737 ; le suivant à 4700 (= 3739) contre 3740. L'appui atteint PCSX2 deux frames trop
+      tôt : l'ancrage de la table de manette par lecture, refait au changement de phase (3706), décalé, probable. 773 :
+      même passage avec `--pad-key logic` ; 774 : avec la clé par défaut, pour comparer.
