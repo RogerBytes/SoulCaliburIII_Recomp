@@ -3407,3 +3407,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       par 0x1de1f0, les deux avec 4 ; 0x1d5158 range le numéro puis appelle 0x1de1f0 avec le même. Écrivains de +0x2148
       dans l'ELF : 0x1de258 (0x1de1f0), 0x2ce740 et 0x335894 (entrées 0x3e/0x3f). L'état de PCSX2 (numéro 4, entrée
       du 3) ne correspond à aucun d'eux pris seul. 768 : écritures de +0x2148 dans le portage.
+    - 768 (écritures de +0x2148 du combattant 2 dans le portage) : seulement à 843 (0x4f9598), 976 (0x4f92f0, numéro 6)
+      et 3925 (0x4f92a0, numéro 4), toutes par 0x1de1f0. Dans l'ELF, 15 instructions écrivent +0x2120 (0x19c294,
+      0x1a01ec, 0x1a0200, 0x1a090c, 0x1acb58, 0x1acb64, 0x1b0168, 0x1d4e74, 0x1d5204, 0x1de240, 0x1e7ea8, 0x27ecf4,
+      0x2ce730, 0x311000, 0x335864) : dans PCSX2, le numéro 4 a pu être écrit après coup par l'une d'elles sans mettre
+      l'entrée à jour. Question ouverte : l'état du portage est cohérent (numéro 4, entrée du 4), celui de PCSX2 non
+      (numéro 4, entrée du 3), juste après un chargement de 34 frames que le portage fait en une. Piste suivante, côté
+      banc : marquer les écarts qui suivent un chargement.
+    - `--float-drift` : deux flottants à au plus 1e-3 l'un de l'autre sont aussi de la dérive (les petites vitesses du
+      combattant 2 de 757). 769 : combat entier ; 770 : témoin.
