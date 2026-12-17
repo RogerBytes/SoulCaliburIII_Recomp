@@ -3224,4 +3224,17 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       - 720 (portage avec `PS2X_FPU_MATH=chop` et `PS2X_VU0_MATH=chop`) : 102 écarts, 6475 flottants à quelques
         derniers bits, premier écart à 1467 ; mais un écart de l'IA revient à 1624 (0x5267d8 : PCSX2 3d95e634,
         portage 3d95e5b4, 128 pas). Ni l'un ni l'autre réglage ne suit PCSX2 au bit près.
+  - Tests 721 à 726 (17/12, après-midi, PCSX2 par défaut) :
+    - 721 (trace de 0x4d9924 à 1329) : écrit par 0x1e4ef0 (appelé de 0x1dbd28) ; 14 de ses 26 mots lus différaient
+      déjà avant la frame, hors des blocs vérifiés, dont 0x4bc1a4 (PCSX2 b9c4c400, portage 3b9db220 : signe opposé)
+      et des matrices 0x4c0a90, 0x4c4a90, 0x4da210, 0x4de210 à quelques derniers bits.
+    - 722 (trace de 0x4bc128 à 1422) : écrit 6 fois par 0x1e4e48 (appelé de 0x1dbcf4), dernière valeur 0 dans le
+      portage, PCSX2 30000000 ; avant la frame PCSX2 ba83126f, portage ba83126e.
+    - Les deux passes signalent aussi des écarts d'intervalle entre changements de manette vus par le jeu (pad.txt) :
+      9 sur 31 jusqu'à 1760 (717), par exemple le changement 7 : 16 frames après le précédent dans PCSX2, 13 dans le
+      portage (frame 1337) ; le changement 6 : 71 / 70. À examiner : le jeu ne reçoit pas toutes les entrées aux mêmes
+      frames des deux côtés.
+    - Conservation : les 40 derniers dossiers de passes gardés quel que soit leur âge, et les 3 derniers résultats
+      (`replay_<enregistrement>.<date>`) au lieu d'un seul. Les points de reprise toutes les 300 frames existent déjà
+      pendant le combat ; il manquait une passe complète avec PCSX2 par défaut pour les créer (724).
 
