@@ -3444,3 +3444,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   moment où la frame demandée vient d'être dessinée (aujourd'hui, l'image prise est parfois celle d'une frame voisine :
   le dessin d'une frame pendant que le jeu calcule la suivante, probable) ; puis retirer la recherche du banc et ne
   garder qu'une vérification signalée en rouge. Corrige aussi la planche 13.
+    - 771 (trace de 0x4ba018 à 3736, reprise à 3647) : 6 écarts de 3735 à 3742, dont 3 de décalage. 0x4ba018 est écrit
+      par 0x1d6bb8 (appelée depuis 0x1aa1d4), qui lit 0x473310, 0x473314 et 0x47331c, déjà différents avant la frame
+      (PCSX2 04040400, portage 0) : l'état de manette du jeu, à côté de son tampon de manette 0x4733a0. 772 : mémoires de
+      3700 à 3734 pour trouver où cet état commence à différer.
