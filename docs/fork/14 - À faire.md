@@ -3387,3 +3387,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       vient de 0x1d5e20-0x1d5e54 : 2·A / (A + B), A = 0x1d43c8(combattant 1), B = 0x1d43c8(son adversaire) ;
       0x1d43c8 rend le demi-mot en [*(combattant + 0x2148) + 4] en flottant (la vie du combattant, probable). PCSX2
       1,3953 (A/B = 30/13), portage 1,3187 (A/B = 60/31) : la vie d'un combattant diffère au début de la manche.
+    - 764 (763 refait avec l'avance d'origine, reprise à 3647) : même écrivain (0x1b2650 depuis 0x1d5e60). Mémoires :
+      à la fin de 3924, les entrées pointées par +0x2148 des deux combattants sont les mêmes des deux côtés (combattant 1
+      0x4f9318, combattant 2 0x4f92f0). À la fin de 3925, le combattant 2 (base 0x4d56c0) pointe sur 0x4f9278 dans PCSX2
+      ([29, 170, 52, ...]) et sur l'entrée suivante, 0x4f92a0, dans le portage ([28, 180, 62, ...]) ; le demi-mot +4
+      (52 / 62) donne 2·120 / (120 + 52) = 1,3953 et 2·120 / (120 + 62) = 1,3187. Le combattant 2 prend donc une autre
+      entrée (une autre action, probable) au début de la manche. 765 (témoin) : poke relevé. 766 : trace de 0x4d7808
+      (combattant 2 + 0x2148) à 3925.
