@@ -3263,4 +3263,20 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       pas (732) ; les intervalles « différents » et l'appui « perdu » de pad.txt viennent de la manette relevée une fois
       par image (la seconde lecture), pas du jeu. Ligne du rapport renommée en conséquence. Les écarts restants (2370 sur
       tout le combat en 724) ne s'expliquent donc pas par un décalage d'entrées ou de comparaison.
+    - 734 et 735 : la « valeur de signe opposé » (0x4bc1a4 à 1328) est la différence de deux valeurs presque égales,
+      chacune à quelques derniers bits près ; ces derniers bits diffèrent dès 1170 (une centaine de flottants par
+      combattant), certains constants : 0x4bb840 (combattant 1 + 0x3900 ; PCSX2 3f59a903, portage 3f59a904),
+      0x4bb844 (+0x3904 ; 3e4664df / 3e4664dd).
+    - 737 (écritures de 0x4bb844 dans le portage) : écrit à chaque frame depuis 1127, toujours 3e4664dd. Lecture du
+      code (0x1d8010-0x1d804c) : +0x3900 est `sqrt.s` de dx² + dz² (FPU), +0x3904 l'angle rendu par 0x100c08 (atan2, qui
+      appelle un microprogramme VU0) puis 0x1a15a0.
+    - Référence matérielle (ps2autotests, `tests/cpu/ee_fpu/sqrt.expected`, relevé sur PS2) : sqrt de 0x3fffffff donne
+      0x3fb504f3, valeur arrondie au plus proche (vers zéro donnerait 0x3fb504f2). Le moteur arrondit `sqrt.s` au plus
+      proche (r5900.md Q3) ; PCSX2 avec son arrondi FPU par défaut (vers zéro) donnerait 0x3fb504f2. Pour 0x4bb840 le
+      portage a la valeur supérieure d'un pas : compatible avec « le portage comme la PS2, PCSX2 en dessous », à
+      confirmer avec les entrées réelles (738 : trace de 0x4bb840 à 1170).
+    - Les règles d'arrondi du moteur viennent des captures d'un portage de référence (TMB_Recomp), pas de la console
+      (r5900.md, introduction) ; l'arrondi des additions du VU0 (au plus proche) n'a pas de relevé matériel publié
+      (ps2autotests n'a, pour les VU, que clip, EFU, divisions et entiers). Projet ps2autotests inactif (dernier
+      changement le 16/11/2019).
 
