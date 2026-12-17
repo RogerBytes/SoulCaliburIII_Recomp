@@ -3439,3 +3439,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       (combattant 1 + 0x20d8…, PCSX2 04040400 / portage 0), puis le second combat. Lectures de manette fausses : 76,
       toutes après le chargement de l'adversaire (PCSX2 4890 = portage 3928 et suivantes). 770 (témoin) : poke relevé.
       771 : trace de 0x4ba018 à 3736.
+- Captures du portage (18/12, demande) : le banc ne doit pas chercher la capture la plus proche (frames voisines) ; la
+  capture d'une frame doit être l'image de cette frame. À faire : dans le portage en mode banc, enregistrer l'image au
+  moment où la frame demandée vient d'être dessinée (aujourd'hui, l'image prise est parfois celle d'une frame voisine :
+  le dessin d'une frame pendant que le jeu calcule la suivante, probable) ; puis retirer la recherche du banc et ne
+  garder qu'une vérification signalée en rouge. Corrige aussi la planche 13.
