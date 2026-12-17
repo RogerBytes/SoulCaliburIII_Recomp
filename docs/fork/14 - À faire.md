@@ -3096,5 +3096,35 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       ADDR@FRAME` (qui écrit le mot pendant la frame, ce que la fonction a lu, lesquelles de ces valeurs différaient
       déjà avant la frame ; avec `--dumps FRAME`). Premier essai : 648 sur 0x5267d8 à 1624.
     - File du banc : un seul `bench_queue.py` à la fois (verrou), une demande coupée par un arrêt de l'ordinateur
-      relancée une fois au redémarrage ; lancement à l'ouverture de session par `~/.config/autostart`.
+      relancée une fois au redémarrage ; la file se lance à la main (icône), pas au démarrage de la session.
+  - Tests 649 à 667 (16-17/12, nuit) :
+    - 649 : captures de PCSX2 prises en pause (`--shot-paused`) : le décalage image/mémoire n'est pas constant pour
+      autant (0 à 1547 et 5147, −1 ou plus à 3647).
+    - 650 à 653 : option du moteur `PS2X_NO_NATIVE=<bibliothèques>` (branche `bench`, désactivée par défaut), qui laisse
+      les fonctions de ces bibliothèques au code du jeu et note dans le journal du portage celles répondues en natif.
+      651 : pour SC3, `sqrt`, `__ieee754_rem_pio2f`, `__kernel_sinf` et `__kernel_cosf` sont répondues en natif
+      (bibliothèque libm). 652 (natives) et 653 (`PS2X_NO_NATIVE=libm`, vérifié dans le journal) : premier écart à 1624
+      dans les deux cas, mêmes valeurs au bit près (0x5267d8 : PCSX2 3d95e91f, portage 3d95e66a), mêmes écarts à 1688
+      et 1745, 1804 écarts chacun. Les fonctions mathématiques natives ne sont pas la cause.
+    - Option `replay.py --until FRAME` : PCSX2 arrêté après la frame donnée, pour un test sur une seule question
+      (656 : environ 4 minutes au lieu de 25). Hors de la clé des points de reprise.
+    - 654 et 655 : mémoires entières à 3641, 3643, 3645 et 3647. Sur les 4131 nombres flottants qui bougent et dont la
+      frame la plus proche se décide nettement, 3499 sont ceux du portage à 3647 : la mémoire de PCSX2 est à la bonne
+      frame. Fenêtre de recherche de l'image élargie à f−4..f+1 (655) : l'image la plus « proche » au bord de la
+      fenêtre (3643), la mesure par différence de pixels n'étant pas fiable ici ; fenêtre remise à f−1..f+1.
+    - Hors des blocs vérifiés, des zones diffèrent : 0x46ea50 et 0x46ec10 (matrices, deux copies, par exemple
+      0x46ea50 −505,41 dans PCSX2 contre −579,95 dans le portage), 0x4bb830 à 0x4bd2b8 (matrices des combattants), etc.
+      659 : la zone 0x46ea40-0x46f830 diffère déjà à 1623 (113 mots). Les images de 3647 diffèrent par l'état du jeu,
+      pas par l'instant de la capture.
+    - 660 : cette zone ajoutée aux blocs vérifiés : 0x46ea40/0x46ea44 sont des compteurs que seul PCSX2 fait avancer (0
+      dans le portage), et au chargement du combat (1279-1294) un côté y a des pointeurs où l'autre a des flottants ;
+      les valeurs du portage données à PCSX2 cassent son combat (combattant 1 à 151 mots d'écart à 1292, arrêt à 17
+      écarts). Retirée : à comparer sans donner les valeurs, pas comme un bloc vérifié.
+    - Non-régression après ces changements : 656, 657 et 662 identiques (16 écarts jusqu'à 1777, même empreinte) ;
+      témoins 658 et 663 : `PS2X_POKE` à 1400 trouvé à 1400 sur 0x4ba2f8 seul.
+    - Le sinus-cosinus 0x100ac0 qu'appelle l'IA (0x242b28) lance le microprogramme VU0 0x38 (`vcallms`), traduit dans
+      `bozo/port/sc3_vu0.cpp` avec l'arithmétique VU0 du moteur : sommes et produits arrondis au plus proche (l'option
+      `PS2X_VU0_ADD=truncate` des tests 642-645 ne touchait que les sommes). 665 à 667 : option du moteur
+      `PS2X_VU0_MATH=chop` (sommes et produits de nombres normaux arrondis vers zéro, comme PCSX2 avec son arrondi VU
+      « Chop / Zero » ; désactivée par défaut), puis test depuis 1247 avec et sans.
 
