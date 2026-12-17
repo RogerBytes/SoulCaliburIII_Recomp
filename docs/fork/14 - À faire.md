@@ -3416,3 +3416,15 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       banc : marquer les écarts qui suivent un chargement.
     - `--float-drift` : deux flottants à au plus 1e-3 l'un de l'autre sont aussi de la dérive (les petites vitesses du
       combattant 2 de 757). 769 : combat entier ; 770 : témoin.
+
+## Banc : suites prévues après A1 (17/12, validées)
+
+- **Mode rapide** (en plus du mode frame par frame, qui reste) : PCSX2 à pleine vitesse, la mémoire comparée à
+  intervalle réglable (une seconde, deux, trois… de jeu), un point de reprise à chaque contrôle ; à un écart, retour au
+  dernier point et passage frame par frame sur ce seul tronçon. Prérequis : les écarts sans importance (dérive,
+  décalage d'une frame, après un chargement) reconnus par le banc, sinon chaque contrôle renverrait en arrière.
+- **Longues sessions** (une heure ou plus) : ce mode rapide ; seules les captures et mémoires autour des écarts gardées.
+- **Robot de jeu** : menus par une route, combats aux touches tirées au hasard depuis une graine (rejouable), en variant
+  personnages et arènes, pour tourner des jours.
+- **Comparaison d'images** aux frames où la mémoire est la même (effets manquants comme le brouillard de distance).
+- **Chronométrage d'un combat entier** (`--profile`) pour trouver les pertes de temps hors de l'avance d'une frame.
