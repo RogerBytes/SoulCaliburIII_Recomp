@@ -3170,4 +3170,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - 695 à 699 : option du moteur `PS2X_FPU_MATH=chop` (sommes, produits et quotients du FPU de nombres normaux
       arrondis vers zéro, comme PCSX2 avec son arrondi EE « Chop / Zero » ; désactivée par défaut), testée seule et
       avec `PS2X_VU0_MATH=chop`, depuis la reprise de 1247.
+      Résultats : 696 (nouvelle compilation, sans l'option) comme 688. 697 (`PS2X_FPU_MATH=chop`) : plus d'écarts (187
+      contre 165, derniers bits d'écart dès 1168), 0x5267d8 à 1624 : PCSX2 3d95e94a, portage 3d95e61f. 698 (FPU et VU0
+      vers zéro) : 245 écarts, premier à 1328, 0x5267d8 : 3d95e8f5 / 3d95e5b4. L'écart de l'IA reste d'environ 800 pas
+      quel que soit l'arrondi : ce n'est pas une question d'arrondi (ni FPU, ni VU0), mais une entrée ou un ordre de
+      calcul différent. Les deux options restent désactivées.
 
