@@ -3185,4 +3185,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       be5a8094, portage be5a808e). Les mots écrits pendant la frame avant d'être lus (positions) n'y figurent pas :
       `--trace-fn` donne aussi, avec `--dumps FRAME,FRAME+1`, les mots dont la valeur lue n'est pas celle de PCSX2
       à la fin de la frame (706).
+    - 704 identique à 688 ; témoin 705 : `PS2X_POKE` trouvé à 1400 sur 0x4ba2f8.
+    - 706 (trace de l'IA à 1624, mots différents au moment de leur lecture) : 9 mots, tous des positions des
+      combattants, à quelques derniers bits d'écart : 0x4bc150 (PCSX2 3f90fce4, portage 3f90fcde, 6 pas), 0x4bc158
+      (52 pas), 0x4d98a0 et 0x4d98d0 (27 pas), 0x4d98a8 et 0x4d98d8 (54 pas), 0x4d9854 (6 pas). Rien d'autre : l'IA
+      reçoit les mêmes entrées à quelques dizaines de derniers bits près (écart relatif d'environ 1e-5) et rend un
+      écart d'environ 800 pas (environ 5e-4) : un facteur d'environ 35, dans ses calculs (direction vers l'adversaire,
+      requête de terrain sur 8 directions). Les positions sont recalculées à chaque frame des deux côtés : les
+      remettre à la valeur du portage en fin de frame (691) ne supprime pas l'écart dans la frame suivante.
 
