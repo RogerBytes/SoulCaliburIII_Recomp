@@ -3365,3 +3365,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   les cartes du portage (`mc0`, une sauvegarde par dossier) ; la copie du dossier de la sauvegarde pourrait suffire
   (non testé), avec les fichiers propres à PCSX2 (`_pcsx2_superblock`, `_pcsx2_index`, `_pcsx2_meta`) à laisser de
   côté. Code concerné : `runtime/app/memcard_tab.cpp` et `runtime/libs/mc_image.cpp` du moteur.
+    - 756 (reprise effective à 3047, jusqu'à 3476) : 0x4d98f4 (combattant 2 + 0x41c4) écrit par 0x1dd0dc, remis à 0
+      dans la frame 3472 du portage ; PCSX2 l'avait déjà à 0 : même cas que 755, PCSX2 une frame en avance. Les deux
+      seuls mots lus déjà différents (0x4d98f0, 0x4d98f8) le sont d'un dernier bit (dérive).
+    - Banc : un écart dont les valeurs de PCSX2 sont celles du portage à la frame d'avant ou d'après est marqué
+      `[timing: ...]` et compté à part (« DIFFERENCES of timing »). 757 : combat entier ; 758 : témoin.
