@@ -3347,3 +3347,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       côtés est la même (zones en écart surlignées, seuil pour ignorer le lissage), pour relever les effets manquants
       ou différents comme ce brouillard.
     - 755 : trace des drapeaux du combattant 1 (0x4ba0d8) à 1896, reprise à 1814.
+    - 755 (reprise effective à 1514, le point de 1814 n'existant pas ; jusqu'à 1900, `--float-drift 0.01`) : un seul
+      écart, à 1896, celui de 753 (reproduit). Les drapeaux 0x4ba0d8 et voisins sont écrits par 0x1b2160 (appelée
+      depuis 0x1e26d0, trois écritures dans la frame, la dernière 0) ; avant la frame, les deux côtés valent 00010000.
+      PCSX2 les remet à 0 une frame plus tôt que le portage ; à la frame suivante les deux côtés sont identiques. Les
+      74 mots lus déjà différents sont tous sur la pile (0x1ff…), sans valeur de comparaison. Lecture : un événement
+      du jeu atteint une frame plus tôt dans PCSX2 (seuil franchi plus tôt après la dérive des flottants, probable,
+      non prouvé). 756 : trace de 0x4d98f4 (combattant 2) à 3472.
