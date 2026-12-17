@@ -3163,3 +3163,11 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       `--dumps`, donc à une frame qui peut ne pas être celle de l'écart.
     - Écartés à ce jour pour l'écart de l'IA à 1624 : fonctions mathématiques natives (653), arrondi des sommes du
       VU0 (642-645), arrondi des sommes et produits du VU0 (666), dérive des positions des combattants (691).
+    - 692 à 694 : une mémoire entière prise à 1500 (692) ou à 1700 (693) ne change rien (identiques à 688). Prise à
+      1623 (694), elle décale l'écart de l'IA à 1625 avec exactement les mêmes valeurs (3d95e91f / 3d95e66a) : la
+      pause de la copie juste avant décale d'une frame l'alignement de PCSX2, pas le calcul. Une trace à la frame
+      de l'écart se lit donc à la frame où l'écart apparaît dans la même passe.
+    - 695 à 699 : option du moteur `PS2X_FPU_MATH=chop` (sommes, produits et quotients du FPU de nombres normaux
+      arrondis vers zéro, comme PCSX2 avec son arrondi EE « Chop / Zero » ; désactivée par défaut), testée seule et
+      avec `PS2X_VU0_MATH=chop`, depuis la reprise de 1247.
+
