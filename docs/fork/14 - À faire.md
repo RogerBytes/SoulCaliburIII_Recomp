@@ -3339,3 +3339,11 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       0x4ba130, 0x4ba184, 0x4ba1b8, 0x4ba1dc). Ensuite, de 3472 à 3500, 0x4d98f4 (PCSX2 ba83126e, portage 0) et voisins ;
       de 4400 à 5300, des écarts presque à chaque frame. Planches 14 (port 4248, entre deux manches) et 17 (port 5147,
       en combat) : images identiques des deux côtés (même minuteur 48, mêmes postures). 31733 mots sortis comme dérive.
+    - 754 (témoin, `--float-drift 0.01` avec la règle près de zéro) : le poke à 1400 sur 0x4ba2f8 est toujours relevé.
+    - Planche 17 de 753 (port 5147, en combat) : le brouillard de distance manque côté portage (décor du fond plus
+      sombre et contrasté que dans PCSX2). Défaut de rendu du portage, hors de la mémoire comparée par le banc ; à
+      traiter côté rendu.
+    - À ajouter à la feuille de route après A1 : comparaison automatique des images aux frames où la mémoire des deux
+      côtés est la même (zones en écart surlignées, seuil pour ignorer le lissage), pour relever les effets manquants
+      ou différents comme ce brouillard.
+    - 755 : trace des drapeaux du combattant 1 (0x4ba0d8) à 1896, reprise à 1814.
