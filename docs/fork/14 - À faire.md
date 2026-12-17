@@ -3293,3 +3293,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       zéro. 739 : construction ; 740 : référence avec ce build (attendu : 142 écarts jusqu'à 1760) ; 741 : même passage
       avec `PS2X_FPU_MUL=chop`.
 
+    - 739 : construction. 740 (référence avec ce build, reprise à 1247, jusqu'à 1760) : 142 écarts, premier à 1329,
+      8523 flottants à quelques derniers bits près ; identique à 716-718. 741 (même passage, `PS2X_FPU_MUL=chop`) :
+      138 écarts, premier toujours à 1329 (mêmes valeurs), 8133 flottants à quelques derniers bits près (−390). Les
+      produits vers zéro ne suppriment pas la dérive : le premier flottant différent (0x4d9944, combattant 2 + 0x4214,
+      dès 1168) reste. 742 : trace de 0x4bb840 à 1170 avec ce réglage ; 743 : écritures de 0x4d9944 dans le portage.
