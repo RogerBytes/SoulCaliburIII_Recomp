@@ -3394,3 +3394,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       (52 / 62) donne 2·120 / (120 + 52) = 1,3953 et 2·120 / (120 + 62) = 1,3187. Le combattant 2 prend donc une autre
       entrée (une autre action, probable) au début de la manche. 765 (témoin) : poke relevé. 766 : trace de 0x4d7808
       (combattant 2 + 0x2148) à 3925.
+    - 766 (trace de 0x4d7808 à 3925) : écrit par 0x1de1f0 (retour 0x1de24c), qui range le numéro d'action en +0x2120
+      puis l'entrée de table rendue par 0x1de4c0 (mot en 0x4fabc8 + 4 × numéro) en +0x2148. Table identique des deux
+      côtés. Fin de 3925 : numéro 4 des deux côtés ; le portage pointe sur l'entrée du 4 (0x4f92a0), PCSX2 sur celle du
+      3 (0x4f9278), gardée toute la manche. Avant la frame, mêmes valeurs (numéro 6, entrée 0x4f92f0) ; seuls 4 mots du
+      combattant 2 différaient (+0x20d0, +0x20d4, +0x394c, +0x3b38). 767 : mémoires de 3921 à 3927 des deux côtés et
+      écritures de +0x2120 dans le portage.
