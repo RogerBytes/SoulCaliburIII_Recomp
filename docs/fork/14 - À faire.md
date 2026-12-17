@@ -3148,6 +3148,18 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       0x4d9940 de même. Les blocs vérifiés des combattants restent égaux jusque-là. L'écart de l'IA à 1624 vient de
       cette dérive des positions, déjà là bien avant.
     - Positions ajoutées aux blocs vérifiés (`fighter-1-position` 0x4bc0d0, `fighter-2-position` 0x4d98c0, 0x90
-      octets chacun) ; 685 et 686 : reproductibilité, 687 : témoin, 688 : avec `--give-floats` (les flottants à
-      quelques derniers bits d'écart remis à la valeur du portage dans PCSX2).
-
+      octets chacun).
+    - 685 : rien de changé (mêmes 530 flottants tolérés que 656) : la passe du portage gardée en cache datait d'avant
+      l'ajout des blocs, leur mémoire n'y était pas, et un bloc sans mémoire du portage était sauté sans rien dire.
+      Corrigé : les lignes de `state.txt` entrent dans la clé du cache des passes du portage, et un bloc vérifié sans
+      mémoire du portage est signalé.
+    - 688 (positions vraiment comparées) : premiers derniers bits d'écart à 1296 (0x4bc120 : PCSX2 bfd95810, portage
+      bfd9580f), premier écart au-delà de 64 pas à 1514 (0x4d9934, 0x4d9948), puis 1526-1532 ; l'IA toujours à 1624
+      avec les mêmes valeurs. 689 identique à 688 ; témoin 690 : `PS2X_POKE` trouvé à 1400 sur 0x4ba2f8.
+    - 691 (`--give-floats`, 2501 flottants remis à la valeur du portage) : 0x5267d8 à 1624 passe de 3d95e91f à
+      3d95e8df dans PCSX2, toujours loin du portage (3d95e66a). La dérive des positions n'explique pas l'écart de l'IA.
+    - Les mémoires entières (`--dumps`) changent la frame du premier écart d'une même reprise : 1624 sans (677, 678,
+      685, 686), 1625 avec les 9 mémoires de 683, 1626 avec celle de 684. À comprendre : les traces se font avec
+      `--dumps`, donc à une frame qui peut ne pas être celle de l'écart.
+    - Écartés à ce jour pour l'écart de l'IA à 1624 : fonctions mathématiques natives (653), arrondi des sommes du
+      VU0 (642-645), arrondi des sommes et produits du VU0 (666), dérive des positions des combattants (691).
