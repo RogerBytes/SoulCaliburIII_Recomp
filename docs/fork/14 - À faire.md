@@ -3428,3 +3428,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   personnages et arènes, pour tourner des jours.
 - **Comparaison d'images** aux frames où la mémoire est la même (effets manquants comme le brouillard de distance).
 - **Chronométrage d'un combat entier** (`--profile`) pour trouver les pertes de temps hors de l'avance d'une frame.
+- Correction (18/12) : l'enregistrement `partie3-b050` contient deux combats, contre Sophitia (planche 11, port 3347)
+  puis contre Maxi (planche 17, port 5147). La frame 3925 est le début du second combat, après le chargement du nouvel
+  adversaire (les 34 frames de PCSX2), pas une nouvelle manche du même combat. Sur le premier combat (1514 à ~3900),
+  753 n'a relevé qu'un écart (1896, décalage d'une frame). Les écarts restants commencent au changement d'adversaire ;
+  la planche 13 (port 3947, écran noir côté portage) tombe aussi dans ce chargement.
