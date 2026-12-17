@@ -3127,4 +3127,27 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       `PS2X_VU0_ADD=truncate` des tests 642-645 ne touchait que les sommes). 665 à 667 : option du moteur
       `PS2X_VU0_MATH=chop` (sommes et produits de nombres normaux arrondis vers zéro, comme PCSX2 avec son arrondi VU
       « Chop / Zero » ; désactivée par défaut), puis test depuis 1247 avec et sans.
+    - 666 et 667 : `PS2X_VU0_MATH=chop` ne change que les derniers bits de 0x5267dc et 0x5267e0 ; 0x5267d8 reste
+      3d95e66a (PCSX2 3d95e91f), comme sans l'option (667). L'arrondi du VU0 n'est pas la cause.
+  - Tests 668 à 688 (17/12, nuit) :
+    - Option `replay.py --trace-fn FN@FRAME` : les mots lus par une fonction pendant une frame qui différaient déjà
+      avant (mémoires de `--dumps FRAME`), classés par fonction, pile exclue (au-dessus de 0x1f00000). L'adresse lue
+      est rattachée à `ctx->pc`, qui vaut l'entrée de la fonction puis l'adresse de retour après chaque appel : une
+      fonction qui appelle une autre avant toute lecture (0x1fb540) ne montre rien sous son entrée (668 à 670). Option
+      du moteur `PS2X_READ_WATCH_FN=<début>-<fin>:<frames>` (674) : toutes les lectures faites sous une étiquette
+      comprise entre deux adresses, et `--trace-fn DÉBUT-FIN@FRAME`.
+    - Le test 648 (trace de 0x5267d8) n'avait vu que les lectures de 0x242b28 avant son premier appel : ses
+      conclusions (« entrées toutes égales ») ne valaient que pour ces lectures-là.
+    - Une valeur d'option (`--trace-fn 1fb380-1fbb5c@1624`) entrait dans la clé des points de reprise : chaque trace
+      repartait du démarrage, où l'écart tombe à 1626 au lieu de 1624 (675, 676, 680 à 682 tracés à la mauvaise
+      frame). Corrigé : les valeurs des options exclues de la clé le sont avec elles.
+    - 680 (0x1fb380-0x1fbb5c, la requête de terrain appelée 8 fois par l'IA) : 32 mots lus, aucun déjà différent.
+    - 683 : mémoires entières de 1250 à 1623 (reprise à 1247). L'IA lit la position des combattants à +0x4190..+0x421c
+      de leurs objets (0x4b7f40 et 0x4d5730). Ces mots, hors des blocs vérifiés, diffèrent de quelques derniers bits
+      dès 1300 et l'écart grandit : 0x4bc150 à 4 pas à 1350, 20 à 1500, 91 à 1600 (PCSX2 3e84ebe9, portage 3e84ec44) ;
+      0x4d9940 de même. Les blocs vérifiés des combattants restent égaux jusque-là. L'écart de l'IA à 1624 vient de
+      cette dérive des positions, déjà là bien avant.
+    - Positions ajoutées aux blocs vérifiés (`fighter-1-position` 0x4bc0d0, `fighter-2-position` 0x4d98c0, 0x90
+      octets chacun) ; 685 et 686 : reproductibilité, 687 : témoin, 688 : avec `--give-floats` (les flottants à
+      quelques derniers bits d'écart remis à la valeur du portage dans PCSX2).
 
