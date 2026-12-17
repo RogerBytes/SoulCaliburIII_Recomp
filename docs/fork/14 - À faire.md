@@ -3193,4 +3193,11 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       écart d'environ 800 pas (environ 5e-4) : un facteur d'environ 35, dans ses calculs (direction vers l'adversaire,
       requête de terrain sur 8 directions). Les positions sont recalculées à chaque frame des deux côtés : les
       remettre à la valeur du portage en fin de frame (691) ne supprime pas l'écart dans la frame suivante.
+    - 707 (trace du premier dernier bit d'écart des positions, 0x4bc120 à 1296) : écrit par 0x1dd920
+      (`add.s` : position + déplacement rendu par 0x1dd628), position égale des deux côtés avant la frame (bfd978d4),
+      résultat PCSX2 bfd95810, portage bfd9580f. Aucune entrée hors pile différente avant la frame : le premier écart
+      naît d'un calcul fait autrement dans la frame (le déplacement de 0x1dd628, ou l'addition elle-même). 708 et 709
+      identiques à 688.
+    - Le banc garde maintenant le journal de PCSX2 (`pcsx2.log` dans le dossier de la passe), pour lire les réglages
+      de la base de jeux qu'il applique à SC3 (arrondi et bornage du FPU et des VU, d'après le wiki de PCSX2).
 
