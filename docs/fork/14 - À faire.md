@@ -3244,4 +3244,14 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - Planches de 724 vérifiées à l'œil (17/12) : bonnes sauf la 12 (3647 : même cadrage de caméra, mais l'effet
       à l'écran diffère) et la 13 (3947 : portage déjà noir, l'image choisie est sa frame 3957, PCSX2 encore sur
       l'image du fondu). Mémoire des combattants à 2 mots d'écart dans les deux cas.
+    - 727 (relevé `padreads.txt` : par image de PCSX2, manette vue, compteur de lectures du code de manette, frame du
+      jeu à la dernière lecture) : à partir de la frame 1572 du portage (2525 de PCSX2), deux lectures dans une image
+      puis aucune, en alternance, la frame du jeu +2 puis +0. Le portage : une lecture par image.
+    - 728/729 (`--freerun 120` : PCSX2 laissé tourner seul depuis le point de reprise de 1514) : 120 images, 120 pas
+      de 1, aucune paire. 730 (MTVU désactivé pour la passe, `EmuCore/Speedhacks vuThread`, remis après ; le journal
+      n'a plus la ligne MTVU) : toujours 28 paires dès 2525. 731 (`--freerun-advance` : les mêmes images par la seule
+      commande d'avance image par image de PCSX2, rien d'autre entre) : 32 lectures doubles, 33 nulles. C'est
+      l'avance image par image de PCSX2 qui fait tourner le jeu par paires, pas le jeu ni le reste du banc. Les
+      « intervalles » de manette différents (pad.txt) et l'appui « perdu » à 1609 viennent de là : le banc compte en
+      images de PCSX2, le jeu en pas.
 
