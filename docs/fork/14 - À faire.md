@@ -3327,3 +3327,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       comme la règle du moteur (un bit de garde puis vers zéro), produits du FPU vers zéro, VU0 vers zéro partout (cas
       5 : 3f7ffffe, sans bit de garde). Cas 11 (1,0 × 0x3fffffff) : PCSX2 3fffffff, la console 0x3ffffffe d'après
       ps2autotests : PCSX2 n'a pas non plus la multiplication de la console.
+    - 751 (combat entier, reprise à 1514, `--float-drift 0.01`) : 1041 écarts (746 : 2373) ; 29822 mots sortis comme
+      dérive. Parmi les mots des écarts restants : 586 qui ne sont pas des flottants (130 frames, premier à 1896),
+      beaucoup de flottants proches de zéro de signes opposés (0x4d9930 à 1536 : 34800000 / b4000000). 752 (témoin,
+      `--float-drift 0.01`) : le poke à 1400 sur 0x4ba2f8 est toujours relevé.
+    - `--float-drift` étendu : deux flottants tous deux à moins de 1e-4 de zéro sont aussi de la dérive ; seuls les
+      mots d'exposant 0x40 à 254 (ou nuls) sont pris pour des flottants (un entier comme 00abcdef, le poke du témoin,
+      jamais). 753 : combat entier ; 754 : témoin.
