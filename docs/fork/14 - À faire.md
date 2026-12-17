@@ -3370,3 +3370,13 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       seuls mots lus déjà différents (0x4d98f0, 0x4d98f8) le sont d'un dernier bit (dérive).
     - Banc : un écart dont les valeurs de PCSX2 sont celles du portage à la frame d'avant ou d'après est marqué
       `[timing: ...]` et compté à part (« DIFFERENCES of timing »). 757 : combat entier ; 758 : témoin.
+    - 757 (combat entier, reprise à 1514, `--float-drift 0.01`, écarts de décalage marqués) : 1048 écarts, dont 23 de
+      décalage d'une frame. Restent : 3472-3700, petits flottants du combattant 2 (0x4d9910 et voisins, 0,005 à 0,03,
+      1 à 10 % d'écart : dérive sur de très petites valeurs) ; à partir de 3925 (début d'une manche), 0x4ba354
+      (combattant 1 + 0x2414) PCSX2 3fb29aca (1,3953) / portage 3fa8ca8d (1,3187), constant, réécrit par le jeu malgré
+      les valeurs données ; il entre à 4457 dans 0x4ba33c (0x1e5100 → 0x1b2650 : constante × +0x2414 de l'adversaire),
+      d'où 0x4ba33c PCSX2 0,605 / portage 0,681 (760). 758 (témoin) : poke relevé, pas marqué comme décalage.
+    - 759 (`--profile`, 200 frames de 1514) : 154 s, dont 77 pour les deux passages du portage et 61 pour PCSX2 ;
+      `time.sleep` 58 s ; `advance` 164 ms par frame, dont 50 ms d'appui sur la touche d'avance et 50 ms d'attente
+      fixe après. Changement : appui de 25 ms, plus d'attente fixe (le compteur de frames est attendu comme avant).
+      761 : même mesure ; 762 : témoin ; 763 : trace de 0x4ba354 à 3925.
