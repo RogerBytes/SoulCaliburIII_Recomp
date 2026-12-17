@@ -3298,3 +3298,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       138 écarts, premier toujours à 1329 (mêmes valeurs), 8133 flottants à quelques derniers bits près (−390). Les
       produits vers zéro ne suppriment pas la dérive : le premier flottant différent (0x4d9944, combattant 2 + 0x4214,
       dès 1168) reste. 742 : trace de 0x4bb840 à 1170 avec ce réglage ; 743 : écritures de 0x4d9944 dans le portage.
+    - 742 : trace sans mémoire de PCSX2 (`--dumps` oublié), refait en 745. Sur 1168-1175, les blocs vérifiés n'ont que
+      deux flottants différents par frame (0x4d9944 et 0x4d9948), avec ou sans `PS2X_FPU_MUL=chop`.
+    - 743 (écritures de 0x4d9940-0x4d994f dans le portage) : écrit à chaque frame en 128 bits (`sqc2`) par 0x102fd0,
+      appelée depuis 0x1e418c ; 0x102fd0 est une interpolation par le VU0 en mode macro, avec l'accumulateur
+      (`vmulabc.w` ACC = a, `vmsubabc.x` ACC -= a·t, `vmaddbc.x` r = ACC + b·t), en place (a = destination
+      0x4d9940). Le premier flottant différent des blocs vérifiés vient donc d'un calcul du VU0, pas du FPU. 744 : trace
+      de 0x4d9944 à 1170, avec les mémoires des deux côtés, pour refaire le calcul selon chaque règle.
