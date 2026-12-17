@@ -3213,4 +3213,13 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       `CP_VERSION` 12 : points de reprise faits avec l'ancien arrondi abandonnés. 716 : passe depuis le démarrage,
       717 et 718 : reproductibilité, 719 : témoin, 720 : portage avec `PS2X_FPU_MATH=chop` et `PS2X_VU0_MATH=chop`
       face au PCSX2 par défaut.
+    - Résultats avec le PCSX2 par défaut (arrondi vers zéro) :
+      - 716 (depuis le démarrage), 717 et 718 (depuis la reprise de 1247) : identiques (142 écarts jusqu'à 1760,
+        même empreinte). Plus d'écart de l'IA à 1624 ; premier écart à 1329 (position du combattant 2, 0x4d9924), dans
+        le bloc de l'IA à 1765 seulement (0x52511c, quelques dizaines de pas) ; 8523 flottants à quelques derniers
+        bits d'écart, dès 1168 ; des valeurs minuscules d'un côté et 0 de l'autre (0x4bc128 : 30000000 / 00000000).
+      - 719 : témoin trouvé à 1400 sur 0x4ba2f8.
+      - 720 (portage avec `PS2X_FPU_MATH=chop` et `PS2X_VU0_MATH=chop`) : 102 écarts, 6475 flottants à quelques
+        derniers bits, premier écart à 1467 ; mais un écart de l'IA revient à 1624 (0x5267d8 : PCSX2 3d95e634,
+        portage 3d95e5b4, 128 pas). Ni l'un ni l'autre réglage ne suit PCSX2 au bit près.
 
