@@ -3314,3 +3314,16 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       combat entier, reprise à 1514, à comparer aux 2370 écarts de 724) ; la question des règles d'arrondi de la console
       part dans une PR (programme `tests/hw/vu0_round`, branche `bench` du moteur, cas FPU et VU0, dont la suite de
       l'accumulateur du VU0). Retour ensuite à la feuille de route (A1 : combat entier, caméra ; puis A2).
+    - 746 (combat entier, reprise à 1514, `--give-floats`) : 2373 écarts (724 : 2370) ; la recopie des flottants des
+      blocs vérifiés (34952 mots) ne change rien : la dérive vient de valeurs hors de ces blocs. Classement des 16170
+      mots des écarts : 9432 flottants à moins de 0,1 % l'un de l'autre, 6005 à moins de 10 %, 392 plus éloignés,
+      341 qui ne sont pas des flottants (108 frames ; premier à 1898 : drapeaux du combattant 1, 0x4ba0d8 00010000 /
+      00000000 et voisins).
+    - `--float-drift REL` (banc) : deux flottants de même signe à au plus REL l'un de l'autre (relatif) sortis de la
+      comparaison comme dérive, comptés dans le rapport. 748 et 749 lancés avant la copie des fichiers du banc sur le
+      poste (option inconnue) ; refaits en 751 (combat entier, 0,01) et 752 (témoin, poke à 1400).
+    - `probe.py --elf` (banc, `elf_run.py`) : un ELF lancé dans PCSX2 sans disque, ses résultats lus en mémoire par
+      PINE. 747 : même échec (fichiers pas copiés) ; 750 : `vu0_round.elf` tourne dans PCSX2. PCSX2 : additions du FPU
+      comme la règle du moteur (un bit de garde puis vers zéro), produits du FPU vers zéro, VU0 vers zéro partout (cas
+      5 : 3f7ffffe, sans bit de garde). Cas 11 (1,0 × 0x3fffffff) : PCSX2 3fffffff, la console 0x3ffffffe d'après
+      ps2autotests : PCSX2 n'a pas non plus la multiplication de la console.
