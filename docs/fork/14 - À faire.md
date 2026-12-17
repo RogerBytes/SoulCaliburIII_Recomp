@@ -3254,4 +3254,13 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       l'avance image par image de PCSX2 qui fait tourner le jeu par paires, pas le jeu ni le reste du banc. Les
       « intervalles » de manette différents (pad.txt) et l'appui « perdu » à 1609 viennent de là : le banc compte en
       images de PCSX2, le jeu en pas.
+    - 732 : contrôle de chaque lecture de manette (l'entrée de la table lue à la lecture n, comparée aux octets de la
+      frame du portage qu'elle représente selon le calage du banc) : 144 lectures sur 144 justes de 1514 à 1625.
+      MTVU remis comme réglé dans PCSX2 (`--no-mtvu` pour le couper).
+    - 733 (compteur de pas logiques du jeu, 0x473e10, relevé à chaque image) : dans PCSX2 il avance d'un pas par image
+      même quand la manette est lue deux fois puis zéro ; mémoires entières : écart constant de 937 avec le portage à
+      1600, 1601, 1602 et 1603. Les comparaisons tombent donc au même pas des deux côtés ; les entrées arrivent au bon
+      pas (732) ; les intervalles « différents » et l'appui « perdu » de pad.txt viennent de la manette relevée une fois
+      par image (la seconde lecture), pas du jeu. Ligne du rapport renommée en conséquence. Les écarts restants (2370 sur
+      tout le combat en 724) ne s'expliquent donc pas par un décalage d'entrées ou de comparaison.
 
