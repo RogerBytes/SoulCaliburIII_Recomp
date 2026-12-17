@@ -3400,3 +3400,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       3 (0x4f9278), gardée toute la manche. Avant la frame, mêmes valeurs (numéro 6, entrée 0x4f92f0) ; seuls 4 mots du
       combattant 2 différaient (+0x20d0, +0x20d4, +0x394c, +0x3b38). 767 : mémoires de 3921 à 3927 des deux côtés et
       écritures de +0x2120 dans le portage.
+    - 767 (mémoires de 3921 à 3927 des deux côtés, écritures de +0x2120 dans le portage) : de 3921 à 3925, mêmes
+      valeurs (numéro 6, entrée 0x4f92f0) ; à 3926, numéro 4 des deux côtés, entrée du 4 dans le portage, du 3 dans
+      PCSX2. Entre les frames 3924 et 3925 du portage, PCSX2 a tourné 34 frames seul (4885 → 4919 : le changement de
+      manche, un chargement). Dans le portage, +0x2120 est écrit dans 3925 par 0x1d5158 (appelée depuis 0x1aa62c) puis
+      par 0x1de1f0, les deux avec 4 ; 0x1d5158 range le numéro puis appelle 0x1de1f0 avec le même. Écrivains de +0x2148
+      dans l'ELF : 0x1de258 (0x1de1f0), 0x2ce740 et 0x335894 (entrées 0x3e/0x3f). L'état de PCSX2 (numéro 4, entrée
+      du 3) ne correspond à aucun d'eux pris seul. 768 : écritures de +0x2148 dans le portage.
