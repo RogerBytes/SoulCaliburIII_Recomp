@@ -3305,3 +3305,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       (`vmulabc.w` ACC = a, `vmsubabc.x` ACC -= a·t, `vmaddbc.x` r = ACC + b·t), en place (a = destination
       0x4d9940). Le premier flottant différent des blocs vérifiés vient donc d'un calcul du VU0, pas du FPU. 744 : trace
       de 0x4d9944 à 1170, avec les mémoires des deux côtés, pour refaire le calcul selon chaque règle.
+    - 745 (`PS2X_FPU_MUL=chop`, trace de 0x4bb840 à 1170) : le portage donne 3f59a903, comme PCSX2. La distance entre
+      les combattants ne diffère plus : l'écart de 738 venait bien de l'arrondi de `mul.s`.
+    - 744 (trace de 0x4d9944 à 1170) : 0x102fd0 (interpolation générique, appelée de nombreuses fois par frame) lit 120
+      mots, dont 39 déjà différents avant la frame (tableaux 0x4755xx, à quelques derniers bits) : l'écart de 0x4d9944
+      vient d'en amont, pas de cette interpolation seule.
+    - Décision (17/12) : ne plus remonter les écarts d'arrondi un par un. Le banc les neutralise (`--give-floats`, 746 :
+      combat entier, reprise à 1514, à comparer aux 2370 écarts de 724) ; la question des règles d'arrondi de la console
+      part dans une PR (programme `tests/hw/vu0_round`, branche `bench` du moteur, cas FPU et VU0, dont la suite de
+      l'accumulateur du VU0). Retour ensuite à la feuille de route (A1 : combat entier, caméra ; puis A2).
