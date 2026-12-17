@@ -3175,4 +3175,14 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       vers zéro) : 245 écarts, premier à 1328, 0x5267d8 : 3d95e8f5 / 3d95e5b4. L'écart de l'IA reste d'environ 800 pas
       quel que soit l'arrondi : ce n'est pas une question d'arrondi (ni FPU, ni VU0), mais une entrée ou un ordre de
       calcul différent. Les deux options restent désactivées.
+  - Tests 700 à 706 (17/12, matin) :
+    - 700 : passe entière depuis la reprise de 1247 avec la vérification des positions : 2635 écarts (les positions
+      à quelques dizaines de derniers bits en font une grande partie).
+    - 701 : avec une mémoire prise à 1624, l'écart de l'IA tombe à 1626. Cause : la mémoire était prise avec une
+      capture d'écran de PCSX2, et la capture joue une frame. Corrigé : `--dumps` sans capture, `--dump-shots` pour
+      l'avoir. 702 (mémoire à 1623) : identique à 688, écart de l'IA à 1624.
+    - 703 (trace de l'IA à la bonne frame) : 61 mots lus, un seul différait déjà avant la frame, 0x4d9854 (PCSX2
+      be5a8094, portage be5a808e). Les mots écrits pendant la frame avant d'être lus (positions) n'y figurent pas :
+      `--trace-fn` donne aussi, avec `--dumps FRAME,FRAME+1`, les mots dont la valeur lue n'est pas celle de PCSX2
+      à la fin de la frame (706).
 
