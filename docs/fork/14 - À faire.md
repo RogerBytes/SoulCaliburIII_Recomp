@@ -3894,3 +3894,9 @@ attendent et le reste continue.
   N frames suivantes écrites à chaque pause (la table a 64 entrées : N < 57). Rien n'est donné (hasard, compteurs) :
   un écart est signalé, le mode détaillé dit pourquoi. 851 : premier combat de `partie3-b050` (1514 → 3600, N = 50) ;
   852 : témoin en mode rapide (le poke de 1400 doit apparaître).
+- 851 (mode rapide, N = 50, 1514 → 3600) : **23 s** pour ~2100 frames (le mode détaillé : ~12 min), mais 37
+  contrôles tous différents (250 à 670 mots), 5 identiques à une frame près. 852 (témoin rapide) : tout différent dès
+  1195, avant le poke : le mode rapide n'est pas encore juste. Première cause probable : les compteurs des combattants
+  (lignes `timer` de `state.txt`, PCSX2 ~957 devant, donnés à chaque frame en mode détaillé) comparés et jamais
+  donnés. Changement : ils sont laissés hors de la comparaison et donnés à chaque pause ; les premiers mots
+  différents sont écrits au rapport. 853 : même essai ; 854 : témoin.
