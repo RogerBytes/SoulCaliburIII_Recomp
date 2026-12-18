@@ -3523,3 +3523,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   part du fork du moteur (pas chez les mainteneurs), la description donnant pour chacun la version exacte, la licence
   (PCSX2 : GPL-3) et le lien vers ses sources (tag 2.8.2 du dépôt de PCSX2) ; l'empreinte SHA-256 est affichée par
   GitHub. À faire avec la page d'outil en anglais (issue), quand d'autres pourront lancer le banc.
+- Idée pour après (18/12) : rapport de bug sans le reproduire. Le portage enregistre en permanence les manettes depuis
+  le lancement (léger) ; quand un joueur voit un bug, il fait une sauvegarde d'état, et le portage y joint
+  l'enregistrement jusqu'à ce moment. Le banc rejoue cet enregistrement des deux côtés et donne la frame où le portage
+  s'écarte. (Importer directement la sauvegarde du portage dans PCSX2 : trop fragile, mémoire rangée autrement et état
+  de toute la console nécessaire.)
