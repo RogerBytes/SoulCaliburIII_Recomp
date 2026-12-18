@@ -3663,3 +3663,6 @@ Banc, C5 (18/12, suite) :
   calcul). Sans effet avec `--dumps`, `--resync`, `--match`, `--state-dumps`. 808 et 809 enregistrent ces données ;
   810 (mêmes 200 frames) et 811 (témoin) doivent les reprendre.
 - PCSX2 (avance de 100 ms par frame) : à étudier ensuite ; s'il n'y a pas de moyen, on s'arrête là.
+- A2 commencé en parallèle de C5 (18/12, décidé) : `partie4` intercalée dans la file (8095 : du démarrage à 2000,
+  menus puis début du premier combat ; ses premières sauvegardes d'état). Les tests d'optimisation suivants pourront se
+  faire sur `partie4`.
