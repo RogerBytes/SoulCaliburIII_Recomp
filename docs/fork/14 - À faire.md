@@ -3699,3 +3699,14 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   logique de menu de PCSX2 décalée de quelques frames). 8115 : `partie4` jusqu'à 4500 (fin du premier combat).
 - `--no-limiter` (limiteur de vitesse de PCSX2 coupé pendant l'avance image par image) : 815 (200 frames, profil),
   816 (témoin).
+- 811 (témoin, données du run 2 reprises) : poke relevé. 812 : compilation (dérive signée). 813 (horloge du portage
+  en retard d'une demi-frame à chaque frame) : là encore **aucune** valeur surveillée ne bouge ; mêmes 46 écarts
+  (3773-3843). 814 (témoin) : poke relevé. Avant de conclure que l'horloge est hors de cause, vérifier que la dérive
+  agit vraiment : 8155 et 8156, le portage seul jusqu'à 1250, sans puis avec la dérive, avec les mots écrits par la
+  boucle d'attente (0x473e00, 0x46e980, 0x46e984) relevés à chaque frame.
+- 8115 (`partie4` jusqu'à 4500) interrompu par l'arrêt de la file (enregistrement du test de déterminisme : le
+  portage du banc et celui de Lutris ne peuvent pas tourner en même temps dans le même préfixe) ; refait en 817.
+- Test de déterminisme court (18/12) : `Record.bat` (un combat, 6714 frames), paquet `SC3 Determinism Test Short`
+  fait par `sc3_verification.py` ; vérifié chez Harry : VERDICT OK, 105 empreintes sur 105 aux deux rejeux, en avance
+  rapide (~75 s par rejeu, ~89 images/s). `Record.bat` garde maintenant le code de sortie du jeu (`exit.txt`) et sa
+  sortie (`out.txt`). Envoyé à un testeur (autre PC).
