@@ -3932,3 +3932,7 @@ attendent et le reste continue.
   **premier contrôle identique** (1539), puis à 1566 des drapeaux de manette (PCSX2 voit une entrée que le portage
   n'a pas) : la pause arrive ~7 frames après la cible, les entrées de ces frames n'étaient pas encore écrites.
   Changement : entrées écrites step + 16 frames en avant (N plafonné à 40). 867 (essai), 868 (témoin : poke à 1600).
+- 867 : **16 contrôles identiques sur 18, 2 à une frame près, aucun écart** (1514 → 2000 en 8 s). 868 (témoin) :
+  le poke à 1600 trouvé au premier contrôle suivant (1619, seul mot 0x4ba2f8 00abcdef). Le mode rapide fonctionne
+  en combat : par défaut avec `--fast`, frame par l'horloge et fin de frame. C6 à 70 %. Suite (A3) : parties
+  complètes en mode rapide, 869 (partie3) et 870 (partie4).
