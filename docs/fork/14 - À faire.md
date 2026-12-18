@@ -3715,3 +3715,13 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   (`lutris_game = "soul-calibur-3"` dans `sc3_pal.toml`) et `port.py` cherche aussi le programme dans le dossier de
   travail du jeu. Tests refaits : 818 (`--no-limiter`), 819 et 820 (dérive de l'horloge vérifiée), 821 (témoin),
   822 (`partie4` jusqu'à 4500).
+- 818 (`--no-limiter`, 200 frames) : PCSX2 46,5 s, avance 100 ms par frame : aucun gain (comme la synchro d'écran
+  coupée). Option gardée, pas par défaut. Le temps total (142 s) inclut le run 2 refait : la compilation 812 a changé
+  le portage, ses données gardées ne valent plus (attendu).
+- 819/820 (portage seul jusqu'à 1250, horloge normale puis en retard d'une demi-frame par frame depuis 1100) :
+  0x473e00, 0x46e980 et 0x46e984 identiques aux deux passages, à chaque frame. Explication probable : la boucle
+  d'attente du jeu attend que le compteur T3 ait avancé d'un seuil (0x106, environ une trame de lignes) ; le portage
+  avance son temps à chaque lecture répétée (attente active), donc la boucle sort toujours au même compte, quelle que
+  soit la dérive : elle absorbe un retard. 8215 : même passage avec l'horloge en avance (là, le compte mesuré doit
+  dépasser le seuil et changer, ce qui prouverait que la dérive agit). 0x46e984 alterne 0 / 01010000 d'une frame à
+  l'autre dans le portage, indépendamment de l'horloge : à comparer avec PCSX2 (0 à 3704).
