@@ -51,6 +51,10 @@ namespace sc3::clock
             bozo::app::sleepUntil(std::min(due, limit));
         }
 
+        // The bench's clock check (PS2X_CLOCK_DRIFT, the engine's bench branch): the game's clocks answered here are the
+        // EE clock read plus the drift, as the console's timers are in the engine; nothing else moves.
+        uint64_t clockNow(PS2Runtime *runtime) { return bozo::port::now(runtime) + bozo::port::clockDrift(runtime); }
+
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
             uint32_t v;
@@ -74,7 +78,7 @@ namespace sc3::clock
 
         void frameClock(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t count = (g_clockStart + static_cast<uint32_t>((bozo::port::now(runtime) - g_clockBase) / kFrameClockTick)) & kCountMask;
+            const uint32_t count = (g_clockStart + static_cast<uint32_t>((clockNow(runtime) - g_clockBase) / kFrameClockTick)) & kCountMask;
             if (count == g_lastCount)
                 charge(runtime, ctx, kFrameClockTick);
             g_lastCount = count;
@@ -85,7 +89,7 @@ namespace sc3::clock
         void restart(PS2Runtime *runtime, uint32_t count)
         {
             g_clockStart = count & kCountMask;
-            g_clockBase = bozo::port::now(runtime);
+            g_clockBase = clockNow(runtime);
         }
 
         void frameClockRestart(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
@@ -110,7 +114,7 @@ namespace sc3::clock
     uint32_t lines(PS2Runtime *runtime, R5900Context *ctx)
     {
         const uint64_t line = bozo::port::kernel(runtime).hblank();
-        const uint32_t count = static_cast<uint32_t>(bozo::port::now(runtime) / line) & kCountMask;
+        const uint32_t count = static_cast<uint32_t>(clockNow(runtime) / line) & kCountMask;
         if (count == g_lastLines)
             charge(runtime, ctx, line);
         g_lastLines = count;
