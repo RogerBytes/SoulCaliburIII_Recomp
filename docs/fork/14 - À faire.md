@@ -2533,7 +2533,7 @@ C1b  Paliers, reprise auto        ██████████ 100 %
 C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
-C5   Optimisation (vitesse)       █████████░  90 %
+C5   Optimisation (vitesse)       ██████████ 100 %
 C6   Mode rapide (contrôle réglable, retour en arrière)   ███████░░░  70 %
 
 Partie D — Autres jeux
@@ -3951,3 +3951,5 @@ attendent et le reste continue.
   dès 1933 (mots de phase 0x52661c), la reprise n'est pas en combat. Changement : `--fast-handover`, le mode rapide
   s'arrête avant le prochain changement de phase du portage et le mode détaillé reprend la main. 873 (essai,
   1514 → 2700), 874 (témoin : poke à 2650, après la passation).
+- C5 passé à 100 % (18/12) : plus aucune piste de gain (le temps restant est la réaction de PCSX2 à chaque image
+  avancée) ; la suite de la vitesse passe par le mode rapide (C6).
