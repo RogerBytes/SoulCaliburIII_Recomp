@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : écart connu, cause non trouvée)
-A2   Deux combats d'affilée       ████████░░  85 %   (partie4 entier ; écarts tous classés en familles)
+A2   Deux combats d'affilée       ████████░░  85 %   (partie4 entier ; écarts classés ; disque : vitesse gardée, valeur du combattant 2 à corriger dans le portage)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
@@ -3936,3 +3936,6 @@ attendent et le reste continue.
   le poke à 1600 trouvé au premier contrôle suivant (1619, seul mot 0x4ba2f8 00abcdef). Le mode rapide fonctionne
   en combat : par défaut avec `--fast`, frame par l'horloge et fin de frame. C6 à 70 %. Suite (A3) : parties
   complètes en mode rapide, 869 (partie3) et 870 (partie4).
+- Décision (18/12, A2) : pas de lecture du disque à la vitesse d'un lecteur ; les chargements instantanés restent.
+  La valeur du combattant 2 (ligne de l'id provisoire 15 sur console) sera corrigée dans le portage, avec Harry
+  (build du jeu). D'ici là, le banc classe cet écart comme connu.
