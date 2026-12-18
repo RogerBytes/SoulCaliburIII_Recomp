@@ -24,8 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Changed
 - Updated BozoEngine from 0.7.64 to 0.7.72 (#130). Ordinary draws take less GPU time, the sound queue is steadier
-  and adapts to the audio device's clock drift, a controller can move through the settings window's sections,
-  the Video tab gains a Texture pack memory setting, and the engine's Debug tab is new.
+  and adapts to the audio device's clock drift, the D-pad and the arrow keys now reach every switch, choice and
+  key in the settings window (#132), the Video tab gains a Texture pack memory setting, and the engine's Debug tab is new.
 - Texture upscaling is turned off and greyed out while a texture pack is on (#123). Your saved setting returns
   when the pack is turned off. With a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or `4x` to upscale the textures
   it leaves out.
