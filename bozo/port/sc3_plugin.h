@@ -3,7 +3,7 @@
  *
  *     SC3_PLUGIN_EXPORT int sc3_plugin_start(const sc3_host *host);
  *
- * and returns 0 to stay loaded. Everything it may do goes through `host`, valid for the whole run. Plain C, no BozoEngine
+ * and returns 0 to keep what it registered. Everything it may do goes through `host`, valid for the whole run. Plain C, no BozoEngine
  * header needed. docs/PLUGINS.md describes each entry, its thread and when it is called.
  *
  * Callbacks run on the game's thread (overrides, text, frame end) or on the window's thread (events, focus, pads); a
@@ -26,7 +26,8 @@
 extern "C" {
 #endif
 
-/* A guest call in progress: the game's memory, the calling thread's registers and the runtime. */
+/* A guest call in progress: the game's memory, the calling thread's registers and the runtime. Only the calls the
+ * host hands a wrapper or a frame listener may be passed back to it. */
 typedef struct sc3_call
 {
     uint8_t *rdram;
@@ -35,7 +36,8 @@ typedef struct sc3_call
 } sc3_call;
 
 /* An override wrapped by a plugin. host->call_original(call) runs what was at the address before (the port's override
- * or the game's code); a wrapper that never calls it returns to the caller like a function with no result set. */
+ * or the game's code); a wrapper that never calls it returns to the caller like a function with no result set.
+ * call_original does nothing on a frame listener's call. */
 typedef void (*sc3_wrapper)(sc3_call *call, void *user);
 
 /* A piece of text the game draws, formatted (markup applied, %s filled in), in the disc's own encoding, with where its
@@ -45,7 +47,8 @@ typedef void (*sc3_text_listener)(const char *text, size_t length, float x, floa
 /* A game frame handed to the renderer (FrameKick): the place to call one of the game's functions (host->call_game). */
 typedef void (*sc3_frame_listener)(sc3_call *call, void *user);
 
-/* What the engine's own keys and windows did. kind: "notice" (a line the window shows, text that line), "settings"
+/* What the engine's own keys and windows did, on the window's thread except "notice", which comes from whichever
+ * thread showed it (often the game's). kind: "notice" (a line the window shows, text that line), "settings"
  * ("open" / "closed"), "overlay" (F3: "on" / "off"), "window" (the window mode), "speed", "pause" ("on" / "off"),
  * "frame-advance", "capture", "screenshot". New kinds may be added; ignore the ones you do not know. */
 typedef void (*sc3_event_listener)(const char *kind, const char *text, void *user);
@@ -87,7 +90,7 @@ typedef struct sc3_host
     uint8_t *(*memory)(void);
     uint32_t memory_size;
 
-    void (*log)(const char *line); /* a line in the game's log, prefixed with the plugin's name */
+    void (*log)(const char *line); /* a line in the game's log, after "[sc3:plugin] " */
 
     /* Wrap the function at a guest address the port already overrides (the build's sc3_overrides.txt lists them):
      * every call of it reaches `wrapper` instead. Only from sc3_plugin_start. 0 when done; -1 when the port does not
@@ -115,6 +118,9 @@ typedef struct sc3_host
 } sc3_host;
 
 typedef int (*sc3_plugin_start_fn)(const sc3_host *host);
+
+/* The plugin's entry: 0 keeps what it registered; any other value drops it all (its wraps and listeners). */
+SC3_PLUGIN_EXPORT int sc3_plugin_start(const sc3_host *host);
 
 #ifdef __cplusplus
 }

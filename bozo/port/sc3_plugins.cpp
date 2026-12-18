@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +51,24 @@ namespace sc3::plugins
         template <typename Listener>
         using Listeners = std::vector<std::pair<Listener, void *>>;
 
+        struct PendingWrap
+        {
+            uint32_t address;
+            sc3_wrapper wrapper;
+            void *user;
+        };
+
+        // What a plugin registers while it starts, kept only if it starts.
+        struct Pending
+        {
+            std::vector<PendingWrap> wraps;
+            Listeners<sc3_text_listener> text;
+            Listeners<sc3_frame_listener> frame;
+            Listeners<sc3_event_listener> events;
+            Listeners<sc3_focus_listener> focus;
+            Listeners<sc3_pad_filter> pads;
+        };
+
         struct State
         {
             bool enabled = false, starting = false;
@@ -60,6 +79,7 @@ namespace sc3::plugins
             size_t wrapCount = 0;
             Listeners<sc3_text_listener> text;
             Listeners<sc3_frame_listener> frame;
+            Pending pending;
             std::atomic<uint8_t *> rdram{nullptr};
         };
 
@@ -97,7 +117,14 @@ namespace sc3::plugins
             if (g_state.registry)
                 if (RecompiledFunction fn = g_state.registry->find(address))
                     return fn;
-            return guestFunction(address);
+            try
+            {
+                return guestFunction(address);
+            }
+            catch (const std::out_of_range &)
+            {
+                return nullptr;
+            }
         }
 
         // ---- The host's entries ----------------------------------------------------------------------------------------
@@ -111,20 +138,17 @@ namespace sc3::plugins
         int wrap(uint32_t address, sc3_wrapper wrapper, void *user)
         {
             State &s = g_state;
-            if (!s.starting || !s.registry || !wrapper || s.wrapCount == kWraps)
+            if (!s.starting || !s.registry || !wrapper || s.wrapCount + s.pending.wraps.size() == kWraps || !s.registry->find(address))
                 return -1;
-            const RecompiledFunction original = s.registry->find(address);
-            if (!original)
-                return -1;
-            s.wraps[s.wrapCount] = {wrapper, user, original};
-            s.registry->registerFunction(address, kTrampolines[s.wrapCount]); // bozo:rewrap
-            ++s.wrapCount;
+            s.pending.wraps.push_back({address, wrapper, user});
             return 0;
         }
 
         void callOriginal(sc3_call *call)
         {
             Call *own = reinterpret_cast<Call *>(call);
+            if (!own->wrap)
+                return;
             own->originalRan = true;
             own->wrap->original(call->rdram, context(call), static_cast<Runtime *>(call->runtime));
         }
@@ -178,31 +202,49 @@ namespace sc3::plugins
         void onText(sc3_text_listener listener, void *user)
         {
             if (g_state.starting && listener)
-                g_state.text.push_back({listener, user});
+                g_state.pending.text.push_back({listener, user});
         }
 
         void onFrame(sc3_frame_listener listener, void *user)
         {
             if (g_state.starting && listener)
-                g_state.frame.push_back({listener, user});
+                g_state.pending.frame.push_back({listener, user});
         }
 
         void onEvent(sc3_event_listener listener, void *user)
         {
             if (g_state.starting && listener && g_state.window.onEvent)
-                g_state.window.onEvent(listener, user);
+                g_state.pending.events.push_back({listener, user});
         }
 
         void onFocus(sc3_focus_listener listener, void *user)
         {
             if (g_state.starting && listener && g_state.window.onFocus)
-                g_state.window.onFocus(listener, user);
+                g_state.pending.focus.push_back({listener, user});
         }
 
         void onPad(sc3_pad_filter filter, void *user)
         {
             if (g_state.starting && filter && g_state.window.onPad)
-                g_state.window.onPad(filter, user);
+                g_state.pending.pads.push_back({filter, user});
+        }
+
+        void commit(State &s)
+        {
+            for (const PendingWrap &w : s.pending.wraps)
+            {
+                s.wraps[s.wrapCount] = {w.wrapper, w.user, s.registry->find(w.address)};
+                s.registry->registerFunction(w.address, kTrampolines[s.wrapCount]); // bozo:rewrap
+                ++s.wrapCount;
+            }
+            s.text.insert(s.text.end(), s.pending.text.begin(), s.pending.text.end());
+            s.frame.insert(s.frame.end(), s.pending.frame.begin(), s.pending.frame.end());
+            for (const auto &[listener, user] : s.pending.events)
+                s.window.onEvent(listener, user);
+            for (const auto &[listener, user] : s.pending.focus)
+                s.window.onFocus(listener, user);
+            for (const auto &[filter, user] : s.pending.pads)
+                s.window.onPad(filter, user);
         }
 
         // ---- Loading -----------------------------------------------------------------------------------------------------
@@ -305,9 +347,13 @@ namespace sc3::plugins
                 std::fprintf(stderr, "[sc3:plugin] %s: not loaded: %s\n", path.filename().string().c_str(), why.c_str());
                 continue;
             }
+            s.pending = {};
             s.starting = true;
             const int result = start(&host());
             s.starting = false;
+            if (result == 0)
+                commit(s);
+            s.pending = {};
             std::fprintf(stderr, "[sc3:plugin] %s: %s\n", path.filename().string().c_str(),
                          result == 0 ? "started" : ("refused to start (" + std::to_string(result) + ")").c_str());
         }
@@ -326,8 +372,8 @@ namespace sc3::plugins
         seen(rdram);
         if (g_state.frame.empty())
             return;
-        sc3_call call{rdram, ctx, runtime};
+        Call call{{rdram, ctx, runtime}, nullptr, false};
         for (const auto &[listener, user] : g_state.frame)
-            listener(&call, user);
+            listener(&call.call, user);
     }
 }
