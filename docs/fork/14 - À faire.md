@@ -3868,3 +3868,15 @@ attendent et le reste continue.
   dans PCSX2, id 4 dans le portage) suit l'ordre dans lequel les chargements se terminent, qui n'est pas le même
   quand le disque est instantané. 846 (témoin) : poke relevé. 847/848 : mémoires à 3965 et 4005 (chargements finis
   des deux côtés) pour comparer les tables d'entrées (0x4f9200-0x4f9300) et ce que contiennent les ids 3 et 4.
+- **847/848 (mémoires à 3965 et 4005, `partie3-b050`, second combat) : cause de l'écart du combattant 2 trouvée.**
+  L'entrée de table du combattant 2 (+0x2148, 0x4d7808) est écrite par 0x1de200 : `sh s1, 0x2120` (id du
+  personnage) puis `sw 0x1de4c0(s1), 0x2148`, où 0x1de4c0 lit la table de pointeurs 0x4fabc8 + 4 × id. La table
+  0x4fabc8 et les lignes 0x4f9200… sont identiques des deux côtés, l'id du personnage du combattant 2 aussi (4).
+  Mais l'entrée pointée diffère : PCSX2 0x4f9430 (la ligne de l'id 15), le portage 0x4f92a0 (celle de l'id 4).
+  Lecture : dans PCSX2, l'installation du combattant 2 s'est faite pendant le chargement, avec un id provisoire (15),
+  puis l'id 4 a été écrit en +0x2120 sans refaire l'entrée ; le portage, dont le disque répond tout de suite, l'a
+  faite avec l'id 4. La ligne sert ensuite au jeu (demi-mot +4 : 0x44 pour l'id 15, 0x3e pour l'id 4, d'où 0x4ba354
+  1,3953 contre 1,3187, et sans doute la famille 0x4d98d0 du troisième combat de `partie4`). Si c'est bien ça, c'est
+  le comportement de la console (lecteur lent) que le portage ne reproduit pas : un vrai écart de jeu, dû au disque
+  instantané. 849 : écritures de 0x4d7808 dans le portage (qui, à quelle frame, quelle valeur) ; 850 : même passage
+  avec `PS2X_CD_TIMED=1` (disque au rythme d'un lecteur) : le portage prend-il alors la ligne de l'id 15 ?
