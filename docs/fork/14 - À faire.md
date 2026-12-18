@@ -3855,3 +3855,9 @@ attendent et le reste continue.
   chargement : id 3 dans PCSX2, id 4 dans le portage). C'est le vrai sujet d'A2 : l'ordre des chargements.
   843 : trace de 0x4d7808 (entrée de table du combattant 2) au début du second combat de `partie3-b050` ; 844 : même
   chose au début du premier combat de `partie4`.
+- 843 (trace de 0x4d7808 à 3925, `partie3-b050`) : écrit par 0x1de24c, 0x4f92a0 dans le portage ; les 4 mots que la
+  fonction lit sont identiques des deux côtés avant la frame : la valeur vient d'un mot écrit plus tôt dans la même
+  frame (ou lu par une fonction appelée). 845 : `--trace-fn all@3925` (tous les mots lus pendant la frame, ceux déjà
+  différents avant elle) ; 846 : témoin. 844 (même trace sur `partie4` à 1200) : mémoire de PCSX2 à 1200 absente (la
+  reprise automatique est partie d'un point plus loin) ; à refaire au début du troisième combat, là où la famille
+  0x4d98d0 apparaît.
