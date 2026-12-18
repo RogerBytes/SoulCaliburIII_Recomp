@@ -285,6 +285,7 @@ target_include_directories(sc3_port PUBLIC "${port_dir}" ${gen_dir} ${region_dir
 target_link_libraries(sc3_port PUBLIC bozo_port bozo_render bozo_libs bozo_runtime_core ${CMAKE_DL_LIBS})
 set(sc3_version dev)
 if(EXISTS "${CMAKE_SOURCE_DIR}/release.ini")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/release.ini")
     file(STRINGS "${CMAKE_SOURCE_DIR}/release.ini" sc3_version_line REGEX "^version = ")
     if(sc3_version_line)
         string(REGEX REPLACE "^version = " "" sc3_version "${sc3_version_line}")
