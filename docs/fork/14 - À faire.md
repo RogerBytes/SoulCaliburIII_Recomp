@@ -2516,7 +2516,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  90 %
+A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : écart connu, cause non trouvée)
 A2   Deux combats d'affilée       ██████░░░░  60 %   (partie4 entier : 3 combats passés)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -3822,3 +3822,15 @@ attendent et le reste continue.
   du portage un peu en retard (`PS2X_CLOCK_DRIFT=1100:-120000`, environ 6 lignes par frame) : 836 (portage seul :
   0x473e00 doit tomber vers 0x101 et 0x46e984 à 0), 837 (caméra 3647 → 3850 avec cette dérive : la caméra
   démarre-t-elle à la même frame ?), 838 (témoin).
+- 836 (portage seul, horloge en retard de 120000 cycles par frame) : 0x473e00 tombe à 0xfe-0x101, comme PCSX2 ; mais
+  **0x46e984 alterne toujours** (0 / 01010000). Ce n'est donc pas un drapeau de retard : plutôt l'indice d'un double
+  tampon que le portage alterne à chaque frame (son affichage natif remplace celui du jeu) et que PCSX2 laisse à 0.
+  837 (caméra avec cette dérive) : mêmes 46 écarts, caméra toujours décalée. 838 (témoin) : poke relevé.
+- **A1, conclusion** : la caméra de victoire démarre une frame plus tard dans PCSX2 (3705/3706), puis les poses
+  d'après combat (0x4ba044, 0x4ba04c, 0x4ba0c4) diffèrent pendant ~70 frames, sans suite sur le combat suivant.
+  Écartés : le hasard (790), l'horloge du portage (826, vérifiée), le temps mesuré par frame (837). Reste inexpliqué ;
+  sans effet visible pour un joueur (un 50e de seconde au début de la caméra). Classé comme écart connu de fin de
+  combat ; la même famille revient aux fins de round de `partie4` (2847-2860). A1 à 95 % : la cause exacte reste à
+  trouver plus tard (piste : ce qui déclenche la caméra à 3705, trace de son déclencheur), sans bloquer A2.
+- A2 : traces des mots de manette qui diffèrent dans `partie4` : 839 (combattant 2, 0x4d7858 à 2590), 840
+  (combattant 1, 0x4ba0d8 à 3157).
