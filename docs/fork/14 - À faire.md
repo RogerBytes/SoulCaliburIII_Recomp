@@ -3783,3 +3783,15 @@ attendent et le reste continue.
 - 8276 (observation de 0x46e980, 8 octets) : pas de décalage net (0x46e980 est un compteur libre, différent des deux
   côtés). 0x46e984 observé seul : 8277.
 - 828 (`partie4` en entier) en cours depuis 14h11.
+- **828 (A2, `partie4` en entier, 3 combats : Kilik, Taki, Cassandra, jusqu'à 8843)** : le banc va jusqu'au bout.
+  Mémoire des combattants identique à toutes les captures (26 sur 26 en combat) sauf 2843 (3 mots, pose d'une fin de
+  round). 272 écarts gardés et donnés au fil du test (28 de timing) : mots de manette des deux combattants et mots de
+  pose aux fins de round, comme jusqu'à 4500. Captures : 12 des 29 images du portage ne sont pas de la frame demandée
+  (+1 à +3), 7 images de PCSX2 décalées d'une frame.
+- E16, cause des images décalées du portage : en lockstep, la fenêtre présente la dernière image publiée ; si le jeu a
+  déjà publié la suivante quand la fenêtre arrive, l'image de la frame demandée est sautée et la capture prend celle
+  d'après (d'où aussi des captures qui diffèrent d'un passage à l'autre). Correction (moteur, branche `bench`) :
+  `PS2X_LOCKSTEP_HOLD=1`, le jeu ne publie pas sa frame suivante avant que la fenêtre ait présenté la précédente
+  (une seconde au plus). Une frame que le jeu ne dessine pas (frame sautée par le jeu lui-même) reste sans image, comme
+  sur console. 830 : compilation ; 831 : `partie4` jusqu'à 4500 avec la retenue (images décalées comptées) ; 832 :
+  témoin.
