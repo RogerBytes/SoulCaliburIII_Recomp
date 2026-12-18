@@ -3569,3 +3569,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       différent avant la frame (PCSX2 01010000, portage 01000000) : un état lié à la manette diffère avant la fin du
       combat. 793 : chronométrage du combat entier (C5) ; 794 : mémoires de 3690 à 3703 et trace de 0x46e984 à 3703.
       Règle de suivi : toujours au moins deux tests d'avance dans la file.
+    - 793 (C5, combat entier de 1514, `--profile`) : 996 s en tout (16,6 min), dont 908 s pour PCSX2 et 69 s pour les
+      passages du portage. `time.sleep` : 810 s. L'avance d'image (3874 frames) : 674 s, soit 174 ms par frame, dont
+      l'appui de la touche (197 s, 50 ms), l'attente fixe de 50 ms après (194 s) et l'attente du compteur de frames
+      (~283 s). Comparaisons (`check_state`) : 103 s, dont 79 s dans `same_but_float_bits`. Changement à l'essai
+      (option `--advance-wait-pause`) : après l'avance, attendre que PCSX2 soit de nouveau en pause (la frame finie)
+      au lieu de 50 ms fixes. 795 : 200 frames avec l'option et `--profile` ; 796 : témoin avec l'option.
