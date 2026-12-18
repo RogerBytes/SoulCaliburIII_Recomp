@@ -3528,3 +3528,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   l'enregistrement jusqu'à ce moment. Le banc rejoue cet enregistrement des deux côtés et donne la frame où le portage
   s'écarte. (Importer directement la sauvegarde du portage dans PCSX2 : trop fragile, mémoire rangée autrement et état
   de toute la console nécessaire.)
+  Règles (pas de télémétrie) : tout reste sur le PC du joueur, rien n'est envoyé automatiquement (le joueur joint le
+  fichier à son rapport s'il le veut) ; option visible dans les réglages, désactivée par défaut ; seulement la session
+  en cours, effacée à la fermeture sauf sauvegarde pour un rapport ; seulement les touches de manette ; documenté dans
+  le README.
