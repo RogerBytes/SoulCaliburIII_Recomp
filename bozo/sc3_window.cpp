@@ -401,7 +401,10 @@ int main(int argc, char **argv)
     }
 
     sc3::useDefaultPacks(argv[0]);
-    if (const char *off = std::getenv("SC3_NO_PLUGINS"); !(off && *off && *off != '0') && !bozo::det::enabled())
+    bool scripted = !opt.padScript.empty();
+    for (const std::string &script : opt.playerScripts)
+        scripted = scripted || !script.empty();
+    if (const char *off = std::getenv("SC3_NO_PLUGINS"); !(off && *off && *off != '0') && !bozo::det::enabled() && !scripted)
         sc3::plugins::enable(bozo::app::executableDirectory() / "plugins", pluginHooks());
     bozo::port::Registry registry;
     if (!sc3::installPort("sc3", registry))
@@ -429,9 +432,6 @@ int main(int argc, char **argv)
         return 2;
     }
     bozo::app::DevicePad pad;
-    bool scripted = !opt.padScript.empty();
-    for (const std::string &script : opt.playerScripts)
-        scripted = scripted || !script.empty();
     bozo::libs::RecordInput recorder(&pad);
     if (!scripted)
     {
