@@ -3921,3 +3921,6 @@ attendent et le reste continue.
   (23 mots à 1539, seulement des compteurs à une unité près, aucun drapeau de manette ; dérive ensuite). En marche
   libre, la table doit donc être décalée davantage qu'en avance image par image. Suite : 861 (décalage 3),
   862 (N = 5, décalage 2).
+- 861 (décalage 3) : identique à 860. 862 (N = 5, décalage 2) : écarts dès 1525, compteurs à une unité près plus
+  octets bruts de manette (0x4d7798). Changement : `--fast-by-clock`, la frame du portage d'un contrôle trouvée par
+  l'horloge du combat de PCSX2 plutôt que par le compteur de frames. 863 (essai), 864 (témoin : poke à 1400).
