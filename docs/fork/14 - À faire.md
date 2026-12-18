@@ -3469,3 +3469,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - Correction visée, générale (pas propre à SC3) : ne plus déduire la frame du portage d'un compte de lectures
       recalé à chaque phase, mais faire correspondre chaque lecture de manette de PCSX2 à la frame de logique du jeu
       (compteur relevé par le stub à chaque lecture), pour tous les jeux qui lisent la manette par `scePadRead`.
+    - 775 (reprise à 3647 depuis les points refaits par 774, PCSX2 4604) : ancrage à 3706 sur 201676476, comme depuis le
+      démarrage ; plus d'écart à 3735 ; 23 écarts de 3773 à 3795. L'ancrage d'une lecture trop tôt venait de l'ancien
+      point de reprise (pris à PCSX2 4607, une autre phase des doubles lectures de l'avance d'image), non reproduit.
+      Option ajoutée à l'essai : `--pad-anchor-keep N` (garder l'ancrage au changement de phase quand l'ancien tombe à N
+      lectures près du nouveau). 776 : 3647 → 3800 avec l'option ; 777 : témoin ; 778 : trace de 0x4ba044 à 3773.
