@@ -3776,3 +3776,10 @@ attendent et le reste continue.
   chaque frame, décalage cherché à ±12). 8276 : 3647 → 3850 avec cette observation. Si PCSX2 est décalé d'une frame
   sur cette alternance : une option du moteur pour inverser la parité au bon moment (utile à tout jeu après un
   chargement) sera la prochaine étape.
+- 8275 (avance image par image chronométrée, 232 frames) : appui 20,1 ms, **attente du compteur du jeu 79,2 ms**,
+  remise en pause 2,3 ms. Le temps est dans la réaction de PCSX2 à la touche d'avance (le compteur était interrogé
+  toutes les 10 ms : jusqu'à 10 ms perdus). Changement : interrogation toutes les 2 ms ; 8278 (mesure), 8279 (témoin).
+  Au-delà, la réaction de PCSX2 elle-même : rien à gagner côté banc.
+- 8276 (observation de 0x46e980, 8 octets) : pas de décalage net (0x46e980 est un compteur libre, différent des deux
+  côtés). 0x46e984 observé seul : 8277.
+- 828 (`partie4` en entier) en cours depuis 14h11.
