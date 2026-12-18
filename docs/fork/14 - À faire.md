@@ -3762,3 +3762,17 @@ Suivi : un réveil calé sur la fin de chaque test, et des réveils de secours e
 la chaîne casserait (leçon de la nuit du 17 au 18/12). La file garde au moins deux tests d'avance.
 Limite connue : une compilation passe par la VM (WinBoat) ; si elle ne répond pas, les étapes qui en dépendent
 attendent et le reste continue.
+- 823 : compilation (horloges du jeu dérivées). 824/825 (portage seul, sans / avec l'horloge en avance d'une
+  demi-frame par frame depuis 1100) : cette fois la dérive agit : 0x473e00 (temps mesuré de la frame) passe de 0x106
+  à 0x1a4, 0x46e980 avance plus vite ; **0x46e984 ne change pas** : il alterne 0 / 01010000 d'une frame à l'autre,
+  indépendamment de l'horloge (la parité de la trame, probablement).
+- 826 (vérification de l'horloge, caméra 3647 → 3850) : les valeurs du portage bougent avec l'horloge (au moins les
+  mots d'horloge eux-mêmes, à chaque frame depuis 1124), mais **aucun écart de la caméra n'est fait de mots qui
+  bougent avec l'horloge** : aucun n'est marqué `[clock]`. Conclusion : l'horloge du portage n'est pas la cause de
+  la caméra. 827 (témoin) : poke relevé.
+- Piste suivante : 0x46e984 (1 dans le portage, 0 dans PCSX2 à 3704) suit une alternance d'une frame sur l'autre ;
+  si celle de PCSX2 est décalée d'une frame (une trame de plus pendant un chargement), la caméra, qui démarre peut-être
+  sur une trame paire, démarre une frame plus tard. `state.txt` : 0x46e980 n'est plus donné, il est observé (comparé
+  chaque frame, décalage cherché à ±12). 8276 : 3647 → 3850 avec cette observation. Si PCSX2 est décalé d'une frame
+  sur cette alternance : une option du moteur pour inverser la parité au bon moment (utile à tout jeu après un
+  chargement) sera la prochaine étape.
