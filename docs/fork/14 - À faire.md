@@ -3556,3 +3556,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
 - Enregistrement `partie4` (18/12) : trois combats complets d'affilée en mode Arcade avec Siegfried, environ 8900
   frames, joué en plein écran (`port.py --record` écrit maintenant un video.ini « mode = borderless » pour
   l'enregistrement seulement). Pour A2.
+    - 786, 788 et 791 (témoins) : poke relevé. 787 : l'état aléatoire n'était donné qu'aux frames où un écart était
+      trouvé (placé après le retour anticipé de `check_state`) ; déplacé (789 : contrôle intermédiaire). 790 (3647 →
+      3800) : état aléatoire donné à 3703 (2 mots) et 3704 (6 mots) ; la caméra diffère toujours dès 3705 et les 23
+      écarts restent : le hasard n'en est pas la cause. Mémoires de 783 : à 3705, PCSX2 a encore la caméra d'avant
+      (0x46eed0 4,2359) et le portage la nouvelle (1,457) ; à 3706 les deux ont changé, avec d'autres valeurs : la
+      caméra de victoire démarre une frame plus tard dans PCSX2, puis suit un autre chemin. À la fin de 3704, le portage
+      a déjà 0x46e984 = 00010000 (PCSX2 0), 0x46e980 de07de07 (PCSX2 45364536), 0x46f2e8/0x46f2ec 0 / 01000500 (PCSX2
+      01824580 / 0000020b). 792 : trace de 0x46e984 à 3704.
+    - Interruption du suivi le 18/12 de 4h30 à 8h45 (heure de France) : aucun test lancé pendant ces quatre heures.
