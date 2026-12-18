@@ -6,6 +6,7 @@
 #include "sc3_wipe.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
+#include "sc3_live_picture.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -114,7 +115,7 @@ namespace sc3
 
         struct LivePicture
         {
-            uint64_t sample = 0;
+            uint64_t sample = 0, frame = ~0ull;
             std::shared_ptr<bozo::render::Texture> texture;
         };
 
@@ -462,8 +463,8 @@ namespace sc3
         // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them is transparent black but
         // for a few texels; a page with any alpha is not one). Its texels are taken from the game's memory, from the
         // file's own upload: after the A+D write of BITBLTBUF to the page's TBP (CT32) and TRXREG, each IMAGE GIF tag's
-        // data, inline or where the DMA REF after it points. Decoded again when what it reads changes (sampled), kept by
-        // page.
+        // data, inline or where the DMA REF after it points. Decoded again when what it reads changes (every texel hashed,
+        // once a frame), kept by page.
         std::shared_ptr<bozo::render::Texture> livePage(const packs::LoadedImages::Image &image, uint32_t block, const Page &out,
                                                         const bozo::render::Texture &packed)
         {
@@ -518,13 +519,13 @@ namespace sc3
             }
             if (pieces.empty())
                 return nullptr;
-            // A sample of the texels: a picture read into the same place again is decoded again.
-            uint64_t sample = 0xCBF29CE484222325ull;
-            for (const auto &[at, bytes] : pieces)
-                for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
-                    sample = (sample ^ peek64(at + o)) * 0x100000001B3ull;
             LivePicture &picture = s.livePictures[{image.base, tbp}];
-            if (picture.texture && picture.sample == sample && picture.texture->width == w && picture.texture->height == h)
+            const bool fits = picture.texture && picture.texture->width == w && picture.texture->height == h;
+            if (fits && picture.frame == s.frames)
+                return picture.texture;
+            picture.frame = s.frames;
+            const uint64_t sample = live::pictureHash(pieces, peek64);
+            if (fits && picture.sample == sample)
                 return picture.texture;
             std::vector<uint8_t> texels;
             texels.reserve(want);
