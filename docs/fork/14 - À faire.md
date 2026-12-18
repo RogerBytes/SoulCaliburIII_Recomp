@@ -2516,7 +2516,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : écart connu, cause non trouvée)
+A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : cause à trouver par la remontée automatique)
 A2   Deux combats d'affilée       ████████░░  85 %   (partie4 entier ; écarts classés ; disque : vitesse gardée, valeur du combattant 2 à corriger dans le portage)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -3957,3 +3957,8 @@ attendent et le reste continue.
   la correction de la valeur du combattant 2 dans le portage (build du jeu, avec Harry).
 - Décision de Harry (18/12, 23h40) : les corrections du portage trouvées par le banc se font au fil de l'eau
   (A2 : valeur du combattant 2 ; A1 : caméra, si l'écart vient du portage), avec une pull request à chaque fois.
+- Validé par Harry (18/12, 23h50), dans A1 : **remontée automatique de la cause**. Au premier mot qui diffère, le
+  banc trouve l'instruction du jeu qui l'écrit (trace du portage), ce qu'elle a lu, quelle donnée lue diffère déjà
+  de PCSX2 (mémoire comparée à la frame), et recommence jusqu'à la première différence de la chaîne. Le rapport
+  donne : la donnée, la frame, la fonction qui l'écrit. Premier cas : la caméra de fin de combat. Ensuite valable
+  pour tous les écarts, tous les jeux.
