@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
 ### Added
 - **Plugins** (#135). A `.dll` or `.so` in `game/plugins/` is loaded when the game starts and can read the game's
   memory, take over game functions, receive the text the game draws, and follow the settings window, the engine's
@@ -15,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 ### Changed
 - `input.ini` is now written with the default bindings the first time the game starts without one, so you can edit
   your controls by hand without opening the Controls window first (#131).
+- BozoEngine updated from 0.7.72 to 0.7.88. It brings the `input.ini` and Save states fixes and the hooks that let
+  plugins follow the settings window, the engine's notices and the pads.
 
 ### Fixed
 - Museum art gallery: full-screen pictures no longer keep showing the previous picture (#134).
