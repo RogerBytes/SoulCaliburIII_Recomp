@@ -3900,3 +3900,9 @@ attendent et le reste continue.
   (lignes `timer` de `state.txt`, PCSX2 ~957 devant, donnés à chaque frame en mode détaillé) comparés et jamais
   donnés. Changement : ils sont laissés hors de la comparaison et donnés à chaque pause ; les premiers mots
   différents sont écrits au rapport. 853 : même essai ; 854 : témoin.
+- 853/854 (mode rapide, compteurs mis de côté et donnés) : toujours tout différent. Au combat (853) : positions des
+  combattants (0x525124…) et drapeaux de commande différents dès le premier contrôle : les manettes n'arrivent
+  probablement pas comme il faut. Avant le combat (854, depuis 1168) : mots d'état d'entrée en scène (0x4d7824,
+  0x4f2eec…) : le mode détaillé donne à PCSX2 la mémoire du portage aux changements de phase (phasestate), le mode
+  rapide non. 855 : mode rapide avec, aux 6 premières pauses, l'horloge du combat des deux côtés et l'état des
+  entrées de la table des manettes ; 856 : mode détaillé sur le même début (référence).
