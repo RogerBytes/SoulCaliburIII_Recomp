@@ -3736,3 +3736,11 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   `sc3_clock.cpp` (lignes, horloge de frame). Les tests 806 et 813 ne prouvaient donc rien. 823 : compilation ;
   824/825 : vérification (sans / avec dérive) ; 826 : vérification de l'horloge sur la caméra (3647 → 3850) ; 827 :
   témoin.
+- 821 (témoin, `--no-limiter`) : poke relevé, deux différences de timing.
+- 822 (A2, `partie4` jusqu'à 4500) : 120 différences, dont 10 de timing. Elles se regroupent : mots de manette du
+  combattant 2 (0x4d7858 et voisins, 2173-2591), mots de pose du combattant 1 (0x4ba044, 0x4ba04c, 0x4ba0c4,
+  2847-2860, la même famille que la pose d'après combat de `partie3`, ici à une fin de round), mots de manette du
+  combattant 1 (0x4ba0d8 et voisins, 3157-3185, 3679-3712). Mémoire des combattants identique à toutes les captures
+  sauf 2843 (3 mots) ; le combat continue pareil (deuxième combat contre Taki identique à 4343). La planche 08 (2543)
+  montre deux images différentes alors que la mémoire est la même : la capture du portage n'est pas à la frame
+  exacte (E16). 828 : `partie4` entier.
