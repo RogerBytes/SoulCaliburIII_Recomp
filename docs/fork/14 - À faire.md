@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : écart connu, cause non trouvée)
-A2   Deux combats d'affilée       ██████░░░░  60 %   (partie4 entier : 3 combats passés)
+A2   Deux combats d'affilée       ████████░░  85 %   (partie4 entier ; écarts tous classés en familles)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
@@ -2534,7 +2534,7 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       █████████░  90 %
-C6   Mode rapide (contrôle réglable, retour en arrière)   ░░░░░░░░░░   0 %
+C6   Mode rapide (contrôle réglable, retour en arrière)   █░░░░░░░░░  10 %
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -3880,3 +3880,17 @@ attendent et le reste continue.
   le comportement de la console (lecteur lent) que le portage ne reproduit pas : un vrai écart de jeu, dû au disque
   instantané. 849 : écritures de 0x4d7808 dans le portage (qui, à quelle frame, quelle valeur) ; 850 : même passage
   avec `PS2X_CD_TIMED=1` (disque au rythme d'un lecteur) : le portage prend-il alors la ligne de l'id 15 ?
+- 849 (écritures de 0x4d7808 dans le portage seul) : écrit par 0x1de24c à la sélection des personnages (l'entrée suit
+  le personnage survolé : id 12, 0x4f9390, jusqu'au combat). 850 (`PS2X_CD_TIMED=1`) : inutilisable avec cet
+  enregistrement (ses appuis calés sans : le portage part dans d'autres menus). Pour vérifier l'id 15 de la console
+  dans le portage, il faudrait un enregistrement fait avec le disque au rythme d'un lecteur. **Question pour Harry** :
+  faut-il, pour le jeu lui-même, des lectures du disque à la vitesse d'un lecteur (le comportement de la console,
+  ici la ligne de table du combattant 2 au second combat d'Arcade) ? Rien de changé dans le jeu.
+- A2 : familles d'écarts toutes identifiées (drapeaux de commande acceptée, poses de fin de round, entrée de table
+  suivant l'ordre des chargements). A2 à 85 %.
+- **C6, mode rapide (commencé, 18/12 soir)** : `replay.py --fast N`. Depuis un point de reprise, PCSX2 tourne seul
+  (728 : ses frames une par une, sans paires), mis en pause toutes les N frames ; sa mémoire est alors comparée à
+  celle du portage à la frame atteinte et aux 6 voisines (`memory_state`). Les manettes : les entrées de la table des
+  N frames suivantes écrites à chaque pause (la table a 64 entrées : N < 57). Rien n'est donné (hasard, compteurs) :
+  un écart est signalé, le mode détaillé dit pourquoi. 851 : premier combat de `partie3-b050` (1514 → 3600, N = 50) ;
+  852 : témoin en mode rapide (le poke de 1400 doit apparaître).
