@@ -3939,3 +3939,10 @@ attendent et le reste continue.
 - Décision (18/12, A2) : pas de lecture du disque à la vitesse d'un lecteur ; les chargements instantanés restent.
   La valeur du combattant 2 (ligne de l'id provisoire 15 sur console) sera corrigée dans le portage, avec Harry
   (build du jeu). D'ici là, le banc classe cet écart comme connu.
+- 869 (partie3 complète en mode rapide, 1514 → 5308 en **55 s**) : 136 contrôles, 68 identiques, 15 à 1 à 3 frames
+  près, 53 à l'écart. Écarts : 2580 (10 mots, un drapeau 0x4ba0c4 et des flottants, en plein combat, à vérifier
+  en mode détaillé : 871), 3720-3947 (fin du combat : famille A1, caméra et pose), puis dès 3983 le second combat
+  après chargement (famille A2). 870 (partie4) : reprise à 1276, avant le combat ; l'horloge du combat ne tourne pas
+  encore, la frame trouvée par l'horloge est fausse (0x1b contre 0x4d), aucun contrôle identique. Le mode rapide ne
+  sait pas encore traverser les phases hors combat ni les chargements : c'est le reste de C6. 872 : partie4 reprise
+  à 2000 (en combat).
