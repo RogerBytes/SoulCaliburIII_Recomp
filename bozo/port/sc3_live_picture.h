@@ -14,8 +14,11 @@ namespace sc3::live
     {
         uint64_t hash = 0xCBF29CE484222325ull;
         for (const auto &[at, bytes] : pieces)
-            for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
+            for (uint32_t o = 0; o + 8u <= bytes; o += 8u)
+            {
                 hash = (hash ^ peek64(at + o)) * 0x100000001B3ull;
+                hash ^= hash >> 29;
+            }
         return hash;
     }
 }
