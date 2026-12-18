@@ -3460,3 +3460,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       PRUNE_HOURS, avait été effacé par `prune_runs`, qui ne gardait que le dossier le plus récent par enregistrement
       (celui de 773). Corrigé : les 4 dossiers les plus récemment utilisés sont gardés, un dossier dont on reprend est
       remis à neuf.
+    - 774 (clé par lecture, depuis le démarrage, jusqu'à 3800) : 26 écarts (1424, 1468, 1896, puis 3773 à 3795), 3 de
+      décalage ; plus aucun écart à 3735-3742. Lectures de manette : 2636 vérifiées, toutes justes. Ancrage au
+      changement de phase : la frame 3706 du portage sur la lecture 201676476 de PCSX2 ; dans 772 (reprise à 3647), sur
+      201676475, une lecture plus tôt. L'écart d'après-combat vient donc de l'ancrage refait après une reprise (une
+      lecture d'avance), pas du jeu. 3773-3795 : combattant 1 0x4ba044, 0x4ba04c, 0x4ba050, 0x4ba054 (PCSX2 2 / 4004,
+      portage 8 / 4008) et 0x4ba0c4. 775 : reprise à 3647 refaite pour reproduire l'ancrage.
+    - Correction visée, générale (pas propre à SC3) : ne plus déduire la frame du portage d'un compte de lectures
+      recalé à chaque phase, mais faire correspondre chaque lecture de manette de PCSX2 à la frame de logique du jeu
+      (compteur relevé par le stub à chaque lecture), pour tous les jeux qui lisent la manette par `scePadRead`.
