@@ -3969,3 +3969,8 @@ attendent et le reste continue.
   près, aucun écart ; mode détaillé ensuite, changement de phase de 2151 passé avec l'état du hasard donné), puis
   arrêt à 2225 : le mode rapide écrasait le compteur de retards du mode détaillé (même nom de variable). Corrigé ;
   875 (essai), 876 (témoin : poke à 2650).
+- 875 : passation à 2133, mode rapide 1514 → 2133 en 10 s (22 identiques, 1 à une frame près, aucun écart), puis
+  mode détaillé propre jusqu'à 2700 (captures 2147 et 2447 identiques). 876 (témoin, poke à 2650) : le mot vu
+  (0x4ba2f8), mais 6 frames après un changement de phase, là où le mode détaillé donne les mots : témoin mal placé,
+  refait loin de toute phase. Changement : `--fast-return`, retour au mode rapide après un changement de phase, quand
+  l'horloge du combat tourne et que le suivant est loin. 877 (essai 1514 → 3600), 878 (témoin : poke à 3300).
