@@ -3928,3 +3928,7 @@ attendent et le reste continue.
   milieu d'une frame. Changement : `--fast-settle`, une avance d'une frame après chaque pause pour s'arrêter en fin
   de frame. 865 (décalage 2), 866 (décalage 1, celui de l'avance image par image). Témoin 864 : reprise au
   point de contrôle 1168, avant le combat (horloges 175 contre 42), à refaire sur une reprise en combat.
+- 865 (décalage 2, fin de frame) : compteurs à une unité près. 866 (décalage 1, fin de frame, par l'horloge) :
+  **premier contrôle identique** (1539), puis à 1566 des drapeaux de manette (PCSX2 voit une entrée que le portage
+  n'a pas) : la pause arrive ~7 frames après la cible, les entrées de ces frames n'étaient pas encore écrites.
+  Changement : entrées écrites step + 16 frames en avant (N plafonné à 40). 867 (essai), 868 (témoin : poke à 1600).
