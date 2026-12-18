@@ -3979,3 +3979,8 @@ attendent et le reste continue.
   (horloge 77 contre 68), et la remise à zéro de l'horloge à 2184 (début de round) tombait dans un passage rapide.
   Changement : départ du retour pris par l'horloge de PCSX2 ; les remises à zéro de l'horloge comptées comme des
   changements de phase. 879 (essai), 880 (témoin : poke à 3300).
+- 879/880 : au retour, l'horloge de PCSX2 et celle du portage identiques (le départ par l'horloge marche), mais les
+  remises à zéro de l'horloge étaient une fausse piste (elle repart à zéro régulièrement dans un round : passations
+  inutiles, retirées). Vraie cause : après une passation, le mode détaillé place PCSX2 avec l'écart du point de
+  reprise (horloge 9000 contre 0700 dès 1659), alors que le mode rapide l'a laissé ailleurs. Changement : l'écart
+  repris là où le mode rapide laisse PCSX2. 881 (essai), 882 (témoin : poke à 3300).
