@@ -2509,16 +2509,16 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 18/12/2026, 13h)
+### Avancement (mis à jour le 18/12/2026, 23h55)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : cause à trouver par la remontée automatique)
-A2   Deux combats d'affilée       ████████░░  85 %   (partie4 entier ; écarts classés ; disque : vitesse gardée, valeur du combattant 2 à corriger dans le portage)
-A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
+A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : cause à trouver par la remontée automatique, à construire ; correction dans le portage si elle vient de là, avec PR)
+A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
+A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
 Partie B — Autres modes
@@ -2534,7 +2534,7 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
-C6   Mode rapide (contrôle réglable, retour en arrière)   ███████░░░  70 %
+C6   Mode rapide (contrôle réglable, retour en arrière)   ███████░░░  70 %   (combat OK ; reste : changements de phase, retour au rapide, chargements)
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -2545,7 +2545,7 @@ E1–E12                            ░░░░░░░░░░   0 %
 E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte                                            █████████░  90 %   (831 : 0 image décalée sur 14 ; PCSX2 apparié par la plus proche)
+E16  Captures du portage à la frame exacte                                            █████████░  90 %   (831 : 0 image décalée sur 14 ; reste : captures de la 3e passe, 840)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
@@ -2557,7 +2557,10 @@ Partie M — Support de mods (après A3)
 M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
 ```
 
-Ordre validé (18/12) : finir A1 (caméra, pose d'après combat), puis C5 (chronométrer un combat entier, corriger les
+Ordre validé (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
+100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
+
+Ancien ordre (18/12, matin) : finir A1 (caméra, pose d'après combat), puis C5 (chronométrer un combat entier, corriger les
 plus grosses pertes de temps), puis A2 (deux combats d'affilée : les écarts après un chargement reconnus), puis C6 (mode
 rapide, une fois tous les écarts sans importance reconnus), puis A3 (parcours Arcade complet, en mode rapide).
 
