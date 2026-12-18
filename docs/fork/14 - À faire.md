@@ -3912,3 +3912,8 @@ attendent et le reste continue.
   commande (0x4ba020…) et positions : les manettes arrivent décalées. 856 (mode détaillé, même début) : propre. 857
   (N = 1) et 858 (N = 5) : si le pas de 1 est juste, c'est l'écriture des entrées en avance qui est fausse ; sinon,
   c'est la façon de compter les lectures de manette en marche libre.
+- 857 (N = 1) : la pause arrive ~8 frames après la reprise en marche libre (22 contrôles sur 186 frames) ; écarts dès
+  1531, avec beaucoup de compteurs à une unité près (PCSX2 une frame derrière) et des mots de manette (0x4ba018
+  04040400 contre 04040600) : les manettes arrivent décalées d'une frame en marche libre. 858 (N = 5) : 7 contrôles
+  identiques à une frame près, puis écarts dès 1600. Essai : décalage de la table des manettes (`--padtable-shift`,
+  1 par défaut, réglé pour l'avance image par image) : 859 (0), 860 (2).
