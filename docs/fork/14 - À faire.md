@@ -3529,6 +3529,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   s'écarte. (Importer directement la sauvegarde du portage dans PCSX2 : trop fragile, mémoire rangée autrement et état
   de toute la console nécessaire.)
   Règles (pas de télémétrie) : tout reste sur le PC du joueur, rien n'est envoyé automatiquement (le joueur joint le
-  fichier à son rapport s'il le veut) ; option visible dans les réglages, désactivée par défaut ; seulement la session
-  en cours, effacée à la fermeture sauf sauvegarde pour un rapport ; seulement les touches de manette ; documenté dans
-  le README.
+  fichier à son rapport s'il le veut) ; option visible dans les réglages, désactivée par défaut ; les 3 dernières
+  sessions gardées, la plus ancienne effacée au lancement suivant (jamais celle qui vient de finir, pour garder celle
+  d'un plantage) ; un enregistrement joint à une sauvegarde pour un rapport jamais effacé automatiquement ; seulement
+  les changements de touches (une heure de jeu : quelques centaines de Ko au plus) ; documenté dans le README.
