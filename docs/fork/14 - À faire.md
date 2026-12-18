@@ -3844,3 +3844,14 @@ attendent et le reste continue.
   face l'image du portage qui correspond à celle de PCSX2 (« picture closest »), maintenant que celles du portage sont
   à la frame exacte : planches fiables. Reste vu en 840 : une passe (run 3) dont des captures diffèrent des deux
   autres, à suivre.
+- 840 (trace de 0x4ba0d8 à 3157) : même fonction 0x1b2160 (appelée de 0x1e26d0), drapeau « commande acceptée » du
+  combattant 1 ; ce qu'elle lit de différent est sa pile.
+- 841 (`partie4` entier, timing jusqu'à ±3 frames, repris à 3105) : mémoire des combattants identique aux 20 captures ;
+  359 écarts gardés, 35 marqués timing. Familles des autres : poses de fin de round du combattant 1 (0x4ba044,
+  0x4ba0c4 : 169), drapeaux « commande acceptée » (0x4d7858, 0x4ba0d8, 0x4ba018 : ~110), et une nouvelle au troisième
+  combat (Cassandra, 7555-7572) : 0x4d98d0-0x4d98d8 du combattant 2, flottants constants (PCSX2 0,47 / 2,15, le
+  portage 0,36 / 2,03) réécrits par le jeu malgré les valeurs données, avec 0x4f2eec (PCSX2 ffffffff, portage 0). Même
+  allure que 0x4ba354 en `partie3` (rapport des vies, l'entrée de table +0x2148 du combattant 2 différente après un
+  chargement : id 3 dans PCSX2, id 4 dans le portage). C'est le vrai sujet d'A2 : l'ordre des chargements.
+  843 : trace de 0x4d7808 (entrée de table du combattant 2) au début du second combat de `partie3-b050` ; 844 : même
+  chose au début du premier combat de `partie4`.
