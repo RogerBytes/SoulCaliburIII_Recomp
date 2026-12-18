@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  90 %
-A2   Deux combats d'affilée       ██░░░░░░░░  20 %
+A2   Deux combats d'affilée       ██████░░░░  60 %   (partie4 entier : 3 combats passés)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
@@ -2533,7 +2533,7 @@ C1b  Paliers, reprise auto        ██████████ 100 %
 C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
-C5   Optimisation (vitesse)       ███████░░░  70 %
+C5   Optimisation (vitesse)       █████████░  90 %
 C6   Mode rapide (contrôle réglable, retour en arrière)   ░░░░░░░░░░   0 %
 
 Partie D — Autres jeux
@@ -2545,7 +2545,7 @@ E1–E12                            ░░░░░░░░░░   0 %
 E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte (numéro de frame de logique)                ░░░░░░░░░░   0 %   (remonté après C5, 18/12)
+E16  Captures du portage à la frame exacte                                            ████████░░  80 %   (831 : 0 image décalée sur 14 ; reste le côté PCSX2)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
@@ -3795,3 +3795,15 @@ attendent et le reste continue.
   (une seconde au plus). Une frame que le jeu ne dessine pas (frame sautée par le jeu lui-même) reste sans image, comme
   sur console. 830 : compilation ; 831 : `partie4` jusqu'à 4500 avec la retenue (images décalées comptées) ; 832 :
   témoin.
+- 8277 : l'observation de 0x46e984 seul a encore comparé les 8 octets (les blocs observés sont alignés sur 8) :
+  pas de conclusion. 834 : mémoires des deux côtés à 3703-3706 (`--dumps`) pour lire 0x46e984 directement.
+- 8278 (interrogation du compteur toutes les 2 ms) : 73,2 ms jusqu'au compteur, mais 8,4 ms jusqu'à la pause (2,3
+  avant) : même total (~101 ms). Rien à gagner de plus côté banc : le reste est la réaction de PCSX2. 8279 : témoin
+  bon.
+- 830 : compilation (retenue du lockstep). **831 (`partie4` jusqu'à 4500, `PS2X_LOCKSTEP_HOLD=1`) : 0 image du
+  portage décalée sur 14 captures (6 avant)**, mêmes 120 écarts (le jeu n'est pas touché). La retenue devient le
+  réglage par défaut du banc (`port.py`, `SETTINGS`). Reste pour E16 : les images de PCSX2 parfois prises une frame à
+  côté (sa capture se fait pendant qu'une frame tourne).
+- C5 : la passe du test de synchronisation (run 3b) est faite en même temps que le run 3 (deux portages dans le même
+  préfixe, chacun son dossier ; le cache des passages relu avant écriture). 833 : mesure, tout refait (`--no-cache`) ;
+  835 : témoin avec la retenue par défaut.
