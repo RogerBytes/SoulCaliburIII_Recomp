@@ -3454,3 +3454,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       3735), dans le portage à 3737 ; le suivant à 4700 (= 3739) contre 3740. L'appui atteint PCSX2 deux frames trop
       tôt : l'ancrage de la table de manette par lecture, refait au changement de phase (3706), décalé, probable. 773 :
       même passage avec `--pad-key logic` ; 774 : avec la clé par défaut, pour comparer.
+    - 773 (`--pad-key logic`, reprise demandée à 3647) : nouvelle clé de points de reprise, donc passage depuis le
+      démarrage ; 2095 écarts dès 1169, lectures de manette toutes « inconnues » : la clé « logic » n'est pas utilisable.
+      774 (clé par défaut) a dû repartir du démarrage aussi : le dossier de points de reprise par défaut, plus vieux que
+      PRUNE_HOURS, avait été effacé par `prune_runs`, qui ne gardait que le dossier le plus récent par enregistrement
+      (celui de 773). Corrigé : les 4 dossiers les plus récemment utilisés sont gardés, un dossier dont on reprend est
+      remis à neuf.
