@@ -3953,3 +3953,5 @@ attendent et le reste continue.
   1514 → 2700), 874 (témoin : poke à 2650, après la passation).
 - C5 passé à 100 % (18/12) : plus aucune piste de gain (le temps restant est la réaction de PCSX2 à chaque image
   avancée) ; la suite de la vitesse passe par le mode rapide (C6).
+- Ordre revu avec Harry (18/12, 23h30) : finir C6, puis E16, A1 et A2 à 100 % **avant** A3. A2 à 100 % passe par
+  la correction de la valeur du combattant 2 dans le portage (build du jeu, avec Harry).
