@@ -3575,3 +3575,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       (~283 s). Comparaisons (`check_state`) : 103 s, dont 79 s dans `same_but_float_bits`. Changement à l'essai
       (option `--advance-wait-pause`) : après l'avance, attendre que PCSX2 soit de nouveau en pause (la frame finie)
       au lieu de 50 ms fixes. 795 : 200 frames avec l'option et `--profile` ; 796 : témoin avec l'option.
+    - 794 (mémoires de 3690 à 3703) : 0x46e980 (deux demi-mots qui avancent d'environ 0x106 par frame des deux côtés,
+      depuis des valeurs différentes : PCSX2 35d535d5, portage cea6cea6 à 3690) et 0x46e984 (3e octet 1 dans PCSX2, 0
+      dans le portage) diffèrent dès 3690 ; l'état de manette du jeu (0x4733a0, 0x473310) est le même. À 3703, 0x46e984
+      change dans le portage (0x12ecfc) une frame avant PCSX2 : la caméra de victoire dépend de ce compteur (une horloge
+      propre, pas la logique du combat). Changement : `timer 0x46e980 0x8 camera-clock` dans state.txt (donné à chaque
+      frame comparée, comme les compteurs des combattants). 797 : 3647 → 3800 ; 798 : témoin.
+    - 795 (`--advance-wait-pause`, 200 frames de 1514) : 47,4 s pour PCSX2 au lieu de 61 (−22 %), 106 ms par avance au
+      lieu de 164 ; mêmes flottants mis de côté que 759 (5075, 1068, 920), aucun écart, aucune frame dont la logique
+      n'avait pas tourné. 796 : témoin avec l'option.
