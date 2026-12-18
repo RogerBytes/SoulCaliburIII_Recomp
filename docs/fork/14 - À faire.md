@@ -3649,5 +3649,7 @@ Banc, C5 (18/12, suite) :
   gain : l'attente de PCSX2 ne vient pas de la synchro d'écran. Option gardée, pas par défaut. 804 (témoin) : poke
   relevé, deux différences de timing (1424, 1468), comme avant.
 - 805 : version du banc compilée avec `PS2X_CLOCK_DRIFT` (21,8 s), installée dans `SC3 bench`.
-- Comparaison des mots (79 s sur un combat) : les blocs sont parcourus par tranches de 64 octets, les tranches égales
-  sautées d'un coup ; mêmes résultats (vérifié sur 3000 cas tirés au hasard). 808 : 200 frames avec profil ; 809 : témoin.
+- Comparaison des mots (79 s sur un combat) : chaque bloc comparé d'un seul coup par numpy (3 µs pour 4 Ko), seuls
+  les mots différents passent ensuite par les règles en Python. Une première version par tranches de 64 octets,
+  taille arbitraire, a été remplacée avant tout essai : avec numpy, il n'y a plus de taille à choisir. Mêmes résultats
+  (vérifié sur 3000 cas tirés au hasard). 808 : 200 frames avec profil ; 809 : témoin.
