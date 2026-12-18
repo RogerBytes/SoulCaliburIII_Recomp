@@ -3514,3 +3514,8 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       portage à 3921 ; 0x46ea50 ~1686,6 / ~1690,8. La caméra diffère donc nettement, et la pose d'après combat (côté
       vu de la caméra) en découle. 780 (témoin) : poke relevé. 781 : caméra observée (avec 0x46eec0) de 1247 à 2000,
       pour trouver où elle commence à différer.
+    - 781 (reprise à 1247 jusqu'à 2000, caméra observée) : 3 écarts, tous de décalage (1424, 1468, 1896). L'objet
+      caméra 0x46eec0 (celui que lit 0x23f590) n'est différent qu'à 3 frames, au chargement du combat (1292). 0x46ea50
+      et 0x46ec10 diffèrent dès 1292 / 1325 presque à chaque frame, avec des valeurs sans rapport (PCSX2 -1802,4 /
+      portage 679,5 à 1292) : une autre structure, pas la caméra lue par la logique. 782 : reprise à 3047 jusqu'à 3780,
+      pour trouver où l'objet caméra commence à différer (fin du premier combat, probable).
