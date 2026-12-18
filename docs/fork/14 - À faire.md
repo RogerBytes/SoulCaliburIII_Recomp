@@ -3565,3 +3565,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       a déjà 0x46e984 = 00010000 (PCSX2 0), 0x46e980 de07de07 (PCSX2 45364536), 0x46f2e8/0x46f2ec 0 / 01000500 (PCSX2
       01824580 / 0000020b). 792 : trace de 0x46e984 à 3704.
     - Interruption du suivi le 18/12 de 4h30 à 8h45 (heure de France) : aucun test lancé pendant ces quatre heures.
+    - 792 (trace de 0x46e984 à 3704) : écrit par 0x12ecfc (près des fonctions de lecture de la manette), déjà
+      différent avant la frame (PCSX2 01010000, portage 01000000) : un état lié à la manette diffère avant la fin du
+      combat. 793 : chronométrage du combat entier (C5) ; 794 : mémoires de 3690 à 3703 et trace de 0x46e984 à 3703.
+      Règle de suivi : toujours au moins deux tests d'avance dans la file.
