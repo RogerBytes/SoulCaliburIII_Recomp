@@ -2551,6 +2551,10 @@ Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
 ```
 
+Ordre validé (18/12) : finir A1 (caméra, pose d'après combat), puis C5 (chronométrer un combat entier, corriger les
+plus grosses pertes de temps), puis A2 (deux combats d'affilée : les écarts après un chargement reconnus), puis C6 (mode
+rapide, une fois tous les écarts sans importance reconnus), puis A3 (parcours Arcade complet, en mode rapide).
+
 A1 à 90 % : le premier combat (contre Sophitia) est identique à l'arrondi et aux décalages d'une frame près
 (769, 774) ; le banc trie les flottants qui dérivent (`--float-drift`) et les écarts de décalage d'une frame ; la
 caméra est observée (comparée, jamais donnée). Reste : la pose d'après combat (3773-3795), qui suit la caméra (778,
