@@ -2509,15 +2509,15 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 17/12/2026)
+### Avancement (mis à jour le 18/12/2026)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  ███████▌░░  75 %
-A2   Deux combats d'affilée       ░░░░░░░░░░   0 %
+A1   Un combat entier sans écart  █████████░  90 %
+A2   Deux combats d'affilée       █░░░░░░░░░  10 %
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
@@ -2530,10 +2530,11 @@ B4   Autres modes                 ░░░░░░░░░░   0 %
 Partie C — Outil rapide et propre
 C1   Sauvegardes d'état           ██████████ 100 %
 C1b  Paliers, reprise auto        ██████████ 100 %
-C2   Nettoyage                    ░░░░░░░░░░   0 %
-C3   Réglages automatiques        ░░░░░░░░░░   0 %
+C2   Nettoyage                    ███░░░░░░░  30 %
+C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
-C5   Optimisation finale          ░░░░░░░░░░   0 %
+C5   Optimisation (vitesse)       █░░░░░░░░░   5 %
+C6   Mode rapide (contrôle réglable, retour en arrière)   ░░░░░░░░░░   0 %
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -2541,13 +2542,19 @@ D2   Steambot Chronicles          █░░░░░░░░░   5 %   (choisi
 
 Partie E — Idées pour après
 E1–E12                            ░░░░░░░░░░   0 %
+E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
+E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
+E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
+E16  Captures du portage à la frame exacte (numéro de frame de logique)                ░░░░░░░░░░   0 %
+
+Partie F — Moteur
+F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ███░░░░░░░  30 %
 ```
 
-A1 à 75 % : le banc est reproductible (716 à 718 identiques, depuis le démarrage comme depuis une reprise), il
-trouve un défaut volontaire à la bonne frame (719) ; l'écart de l'IA (Sophitia) à 1624 venait de l'arrondi de PCSX2
-laissé au plus proche par le banc (714), il n'existe plus avec les réglages par défaut. Reste : 142 écarts jusqu'à
-1760 à expliquer (premier à 1329, positions à quelques derniers bits), le combat entier à repasser (723), la caméra
-à comparer.
+A1 à 90 % : le premier combat (contre Sophitia) est identique à l'arrondi et aux décalages d'une frame près
+(769, 774) ; le banc trie les flottants qui dérivent (`--float-drift`) et les écarts de décalage d'une frame ; la
+caméra est observée (comparée, jamais donnée). Reste : la pose d'après combat (3773-3795), qui suit la caméra (778,
+779 en cours) ; le marquage des écarts qui suivent un chargement (le second combat, 3925) ; A2 commence là.
 
 **Partie A — Mode Arcade (partie rapide) : enchaîner les combats sans écart**
 - A0 (100 %). Vérification mémoire frame par frame dans les menus aussi (validé le 14/12) : chaque écran calé sur le début de
