@@ -3946,3 +3946,8 @@ attendent et le reste continue.
   encore, la frame trouvée par l'horloge est fausse (0x1b contre 0x4d), aucun contrôle identique. Le mode rapide ne
   sait pas encore traverser les phases hors combat ni les chargements : c'est le reste de C6. 872 : partie4 reprise
   à 2000 (en combat).
+- 871 (mode détaillé 2500-2620) : changement de phase à 2588/2589, où le mode détaillé donne l'état du hasard ;
+  l'écart du mode rapide à 2580 vient de là (rien n'est donné en mode rapide). 872 (partie4 reprise à 1882) : écart
+  dès 1933 (mots de phase 0x52661c), la reprise n'est pas en combat. Changement : `--fast-handover`, le mode rapide
+  s'arrête avant le prochain changement de phase du portage et le mode détaillé reprend la main. 873 (essai,
+  1514 → 2700), 874 (témoin : poke à 2650, après la passation).
