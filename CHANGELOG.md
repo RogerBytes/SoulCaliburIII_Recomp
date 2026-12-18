@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Added
+- **Plugins** (#135). A `.dll` or `.so` in `game/plugins/` is loaded when the game starts and can read the game's
+  memory, take over game functions, receive the text the game draws, and follow the settings window, the engine's
+  keys and the pads, through a plain C interface. This lets mods such as Soulcalibur III Access, which reads the game
+  aloud for blind players, work without patching the source. See `docs/PLUGINS.md`.
+- Source files a mod adds can be listed in `release_files.local.txt` so updates keep them (#135).
+
+### Changed
+- `input.ini` is now written with the default bindings the first time the game starts without one, so you can edit
+  your controls by hand without opening the Controls window first (#131).
+
+### Fixed
+- Museum art gallery: full-screen pictures no longer keep showing the previous picture (#134).
+- Settings window, Save states: a slot's Save and Load buttons no longer cover its label in a small window (#133).
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
