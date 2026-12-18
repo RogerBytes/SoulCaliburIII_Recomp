@@ -3710,3 +3710,8 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   fait par `sc3_verification.py` ; vérifié chez Harry : VERDICT OK, 105 empreintes sur 105 aux deux rejeux, en avance
   rapide (~75 s par rejeu, ~89 images/s). `Record.bat` garde maintenant le code de sortie du jeu (`exit.txt`) et sa
   sortie (`out.txt`). Envoyé à un testeur (autre PC).
+- 815 à 817 : arrêtés tout de suite (« no Lutris game found ») : l'exécutable du jeu dans Lutris pointait vers le
+  dossier du test de déterminisme, supprimé après sa compression. Le banc nomme maintenant son jeu Lutris
+  (`lutris_game = "soul-calibur-3"` dans `sc3_pal.toml`) et `port.py` cherche aussi le programme dans le dossier de
+  travail du jeu. Tests refaits : 818 (`--no-limiter`), 819 et 820 (dérive de l'horloge vérifiée), 821 (témoin),
+  822 (`partie4` jusqu'à 4500).
