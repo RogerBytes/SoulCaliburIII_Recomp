@@ -3974,3 +3974,8 @@ attendent et le reste continue.
   (0x4ba2f8), mais 6 frames après un changement de phase, là où le mode détaillé donne les mots : témoin mal placé,
   refait loin de toute phase. Changement : `--fast-return`, retour au mode rapide après un changement de phase, quand
   l'horloge du combat tourne et que le suivant est loin. 877 (essai 1514 → 3600), 878 (témoin : poke à 3300).
+- 877/878 : retour au mode rapide en place (rapide → détaillé → rapide, 5 passages jusqu'à 3600), mais les contrôles
+  après un retour à l'écart : au retour, PCSX2 était 9 frames plus loin que le dernier moment du mode détaillé
+  (horloge 77 contre 68), et la remise à zéro de l'horloge à 2184 (début de round) tombait dans un passage rapide.
+  Changement : départ du retour pris par l'horloge de PCSX2 ; les remises à zéro de l'horloge comptées comme des
+  changements de phase. 879 (essai), 880 (témoin : poke à 3300).
