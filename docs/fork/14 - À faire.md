@@ -3489,3 +3489,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   pour les apparier sans recherche. La comparaison se fait ensuite, hors ligne : images ramenées à la même taille,
   écarts par zones (effets manquants comme le brouillard), son comparé par fenêtres (spectres). À prévoir dès
   maintenant : que chaque image capturée des deux côtés porte son numéro de frame de logique.
+- Comparaison d'images, règles (18/12) : pas de seuil réglé à la main. Luminosité et couleurs générales comparées sur
+  chaque image (menus compris), en valeur absolue, sans calibration ; un écart constant de plus de 1 à 2 % signalé
+  comme résultat (« portage plus sombre de x % de telle frame à telle frame »). Différences par zone (effets manquants)
+  comparées une fois la luminosité de chaque image mise de côté ; leur seuil calculé sur le bruit des seuls détails
+  (contours, textures) entre les deux rendus, jamais sur la luminosité, pour qu'une erreur de luminosité ne fausse pas
+  le réglage. Images gardées : seulement celles qui ont un écart (les quasi identiques sautées).
