@@ -18,7 +18,12 @@ set SC3_TRACE_SCENE=1
 set SC3_PAD_RECORD=%F%\replay.txt
 if exist "%B%\cards" rmdir /s /q "%B%\cards"
 xcopy /e /i /q /y "%F%\card" "%B%\cards" >nul
-"%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%B%\cards" 2> "%F%\log.txt"
+echo Starting the game (sc3.exe)...
+"%~dp0sc3.exe" --elf "%~dp0SCES_533.12" --iso "%~dp0disc.iso" --card-dir "%B%\cards" 2> "%F%\log.txt" > "%F%\out.txt"
+set CODE=%ERRORLEVEL%
+echo sc3.exe exit code %CODE%> "%F%\exit.txt"
+echo sc3.exe ended, exit code %CODE%.
+for %%S in ("%F%\log.txt") do if %%~zS==0 echo The game wrote nothing to its log: it did not start. See %F%\exit.txt and out.txt.
 set FRAMES=0
 for /f "tokens=2" %%A in ('findstr /c:"game frames in" "%F%\log.txt"') do set FRAMES=%%A
 set /a QUIT=FRAMES+3
