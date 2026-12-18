@@ -3593,3 +3593,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       combat : un écart de rythme, comme les décalages d'une frame.
     - `--advance-wait-pause` devient le comportement par défaut (795, 796) ; `--advance-fixed-wait` pour l'ancien.
       799 : combat entier chronométré ; 800 : témoin.
+    - 799 (combat entier, attente de la pause par défaut, `--profile`) : 749 s au lieu de 996 (−25 %), dont 654 s pour
+      PCSX2 au lieu de 908 ; mêmes résultats que 793 (953 écarts dont 3 de décalage, 4 frames rattrapées). Restent :
+      l'appui de la touche (197 s), l'attente du compteur de frames, les comparaisons (99 s). `--advance-press S` (durée
+      de l'appui, à l'essai) : 801 avec 0,02 s sur 200 frames ; 802 : témoin.
