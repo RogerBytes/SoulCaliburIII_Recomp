@@ -3691,3 +3691,11 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
 - le paquet reste complet (jeu et disque compris) : le testeur n'a rien à ajouter ;
 - un match court : un seul round enregistré avec `Record.bat` (le sc3.exe du jour, donc une référence à jour).
 À vérifier ici avant l'envoi : que l'avance rapide garde le verdict OK (le mode déterministe coupe le temps réel).
+- 808 (numpy, 200 frames) : la comparaison des mots passe à 0,6 s (contre ~4 s pour 200 frames avant) ; mêmes mots
+  laissés de côté (5075/1068/920). 809 (témoin) : poke relevé. 810 (même test que 808, données du run 2 gardées) :
+  **50,5 s au lieu de 139,7 s** (−64 %), passages du portage 0,5 s au lieu de ~74 s, mêmes résultats.
+- 8095 (A2, `partie4` du démarrage à 2000) : aucune différence, mémoire des combattants identique à 1343, 1643 et
+  1943 (Siegfried contre Kilik) ; menus : mots de curseur décalés d'un cran par moments (même mesure qu'en A0, la
+  logique de menu de PCSX2 décalée de quelques frames). 8115 : `partie4` jusqu'à 4500 (fin du premier combat).
+- `--no-limiter` (limiteur de vitesse de PCSX2 coupé pendant l'avance image par image) : 815 (200 frames, profil),
+  816 (témoin).
