@@ -3917,3 +3917,7 @@ attendent et le reste continue.
   04040400 contre 04040600) : les manettes arrivent décalées d'une frame en marche libre. 858 (N = 5) : 7 contrôles
   identiques à une frame près, puis écarts dès 1600. Essai : décalage de la table des manettes (`--padtable-shift`,
   1 par défaut, réglé pour l'avance image par image) : 859 (0), 860 (2).
+- 859 (décalage 0) : pire (67 à 270 mots, drapeaux de manette faux dès 1539). 860 (décalage 2) : bien meilleur
+  (23 mots à 1539, seulement des compteurs à une unité près, aucun drapeau de manette ; dérive ensuite). En marche
+  libre, la table doit donc être décalée davantage qu'en avance image par image. Suite : 861 (décalage 3),
+  862 (N = 5, décalage 2).
