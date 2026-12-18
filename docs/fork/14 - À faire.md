@@ -3955,3 +3955,5 @@ attendent et le reste continue.
   avancée) ; la suite de la vitesse passe par le mode rapide (C6).
 - Ordre revu avec Harry (18/12, 23h30) : finir C6, puis E16, A1 et A2 à 100 % **avant** A3. A2 à 100 % passe par
   la correction de la valeur du combattant 2 dans le portage (build du jeu, avec Harry).
+- Décision de Harry (18/12, 23h40) : les corrections du portage trouvées par le banc se font au fil de l'eau
+  (A2 : valeur du combattant 2 ; A1 : caméra, si l'écart vient du portage), avec une pull request à chaque fois.
