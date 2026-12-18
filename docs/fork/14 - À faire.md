@@ -2545,7 +2545,7 @@ E1–E12                            ░░░░░░░░░░   0 %
 E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte (numéro de frame de logique)                ░░░░░░░░░░   0 %
+E16  Captures du portage à la frame exacte (numéro de frame de logique)                ░░░░░░░░░░   0 %   (remonté après C5, 18/12)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
@@ -3744,3 +3744,21 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   sauf 2843 (3 mots) ; le combat continue pareil (deuxième combat contre Taki identique à 4343). La planche 08 (2543)
   montre deux images différentes alors que la mémoire est la même : la capture du portage n'est pas à la frame
   exacte (E16). 828 : `partie4` entier.
+
+## Travail autonome du 18/12 (13h45) au 19/12 (14h) — plan validé
+
+Ordre (validé le 18/12) : finir C5, puis E16 (remonté : une planche de `partie4`, la 08, montrait deux instants
+différents pour une mémoire identique ; tant que les captures du portage ne sont pas à la frame exacte, les planches
+ne sont pas fiables), puis A1 (caméra, vérification de l'horloge corrigée), puis A2 (`partie4` en entier, écarts
+classés). Sans aucune action de Harry : pas de demande d'accès, pas de suppression, pas de confirmation.
+1. C5 : chronométrer chaque étape de l'avance d'une image (appui, réaction de PCSX2, pause, compteur) ; passages du
+   portage lancés en parallèle quand le cache ne vaut plus. Puis C5 clos.
+2. E16 : chaque image du portage nommée par son numéro de frame de logique ; le banc ne cherche plus l'image la plus
+   proche, il prend celle de la frame, et signale en rouge si elle manque.
+3. A1 : résultat de 826 (horloge du portage dérivée, cette fois sur ses propres horloges) ; conclure.
+4. A2 : `partie4` entier (828) ; classer les écarts (mots de manette, mots de pose aux fins de round) ; chercher la
+   cause des mots de manette.
+Suivi : un réveil calé sur la fin de chaque test, et des réveils de secours espacés (toutes les 3 heures) au cas où
+la chaîne casserait (leçon de la nuit du 17 au 18/12). La file garde au moins deux tests d'avance.
+Limite connue : une compilation passe par la VM (WinBoat) ; si elle ne répond pas, les étapes qui en dépendent
+attendent et le reste continue.
