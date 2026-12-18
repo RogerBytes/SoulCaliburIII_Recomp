@@ -1,5 +1,6 @@
 #include "sc3_draw.h"
 #include "sc3_port.h"
+#include "sc3_plugins.h"
 
 #include "bozo/ee/dispatcher.h"
 
@@ -41,6 +42,7 @@ namespace
 #endif
         sc3::tutorial::install(runtime);
         sc3::rae::install(runtime);
+        sc3::plugins::install(runtime);
     }
 }
 

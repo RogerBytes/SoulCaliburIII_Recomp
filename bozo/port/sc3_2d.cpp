@@ -6,6 +6,7 @@
 #include "sc3_wipe.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
+#include "sc3_plugins.h"
 #include "sc3_live_picture.h"
 
 #include "bozo/render/mesh_pack.h"
@@ -1372,6 +1373,15 @@ namespace sc3
             uint32_t at = call.buffer;
             if (peek8(at) == 0u)
                 return;
+            if (!call.dry && plugins::wantsText())
+            {
+                const bool scratch = (at & 0xF0000000u) == kScratchpad;
+                const size_t room = std::min<size_t>(4096u, scratch ? 0x4000u - (at & 0x3FFFu) : kRamMask + 1u - (at & kRamMask));
+                const char *bytes = reinterpret_cast<const char *>(guest(at, 1u));
+                const void *end = std::memchr(bytes, 0, room);
+                plugins::text(bytes, end ? static_cast<size_t>(static_cast<const char *>(end) - bytes) : room, (x0 - 27648.0f) / 16.0f,
+                              (y0f - 29184.0f) / 16.0f);
+            }
             while (true)
             {
                 if (peek16(c + 0x46u) == 0u)
