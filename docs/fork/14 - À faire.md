@@ -3924,3 +3924,7 @@ attendent et le reste continue.
 - 861 (décalage 3) : identique à 860. 862 (N = 5, décalage 2) : écarts dès 1525, compteurs à une unité près plus
   octets bruts de manette (0x4d7798). Changement : `--fast-by-clock`, la frame du portage d'un contrôle trouvée par
   l'horloge du combat de PCSX2 plutôt que par le compteur de frames. 863 (essai), 864 (témoin : poke à 1400).
+- 863 : l'horloge du combat identique (23 = 23) mais les autres compteurs à une unité près : la pause tombe au
+  milieu d'une frame. Changement : `--fast-settle`, une avance d'une frame après chaque pause pour s'arrêter en fin
+  de frame. 865 (décalage 2), 866 (décalage 1, celui de l'avance image par image). Témoin 864 : reprise au
+  point de contrôle 1168, avant le combat (horloges 175 contre 42), à refaire sur une reprise en combat.
