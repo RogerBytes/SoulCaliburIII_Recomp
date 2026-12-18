@@ -2549,6 +2549,9 @@ E16  Captures du portage à la frame exacte (numéro de frame de logique)       
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
+
+Partie M — Support de mods (après A3)
+M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
 ```
 
 Ordre validé (18/12) : finir A1 (caméra, pose d'après combat), puis C5 (chronométrer un combat entier, corriger les
@@ -3613,3 +3616,22 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       part (« DIFFERENCES of the clock »), toujours listée. Raison : le temps du portage est celui du PC, celui de PCSX2
       celui de la console compté cycle par cycle ; ils ne donnent jamais les mêmes nombres. 805 : compilation ;
       806 : caméra de victoire (3647 → 3850) ; 807 : témoin.
+
+## Étude de R-AE pour un support de mods du portage (18/12, validée)
+
+Objectif : savoir faire nous-mêmes, à partir du jeu d'origine, ce que R-AE apporte, pour que le portage le propose
+comme support de mods (au lancement, ou par une option au démarrage), sans dépendre de l'équipe de R-AE. Aucun de
+leurs fichiers (skins, modèles, textures) n'est repris : seule la méthode est étudiée. La branche `rae-support` reste
+telle qu'elle est (R-AE et les ajouts natifs).
+
+Placée après A3 dans l'ordre du banc. Trois points :
+1. **Skins** : comment R-AE les importe (fichiers remplacés ou ajoutés sur le disque, tables de l'ELF qui les
+   désignent, format des modèles et des textures).
+2. **Personnages** : lesquels sont débloqués ou ajoutés (Night Terror, Abyss, peut-être d'autres). Abyss et Night
+   Terror existent déjà dans le jeu d'origine (boss final, personnage caché de certains modes) : vérifier si R-AE les a
+   seulement rendus jouables (tables, écran de sélection) ou s'il a ajouté des données.
+3. **Gameplay de l'Arcade Edition** : où sont ses changements (code de l'ELF, fichiers de coups, dégâts, timings, ou les
+   deux) et sous quelle forme on peut les appliquer au jeu d'origine.
+
+Méthode : comparer l'ISO PAL d'origine et l'ISO R-AE 0.3, d'abord la liste des fichiers (ajoutés, supprimés, changés),
+puis le contenu des fichiers changés, enfin l'ELF fonction par fonction (désassemblage, tables de données).
