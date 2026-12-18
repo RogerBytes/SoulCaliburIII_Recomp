@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Soulcalibur III (port): the determinism test for other PCs.
 
-  python3 sc3_verification.py package "<game folder>" "<test folder>"
-      Makes the folder to send, on its own and in English: sc3.exe, SCES_533.12, disc.iso, sc3_symbols.txt, packs
+  python3 sc3_verification.py package "<game folder>" "<test folder>" [--with-disc]
+      Makes the folder to send, on its own and in English: sc3.exe, sc3_symbols.txt, packs
       (hard links: no extra space on the same disk), the match (replay.txt), the starting memory card (card), the
       settings (user), the reference (reference.txt: SHA-256 of the files, the match's length, its state hashes),
       Verification.bat (two replays; the game itself compares each replay with the reference, BOZO_STATE_REFERENCE:
       VERDICT OK / NOT OK, and RESULT.txt to send back; Windows and Wine) and README.txt.
       The match, its card and its settings come from debug/bench/frozen (Record.bat freezes them before the match is
       played), never from the player's card of the moment.
+      (18/12) The tester's own disc: disc.iso and SCES_533.12 are no longer in the folder (no game data sent); the
+      tester copies his own (the same R-AE 0.3 PAL disc: reference.txt holds their SHA-256). --with-disc: put in as
+      before (a check here). The replays run in fast forward (as fast as the PC goes) at the lowest render scale: the
+      verdict rests on the game's state hashes, not on the pictures. A short match (one round, Record.bat) makes a test
+      of a minute or two.
 """
 import hashlib
 import os
@@ -66,14 +71,21 @@ rem The game itself compares each replay with the reference match (BOZO_STATE_RE
 cd /d "%~dp0"
 echo.
 echo Soulcalibur III R-AE - determinism test
-echo The game replays a recorded match twice by itself (a few minutes). Do not touch anything.
+echo The game replays a recorded match twice by itself, in fast forward (a minute or two). Do not touch anything.
 echo.
+if not exist "%~dp0disc.iso" goto nodisc
+if not exist "%~dp0SCES_533.12" goto nodisc
 set SC3_TEXTURE_CACHE_GB=2
 set PS2X_DETERMINISTIC=1
 set BOZO_STATE_HASH=60
 set BOZO_STATE_REFERENCE=%~dp0reference.txt
 set SC3_TRACE_SCENE=1
 set PS2X_USER_DIR=%~dp0user
+rem Fast forward the whole time, as fast as the PC goes, at the lowest render scale: the verdict is the game's state
+rem hashes, not the pictures (deterministic mode: no real time in the game, whatever its speed).
+set PS2X_FAST_FORWARD=unlimited
+set PS2X_FAST_FORWARD_AT=0-100000
+set PS2X_RENDER_SCALE=1
 for %%P in (1 2) do (
   echo Replay %%P of 2...
   if exist "%~dp0card_copy" rmdir /s /q "%~dp0card_copy"
@@ -103,6 +115,12 @@ if exist "%~dp0RESULT.txt" (echo DONE. Please send back the file RESULT.txt from
 rem The verdict shown in a window everywhere (Lutris and other launchers run this script with no console window).
 if exist "%~dp0RESULT.txt" start "" notepad "%~dp0RESULT.txt"
 pause
+exit /b 0
+:nodisc
+echo disc.iso and SCES_533.12 are missing from this folder.
+echo Copy them here from your own Soulcalibur III R-AE 0.3 PAL recomp folder, then run this file again.
+pause
+exit /b 1
 """
 
 TEST_README = """Soulcalibur III - Resurrected Arcade Edition, native PC port: determinism test
@@ -112,14 +130,15 @@ Thank you for helping! This checks that the game computes exactly the same match
 as on mine, which online play with rollback needs.
 
 1. Unzip this folder anywhere.
-2. Double-click Verification.bat.
-   The game opens and replays a recorded match by itself, twice (a few minutes; it may look
-   faster than normal). Do not touch anything while it runs. It closes by itself.
-3. At the end, RESULT.txt opens in Notepad: its first line is VERDICT OK or VERDICT NOT OK.
-4. Send me back that file, RESULT.txt (it is in this folder), whatever the verdict.
+2. Copy your own disc.iso and SCES_533.12 (Soulcalibur III R-AE 0.3 PAL, the files your recomp
+   uses) into this folder. They are not included: no game data is shared.
+3. Double-click Verification.bat.
+   The game opens and replays a recorded match by itself, twice, in fast forward (a minute or two).
+   Do not touch anything while it runs. It closes by itself.
+4. At the end, RESULT.txt opens in Notepad: its first line is VERDICT OK or VERDICT NOT OK.
+5. Send me back that file, RESULT.txt (it is in this folder), whatever the verdict.
 
 Nothing is installed and nothing is written outside this folder.
-The disc image and the game files are for this test only: please do not share them.
 """
 
 
@@ -137,7 +156,7 @@ def frozen_folder(game):
     return folder if os.path.exists(os.path.join(folder, 'log.txt')) else None
 
 
-def package(game, out):
+def package(game, out, with_disc=False):
     frozen = frozen_folder(game)
     record = os.path.join(frozen, 'replay.txt') if frozen else os.path.join(record_folder(game), 'recording.txt')
     log = os.path.join(frozen, 'log.txt') if frozen else os.path.join(record_folder(game), 'recording_log.txt')
@@ -159,7 +178,8 @@ def package(game, out):
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(os.path.join(out, 'packs'))
-    for name in ('sc3.exe', 'SCES_533.12', 'disc.iso', 'sc3_symbols.txt'):  # the symbol map: the game stops without it
+    # the symbol map: the game stops without it; the disc and its ELF only with --with-disc (the tester's own otherwise)
+    for name in ('sc3.exe', 'sc3_symbols.txt') + (('SCES_533.12', 'disc.iso') if with_disc else ()):
         link_or_copy(os.path.join(game, name), os.path.join(out, name))
     for name in sorted(os.listdir(os.path.join(game, 'packs'))):
         link_or_copy(os.path.join(game, 'packs', name), os.path.join(out, 'packs', name))
@@ -177,7 +197,8 @@ def package(game, out):
         ref.write('sc3_determinism_reference\n')
         for name in ('sc3.exe', 'SCES_533.12', 'disc.iso', 'replay.txt'):
             print(f'hashing {name}...', flush=True)
-            ref.write(f'sha256 {name} {sha256(os.path.join(out, name))}\n')
+            src = os.path.join(out, name) if name in ('sc3.exe', 'replay.txt') or with_disc else os.path.join(game, name)
+            ref.write(f'sha256 {name} {sha256(src)}\n')
         ref.write(f'frames {quit_after}\n')
         for frame in sorted(hashes):
             ref.write(f'state {frame} {hashes[frame]}\n')
@@ -187,12 +208,15 @@ def package(game, out):
         f.write(TEST_README)
     size = sum(os.path.getsize(os.path.join(r, n)) for r, _, ns in os.walk(out) for n in ns)
     print(f'test folder: {out} ({size / 1e9:.1f} GB, {len(hashes)} hashes, a match of {quit_after} frames)')
-    print('Zip it and send it as it is. To check it here first: run Verification.bat in that folder.')
+    print('Zip it and send it as it is. To check it here first: copy disc.iso and SCES_533.12 into it and run '
+          'Verification.bat (remove them before zipping).' if not with_disc else
+          'Zip it and send it as it is. To check it here first: run Verification.bat in that folder.')
 
 
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == 'package':
-        package(sys.argv[2], sys.argv[3])
+    args = [a for a in sys.argv[1:] if a != '--with-disc']
+    if len(args) == 3 and args[0] == 'package':
+        package(args[1], args[2], with_disc='--with-disc' in sys.argv)
         return
     sys.exit(__doc__)
 

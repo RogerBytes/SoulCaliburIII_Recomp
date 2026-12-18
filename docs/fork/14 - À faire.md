@@ -3679,3 +3679,16 @@ Banc, C5 (18/12, suite) :
   les cycles d'une frame : une correction du moteur, utile à tous les jeux. Sinon, l'horloge est hors de cause.
   807 (témoin) : poke relevé, deux différences de timing.
 - A1 n'est donc pas encore clos.
+
+## Test de déterminisme, version courte (18/12)
+
+Un testeur (contact Discord, celui de la demande sur les cartes « dossier ») peut faire le test sur un autre PC :
+c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, affichage normal) est trop lourd.
+`sc3_verification.py package` change :
+- les rejeux en avance rapide (`PS2X_FAST_FORWARD=unlimited`, `PS2X_FAST_FORWARD_AT=0-100000`) à l'échelle de rendu
+  la plus basse (`PS2X_RENDER_SCALE=1`) : le verdict repose sur les empreintes de l'état du jeu, pas sur les images ;
+  deux rejeux gardés ;
+- plus de `disc.iso` ni de `SCES_533.12` dans le paquet : le testeur copie les siens (R-AE 0.3 PAL), leurs SHA-256
+  restent dans `reference.txt` ; `--with-disc` pour l'ancien comportement ;
+- un match court : un seul round enregistré avec `Record.bat` (le sc3.exe du jour, donc une référence à jour).
+À vérifier ici avant l'envoi : que l'avance rapide garde le verdict OK (le mode déterministe coupe le temps réel).
