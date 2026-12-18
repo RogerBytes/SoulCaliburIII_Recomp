@@ -3728,3 +3728,11 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
   soit la dérive : elle absorbe un retard. 8215 : même passage avec l'horloge en avance (là, le compte mesuré doit
   dépasser le seuil et changer, ce qui prouverait que la dérive agit). 0x46e984 alterne 0 / 01010000 d'une frame à
   l'autre dans le portage, indépendamment de l'horloge : à comparer avec PCSX2 (0 à 3704).
+- 8215 (horloge en avance d'une demi-frame par frame) : valeurs **identiques** aussi. La dérive n'agissait donc pas
+  sur SC3. Cause trouvée : le jeu ne lit pas les timers matériels pour sa boucle d'attente ; le portage remplace
+  0x148180 (`ElapsedLines`) et ses autres lectures d'horloge (`Lines`, `FrameClock`) par ses propres fonctions
+  (`bozo/port/sc3_clock.cpp`), calculées sur l'horloge de l'EE sans passer par les timers. Correction : le moteur
+  (branche `bench`) donne la dérive aux portages (`port::clockDrift`), et la branche `bench` du jeu l'ajoute dans
+  `sc3_clock.cpp` (lignes, horloge de frame). Les tests 806 et 813 ne prouvaient donc rien. 823 : compilation ;
+  824/825 : vérification (sans / avec dérive) ; 826 : vérification de l'horloge sur la caméra (3647 → 3850) ; 827 :
+  témoin.
