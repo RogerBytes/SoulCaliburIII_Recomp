@@ -3643,3 +3643,11 @@ Compléments (18/12) :
   une ISO distribuée. Le portage reste sans aucune donnée du jeu : le joueur fournit son disque.
 - Plus tard, hors SC3 : portage de Soulcalibur II (PS2) sur le même principe, avec ses propres mods séparés (dont le
   déblocage de personnages), sans dépendre des ISO modifiées existantes.
+
+Banc, C5 (18/12, suite) :
+- 803 (`--no-vsync`, 200 frames) : PCSX2 46,2 s contre 46,4 s pour 801 ; avance 100 ms par frame, comme avant. Aucun
+  gain : l'attente de PCSX2 ne vient pas de la synchro d'écran. Option gardée, pas par défaut. 804 (témoin) : poke
+  relevé, deux différences de timing (1424, 1468), comme avant.
+- 805 : version du banc compilée avec `PS2X_CLOCK_DRIFT` (21,8 s), installée dans `SC3 bench`.
+- Comparaison des mots (79 s sur un combat) : les blocs sont parcourus par tranches de 64 octets, les tranches égales
+  sautées d'un coup ; mêmes résultats (vérifié sur 3000 cas tirés au hasard). 808 : 200 frames avec profil ; 809 : témoin.
