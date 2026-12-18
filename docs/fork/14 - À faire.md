@@ -3508,3 +3508,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   le réglage. Images gardées : seulement celles qui ont un écart (les quasi identiques sautées).
 - PR #370 (`tests/hw/vu0_round`) fusionnée dans le moteur (18/12, commit 3abea95). Aucun relevé sur PS2 publié pour
   l'instant ; la règle de `mul.s` du moteur (au plus proche) reste à corriger d'après le relevé matériel.
+    - 779 (reprise à 3647, caméra observée) : 0x46ea50 et 0x46ec10 différents à chacune des 152 frames comparées dès
+      3649 (les deux copies permutées d'un côté à l'autre à certains moments). Mémoires de 767 : *(0x51c330) = 0x46eec0
+      des deux côtés ; ses +0x10 / +0x18 (lus par 0x23f590) valent 0,408 / 0,866 dans PCSX2 et 0,374 / 0,918 dans le
+      portage à 3921 ; 0x46ea50 ~1686,6 / ~1690,8. La caméra diffère donc nettement, et la pose d'après combat (côté
+      vu de la caméra) en découle. 780 (témoin) : poke relevé. 781 : caméra observée (avec 0x46eec0) de 1247 à 2000,
+      pour trouver où elle commence à différer.
