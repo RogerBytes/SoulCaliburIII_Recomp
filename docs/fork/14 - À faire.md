@@ -3543,3 +3543,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       frame, PCSX2 4,2359 et portage 4,2358 (même caméra). La caméra de victoire du portage commence à 3705, celle de
       PCSX2 pas encore. Banc : un bloc observé différent est cherché dans les frames du portage autour (±12), le décalage
       compté. 784 : reprise à 3647 jusqu'à 3780 avec ce décalage mesuré.
+    - 784 (reprise à 3647, décalage de la caméra mesuré) : l'objet caméra diffère à 89 frames dès 3705 ; une seule fois
+      PCSX2 a les valeurs du portage d'une frame avant : ce n'est pas un départ décalé, c'est un autre plan. Mémoires
+      de 783 à 3705 : l'état aléatoire diffère (0x4b5c10 : 6 mots ; *(0x579de0) + 0xa8 = 0x579b98, PCSX2 b87b0925,
+      portage 00000001) ; le banc ne le donne qu'aux appuis, et la caméra de victoire est tirée au hasard juste après la
+      fin du combat (aucun appui à ce moment). Banc : l'état aléatoire du portage est aussi donné à chaque changement de
+      phase. 785 : 3647 → 3800 avec ce changement ; 786 : témoin.
