@@ -3653,3 +3653,13 @@ Banc, C5 (18/12, suite) :
   les mots différents passent ensuite par les règles en Python. Une première version par tranches de 64 octets,
   taille arbitraire, a été remplacée avant tout essai : avec numpy, il n'y a plus de taille à choisir. Mêmes résultats
   (vérifié sur 3000 cas tirés au hasard). 808 : 200 frames avec profil ; 809 : témoin.
+- Profil de 803 (200 frames, 136 s) : passages du portage 74 s (le run 2 refait à chaque test : ses mémoires sont
+  effacées pour épargner le disque, son cache ne servait donc jamais), PCSX2 46 s (dont 23 s d'avance image par image
+  et 10 s pour rejoindre la frame de départ), analyses de l'enregistrement 18 s (curseurs des menus, compteurs).
+- Correction (décidée) : ce que le banc tire des mémoires du run 2 (tirages, curseurs des menus, compteurs, état du
+  hasard aux appuis, données des menus) est gardé à côté du passage (`derived.pkl.gz`). Le test suivant avec le même
+  passage, le même `replay.py` et les mêmes options le reprend tel quel : le portage n'est pas relancé et les analyses
+  ne sont pas refaites. Mêmes valeurs à l'octet (mêmes mémoires, même code ; tout changement de `replay.py` refait le
+  calcul). Sans effet avec `--dumps`, `--resync`, `--match`, `--state-dumps`. 808 et 809 enregistrent ces données ;
+  810 (mêmes 200 frames) et 811 (témoin) doivent les reprendre.
+- PCSX2 (avance de 100 ms par frame) : à étudier ensuite ; s'il n'y a pas de moyen, on s'arrête là.
