@@ -3688,7 +3688,6 @@ c'est la vérification prévue avant le netplay. L'ancien paquet (2 × 5 min, af
 - les rejeux en avance rapide (`PS2X_FAST_FORWARD=unlimited`, `PS2X_FAST_FORWARD_AT=0-100000`) à l'échelle de rendu
   la plus basse (`PS2X_RENDER_SCALE=1`) : le verdict repose sur les empreintes de l'état du jeu, pas sur les images ;
   deux rejeux gardés ;
-- plus de `disc.iso` ni de `SCES_533.12` dans le paquet : le testeur copie les siens (R-AE 0.3 PAL), leurs SHA-256
-  restent dans `reference.txt` ; `--with-disc` pour l'ancien comportement ;
+- le paquet reste complet (jeu et disque compris) : le testeur n'a rien à ajouter ;
 - un match court : un seul round enregistré avec `Record.bat` (le sc3.exe du jour, donc une référence à jour).
 À vérifier ici avant l'envoi : que l'avance rapide garde le verdict OK (le mode déterministe coupe le temps réel).
