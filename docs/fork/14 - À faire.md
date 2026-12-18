@@ -2509,7 +2509,7 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 18/12/2026)
+### Avancement (mis à jour le 18/12/2026, 13h)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  90 %
-A2   Deux combats d'affilée       █░░░░░░░░░  10 %
+A2   Deux combats d'affilée       ██░░░░░░░░  20 %
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %
 A4   Cas particuliers             ░░░░░░░░░░   0 %
 
@@ -2533,7 +2533,7 @@ C1b  Paliers, reprise auto        ██████████ 100 %
 C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
-C5   Optimisation (vitesse)       █░░░░░░░░░   5 %
+C5   Optimisation (vitesse)       ███████░░░  70 %
 C6   Mode rapide (contrôle réglable, retour en arrière)   ░░░░░░░░░░   0 %
 
 Partie D — Autres jeux
@@ -2549,6 +2549,9 @@ E16  Captures du portage à la frame exacte (numéro de frame de logique)       
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
+
+Partie N — Netplay
+N1   Déterminisme sur un autre PC (test court envoyé)   ████░░░░░░  40 %
 
 Partie M — Support de mods (après A3)
 M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
