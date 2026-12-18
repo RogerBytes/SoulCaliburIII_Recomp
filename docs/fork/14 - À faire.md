@@ -2548,7 +2548,7 @@ E15  Longues sessions (mode rapide, captures seulement aux écarts)             
 E16  Captures du portage à la frame exacte (numéro de frame de logique)                ░░░░░░░░░░   0 %
 
 Partie F — Moteur
-F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ███░░░░░░░  30 %
+F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
 ```
 
 A1 à 90 % : le premier combat (contre Sophitia) est identique à l'arrondi et aux décalages d'une frame près
@@ -3502,3 +3502,5 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   comparées une fois la luminosité de chaque image mise de côté ; leur seuil calculé sur le bruit des seuls détails
   (contours, textures) entre les deux rendus, jamais sur la luminosité, pour qu'une erreur de luminosité ne fausse pas
   le réglage. Images gardées : seulement celles qui ont un écart (les quasi identiques sautées).
+- PR #370 (`tests/hw/vu0_round`) fusionnée dans le moteur (18/12, commit 3abea95). Aucun relevé sur PS2 publié pour
+  l'instant ; la règle de `mul.s` du moteur (au plus proche) reste à corriger d'après le relevé matériel.
