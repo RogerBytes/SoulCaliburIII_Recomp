@@ -124,6 +124,7 @@ AMD Ryzen 7 3800X. Le paquet est prêt : refaire `package` (dossier propre), le 
 | AMD Ryzen 7 3800X (Harry) | Linux, Proton | OK (116/116) |
 | Intel Core i7-10750H (autre PC, `determinism/RESULT1.txt`) | — | OK (116/116, les deux rejeux) |
 | Intel Core i3-7020U (PC de la tante de Harry, 10/12) | Windows | OK (116/116, les deux rejeux) |
+| (4e test, 18/12 : paquet court `SC3 Determinism Test Short`, version actuelle, en avance rapide) | — | en attente |
 
 **09/12 : prouvé entre AMD et Intel** — la même partie, au bit près, sur deux PC de marques de processeur
 différentes. Les résultats suivants s'ajoutent dans `docs/fork/determinism/` (`README.md`).

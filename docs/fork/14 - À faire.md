@@ -2551,7 +2551,7 @@ Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
 
 Partie N — Netplay
-N1   Déterminisme sur un autre PC   ████████░░  80 %   (OK le 09/12 sur Intel i7-10750H ; test court du jour envoyé pour la version actuelle)
+N1   Déterminisme sur un autre PC   █████████░  90 %   (OK : Ryzen 7 3800X, i7-10750H, i3-7020U ; 4e test, court, version actuelle, envoyé le 18/12)
 
 Partie M — Support de mods (après A3)
 M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
