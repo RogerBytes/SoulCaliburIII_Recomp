@@ -3483,3 +3483,9 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - Banc : lignes `observe <adresse> <octets> [nom]` dans state.txt, blocs comparés à chaque frame et jamais donnés
       (première frame où ils diffèrent, nombre de frames, dans le rapport). SC3 : caméra observée (0x46ea50 et sa copie
       0x46ec10). 779 : 3647 → 3800 avec la caméra observée ; 780 : témoin.
+- Images et son sur toutes les frames, sans ralentir (18/12, demande) : séparer l'enregistrement de la comparaison.
+  PCSX2 joue l'enregistrement à pleine vitesse avec sa capture vidéo intégrée (toutes les images, et le son), le
+  portage enregistre lui-même chaque image et son son ; chaque image notée avec le numéro de frame de logique du jeu,
+  pour les apparier sans recherche. La comparaison se fait ensuite, hors ligne : images ramenées à la même taille,
+  écarts par zones (effets manquants comme le brouillard), son comparé par fenêtres (spectres). À prévoir dès
+  maintenant : que chaque image capturée des deux côtés porte son numéro de frame de logique.
