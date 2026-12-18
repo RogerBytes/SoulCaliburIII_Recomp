@@ -6,6 +6,7 @@
 #include "sc3_wipe.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
+#include "sc3_live_picture.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -519,10 +520,7 @@ namespace sc3
             if (pieces.empty())
                 return nullptr;
             // A sample of the texels: a picture read into the same place again is decoded again.
-            uint64_t sample = 0xCBF29CE484222325ull;
-            for (const auto &[at, bytes] : pieces)
-                for (uint32_t o = 0; o + 8u <= bytes; o += 4096u)
-                    sample = (sample ^ peek64(at + o)) * 0x100000001B3ull;
+            const uint64_t sample = live::pictureHash(pieces, peek64);
             LivePicture &picture = s.livePictures[{image.base, tbp}];
             if (picture.texture && picture.sample == sample && picture.texture->width == w && picture.texture->height == h)
                 return picture.texture;
