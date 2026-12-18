@@ -3965,3 +3965,7 @@ attendent et le reste continue.
   de PCSX2 (mémoire comparée à la frame), et recommence jusqu'à la première différence de la chaîne. Le rapport
   donne : la donnée, la frame, la fonction qui l'écrit. Premier cas : la caméra de fin de combat. Ensuite valable
   pour tous les écarts, tous les jeux.
+- 873/874 : la passation marche (mode rapide 1514 → 2129 en 10 s, 20 et 21 contrôles identiques, le reste à une frame
+  près, aucun écart ; mode détaillé ensuite, changement de phase de 2151 passé avec l'état du hasard donné), puis
+  arrêt à 2225 : le mode rapide écrasait le compteur de retards du mode détaillé (même nom de variable). Corrigé ;
+  875 (essai), 876 (témoin : poke à 2650).
