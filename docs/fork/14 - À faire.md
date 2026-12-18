@@ -3807,3 +3807,18 @@ attendent et le reste continue.
 - C5 : la passe du test de synchronisation (run 3b) est faite en même temps que le run 3 (deux portages dans le même
   préfixe, chacun son dossier ; le cache des passages relu avant écriture). 833 : mesure, tout refait (`--no-cache`) ;
   835 : témoin avec la retenue par défaut.
+- 832/835 (témoins avec la retenue) : poke relevé ; un écart de timing de plus (1366), les autres comme avant.
+- 833 (`--no-cache`, passages du portage refaits) : la passe 3b faite en même temps que le run 3 ne fait rien
+  gagner (3 + 3b : 191 s ensemble, ~96 s chacun seuls : deux portages en même temps vont chacun deux fois moins vite).
+  Retiré. La retenue du lockstep rend chaque passage plus lent (~96 s au lieu de ~67 s sur `partie3-b050`) ; les
+  passages restent en cache, le coût ne revient qu'après une compilation. C5 clos (90 %).
+- 834 (mémoires à 3703-3706) : **cause probable de la caméra**. Le mot 0x473e00 (lignes écoulées depuis la trame,
+  mesurées à la sortie de la boucle d'attente du jeu) vaut 0x101 (257) à chaque frame dans PCSX2, 0x106/0x107
+  (262/263) dans le portage. 0x46e984 : 0 dans PCSX2 (0101 à 3704 seulement), et dans le portage un 1 qui alterne
+  entre ses octets 2 et 3 d'une frame à l'autre. Lecture : le travail d'une frame coûte plus de cycles dans le portage
+  (son modèle du temps de l'EE) que dans PCSX2 (`EECycleRate=1`, son EE un peu accéléré, choisi pour supprimer ses
+  propres frames lentes) ; le jeu voit les frames du portage « en retard » et le note dans 0x46e984, ce qui peut
+  décaler d'une frame ce qui en dépend (départ de la caméra, poses de fin de round). Test sans compilation : l'horloge
+  du portage un peu en retard (`PS2X_CLOCK_DRIFT=1100:-120000`, environ 6 lignes par frame) : 836 (portage seul :
+  0x473e00 doit tomber vers 0x101 et 0x46e984 à 0), 837 (caméra 3647 → 3850 avec cette dérive : la caméra
+  démarre-t-elle à la même frame ?), 838 (témoin).
