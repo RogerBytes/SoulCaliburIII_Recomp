@@ -3666,3 +3666,16 @@ Banc, C5 (18/12, suite) :
 - A2 commencé en parallèle de C5 (18/12, décidé) : `partie4` intercalée dans la file (8095 : du démarrage à 2000,
   menus puis début du premier combat ; ses premières sauvegardes d'état). Les tests d'optimisation suivants pourront se
   faire sur `partie4`.
+- 806 (vérification de l'horloge, caméra de victoire) : la nouvelle compilation rend les sauvegardes d'état
+  inutilisables (leur clé contient la version du portage) ; le test est reparti du démarrage, jusqu'à 3850 en 9 min.
+  Résultat : avec l'horloge du portage en avance de 589824 cycles de plus à chaque frame, **aucune** valeur surveillée
+  du portage ne bouge, à aucune frame. Les écarts de la caméra (3773-3795) et de nouveaux à 3808-3817 (mêmes mots
+  0x4ba044, 0x4ba04c, 0x4ba0c4 du combattant 1) ne sont donc pas marqués « horloge ». L'hypothèse « caméra due à
+  l'horloge » n'est pas confirmée du côté du portage. Piste restante : le portage paraît déjà « en retard » à chaque
+  frame pour la boucle d'attente du jeu (0x46e984 = 1 chez lui, 0 dans PCSX2 à 3704) ; une horloge plus rapide ne
+  change rien à un retard déjà là, une horloge plus lente pourrait le faire disparaître. `PS2X_CLOCK_DRIFT` accepte
+  maintenant une dérive négative. 812 : compilation ; 813 : 3647 → 3850 avec `--clock-drift -2949120` (une
+  demi-frame de retard par frame) ; 814 : témoin. Si la caméra change, la cause est la façon dont le moteur compte
+  les cycles d'une frame : une correction du moteur, utile à tous les jeux. Sinon, l'horloge est hors de cause.
+  807 (témoin) : poke relevé, deux différences de timing.
+- A1 n'est donc pas encore clos.
