@@ -3584,3 +3584,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
     - 795 (`--advance-wait-pause`, 200 frames de 1514) : 47,4 s pour PCSX2 au lieu de 61 (−22 %), 106 ms par avance au
       lieu de 164 ; mêmes flottants mis de côté que 759 (5075, 1068, 920), aucun écart, aucune frame dont la logique
       n'avait pas tourné. 796 : témoin avec l'option.
+    - 796 et 798 (témoins) : poke relevé. 797 (compteur 0x46e980 donné à chaque frame) : rien ne change (caméra
+      différente dès 3705, mêmes 23 écarts) : la valeur donnée ne tient pas, PCSX2 retrouve la sienne à la frame
+      suivante (+0x701 par frame des deux côtés). Ce compteur est alimenté par une source de temps : la boucle d'attente
+      de l'image du jeu (0x12ec68-0x12ecfc : appel de 0x153ef0, le brassage du hasard sauté des deux côtés, et de
+      0x148180, lecture d'un compteur matériel), qui écrit aussi les octets 0x473e28 (PCSX2 01010002, portage 01000201)
+      et 0x46e984. Le départ de la caméra de victoire dépend donc du rythme d'attente de l'image, pas de la logique du
+      combat : un écart de rythme, comme les décalages d'une frame.
+    - `--advance-wait-pause` devient le comportement par défaut (795, 796) ; `--advance-fixed-wait` pour l'ancien.
+      799 : combat entier chronométré ; 800 : témoin.
