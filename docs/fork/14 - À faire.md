@@ -3597,3 +3597,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       PCSX2 au lieu de 908 ; mêmes résultats que 793 (953 écarts dont 3 de décalage, 4 frames rattrapées). Restent :
       l'appui de la touche (197 s), l'attente du compteur de frames, les comparaisons (99 s). `--advance-press S` (durée
       de l'appui, à l'essai) : 801 avec 0,02 s sur 200 frames ; 802 : témoin.
+    - 800 et 802 (témoins) : poke relevé. 801 (appui de 0,02 s) : 46,4 s pour PCSX2 au lieu de 47,4, appui 4,9 s au lieu
+      de 11,8 ; mêmes résultats. Gain faible (l'attente de PCSX2 absorbe le reste) mais sans risque : 0,02 s par défaut.
+      `--no-vsync` (à l'essai) : 803 sur 200 frames ; 804 : témoin.
+    - Caméra de victoire (question : correction à faire dans le portage ?) : pas pour l'instant. Son départ dépend de la
+      boucle d'attente de l'image du jeu et du compteur matériel qu'elle lit ; le portage n'imite pas ce compteur. Une
+      horloge matérielle imitée image par image dans le moteur pourrait aligner ce départ sur la console : idée notée,
+      sans effet visible pour un joueur (une frame au début de la caméra de victoire).
