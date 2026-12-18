@@ -3861,3 +3861,10 @@ attendent et le reste continue.
   différents avant elle) ; 846 : témoin. 844 (même trace sur `partie4` à 1200) : mémoire de PCSX2 à 1200 absente (la
   reprise automatique est partie d'un point plus loin) ; à refaire au début du troisième combat, là où la famille
   0x4d98d0 apparaît.
+- 845 (`--trace-fn all@3925`) : 20272 lectures pendant la frame, 2982 mots déjà différents avant elle, presque tous
+  dans le tas (0x88xxxx-0x8bxxxx : à 0 dans PCSX2, remplis dans le portage), la table de fichiers (0xd708xx) et les
+  objets de la scène : à la frame 3925 du portage, PCSX2 est encore en plein chargement (le sien dure 34 frames de
+  plus, lectures du disque à la vitesse d'un lecteur). Lecture : l'entrée de table du combattant 2 (0x4d7808 : id 3
+  dans PCSX2, id 4 dans le portage) suit l'ordre dans lequel les chargements se terminent, qui n'est pas le même
+  quand le disque est instantané. 846 (témoin) : poke relevé. 847/848 : mémoires à 3965 et 4005 (chargements finis
+  des deux côtés) pour comparer les tables d'entrées (0x4f9200-0x4f9300) et ce que contiennent les ids 3 et 4.
