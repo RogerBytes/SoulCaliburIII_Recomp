@@ -3519,3 +3519,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       et 0x46ec10 diffèrent dès 1292 / 1325 presque à chaque frame, avec des valeurs sans rapport (PCSX2 -1802,4 /
       portage 679,5 à 1292) : une autre structure, pas la caméra lue par la logique. 782 : reprise à 3047 jusqu'à 3780,
       pour trouver où l'objet caméra commence à différer (fin du premier combat, probable).
+- Release des outils figés du banc (18/12) : l'AppImage de PCSX2 2.8.2 et le runner Proton utilisés, dans une release à
+  part du fork du moteur (pas chez les mainteneurs), la description donnant pour chacun la version exacte, la licence
+  (PCSX2 : GPL-3) et le lien vers ses sources (tag 2.8.2 du dépôt de PCSX2) ; l'empreinte SHA-256 est affichée par
+  GitHub. À faire avec la page d'outil en anglais (issue), quand d'autres pourront lancer le banc.
