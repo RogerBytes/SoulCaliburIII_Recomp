@@ -2534,7 +2534,7 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       █████████░  90 %
-C6   Mode rapide (contrôle réglable, retour en arrière)   █░░░░░░░░░  10 %
+C6   Mode rapide (contrôle réglable, retour en arrière)   ███████░░░  70 %
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
