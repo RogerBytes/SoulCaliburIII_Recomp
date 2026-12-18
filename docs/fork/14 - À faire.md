@@ -3906,3 +3906,9 @@ attendent et le reste continue.
   0x4f2eec…) : le mode détaillé donne à PCSX2 la mémoire du portage aux changements de phase (phasestate), le mode
   rapide non. 855 : mode rapide avec, aux 6 premières pauses, l'horloge du combat des deux côtés et l'état des
   entrées de la table des manettes ; 856 : mode détaillé sur le même début (référence).
+- 855 (mode rapide, N = 20, diagnostic) : l'horloge du combat de PCSX2 a une unité de retard sur celle du portage à
+  chaque pause (23/24, 49/50, 75/76 ; la pause tombe une frame plus tôt que le compte des frames ne le dit) ; les
+  entrées de la table des manettes sont écrites (0 → 64, la table pleine). Écarts dès 1617-1643 : drapeaux de
+  commande (0x4ba020…) et positions : les manettes arrivent décalées. 856 (mode détaillé, même début) : propre. 857
+  (N = 1) et 858 (N = 5) : si le pas de 1 est juste, c'est l'écriture des entrées en avance qui est fausse ; sinon,
+  c'est la façon de compter les lectures de manette en marche libre.
