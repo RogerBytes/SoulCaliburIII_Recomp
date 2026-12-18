@@ -3474,3 +3474,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       point de reprise (pris à PCSX2 4607, une autre phase des doubles lectures de l'avance d'image), non reproduit.
       Option ajoutée à l'essai : `--pad-anchor-keep N` (garder l'ancrage au changement de phase quand l'ancien tombe à N
       lectures près du nouveau). 776 : 3647 → 3800 avec l'option ; 777 : témoin ; 778 : trace de 0x4ba044 à 3773.
+    - 776 (`--pad-anchor-keep 2`) : ancrage de 3706 inchangé (201676476), aucun ancrage gardé, mêmes 23 écarts que 775 ;
+      777 (témoin avec l'option) : poke relevé. L'option reste à l'essai.
+    - 778 (trace de 0x4ba044 à 3773) : écrit par 0x1b2160 depuis 0x1d6e08, avec 2 ou 6 selon l'octet +0x20c7, posé par
+      0x1a3248 → 0x23f590 : le signe d'un produit vectoriel des positions x/z des deux combattants par rapport à la
+      caméra (*(0x51c330) + 0x10 / + 0x18), c'est-à-dire de quel côté de l'écran se trouve chacun. La pose d'après
+      combat suit donc la caméra, qui n'est pas comparée.
+    - Banc : lignes `observe <adresse> <octets> [nom]` dans state.txt, blocs comparés à chaque frame et jamais donnés
+      (première frame où ils diffèrent, nombre de frames, dans le rapport). SC3 : caméra observée (0x46ea50 et sa copie
+      0x46ec10). 779 : 3647 → 3800 avec la caméra observée ; 780 : témoin.
