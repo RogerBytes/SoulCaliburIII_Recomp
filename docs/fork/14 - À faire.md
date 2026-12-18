@@ -3635,3 +3635,11 @@ Placée après A3 dans l'ordre du banc. Trois points :
 
 Méthode : comparer l'ISO PAL d'origine et l'ISO R-AE 0.3, d'abord la liste des fichiers (ajoutés, supprimés, changés),
 puis le contenu des fichiers changés, enfin l'ELF fonction par fonction (désassemblage, tables de données).
+
+Compléments (18/12) :
+- Vérification de tous les personnages avec un jeu fini et tout débloqué (une sauvegarde à 100 %) : savoir ce qui est
+  débloqué par le jeu d'origine et ce qui l'est par R-AE.
+- Forme des mods : des patchs appliqués à l'ISO du joueur (ou des fichiers chargés par le portage au lancement), jamais
+  une ISO distribuée. Le portage reste sans aucune donnée du jeu : le joueur fournit son disque.
+- Plus tard, hors SC3 : portage de Soulcalibur II (PS2) sur le même principe, avec ses propres mods séparés (dont le
+  déblocage de personnages), sans dépendre des ISO modifiées existantes.
