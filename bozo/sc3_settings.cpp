@@ -352,6 +352,7 @@ namespace sc3::settings
                     options::setMovieVolume(volume);
                     g_saved.movieVolume = options::movieVolume();
                 }
+                ui::reportFocus("slider", (std::to_string(volume) + " %").c_str());
                 if (ImGui::IsItemDeactivatedAfterEdit())
                     saved();
                 ui::endRow(ImGui::IsItemFocused());
@@ -424,6 +425,7 @@ namespace sc3::settings
                 ImGui::BeginDisabled(!twoD::modernUi());
                 if (ImGui::Button("Write this frame's 2D draws"))
                     twoD::requestDraws("debug-tab");
+                ui::reportFocus("button", "", "Write this frame's 2D draws");
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::TextDisabled(twoD::modernUi() ? "In the log ([sc3:2ddump])." : "With the Modern interface.");

@@ -107,6 +107,26 @@ class BuildTests(unittest.TestCase):
             for name in ('scripts/kept.py', 'custom/untouched.txt', 'game/save.dat'):
                 self.assertEqual((root / name).read_bytes(), b'player data or source')
 
+    def test_update_keeps_the_files_a_mod_lists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'source'
+            root.mkdir()
+            (root / 'release_files.txt').write_text('bozo/port/sc3_2d.cpp\nscripts/kept.py\n', encoding='utf-8')
+            (root / 'release_files.local.txt').write_text('# a mod\nbozo/port/mod_hooks.cpp\nscripts/mod/\n',
+                                                         encoding='utf-8')
+            for name in ('bozo/port/sc3_2d.cpp', 'bozo/port/mod_hooks.cpp', 'bozo/port/dropped.cpp', 'scripts/kept.py',
+                         'scripts/mod/speech.py', 'scripts/mod/voices/en.txt', 'scripts/modded.py'):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b'source')
+            with patch.object(sc3_build, 'ROOT', str(root)):
+                sc3_build.remove_stale_sources()
+            for name in ('bozo/port/sc3_2d.cpp', 'bozo/port/mod_hooks.cpp', 'scripts/kept.py', 'scripts/mod/speech.py',
+                         'scripts/mod/voices/en.txt'):
+                self.assertTrue((root / name).exists(), name)
+            for name in ('bozo/port/dropped.cpp', 'scripts/modded.py'):
+                self.assertFalse((root / name).exists(), name)
+
     def test_update_never_follows_a_source_directory_link(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / 'source'

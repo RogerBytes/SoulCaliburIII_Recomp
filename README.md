@@ -472,6 +472,13 @@ recording replaces the previous one in that folder.
 Every run prints `[sc3:acknowledged] N hits` at its end: the game's accesses to device registers, which have no device
 behind them. It is 0 on every route checked; a non-zero count names a site still to replace (`--profile-io` lists them).
 
+### Plugins
+
+A `.dll` (Windows) or `.so` (Linux) in `game/plugins/` is loaded when the game window starts. It can read the game's
+memory, take over game functions, receive the text the game draws, and observe the settings window, the engine's
+keys and the pads, through a plain C interface (`bozo/port/sc3_plugin.h`). See [docs/PLUGINS.md](docs/PLUGINS.md)
+and the example in `examples/plugin/`. `SC3_NO_PLUGINS=1` starts without them.
+
 ## How it works
 
 ```

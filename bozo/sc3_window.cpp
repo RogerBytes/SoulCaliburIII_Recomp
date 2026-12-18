@@ -12,12 +12,14 @@
 #include "sc3_main.h"
 #include "sc3_buttons.h"
 #include "sc3_settings.h"
+#include "sc3_plugins.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/audio_device.h"
 #include "bozo/app/determinism.h"
 #include "bozo/app/device_pad.h"
 #include "bozo/app/input_bindings.h"
+#include "bozo/app/observe.h"
 #include "bozo/app/video_settings.h"
 #include "bozo/app/window.h"
 #include "bozo/audio/wav.h"
@@ -194,6 +196,50 @@ namespace
     }
 }
 
+namespace
+{
+    struct PluginFocus
+    {
+        sc3_focus_listener listener;
+        void *user;
+    };
+
+    void focusToPlugin(const bozo::app::observe::Focus &focus, void *user)
+    {
+        const PluginFocus &plugin = *static_cast<const PluginFocus *>(user);
+        const sc3_focus out{focus.section, focus.heading, focus.label, focus.value, focus.part, focus.description};
+        plugin.listener(&out, plugin.user);
+    }
+
+    struct PluginPad
+    {
+        sc3_pad_filter filter;
+        void *user;
+    };
+
+    void padToPlugin(int player, bozo::libs::PadInputState &state, void *user)
+    {
+        const PluginPad &plugin = *static_cast<const PluginPad *>(user);
+        sc3_pad pad{state.buttons, state.rx, state.ry, state.lx, state.ly, {}};
+        std::copy(state.pressure.begin(), state.pressure.end(), pad.pressure);
+        plugin.filter(player, &pad, plugin.user);
+        state.buttons = pad.buttons;
+        state.rx = pad.rx, state.ry = pad.ry, state.lx = pad.lx, state.ly = pad.ly;
+        std::copy(std::begin(pad.pressure), std::end(pad.pressure), state.pressure.begin());
+    }
+
+    sc3::plugins::WindowHooks pluginHooks()
+    {
+        sc3::plugins::WindowHooks hooks;
+        hooks.onEvent = [](sc3_event_listener listener, void *user) { bozo::app::observe::addEventListener(listener, user); };
+        hooks.onFocus = [](sc3_focus_listener listener, void *user) {
+            bozo::app::observe::addFocusListener(&focusToPlugin, new PluginFocus{listener, user});
+        };
+        hooks.onPad = [](sc3_pad_filter filter, void *user) { bozo::app::observe::addPadFilter(&padToPlugin, new PluginPad{filter, user}); };
+        return hooks;
+    }
+}
+
 int main(int argc, char **argv)
 {
     bozo::app::Identity identity;
@@ -355,6 +401,11 @@ int main(int argc, char **argv)
     }
 
     sc3::useDefaultPacks(argv[0]);
+    bool scripted = !opt.padScript.empty();
+    for (const std::string &script : opt.playerScripts)
+        scripted = scripted || !script.empty();
+    if (const char *off = std::getenv("SC3_NO_PLUGINS"); !(off && *off && *off != '0') && !bozo::det::enabled() && !scripted)
+        sc3::plugins::enable(bozo::app::executableDirectory() / "plugins", pluginHooks());
     bozo::port::Registry registry;
     if (!sc3::installPort("sc3", registry))
         return 2;
@@ -381,9 +432,6 @@ int main(int argc, char **argv)
         return 2;
     }
     bozo::app::DevicePad pad;
-    bool scripted = !opt.padScript.empty();
-    for (const std::string &script : opt.playerScripts)
-        scripted = scripted || !script.empty();
     bozo::libs::RecordInput recorder(&pad);
     if (!scripted)
     {
