@@ -3533,3 +3533,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
   sessions gardées, la plus ancienne effacée au lancement suivant (jamais celle qui vient de finir, pour garder celle
   d'un plantage) ; un enregistrement joint à une sauvegarde pour un rapport jamais effacé automatiquement ; seulement
   les changements de touches (une heure de jeu : quelques centaines de Ko au plus) ; documenté dans le README.
+    - 782 (reprise à 3047 jusqu'à 3780, caméra observée) : l'objet caméra 0x46eec0 identique jusqu'à 3705, puis
+      différent à 89 frames, d'emblée nettement (0x46eed0 : PCSX2 4,24 / portage 1,46) : juste après la fin du premier
+      combat (phase 3704), la caméra de victoire n'est pas la même. 21 écarts de 3773 à 3793 (côté de la pose, qui suit
+      la caméra). 783 : trace de 0x46eed0 à 3705.
