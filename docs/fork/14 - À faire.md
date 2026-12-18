@@ -3549,3 +3549,10 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       portage 00000001) ; le banc ne le donne qu'aux appuis, et la caméra de victoire est tirée au hasard juste après la
       fin du combat (aucun appui à ce moment). Banc : l'état aléatoire du portage est aussi donné à chaque changement de
       phase. 785 : 3647 → 3800 avec ce changement ; 786 : témoin.
+    - 785 (reprise à 3647, hasard donné au changement de phase vu par le banc) : aucun don à 3704, le mot de phase de
+      PCSX2 n'y étant pas vu différent ; mêmes 23 écarts, caméra différente dès 3705. Changement : l'état aléatoire du
+      portage est donné aux changements de phase du portage lui-même (les frames de son passage 5) et à la frame
+      d'avant. 787 : 3647 → 3800 avec ce changement ; 788 : témoin.
+- Enregistrement `partie4` (18/12) : trois combats complets d'affilée en mode Arcade avec Siegfried, environ 8900
+  frames, joué en plein écran (`port.py --record` écrit maintenant un video.ini « mode = borderless » pour
+  l'enregistrement seulement). Pour A2.
