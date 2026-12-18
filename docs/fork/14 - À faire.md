@@ -3604,3 +3604,12 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       boucle d'attente de l'image du jeu et du compteur matériel qu'elle lit ; le portage n'imite pas ce compteur. Une
       horloge matérielle imitée image par image dans le moteur pourrait aligner ce départ sur la console : idée notée,
       sans effet visible pour un joueur (une frame au début de la caméra de victoire).
+    - Vérification de l'horloge, valable pour tous les jeux (18/12, décidée) : la branche `bench` du moteur lit
+      `PS2X_CLOCK_DRIFT=<frame>:<cycles>`. À partir de cette frame, ce que le jeu lit des horloges de la console
+      (compteurs des timers, Count du COP0) avance de ce nombre de cycles en plus à chaque frame ; la logique (vblanks,
+      alarmes) ne change pas. `replay.py --clock-check` (`--clock-drift`, par défaut 589824 cycles, un dixième de frame)
+      refait le passage du portage avec cette dérive (run 3c). Les mots que le portage change sous la seule dérive sont
+      ceux de l'horloge. Une différence avec PCSX2 faite uniquement de ces mots est marquée `[clock: …]` et comptée à
+      part (« DIFFERENCES of the clock »), toujours listée. Raison : le temps du portage est celui du PC, celui de PCSX2
+      celui de la console compté cycle par cycle ; ils ne donnent jamais les mêmes nombres. 805 : compilation ;
+      806 : caméra de victoire (3647 → 3850) ; 807 : témoin.
