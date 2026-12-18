@@ -3537,3 +3537,7 @@ prototypes de notre côté d'abord. Avant chaque issue, relire `docs/PLAN.md` (i
       différent à 89 frames, d'emblée nettement (0x46eed0 : PCSX2 4,24 / portage 1,46) : juste après la fin du premier
       combat (phase 3704), la caméra de victoire n'est pas la même. 21 écarts de 3773 à 3793 (côté de la pose, qui suit
       la caméra). 783 : trace de 0x46eed0 à 3705.
+    - 783 (trace de 0x46eed0 à 3705) : écrit par 0x135b08 (4 écritures dans la frame, la dernière 1,457) ; avant la
+      frame, PCSX2 4,2359 et portage 4,2358 (même caméra). La caméra de victoire du portage commence à 3705, celle de
+      PCSX2 pas encore. Banc : un bloc observé différent est cherché dans les frames du portage autour (±12), le décalage
+      compté. 784 : reprise à 3647 jusqu'à 3780 avec ce décalage mesuré.
