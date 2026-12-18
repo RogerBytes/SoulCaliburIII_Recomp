@@ -2545,7 +2545,7 @@ E1–E12                            ░░░░░░░░░░   0 %
 E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte                                            ████████░░  80 %   (831 : 0 image décalée sur 14 ; reste le côté PCSX2)
+E16  Captures du portage à la frame exacte                                            █████████░  90 %   (831 : 0 image décalée sur 14 ; PCSX2 apparié par la plus proche)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
@@ -3834,3 +3834,13 @@ attendent et le reste continue.
   trouver plus tard (piste : ce qui déclenche la caméra à 3705, trace de son déclencheur), sans bloquer A2.
 - A2 : traces des mots de manette qui diffèrent dans `partie4` : 839 (combattant 2, 0x4d7858 à 2590), 840
   (combattant 1, 0x4ba0d8 à 3157).
+- 839 (trace de 0x4d7858 à 2590, `partie4`) : écrit par 0x1b2160 (appelée de 0x1d6028), le drapeau « commande
+  acceptée » du combattant 2 qui suit ses animations ; ce que la fonction lit de déjà différent est sa pile (sans
+  intérêt). L'écart de 2589 est marqué timing (PCSX2 une frame en avance), ceux de 2590-2591 non : le drapeau
+  retombe une frame plus tôt dans PCSX2 et l'écart dure deux frames. Changement : un écart dont les valeurs de PCSX2
+  sont celles du portage jusqu'à 3 frames avant ou après est marqué timing (avant : 1 frame). 841 : `partie4` entier
+  avec ce classement ; 842 : témoin. 840 (trace du combattant 1 à 3157) en cours.
+- E16 côté PCSX2 : ses images restent prises à une frame près (déjà vu en 649 avec `--shot-paused`) ; le banc met en
+  face l'image du portage qui correspond à celle de PCSX2 (« picture closest »), maintenant que celles du portage sont
+  à la frame exacte : planches fiables. Reste vu en 840 : une passe (run 3) dont des captures diffèrent des deux
+  autres, à suivre.
