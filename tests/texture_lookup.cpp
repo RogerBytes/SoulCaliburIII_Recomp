@@ -3,6 +3,10 @@
 #include "bozo/render/png_write.h"
 #include "bozo/render/texture_replace.h"
 
+#include "sc3_pcsx2.h"
+#include "sc3_dds.h"
+
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -60,8 +64,104 @@ static sc3::TexturePtr replacement(const sc3::TexturePtr &source)
     }
 }
 
+static void checkNames()
+{
+    using namespace bozo::render::packs;
+    using namespace sc3::pcsx2;
+    uint64_t id;
+    assert(!filename("0-00000013.png", id));
+    assert(!filename("0123456789abcdef.dds", id));
+    assert(!filename("f-0-r2x2-00000013-mip1.png", id));
+    assert(!filename("f-0-r2x-00000013.dds", id));
+    assert(!filename("f-0-r2x2-00000013.jpg", id));
+    const auto check = [&](const Image &image, const char *path) {
+        assert(filename(path, id));
+        auto ids = aliases(image);
+        assert(std::find(ids.begin(), ids.end(), id) != ids.end());
+    };
+    uint32_t palette[256] = {};
+    auto test = [&](unsigned psm, unsigned w, unsigned h, unsigned bits, const char *path) {
+        std::vector<uint8_t> data;
+        for (unsigned i = 0; i < w * h; ++i)
+        {
+            uint32_t value = 73 * i + 13;
+            if (psm == PSMCT32)
+                for (int j = 0; j < 4; ++j)
+                    data.push_back(value >> (j * 8));
+            else
+                data.push_back(value & (psm == PSMT4 ? 15 : 255));
+        }
+        auto image = std::make_shared<bozo::render::Texture>();
+        Record record{psm, w, h, std::move(data)};
+        decodeRecord(*image, w, h, psm, record, palette, 0);
+        note(image, uint64_t(bits) << 20, record, palette);
+        check(image, path);
+    };
+    test(PSMT4, 32, 16, 0x1154, "539b668bec110cc0-2ffb6918c12c256e-00001154.dds");
+    test(PSMT8, 16, 16, 0x1113, "a6edcce773fc2510-de5f15ab6daf7941-00001113.dds");
+    test(PSMCT32, 8, 8, 0xcc0, "92708b38de6308e1-00000cc0.png");
+    auto image = std::make_shared<bozo::render::Texture>();
+    image->width = image->height = 1;
+    Record record{PSMT4, 1, 1, {0}};
+    note(image, uint64_t{0x2a94} << 20, record, palette);
+    check(image, "c44bdff4074eecdb-2ffb6918c12c256e-r1x1-00002a94.dds");
+    check(image, "c44bdff4074eecdb-2ffb6918c12c256e-r1000000010000-00006a94.DDS");
+    auto page = std::make_shared<bozo::render::Texture>();
+    Record indices{PSMT4, 2, 2, {1, 2, 3, 0}};
+    decodeRecord(*page, 2, 2, PSMT4, indices, palette, 0);
+    note(page, uint64_t{0x2a94} << 20, indices, palette);
+    auto cropped = std::make_shared<bozo::render::Texture>(*image);
+    cropped->rgba = {0};
+    crop(cropped, page, 1, 1);
+    check(cropped, "c44bdff4074eecdb-2ffb6918c12c256e-r1x1-00002a94.dds");
+    auto joined = std::make_shared<bozo::render::Texture>(*image);
+    join(joined, image, {image});
+    check(joined, "3325230e1f285505-2ffb6918c12c256e-r1x1-00002a94.dds");
+}
+
+static void checkDds()
+{
+    for (unsigned type : {0x31545844u, 0x33545844u, 0x35545844u, 71u, 74u, 77u, 98u})
+    {
+        const bool dx10 = type < 100;
+        uint32_t header[37] = {};
+        header[0] = 0x20534444;
+        header[1] = 124;
+        header[3] = 3;
+        header[4] = 5;
+        header[19] = 32;
+        header[20] = 4;
+        header[21] = dx10 ? 0x30315844 : type;
+        header[32] = type;
+        header[33] = 3;
+        header[35] = 1;
+        const auto read = [&](unsigned bytes, bool want) {
+            uint8_t data[32] = {};
+            std::ofstream out("test.dds", std::ios::binary);
+            out.write(reinterpret_cast<char *>(header), dx10 ? 148 : 128);
+            out.write(reinterpret_cast<char *>(data), bytes);
+            out.close();
+            std::vector<std::vector<uint8_t>> blocks;
+            std::vector<std::vector<uint32_t>> levels;
+            std::vector<uint32_t> rgba;
+            std::string why;
+            uint32_t w, h;
+            assert(sc3::readDds("test.dds", w, h, blocks, rgba, levels, why) == want);
+            if (want)
+                assert(w == 5 && h == 3 && rgba.size() == 15 && blocks.empty() && levels.empty());
+        };
+        const unsigned bytes = type == 71 || type == 0x31545844 ? 16 : 32;
+        read(bytes, true);
+        read(bytes - 1, false);
+        header[4] = 0xffffffff;
+        read(bytes, false);
+    }
+}
+
 int main()
 {
+    checkNames();
+    checkDds();
     using namespace bozo::render::packs;
     using sc3::TextureKeys;
     TextureKeys pack;
@@ -129,4 +229,23 @@ int main()
     assert(replacements.rescan());
     const auto direct = replacement(source);
     assert(direct && direct->rgba[0] == 0x50505050u);
+
+    const auto folder = std::filesystem::path("pcsx2/replacements/costumes");
+    std::filesystem::create_directories(folder);
+    const auto pcsx = folder / "c44bdff4074eecdb-48d5f35a2f31367d-00000014.png";
+    std::filesystem::rename(writeTexture("pcsx2", source, 0x21212121u), pcsx);
+    replacements.setFolder("pcsx2");
+    assert(replacements.active());
+    assert(!replacement(base));
+    auto loaded = replacement(source);
+    assert(loaded && loaded->rgba[0] == 0x21212121u);
+    auto native = writeTexture("pcsx2", source, 0x13131313u);
+    assert(replacements.rescan());
+    assert(replacement(source)->rgba[0] == 0x13131313u);
+    std::filesystem::remove(native);
+    assert(replacements.rescan());
+    assert(replacement(source)->rgba[0] == 0x21212121u);
+    std::filesystem::remove(pcsx);
+    assert(replacements.rescan());
+    assert(!replacement(source));
 }
