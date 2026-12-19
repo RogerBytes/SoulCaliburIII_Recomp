@@ -4198,3 +4198,6 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   premier mot (0x46ea50), pas avec le mot surveillé. Corrigé dans le moteur (branche bench) : le mot surveillé à sa
   propre adresse ; les écritures des bibliothèques natives (memcpy…) portent leur frame et la remontée les cite. 935 :
   build, 936 : la remontée de la caméra refaite.
+- 934 : partie4, le mot du hasard 0x5fa4c4 s'écarte à 1808, écrit par 0x1533d0 (appelée de 0x15c558) ; parmi ses
+  entrées déjà à l'écart : 0x46ec50, la copie de la caméra. L'IA du CPU lit donc la caméra : l'écart de C6 (partie4)
+  et celui de A1 ont la même source. La remontée continue seule sur 0x46ec50 avant 1800.
