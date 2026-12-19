@@ -3994,3 +3994,9 @@ attendent et le reste continue.
   connues (fin de round 2280 : drapeaux d'entrée, poses 0x4ba044/4c). C6 à 85 %. Changement : avec `--fast-return`,
   une reprise où l'horloge du combat ne tourne pas (avant un combat) commence en mode détaillé. 885 (partie3
   complète), 886 (partie4 complète, chargements entre combats).
+- 885 (partie3 complète, rapide + détaillé) et 886 (partie4 complète) : les allers-retours marchent sur toute la
+  partie (11 et 20 passages rapides, chargements compris, aucun plantage). partie3 : tous les contrôles identiques
+  jusqu'à 3600 ; ensuite (fin du 1er combat, puis 2e combat) tous à l'écart. Cause : après un vrai écart (familles
+  A1 et A2 : caméra, ligne du combattant 2), le mode détaillé donne les valeurs du portage et continue, le mode
+  rapide ne donnait rien, donc tout ce qui suit diverge. Changement : `--fast-give`, à un contrôle à l'écart, les
+  mots du portage donnés à PCSX2 (comme le mode détaillé), l'écart restant signalé. 887 (partie3), 888 (partie4).
