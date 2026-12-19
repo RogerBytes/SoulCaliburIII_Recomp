@@ -169,6 +169,9 @@ function(sc3_runtime_source target relative)
     set_property(TARGET ${target} PROPERTY SOURCES "${sources};${output}")
 endfunction()
 
+if(SC3_WINDOW)
+    sc3_runtime_source(bozo_app app/panel.cpp)
+endif()
 sc3_runtime_source(bozo_render render/texture_replace.cpp)
 target_include_directories(bozo_render PRIVATE "${CMAKE_SOURCE_DIR}/bozo/port")
 
