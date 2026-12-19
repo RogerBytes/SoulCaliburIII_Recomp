@@ -4356,3 +4356,10 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   changement de phase du combat (de 5 frames avant à 60 après) des autres. 973/974 : partie3 et partie4 entières, le
   rapport complet avec cette séparation.
 - A3 (parcours Arcade complet) demande un nouvel enregistrement joué par Harry : en attente de son retour.
+- 973 (partie3) : repris seul à 5147 (`--auto-resume`), seulement la fin : 160 écarts dès 5149. À refaire en entier :
+  975 (`--full`). 974 (partie4 entière) : 273 écarts, dont 150 près d'un changement de phase et 50 de minutage
+  (±1 à 3 frames) ; les autres à 2173-2177, 2589-2591, 2847-2860, 3157-3185, 3678-3681 et la fin de round 3767-3800
+  (plus de 60 frames après la phase de 3704). Caméra donnée : ses matrices identiques partout ; l'objet caméra (observé)
+  à l'écart sur 1263 frames. Images : une seule prise une frame à côté (8543), corrigée par le vote. Encore 6 « went
+  past » : 4 de 1 frame (4344, 7944, 8544, 428 ; la reprise des avances n'a pas suffi) et 2 grands sauts dans les menus
+  (556, 643 : l'attente d'un écran, autre mécanisme).
