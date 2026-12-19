@@ -323,6 +323,41 @@ static void checkRegionGuides()
     assert(!replacement(make({0, 1, 128, 129}, "/6/1")));
 }
 
+static void checkPreviousUpload()
+{
+    using namespace bozo::render;
+    using namespace sc3::pcsx2;
+    const auto make = [](std::vector<uint8_t> indices, uint32_t colour, uint64_t bits = 0x2a94) {
+        Record record{packs::PSMT4, 2, 2, std::move(indices)};
+        uint32_t palette[256] = {0, colour};
+        auto image = std::make_shared<Texture>();
+        decode(*image, 2, 2, record, palette);
+        note(image, bits << 20, record, palette);
+        return image;
+    };
+    const auto front = make({1, 0, 128, 129}, 0x800000ff);
+    const auto back = make({0, 1, 1, 0}, 0x80ff0000);
+    const auto expected = make({1, 0, 1, 0}, 0x800000ff);
+    auto result = overPrevious(front, back);
+    assert(result != front && result->rgba == expected->rgba);
+    assert(!aliases(result).empty() && aliases(result) == aliases(expected));
+    assert(overPrevious(front, back) == result);
+    assert(overPrevious(front, make({0, 0, 0, 0}, 0)) != result);
+    assert(overPrevious(front, make({0, 0, 0, 0}, 0, 0x2654)) == front);
+    assert(overPrevious(front, make({0, 0, 128, 128}, 0)) == front);
+    assert(overPrevious(expected, back) == expected);
+    assert(aliases(front).empty());
+    auto base = std::make_shared<Texture>();
+    Record record{packs::PSMT4, 4, 4, std::vector<uint8_t>(16)};
+    uint32_t palette[256] = {};
+    decode(*base, 4, 4, record, palette);
+    note(base, uint64_t{0x2ed4} << 20, record, palette);
+    auto joined = std::make_shared<Texture>(*base);
+    joined->levels = {result->rgba};
+    join(joined, base, {result});
+    assert(aliases(joined, 1) == aliases(expected));
+}
+
 static void checkDds()
 {
     for (unsigned type : {0x31545844u, 0x33545844u, 0x35545844u, 71u, 74u, 77u, 98u})
@@ -369,6 +404,7 @@ int main()
     checkDds();
     checkPaletteGuides();
     checkRegionGuides();
+    checkPreviousUpload();
     checkMipReplacements();
     using namespace bozo::render::packs;
     using sc3::TextureKeys;
