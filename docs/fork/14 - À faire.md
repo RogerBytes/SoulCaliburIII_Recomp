@@ -4286,3 +4286,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - Disque : 163 Go dans runs/, dont 140 Go de passes du port gardées par le cache (629 dossiers). Cache limité à ses
   24 passes les plus récentes, copies de mémoire de PCSX2 et des remontées supprimées après 30 min, 20 dossiers et
   2 jeux de points de reprise gardés ; `clean_disk.py` (nettoyage immédiat) et `du_bench.py` (mesure) ajoutés.
+- 954 (partie4 1276-2100, rapide) : l'écart de l'IA à 1824 (0x526694) a disparu ; premier écart du mode rapide à
+  1930, les drapeaux « commande acceptée » des combattants (famille déjà vue en A2). Caméra encore à l'écart 145
+  frames dès 1452, où PCSX2 arrive 43 frames après le port. Corrigé : l'état de début de phase donné quand PCSX2 est
+  arrivé le premier se fait à la première frame comparée après le changement de phase du port (pas seulement à sa
+  frame exacte), sans le bloc entier des combattants s'il date de plus d'une frame. 955 : partie3 1200-1400 (l'intro),
+  956 : partie4 1300-1700 (la caméra à 1452).
