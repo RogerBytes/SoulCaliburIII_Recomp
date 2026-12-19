@@ -4311,3 +4311,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   par défaut ; la caméra reste dans `phasestate` (donnée quand PCSX2 arrive après le port, 953 : bonne ensuite). L'écart
   de caméra pendant l'intro est un décalage de minutage des deux côtés, pas une erreur de calcul. 959 (rapide) et 960
   (détaillé) : partie4 1300-2100, la base pour C6 (premier écart du mode rapide).
+- 959 (partie4 1300-2100 rapide) : premier écart à 1930 (drapeaux des combattants), caméra 145 frames. 960 (détaillé) :
+  aucun écart des combattants ni de l'IA, mais la caméra à l'écart sur 508 frames : partie de l'intro (1394, PCSX2 en
+  avance), jamais rattrapée. Les deux matrices de caméra (0x46ea50, 0x46ec10 ; des flottants, aucun pointeur) passent
+  en `timer` : données de port à PCSX2 à chaque frame comparée, comme les compteurs des combattants. L'objet caméra
+  (0x46eec0) reste observé. 961 (détaillé) et 962 (rapide) : partie4 1300-2100.
