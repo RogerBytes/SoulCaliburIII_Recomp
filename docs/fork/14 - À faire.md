@@ -4130,3 +4130,11 @@ attendent et le reste continue.
   compilation, le cache du portage et les points de reprise sont tous à refaire (empreinte de la compilation), donc
   toutes les passes de référence ont tourné. 920 (caméra) repart du démarrage pour la même raison. 921 : le même
   témoin, cache chaud, pour mesurer le vrai gain.
+- 920 (caméra, passe unique) : 1 148 s (premier passage après la compilation, tout refait). 0x46eed0 écrit au retour
+  de 0x135b00 pendant 3705 ; la fonction a lu 310 mots, 35 à l'écart ; 36 entrées reconnues « rangées ailleurs »,
+  mais d'autres mots du même tableau (zéros, voisins) restaient à l'écart : vérifié, tout le tableau est 0x100 plus
+  loin dans PCSX2 (0x8e2d7c → 0x8e2e7c…). La remontée s'est relancée seule (0-cause-auto, fenêtres 3690, 3668,
+  3646, 3624, 3602) : **cache chaud, 140 à 178 s par fenêtre** (contre 13 à 19 min). Mais elle suivait le tableau
+  déplacé, de fenêtre en fenêtre, sans compter ces fenêtres comme des maillons. Corrigé : le décalage le plus
+  fréquent des entrées déplacées est essayé sur toutes les autres ; un mot cible seulement déplacé arrête la
+  remontée ; chaque nouvelle fenêtre compte comme un maillon. 922 (caméra refaite).
