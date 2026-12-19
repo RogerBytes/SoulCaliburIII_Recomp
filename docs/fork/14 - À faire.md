@@ -2516,7 +2516,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  95 %   (caméra de victoire : cause à trouver par la remontée automatique, à construire ; correction dans le portage si elle vient de là, avec PR)
+A1   Un combat entier sans écart  █████████░  95 %   (remontée automatique de la cause écrite (--cause), en essai : 909, 910 ; caméra de victoire en premier cas)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -2557,7 +2557,8 @@ Partie M — Support de mods (après A3)
 M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
 ```
 
-Ordre validé (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
+Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
+Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
 
 Ancien ordre (18/12, matin) : finir A1 (caméra, pose d'après combat), puis C5 (chronométrer un combat entier, corriger les
@@ -4058,3 +4059,14 @@ attendent et le reste continue.
 - Proposition faite à Harry (19/12, 5h40) : construire la remontée automatique de la cause maintenant, puis s'en
   servir pour finir C6 (le hasard de l'ordinateur en partie4 comme premier cas), puis E16, A1, A2, A3. En attente
   de sa validation.
+- **Remontée automatique de la cause (19/12, 5h50, demandée par Harry, en urgence, avant la fin de C6)** :
+  `replay.py --cause ADDR@FRAME` (`--cause-window N`, 30 par défaut ; `--cause-depth N`, 6 par défaut). Le banc
+  vide la mémoire de PCSX2 et celle du portage à chaque frame de la fenêtre avant FRAME. Pour le mot : la première
+  frame où il diffère, la fonction du jeu qui l'a écrit à ce moment-là dans le portage (et qui l'a appelée), les
+  mots que cette fonction a lus pendant cette frame, ceux qui différaient déjà avant elle ; il suit celui qui
+  diffère depuis le plus tôt, et recommence. Arrêts : une fonction dont toutes les entrées étaient identiques (le
+  calcul diffère : l'endroit où chercher), un mot écrit par aucune fonction (DMA, IOP, chargement), le début de la
+  fenêtre (plus ancien : relancer plus tôt). Les derniers bits des flottants, les compteurs (state.txt) et les piles
+  sont écartés. Générique : rien de propre à SC3 hors state.txt. Premiers essais : 909 (témoin : poke à 1400, la
+  remontée doit s'arrêter sur « écrit par aucune fonction » à 1400), 910 (premier vrai cas : la caméra de fin de
+  combat, 0x46eed0 à 3790, fenêtre de 40 frames).
