@@ -4374,3 +4374,7 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   (0x4d7abc, 0x4d7ad4), à l'écart dès le changement de phase de 4456 et jamais rattrapés malgré le don. 976 :
   `--cause 4ba33c@4462`. 974 (partie4) : un écart isolé à 2173, drapeaux du combattant 2 (0x4d7858…) ; 977 :
   `--cause 4d7858@2174`.
+- 976/977 : encore « pas à l'écart dans la fenêtre » : ces écarts n'arrivent pas dans les passes de la remontée.
+  La remontée le dit maintenant clairement (« not apart in this pass at all… depends on its timing ») au lieu de
+  « derniers bits d'un flottant ». 978 (partie3 4247-4600) et 979 (partie4 1882-2300) : les mêmes plages en passe
+  normale, pour savoir si ces écarts reviennent sans la remontée.
