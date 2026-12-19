@@ -4387,3 +4387,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   manette sont lues à la bonne frame (357 sur 357). 982 / 983 : les mêmes plages en passe normale, mais avec la
   mémoire de PCSX2 copiée à chaque frame juste avant l'écart (`--dumps`, PCSX2 alors arrêté à chaque frame comme
   dans la remontée) : si l'écart disparaît, c'est l'arrêt frame par frame qui change le chemin de PCSX2.
+- 982/983 (avec `--dumps` sur la fenêtre) : les écarts restent. Les copies de mémoire de 982 : à 4456, 0x4ba354 et
+  0x4d7ad4 (combattants 1 et 2) déjà à l'écart (PCSX2 1,396 / 0,604, le port 1,318 / 0,681), 0x4ba33c et 0x4d7abc
+  encore à 0 ; à 4460 ces deux-là reçoivent du port les valeurs données, mais 0x4ba354 / 0x4d7ad4 restent à l'écart :
+  ce sont eux la source, posés avant 4456 (fin du round 1 ou intro du round 2). Les remontées de 976 partaient du
+  mauvais mot. 984 : `--cause 4ba354@4456` (fenêtre 30) ; 985 : la remontée de 2173 (partie4) avec `--dumps`.
