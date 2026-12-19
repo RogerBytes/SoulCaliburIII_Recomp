@@ -4323,3 +4323,13 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   caméra, qui reste pour C6. 963 : `--cause 4b5c40@1666` (qui écrit le hasard dans le port entre deux pauses).
 - A1b : dans le tas, un pointeur face à une valeur d'une autre sorte (0x8e2e00 en 952) n'est plus suivi comme un
   écart. 964 : le témoin (poke à 1400) refait après ce changement.
+- 963 (`--cause 4b5c40@1666`, partie4) : le hasard est tiré par 0x153c70, appelé surtout de 0x1ebb2c (plusieurs fois
+  par frame) ; entre 1642 et 1647, PCSX2 a tantôt la valeur du port, tantôt celle de la frame suivante : un tirage de
+  plus ou de moins d'un côté. À 0x1ebb18, le tirage n'a lieu que si un flottant calculé par une suite de mul.s/add.s
+  est négatif : un flottant proche de zéro, arrondi autrement des deux côtés (la famille « flottants à quelques bits
+  près »), change le nombre de tirages. Cause de C6 en mode rapide : l'arrondi des flottants du moteur, c'est-à-dire
+  F1 (mul.s, PR #370, en attente du test sur PS2). En mode détaillé, le hasard est redonné et rien ne diverge.
+- 964 : le témoin (poke à 1400) toujours trouvé après la modification des jumeaux du tas (A1b).
+- E16 : dans 961, l'image 4042 du passage 1 est l'image 4043 du passage 2, sa 4043 la 4044 du passage 2, 4044 identique :
+  une capture prise une frame à côté, jamais aux mêmes frames. Le banc prend maintenant chaque image des deux passages
+  qui s'accordent sur elle et signale celles prises une frame à côté. 965 (3900-4100) et 966 (4800-5000) : partie4.
