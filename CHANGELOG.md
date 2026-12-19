@@ -5,8 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
 ### Added
-- **PCSX2 texture packs** (#142). Point `texture_pack` in `video.ini` at an extracted `replacements` folder.
+- **PCSX2 texture packs** (#142). Run **Prepare the game** after updating, then point `texture_pack` in
+  `video.ini` at the extracted `replacements` folder for your disc region. No conversion is needed.
   Matching files load under their original names, including lower mip levels with their own PCSX2 hashes.
   When an exact match is missing, compatible HD images can guide upscaling for alternate costume palettes
   and partially uploaded textures while preserving the original colours.
