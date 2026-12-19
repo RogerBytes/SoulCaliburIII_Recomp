@@ -4168,3 +4168,12 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   (rotations : sinus et cosinus), puis 0x1010d0 (produit de matrices, VU0). Mêmes angles, autre résultat : le
   portage calcule autrement (fonctions mathématiques natives, arrondis du FPU ou de VU0). Essais : 926 (sin/cos du
   jeu au lieu des fonctions natives : `PS2X_NO_NATIVE=libm`), 927 (`PS2X_FPU_MATH=chop`, arrondi vers zéro).
+- 926 (sin/cos du jeu) et 927 (arrondi vers zéro) : l'écart de la caméra reste à 3705 (valeurs à peine changées) : ni
+  les fonctions mathématiques natives ni l'arrondi. Indice : la valeur de PCSX2 est celle du portage à la frame
+  d'avant. Sur les vidages de 3670 : les pointeurs 0x46ee90-0x46eea4 sont **inversés** entre les deux côtés (portage
+  0x46ec10, 0x46ea50, 0x46ec10… ; PCSX2 0x46ea50, 0x46ec10, 0x46ea50…) : les deux copies de la caméra (double
+  tampon, 0x46ea50 et 0x46ec10) sont utilisées à l'envers ; l'objet lu par 0x133c70 est donc la caméra de l'autre
+  tampon (celle d'une frame plus tôt). Lien avec 0x46e984 (alterne 0/01010000 dans le portage, 0 dans PCSX2, vu le
+  18/12). La remontée ignorait ces pointeurs (« le tas rangé autrement ») : un pointeur est maintenant à l'écart
+  quand celui de PCSX2 ne désigne pas le jumeau de l'objet du portage (995 pointeurs sur 188 077 dans le vidage de
+  3670, dont 0x46ee94). 928 (caméra refaite), 929 (remontée sur le pointeur 0x46ee94 lui-même).
