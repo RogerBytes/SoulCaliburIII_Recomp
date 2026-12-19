@@ -4047,3 +4047,8 @@ attendent et le reste continue.
   mode détaillé (le mode rapide ne part que d'une reprise). Résultat utile quand même : la neutralisation ne casse
   rien (menus, adversaires suivis ; partie4 sans aucun écart jusqu'à 2000, partie3 4 petits écarts à 1366), et les
   points de reprise de ce réglage existent maintenant. Le mode rapide : 905 (partie3), 906 (partie4).
+- 905/906 (0x154208 neutralisée, patch bien en place des deux côtés) : le hasard dérive toujours en une frame :
+  l'hypothèse 0x154208 ne suffit pas. Doute sur la sonde elle-même : elle joue une frame par une avance image,
+  qui fait parfois jouer deux frames au jeu (le cas des « paires ») et perturbe le passage rapide (contrôles à
+  l'écart dès 1566 en partie3, alors que sans sonde tout était identique). Les relevés « une frame après » ne sont
+  donc pas fiables. Sans sonde : 907 (partie4, neutralisation : l'écart de 1823 disparaît-il ?), 908 (partie3).
