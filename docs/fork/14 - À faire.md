@@ -4052,3 +4052,9 @@ attendent et le reste continue.
   qui fait parfois jouer deux frames au jeu (le cas des « paires ») et perturbe le passage rapide (contrôles à
   l'écart dès 1566 en partie3, alors que sans sonde tout était identique). Les relevés « une frame après » ne sont
   donc pas fiables. Sans sonde : 907 (partie4, neutralisation : l'écart de 1823 disparaît-il ?), 908 (partie3).
+- 907 (partie4, 0x154208 neutralisée, sans sonde) : 8 contrôles identiques sur 13, écarts à 1693 (1 mot), 1821
+  (1 mot), 1925, 1951, 1978 : à peine différent de 893. 0x154208 n'est pas la cause ; neutralisation non retenue
+  (pas mise dans state.txt). 908 (partie3, même réglage) : identique à 883, tous les contrôles rapides identiques.
+- Proposition faite à Harry (19/12, 5h40) : construire la remontée automatique de la cause maintenant, puis s'en
+  servir pour finir C6 (le hasard de l'ordinateur en partie4 comme premier cas), puis E16, A1, A2, A3. En attente
+  de sa validation.
