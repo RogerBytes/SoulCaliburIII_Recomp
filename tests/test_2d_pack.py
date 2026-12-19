@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import sc3_2d_pack as pack
 from sc3_mesh_pack import register_blocks
-from sc3_texture_pack import PSM_CT32, PSM_T8
+from sc3_texture_pack import PSM_CT32, PSM_T8, addr32
 
 TBP, CBP = 0x100, 0x200
 SIDE = 8
@@ -66,6 +66,27 @@ class PageTextures(unittest.TestCase):
     def textures(self, counts):
         d = texture_file(counts)
         return pack.page_textures(d, register_blocks(d))
+
+    def test_split_gallery_transfer(self):
+        for counts in ((5, 3), (3, 3, 2)):
+            with self.subTest(counts=counts):
+                pixels = struct.pack('<32I', *range(32))
+                stream = transfer(TBP, PSM_CT32, 8, 4, pixels, True)[16:96]
+                offsets = list(range(0, 80, 16))
+                start = 0
+                expected = []
+                for i, count in enumerate(counts):
+                    stream += qword(count | 2 << 58) + pixels[start:start + count * 16]
+                    start += count * 16
+                    base = 0x400 * (i + 1)
+                    offsets.extend([0] + list(range(base, base + count * 16, 16)))
+                    expected.extend(range(base, base + count * 16, 4))
+                gs = pack.GsMemory()
+                self.assertEqual(pack.play_gif(gs, stream, offsets), 1)
+                for i in range(32):
+                    address = addr32(TBP, 1, i % 8, i // 8)
+                    self.assertEqual(struct.unpack_from('<I', gs.mem, address)[0], i)
+                    self.assertEqual(gs.src[address >> 2], expected[i])
 
     def test_each_page_has_its_lists_texels(self):
         pages = self.textures((1, 1))
