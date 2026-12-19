@@ -197,6 +197,11 @@ Some menu images have several PCSX2 filenames because the hash includes unused r
 by an earlier screen. Keep those files together. The game checks the original image first, then tries names
 that include those unused rows.
 
+When no exact replacement matches, the game can use an HD image to guide upscaling. For character textures,
+the pixel indices must match, so another costume can supply edge detail while the game keeps the original
+colours. For partially uploaded images, the palette, format and dimensions must match, and the game checks
+that the images look alike at the original resolution. These fallbacks can leave out hand-painted details.
+
 With mip levels enabled, a lower-resolution texture with its own matching PCSX2 hash replaces just that level.
 If only a lower level matches, the full-resolution image stays unchanged. The game skips files with a separate
 `-mipN` suffix and archives that haven't been extracted.

@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 ### Added
 - **PCSX2 texture packs** (#142). Point `texture_pack` in `video.ini` at an extracted `replacements` folder.
   Matching files load under their original names, including lower mip levels with their own PCSX2 hashes.
+  When an exact match is missing, compatible HD images can guide upscaling for alternate costume palettes
+  and partially uploaded textures while preserving the original colours.
   DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
 
 ### Fixed
