@@ -4350,3 +4350,9 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   PCSX2 à chaque frame de leur fenêtre (32 Mo, une pause plus longue) : le moment de la fin de round dans PCSX2 dépend
   donc du temps réel (sons, IOP), comme le début du combat. Famille A2 : minutage de la fin de round, pas un calcul du
   portage. 971/972 : les mêmes plages avec `--phase-first` (l'état de la phase donné quand PCSX2 y est le premier).
+- 971/972 (`--phase-first`) : aucun changement (57 et 33 écarts). Abandonné pour A2. A2 expliqué : la fin de round
+  arrive dans PCSX2 une frame à côté selon le temps réel (sons, lectures), tous les mots des combattants sont ensuite
+  décalés jusqu'à la phase suivante. Pas une erreur du portage. Le rapport sépare maintenant les écarts proches d'un
+  changement de phase du combat (de 5 frames avant à 60 après) des autres. 973/974 : partie3 et partie4 entières, le
+  rapport complet avec cette séparation.
+- A3 (parcours Arcade complet) demande un nouvel enregistrement joué par Harry : en attente de son retour.
