@@ -4086,3 +4086,13 @@ attendent et le reste continue.
 - À faire ensuite (validé par Harry) : une fois la remontée validée sur la caméra et le hasard de partie4,
   l'accélérer : ne vider que la mémoire utile, un seul passage du portage pour toute la chaîne, départ du portage
   depuis le point de reprise le plus proche.
+- 913 : compilation du banc faite. 914 (témoin) : la remontée trouve bien la frame 1400 et la fonction qui écrit le
+  mot à chaque frame (0x1b25c0, appelée de 0x1b263c), mais conclut à tort « calcul différent » : l'écriture forcée
+  vient après celle du jeu. Changement : si la valeur en fin de frame n'est pas la dernière écrite par une fonction,
+  la remontée le dit (« changé après, par aucune fonction du jeu ») et s'arrête : 916 (témoin refait).
+- 915 (caméra) : **la remontée a passé deux maillons**. 0x46eed0 (objet caméra) diverge pendant la frame 3705,
+  écrit au retour de l'appel 0x135b00 (`jal 0x133c70`) ; à ce moment, 8 des 9 mots lus diffèrent déjà, un tableau à
+  0x8e2d18, 0x8e3008… (pas de 0x2f0 : un tableau d'objets) : PCSX2 souvent à 0, le portage avec des flottants (3.0,
+  5.0, 2.0…), à l'écart depuis 3690 au moins. Suite : 917, 0x8e2d18 depuis 3600 (fenêtre 3645-3690). À surveiller :
+  si ces objets sont seulement rangés ailleurs dans le tas de PCSX2, la remontée suit une fausse piste (à vérifier
+  sur les vidages : mêmes valeurs à une autre adresse).
