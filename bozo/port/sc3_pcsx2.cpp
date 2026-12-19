@@ -92,7 +92,7 @@ namespace sc3::pcsx2
             std::weak_ptr<const bozo::render::Texture> image;
             Key key;
             std::vector<Record> records;
-            std::vector<uint64_t> names;
+            std::vector<Key> mipKeys;
         };
 
         std::mutex mutex;
@@ -118,32 +118,34 @@ namespace sc3::pcsx2
             sources[image.get()] = std::move(source);
         }
 
-        void names(Source &source)
+        std::vector<uint64_t> names(const Source &source, size_t first)
         {
-            const auto &base = source.records.front();
-            Key key = source.key;
+            std::vector<uint64_t> ids;
+            const auto &base = source.records[first];
+            Key key = first ? source.mipKeys[first - 1] : source.key;
             const unsigned w = 1u << ((key.bits >> 6) & 15), h = 1u << ((key.bits >> 10) & 15);
             XXH3_state_t linear, tiled;
             XXH3_64bits_reset(&linear);
             XXH3_64bits_reset(&tiled);
             bool canTile = w == base.width;
-            for (const Record &record : source.records)
+            for (size_t i = first; i < source.records.size(); ++i)
             {
+                const Record &record = source.records[i];
                 XXH3_64bits_update(&linear, record.texels.data(), record.texels.size());
                 key.texels = XXH3_64bits_digest(&linear);
                 key.width = base.width;
                 key.height = base.height;
-                source.names.push_back(key.id());
+                ids.push_back(key.id());
                 if (base.height == h)
                 {
                     key.height = 0;
-                    source.names.push_back(key.id());
+                    ids.push_back(key.id());
                 }
                 if (base.width == w)
                 {
                     key.width = 0;
                     key.height = base.height;
-                    source.names.push_back(key.id());
+                    ids.push_back(key.id());
                 }
                 canTile = canTile && std::has_single_bit(record.width);
                 if (canTile)
@@ -152,16 +154,48 @@ namespace sc3::pcsx2
                     key.texels = XXH3_64bits_digest(&tiled);
                     key.width = 0;
                     key.height = base.height;
-                    source.names.push_back(key.id());
+                    ids.push_back(key.id());
                     if (base.height == h)
                     {
                         key.height = 0;
-                        source.names.push_back(key.id());
+                        ids.push_back(key.id());
                     }
                 }
             }
-            std::reverse(source.names.begin(), source.names.end());
+            std::reverse(ids.begin(), ids.end());
+            return ids;
         }
+    }
+
+    Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available)
+    {
+        Selection result{native, native, {}};
+        if (available(native))
+            return result;
+        for (size_t n = 0; n <= image->levels.size(); ++n)
+        {
+            for (uint64_t id : aliases(image, n))
+            {
+                if (!available(id))
+                    continue;
+                if (n == 0)
+                    result.base = result.cache = id;
+                else
+                    result.mips.emplace_back(n, id);
+                break;
+            }
+        }
+        if (!result.mips.empty())
+        {
+            for (const auto &[level, id] : result.mips)
+            {
+                const uint64_t fields[] = {level, id};
+                result.cache = XXH3_64bits_withSeed(fields, sizeof(fields), result.cache);
+            }
+            for (const auto &level : image->levels)
+                result.cache = XXH3_64bits_withSeed(level.data(), level.size() * sizeof(uint32_t), result.cache);
+        }
+        return result;
     }
 
     bool filename(const std::filesystem::path &file, uint64_t &id)
@@ -238,6 +272,7 @@ namespace sc3::pcsx2
                 source.records.push_back(direct(level->width, level->height, image->levels[n]));
             else
                 break;
+            source.mipKeys.push_back(part->key);
         }
         remember(std::move(source), image);
     }
@@ -269,15 +304,11 @@ namespace sc3::pcsx2
         remember(std::move(source), image);
     }
 
-    std::vector<uint64_t> aliases(const Image &image)
+    std::vector<uint64_t> aliases(const Image &image, size_t first)
     {
         std::lock_guard lock(mutex);
-        if (auto *source = find(image))
-        {
-            if (source->names.empty())
-                names(*source);
-            return source->names;
-        }
+        if (const auto *source = find(image); source && first < source->records.size())
+            return names(*source, first);
         return {};
     }
 }

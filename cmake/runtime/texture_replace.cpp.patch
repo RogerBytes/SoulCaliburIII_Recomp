@@ -64,25 +64,54 @@
 -        }
      }
 
-@@ -174,4 +124,5 @@
+@@ -153,4 +103,5 @@
+         {
+             Status status = Status::Queued;
++            bool composite = false;
+             std::shared_ptr<const Texture> copy;
+             size_t bytes = 0;
+@@ -163,9 +114,10 @@
+             std::string path;
+             std::shared_ptr<const Texture> source;
++            std::vector<std::pair<size_t, std::string>> mips;
+         };
+         struct Known
+         {
+             std::weak_ptr<const Texture> texture;
+-            uint64_t identity = 0;
++            sc3::pcsx2::Selection selection;
+         };
+
+@@ -174,4 +126,5 @@
          std::string folder;
          std::unordered_map<uint64_t, File> files;
 +        bool pcsx2Files = false;
          std::unordered_map<uint64_t, Entry> entries;
          std::list<uint64_t> recent; // ready copies, most recent first
-@@ -195,4 +146,11 @@
+@@ -189,10 +142,13 @@
+         std::unordered_set<uint64_t> missing; // setListMissing's, this run
+
+-        uint64_t identityOf(const std::shared_ptr<const Texture> &texture)
++        const sc3::pcsx2::Selection &identityOf(const std::shared_ptr<const Texture> &texture)
+         {
+             Known &k = known[texture.get()];
+             if (k.texture.expired() || k.texture.lock() != texture)
              {
-                 k = Known{texture, textureIdentity(*texture)};
-+                if (pcsx2Files && !files.contains(k.identity))
-+                    for (uint64_t id : sc3::pcsx2::aliases(texture))
-+                        if (files.contains(id))
-+                        {
-+                            k.identity = id;
-+                            break;
-+                        }
+-                k = Known{texture, textureIdentity(*texture)};
++                const uint64_t native = textureIdentity(*texture);
++                k = Known{texture, {native, native, {}}};
++                if (pcsx2Files)
++                    k.selection = sc3::pcsx2::select(texture, native, [&](uint64_t id) { return files.contains(id); });
                  if (known.size() > 65536u)
                  {
-@@ -229,16 +187,23 @@
+@@ -202,5 +158,5 @@
+                 }
+             }
+-            return known[texture.get()].identity;
++            return known[texture.get()].selection;
+         }
+
+@@ -229,16 +185,23 @@
          {
              std::unordered_map<uint64_t, File> now;
 +            pcsx2Files = false;
@@ -110,43 +139,97 @@
 +                    if (!added && (isDds(f.path) != isDds(at->second.path) ? isDds(f.path) : f.path < at->second.path))
                          at->second = std::move(f);
                  }
-@@ -247,5 +212,5 @@
+@@ -247,5 +210,5 @@
              {
                  const auto it = now.find(identity);
 -                if (it == now.end() || it->second.time != f.time || it->second.size != f.size)
 +                if (it == now.end() || it->second.path != f.path || it->second.time != f.time || it->second.size != f.size)
                  {
                      changed = true;
-@@ -256,5 +221,12 @@
+@@ -256,6 +219,61 @@
              stats.files = files.size();
              if (changed)
 +            {
 +                known.clear();
 +                jobs.clear();
++                for (auto it = entries.begin(); it != entries.end();)
++                {
++                    auto current = it++;
++                    if (current->second.composite)
++                        drop(current->first);
++                }
 +                std::erase_if(entries, [](const auto &e) { return e.second.status == Status::Queued; });
 +                if (!busy)
 +                    idle.notify_all();
                  ++generation;
 +            }
              return changed;
++        }
++
++        static std::shared_ptr<const Texture> applyMips(const Job &job, std::shared_ptr<Texture> copy, std::string &why)
++        {
++            if (job.mips.empty())
++                return copy;
++            bool loaded = !job.path.empty();
++            for (const auto &[n, path] : job.mips)
++            {
++                if (n > copy->levels.size())
++                    continue;
++                uint32_t w, h;
++                std::vector<uint32_t> rgba;
++                std::vector<std::vector<uint8_t>> blocks;
++                std::vector<std::vector<uint32_t>> levels;
++                if (isDds(path) ? !sc3::readDds(path, w, h, blocks, rgba, levels, why, false) : !readPng(path, w, h, rgba, &why))
++                    continue;
++                const uint32_t width = std::max(1u, copy->width >> n), height = std::max(1u, copy->height >> n);
++                const uint32_t baseW = std::max(1u, job.source->width >> n), baseH = std::max(1u, job.source->height >> n);
++                const uint32_t scale = w / baseW;
++                if (scale == 0 || scale > 8 || (scale & (scale - 1)) || w != baseW * scale || h != baseH * scale)
++                    continue;
++                for (size_t i = 0; w > width || h > height; ++i)
++                {
++                    if (i < levels.size())
++                    {
++                        rgba = std::move(levels[i]);
++                        w = std::max(1u, w / 2);
++                        h = std::max(1u, h / 2);
++                    }
++                    else
++                        rgba = halve(rgba, w, h, w, h);
++                }
++                if (w == width && h == height)
++                {
++                    copy->levels[n - 1] = std::move(rgba);
++                    loaded = true;
++                }
++            }
++            if (!loaded)
++                why = "no usable mip replacement";
++            return loaded ? copy : nullptr;
          }
-@@ -266,6 +238,7 @@
+
+@@ -263,9 +281,12 @@
+         static std::shared_ptr<const Texture> load(const Job &job, std::string &why)
+         {
++            if (job.path.empty())
++                return applyMips(job, std::make_shared<Texture>(*job.source), why);
+             uint32_t width = 0, height = 0;
              std::vector<uint32_t> rgba;
              std::vector<std::vector<uint8_t>> blocks;
 +            std::vector<std::vector<uint32_t>> levels;
              const bool dds = isDds(job.path);
 -            if (dds ? !readDds(job.path, width, height, blocks, why) : !readPng(job.path, width, height, rgba, &why))
-+            if (dds ? !sc3::readDds(job.path, width, height, blocks, rgba, levels, why) : !readPng(job.path, width, height, rgba, &why))
++            if (dds ? !sc3::readDds(job.path, width, height, blocks, rgba, levels, why, job.mips.empty()) : !readPng(job.path, width, height, rgba, &why))
                  return nullptr;
              const Texture &source = *job.source;
-@@ -287,5 +260,5 @@
+@@ -287,5 +308,5 @@
              copy->pages = source.pages;
              copy->asset = true;
 -            if (dds)
 +            if (!blocks.empty())
              {
                  copy->compressedFormat = 0x8E8Cu; // GL_COMPRESSED_RGBA_BPTC_UNORM
-@@ -293,5 +266,16 @@
+@@ -293,5 +314,16 @@
                  return copy;
              }
 -            if (factor == 1u)
@@ -164,9 +247,40 @@
 +            else if (factor == 1u)
                  copy->levels = source.levels;
              else
-@@ -374,4 +358,5 @@
+@@ -311,5 +343,5 @@
+             }
+             copy->rgba = std::move(rgba);
+-            return copy;
++            return applyMips(job, copy, why);
+         }
+
+@@ -374,4 +406,5 @@
          s.folder = folder;
          s.files.clear();
 +        s.known.clear();
          while (!s.recent.empty())
              s.drop(s.recent.back());
+@@ -422,7 +455,8 @@
+         if (s.files.empty() || !source || !source->asset || source->width == 0u)
+             return nullptr;
+-        const uint64_t identity = s.identityOf(source);
+-        const auto file = s.files.find(identity);
+-        if (file == s.files.end())
++        const auto &known = s.identityOf(source);
++        const uint64_t identity = known.cache;
++        const auto file = s.files.find(known.base);
++        if (file == s.files.end() && known.mips.empty())
+         {
+             const auto derived = s.derived;
+@@ -459,6 +493,9 @@
+             return nullptr;
+         }
+-        s.entries[identity].status = State::Status::Queued;
+-        s.jobs.push_back(State::Job{identity, s.generation, file->second.path, source});
++        s.entries[identity].composite = !known.mips.empty();
++        State::Job job{identity, s.generation, file == s.files.end() ? std::string{} : file->second.path, source, {}};
++        for (const auto &[level, id] : known.mips)
++            job.mips.emplace_back(level, s.files.at(id).path);
++        s.jobs.push_back(std::move(job));
+         if (s.workers.empty())
+         {
