@@ -196,6 +196,14 @@ static void checkMipReplacements()
         assert(writePng(path.string(), reinterpret_cast<const uint8_t *>(pixels.data()), side, side, true));
     };
     auto &replacements = TextureReplacements::instance();
+    const auto single = folder / "d0a66a65c7528968-2ffb6918c12c256e-r4x4-00002a94.png";
+    write(single, 4, 0x40404040);
+    replacements.setFolder(folder.string());
+    assert(replacement(base)->levels.empty());
+    assert(replacement(joined)->levels == joined->levels);
+    std::filesystem::remove(single);
+    assert(replacements.rescan());
+    assert(!replacement(joined));
     write(lower, 4, 0x14141414);
     replacements.setFolder(folder.string());
     assert(!replacement(base));
@@ -264,6 +272,9 @@ static void checkPaletteGuides()
     assert(!replacement(make("/5/1", 0x800000ff, 1)));
     const auto base = make("/5/1", 0x800000ff, 0);
     const auto other = make("/6/1", 0x80000040, 0);
+    auto window = std::make_shared<Texture>(*base);
+    crop(window, base, 0, 0);
+    assert(replacement(window));
     const auto guided = replacement(base);
     assert(guided && guided->width == 4 && guided->height == 4 && guided->levels.at(0) == base->rgba);
     assert(guided->rgba[0] == 0x800000ff && guided->rgba[3] == 0x8000ff00);
@@ -310,6 +321,10 @@ static void checkRegionGuides()
     assert(aliases(top).empty() && aliases(bottom).empty());
     const auto partial = replacement(top);
     assert(partial && partial->levels.at(0) == top->rgba);
+    const auto combined = overPrevious(top, make({0, 0, 0, 1}));
+    auto window = std::make_shared<Texture>(*combined);
+    crop(window, combined, 0, 0);
+    assert(replacement(window));
     assert(!replacement(bottom));
     assert(replacement(top) == partial);
     assert(!replacement(make({0, 1, 0, 1})));
@@ -345,6 +360,11 @@ static void checkPreviousUpload()
     assert(overPrevious(front, make({0, 0, 0, 0}, 0)) != result);
     assert(overPrevious(front, make({0, 0, 0, 0}, 0, 0x2654)) == front);
     assert(overPrevious(front, make({0, 0, 128, 128}, 0)) == front);
+    const auto middle = make({128, 128, 1, 0}, 0x80ff0000);
+    assert(overPrevious(front, middle)->rgba == expected->rgba);
+    const auto incomplete = overPrevious(front, make({0, 128, 1, 128}, 0));
+    assert(aliases(incomplete).empty());
+    assert(overPrevious(incomplete, back)->rgba == expected->rgba);
     assert(overPrevious(expected, back) == expected);
     assert(aliases(front).empty());
     auto base = std::make_shared<Texture>();

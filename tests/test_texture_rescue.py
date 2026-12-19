@@ -17,6 +17,22 @@ from sc3_mesh_pack import register_blocks
 class PartialUpload(unittest.TestCase):
     tex0 = TBP | 1 << 14 | pack.PSM_T4 << 20 | 7 << 26 | 7 << 30 | CBP << 37
 
+    def test_four_bit_coverage_counts_each_nibble(self):
+        gs = pack.GsMemory()
+        gs.write_ct32(CBP, 1, 0, 0, 8, 2, bytes(64), [0, 16, 32, 48])
+        gs.write_indexed(pack.PSM_T4, TBP, 1, 0, 0, 32, 2, bytes([0x33]) * 32, [64, 80])
+        _, pixels, _, touched, palette, _ = pack.decode(gs, self.tex0, 32, 4)
+        self.assertIn(0, touched)
+        mask = pack.partial_indices(gs, self.tex0, 32, 4, pixels, palette)
+        self.assertEqual(mask, bytes([3]) * 64 + bytes([0x83]) * 64)
+        _, pixels, _, _, palette, _ = pack.decode(gs, self.tex0, 32, 8)
+        self.assertIsNone(pack.partial_indices(gs, self.tex0, 32, 8, pixels, palette))
+        gs.entry = 2
+        gs.write_indexed(pack.PSM_T4, TBP, 1, 0, 2, 32, 2, bytes([0x44]) * 32, [96, 112])
+        _, pixels, _, touched, _, _ = pack.decode(gs, self.tex0, 32, 4)
+        self.assertEqual(touched, {1, 2})
+        self.assertEqual(pixels, bytes([3]) * 64 + bytes([4]) * 64)
+
     def model(self, width=4, rows=2):
         data = bytearray(texture_file((1, 1)))
         data[0x40:0x60] = bytes(32)
