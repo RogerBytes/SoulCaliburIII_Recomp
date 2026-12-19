@@ -4070,3 +4070,9 @@ attendent et le reste continue.
   sont écartés. Générique : rien de propre à SC3 hors state.txt. Premiers essais : 909 (témoin : poke à 1400, la
   remontée doit s'arrêter sur « écrit par aucune fonction » à 1400), 910 (premier vrai cas : la caméra de fin de
   combat, 0x46eed0 à 3790, fenêtre de 40 frames).
+- 909/910 (premiers essais de `--cause`) : la mécanique tourne (vidage des deux mémoires sur la fenêtre, recherche
+  de la première frame à l'écart, sans plantage). 909 : « pas à l'écart » : la valeur du témoin, 0x00abcdef, ressemble
+  à une adresse (entre 0x100000 et 0x2000000, l'autre côté à 0) et la comparaison la range dans « un pointeur d'un seul
+  côté » : témoin refait avec 0x7eadbeef (911). 910 : 0x46eed0 déjà à l'écart au début de la fenêtre (3750) ; le relevé
+  OBSERVED du même essai le donne à l'écart depuis 3705 (la caméra 0x46ea50 depuis 3649, le début de la comparaison) :
+  912, 0x46eed0 à 3712 avec une fenêtre de 22 frames (3690-3712).
