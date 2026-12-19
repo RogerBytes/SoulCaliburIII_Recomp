@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <string_view>
+#include <unordered_map>
 
 namespace sc3::pcsx2
 {
@@ -17,16 +19,35 @@ namespace sc3::pcsx2
         Record record;
     };
 
+    using PaletteGroups = std::unordered_map<uint64_t, std::vector<uint64_t>>;
+
+    class PaletteGuide
+    {
+    public:
+        explicit PaletteGuide(const bozo::render::Texture &image) : source(image) {}
+        void consider(unsigned scale, std::vector<uint32_t> pixels);
+        unsigned scale() const { return m_scale; }
+        std::vector<uint32_t> render();
+
+    private:
+        const bozo::render::Texture &source;
+        unsigned m_scale = 0;
+        uint64_t m_error = UINT64_MAX;
+        std::vector<uint32_t> m_small, m_hd;
+    };
+
     struct Selection
     {
         uint64_t base = 0, cache = 0;
         std::vector<std::pair<size_t, uint64_t>> mips;
+        uint64_t group = 0;
     };
 
-    Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available);
-    bool filename(const std::filesystem::path &file, uint64_t &id);
+    Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available,
+                     const PaletteGroups &groups = {});
+    bool filename(const std::filesystem::path &file, uint64_t &id, PaletteGroups *groups = nullptr);
     void setBackgrounds(std::vector<Page> pages);
-    void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette);
+    void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette, std::string_view leaf = {});
     void crop(const Image &image, const Image &base, uint32_t left, uint32_t top);
     void join(const Image &image, const Image &base, const std::vector<Image> &levels);
     std::vector<uint64_t> aliases(const Image &image, size_t first = 0);

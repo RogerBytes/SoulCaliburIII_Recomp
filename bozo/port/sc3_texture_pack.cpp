@@ -147,13 +147,14 @@ namespace sc3
             return (1ull << 62) | (static_cast<uint64_t>(list.index) << 24) | static_cast<uint64_t>(&key - list.keys.data());
         }
 
-        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256], uint64_t id)
+        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256],
+                              uint64_t id, std::string_view leaf = {})
         {
             auto image = std::make_shared<bozo::render::Texture>();
             bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
             image->key = id;
             if (id)
-                pcsx2::note(image, key.tex0, texels, palette);
+                pcsx2::note(image, key.tex0, texels, palette, leaf);
             texture_dump::write(*image);
             return image;
         }
@@ -167,7 +168,8 @@ namespace sc3
         {
             uint32_t palette[256];
             texture_keys::packPalette(*list.records, key.palette, palette);
-            decoded = m_decoded.emplace(&key, texture_keys::decodeInto(key, (*list.records)[key.texels], palette, texture_keys::stableId(list, key))).first;
+            auto image = texture_keys::decodeInto(key, (*list.records)[key.texels], palette, texture_keys::stableId(list, key), list.name);
+            decoded = m_decoded.emplace(&key, std::move(image)).first;
         }
         return decoded->second->rgba.empty() ? nullptr : decoded->second;
     }

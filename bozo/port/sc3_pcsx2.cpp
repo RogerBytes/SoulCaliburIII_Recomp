@@ -102,6 +102,7 @@ namespace sc3::pcsx2
             std::vector<Record> records;
             std::vector<Key> mipKeys;
             unsigned block = 0, stride = 0;
+            bool character = false;
         };
 
         std::mutex mutex;
@@ -183,11 +184,13 @@ namespace sc3::pcsx2
             }
         }
 
-        std::vector<uint64_t> names(const Source &source, size_t first)
+        std::vector<uint64_t> names(const Source &source, size_t first, bool omitPalette = false)
         {
             std::vector<uint64_t> ids;
             const auto &base = source.records[first];
             Key key = first ? source.mipKeys[first - 1] : source.key;
+            if (omitPalette)
+                key.palette = 0;
             const unsigned w = 1u << ((key.bits >> 6) & 15), h = 1u << ((key.bits >> 10) & 15);
             XXH3_state_t linear, tiled;
             XXH3_64bits_reset(&linear);
@@ -228,13 +231,87 @@ namespace sc3::pcsx2
                 }
             }
             std::reverse(ids.begin(), ids.end());
-            if (!first && source.stride && !backgrounds.empty())
+            if (!omitPalette && !first && source.stride && !backgrounds.empty())
                 paddedNames(source, ids);
             return ids;
         }
+
+        unsigned distanceSquared(uint32_t a, uint32_t b)
+        {
+            unsigned total = 0;
+            for (unsigned shift = 0; shift < 32; shift += 8)
+            {
+                const int delta = int((a >> shift) & 255) - int((b >> shift) & 255);
+                total += delta * delta;
+            }
+            return total;
+        }
     }
 
-    Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available)
+    void PaletteGuide::consider(unsigned scale, std::vector<uint32_t> pixels)
+    {
+        if (scale < 2 || scale > 16 || source.rgba.empty() || source.rgba.size() != size_t(source.width) * source.height ||
+            pixels.size() != source.rgba.size() * scale * scale)
+            return;
+        std::vector<uint32_t> small(source.rgba.size());
+        uint64_t error = 0;
+        for (size_t i = 0; i < small.size(); ++i)
+        {
+            const size_t start = (i / source.width * source.width * scale + i % source.width) * scale;
+            unsigned sum[4] = {};
+            for (unsigned y = 0; y < scale; ++y)
+                for (unsigned x = 0; x < scale; ++x)
+                {
+                    const uint32_t c = pixels[start + y * source.width * scale + x];
+                    for (int ch = 0; ch < 4; ++ch)
+                        sum[ch] += (c >> (8 * ch)) & 255;
+                }
+            const unsigned count = scale * scale;
+            for (int ch = 0; ch < 4; ++ch)
+                small[i] |= ((sum[ch] + count / 2) / count) << (8 * ch);
+            error += distanceSquared(source.rgba[i], small[i]);
+            if (error >= m_error)
+                return;
+        }
+        m_error = error;
+        m_scale = scale;
+        m_small = std::move(small);
+        m_hd = std::move(pixels);
+    }
+
+    std::vector<uint32_t> PaletteGuide::render()
+    {
+        // Joint bilateral upsampling. Only the weights depend on the other costume's colours.
+        const unsigned width = source.width * m_scale, height = source.height * m_scale;
+        const unsigned step = 2 * m_scale;
+        for (unsigned y = 0; y < height; ++y)
+            for (unsigned x = 0; x < width; ++x)
+            {
+                const unsigned u = std::max(2 * x + 1, m_scale) - m_scale;
+                const unsigned v = std::max(2 * y + 1, m_scale) - m_scale;
+                uint32_t &pixel = m_hd[size_t(y) * width + x];
+                unsigned sum[4] = {}, total = 0;
+                for (unsigned j = 0; j < 2; ++j)
+                    for (unsigned i = 0; i < 2; ++i)
+                    {
+                        const unsigned sx = std::min(u / step + i, source.width - 1);
+                        const unsigned sy = std::min(v / step + j, source.height - 1);
+                        const size_t at = size_t(sy) * source.width + sx;
+                        const unsigned spatial = (i ? u % step : step - u % step) * (j ? v % step : step - v % step);
+                        const unsigned weight = spatial * (262144 / (256 + distanceSquared(pixel, m_small[at])));
+                        total += weight;
+                        for (int ch = 0; ch < 4; ++ch)
+                            sum[ch] += weight * ((source.rgba[at] >> (8 * ch)) & 255);
+                    }
+                pixel = 0;
+                for (int ch = 0; ch < 4; ++ch)
+                    pixel |= ((sum[ch] + total / 2) / total) << (8 * ch);
+            }
+        return std::move(m_hd);
+    }
+
+    Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available,
+                     const PaletteGroups &groups)
     {
         Selection result{native, native, {}};
         if (available(native))
@@ -252,6 +329,21 @@ namespace sc3::pcsx2
                 break;
             }
         }
+        if (result.base == native && result.mips.empty() && !groups.empty())
+        {
+            std::lock_guard lock(mutex);
+            if (const auto *source = find(image); source && source->character)
+            {
+                for (uint64_t group : names(*source, 0, true))
+                {
+                    if (!groups.contains(group))
+                        continue;
+                    result.group = group;
+                    result.cache = XXH3_64bits_withSeed(&group, sizeof(group), native);
+                    break;
+                }
+            }
+        }
         if (!result.mips.empty())
         {
             for (const auto &[level, id] : result.mips)
@@ -265,7 +357,7 @@ namespace sc3::pcsx2
         return result;
     }
 
-    bool filename(const std::filesystem::path &file, uint64_t &id)
+    bool filename(const std::filesystem::path &file, uint64_t &id, PaletteGroups *groups)
     {
         const auto ext = file.extension();
         if (ext != ".dds" && ext != ".DDS" && ext != ".png" && ext != ".PNG")
@@ -290,6 +382,11 @@ namespace sc3::pcsx2
             return false;
         key.bits &= ~0x4000u;
         id = key.id();
+        if (groups && palette)
+        {
+            key.palette = 0;
+            (*groups)[key.id()].push_back(id);
+        }
         return true;
     }
 
@@ -304,7 +401,7 @@ namespace sc3::pcsx2
         backgrounds = std::move(pages);
     }
 
-    void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette)
+    void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette, std::string_view leaf)
     {
         const auto psm = record.psm;
         if (!image || !record.width || !record.height || psm != ((tex0 >> 20) & 63) ||
@@ -315,6 +412,7 @@ namespace sc3::pcsx2
         source.key.bits = (tex0 >> 20) & 0x3fff;
         if (psmIndexed(psm))
         {
+            source.character = leaf.starts_with("/5/") || leaf.starts_with("/6/");
             source.key.palette = XXH3_64bits(palette, psmEightBit(psm) ? 1024 : 64);
             source.records.push_back(record);
             if (psm == PSMT8 && record.width >= 16 && record.width == (1u << ((tex0 >> 26) & 15)) &&
@@ -343,6 +441,7 @@ namespace sc3::pcsx2
             return;
         Source source;
         source.key = first->key;
+        source.character = first->character;
         const bool indexed = psmIndexed(source.key.bits & 63);
         source.records.push_back(indexed ? first->records.front() : direct(image->width, image->height, image->rgba));
         for (size_t n = 0; n < levels.size(); ++n)
