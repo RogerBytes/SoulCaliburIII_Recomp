@@ -195,12 +195,17 @@ The palette check keeps costumes with different colours distinct. A native repla
 
 Some menu images have several PCSX2 filenames because the hash includes unused rows left in graphics memory
 by an earlier screen. Keep those files together. The game checks the original image first, then tries names
-that include those unused rows.
+that include those unused rows. For a four-bit texture that the game only partly overwrites, the loader
+can recover the remaining pixel indices from an earlier upload and check the resulting PCSX2 filename.
 
-When no exact replacement matches, the game can use an HD image to guide upscaling. For character textures,
-the pixel indices must match, so another costume can supply edge detail while the game keeps the original
-colours. For partially uploaded images, the palette, format and dimensions must match, and the game checks
-that the images look alike at the original resolution. These fallbacks can leave out hand-painted details.
+When no exact replacement matches, the game can use an HD image to guide upscaling. Another costume can
+supply edge detail if its pixel indices match. The game keeps the original colours. For partial uploads,
+the palette, format and dimensions must match. The game checks the images at their original resolution,
+ignoring gaps in four-bit uploads. These fallbacks can leave out hand-painted details.
+
+Rebuild the game's local packs after upgrading to pick up partial four-bit textures. Keep the extracted
+PCSX2 files as they are. Some emulator dumps show a previous screen's pixels or a snapshot of a fade.
+The native renderer uses live frames for fades, so a DDS of a particular frame may never appear.
 
 With mip levels enabled, a lower-resolution texture with its own matching PCSX2 hash replaces just that level.
 If only a lower level matches, the full-resolution image stays unchanged. The game skips files with a separate

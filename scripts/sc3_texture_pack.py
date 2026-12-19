@@ -8,7 +8,9 @@ a model's DMA addresses are relative to it). A model's texture uploads are CALL 
 (runs of DMA CALL tags into upload units, ended by RET; a unit is a CNT with GIF A+D BITBLTBUF / TRXPOS / TRXREG /
 TRXDIR and an IMAGE tag, then a REF to the texels) and upload chains it CALLs itself (animated textures). Each list
 is played into a model of GS memory (offline only), and every texture a material of the model selects (its TEX0, at
-the used size the material's GIF tag keeps) whose texels and CLUT the list wrote becomes a record.
+the used size the material's GIF tag keeps) whose texels and CLUT the list wrote becomes a record. A cropped
+PSMT4 material with a complete CLUT and at least half its texels written can also supply a last-resort record.
+Bit 7 of each such index marks a gap filled from a neighbouring texel.
 
 Writes <out.pack>, BozoEngine's texture pack (PS2XTEX1, tools/native_pack/texture.py): one file per CALL list,
 named '<leaf>@<list offset in the leaf>', its records the textures (indexed: an index a byte; CT32) each followed by
@@ -532,7 +534,7 @@ def partial_indices(gs, tex0, w, h, texels, palette_src):
 def convert_model(d, report, rest=None, *, own=None, candidates=()):
     """[(entries, textures, complete)] per CALL list of one model (its addresses are relative to its start), and per
     upload chain no list CALLs (the game CALLs those itself: animated textures), as a list of one entry at its start: entries are the CALL tags' offsets; textures (tex0, w, h, rgba,
-    first entry) are those whose texels and CLUT the entries from `first entry` to the list's end all wrote; complete[k]
+    first entry) include partial PSMT4 records marked PARTIAL, which never make the list complete. complete[k]
     says every material texture reading what entries k.. wrote is among them (their uploads can be left out). `rest`: the
     leaf from the model's start, where upload chains are followed (a REF may reach past a 03 04 04 00 in texel data)."""
     units = texture_units(d)
@@ -645,7 +647,7 @@ def write_keys(path, olk_size, leaves):
 
     "SC3KEYS2", u64 ROOT.OLK size, u32 list count, then per list: u16 name length, name, u64 leaf offset, u32 leaf
     size, u32 entry count, u32 texture count, entries (u32 offset, u32 complete), textures (u64 tex0, u16 width,
-    u16 height, u32 first entry (bit 31: fallback), u32 texel record, u32 palette record, u16 palette entries, u32 texel runs, u32 CRC-32,
+    u16 height, u32 first entry (bit 31: inferred, bit 30: partial), u32 texel record, u32 palette record, u16 palette entries, u32 texel runs, u32 CRC-32,
     the palette entries' u32 offsets, the runs' u32 offset and u32 bytes)."""
     with open(path + '.tmp', 'wb') as out:
         lists = [(name, offset, size, calls, keys, complete) for name, offset, size, calls, keys, complete in leaves]
