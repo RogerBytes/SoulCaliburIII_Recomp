@@ -4076,3 +4076,13 @@ attendent et le reste continue.
   côté » : témoin refait avec 0x7eadbeef (911). 910 : 0x46eed0 déjà à l'écart au début de la fenêtre (3750) ; le relevé
   OBSERVED du même essai le donne à l'écart depuis 3705 (la caméra 0x46ea50 depuis 3649, le début de la comparaison) :
   912, 0x46eed0 à 3712 avec une fenêtre de 22 frames (3690-3712).
+- 911/912 : **912 : la remontée a trouvé un premier maillon** : 0x46eed0 (objet caméra) diverge pendant la frame
+  3705, écrit par le code au label 0x135b08 (retour d'un appel), à partir d'un registre, donc sans lecture mémoire à
+  cet endroit : la remontée s'arrêtait là. Changement : quand le mot est écrit juste après un appel (l'instruction
+  d'avant le label est un `jal`), les lectures de la fonction appelée sont prises aussi. 911 (témoin) : la mémoire du
+  portage était vidée avant l'écriture forcée de la frame (ordre dans le moteur) : vidage déplacé après les écritures
+  forcées et les relevés (moteur, free_host.cpp), d'où une nouvelle compilation du banc. 913 (compilation), 914
+  (témoin), 915 (caméra, avec la fonction appelée).
+- À faire ensuite (validé par Harry) : une fois la remontée validée sur la caméra et le hasard de partie4,
+  l'accélérer : ne vider que la mémoire utile, un seul passage du portage pour toute la chaîne, départ du portage
+  depuis le point de reprise le plus proche.
