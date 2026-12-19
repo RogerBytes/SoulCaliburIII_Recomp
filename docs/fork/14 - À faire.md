@@ -2509,14 +2509,15 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 18/12/2026, 23h55)
+### Avancement (mis à jour le 19/12/2026, 9h40)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  95 %   (remontée automatique de la cause écrite (--cause), en essai : 909, 910 ; caméra de victoire en premier cas)
+A1   Un combat entier sans écart  █████████░  95 %   (caméra : cause resserrée sur un calcul de matrice à entrées identiques, frame 3705 ; 926/927 en test)
+A1b  Remontée automatique (--cause) ███████░░░  70 %   (témoin juste, 4 min 20 à chaud, relance seule, jumeaux du tas ; reste : caméra jusqu'au bout, hasard partie4, rapport HTML)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
