@@ -58,6 +58,24 @@ namespace sc3::pcsx2
                    (x / 8) * 2 + ((y >> 1) & 1);
         }
 
+        void packBlock(uint8_t *block, const Record &record, unsigned left, unsigned top)
+        {
+            const unsigned psm = record.psm, w = record.width, h = record.height;
+            const unsigned bw = psm == PSMCT32 ? 8 : psm == PSMT8 ? 16 : 32;
+            const unsigned bh = psm == PSMCT32 ? 8 : 16;
+            for (unsigned y = 0; y < std::min(bh, h - top); ++y)
+                for (unsigned x = 0; x < bw; ++x)
+                {
+                    const unsigned at = (top + y) * w + left + x, offset = column(x, y, psm);
+                    if (psm == PSMCT32)
+                        std::memcpy(block + offset * 4, record.texels.data() + at * 4, 4);
+                    else if (psm == PSMT8)
+                        block[offset] = record.texels[at];
+                    else
+                        block[offset / 2] |= record.texels[at] << ((offset & 1) * 4);
+                }
+        }
+
         void blocks(XXH3_state_t &state, const Record &record)
         {
             const unsigned psm = record.psm, w = record.width, h = record.height;
@@ -72,17 +90,7 @@ namespace sc3::pcsx2
                 for (unsigned left = 0; left < w; left += bw)
                 {
                     uint8_t block[256] = {};
-                    for (unsigned y = 0; y < std::min(bh, h - top); ++y)
-                        for (unsigned x = 0; x < bw; ++x)
-                        {
-                            const unsigned at = (top + y) * w + left + x, offset = column(x, y, psm);
-                            if (psm == PSMCT32)
-                                std::memcpy(block + offset * 4, record.texels.data() + at * 4, 4);
-                            else if (psm == PSMT8)
-                                block[offset] = record.texels[at];
-                            else
-                                block[offset / 2] |= record.texels[at] << ((offset & 1) * 4);
-                        }
+                    packBlock(block, record, left, top);
                     XXH3_64bits_update(&state, block, sizeof(block));
                 }
         }
