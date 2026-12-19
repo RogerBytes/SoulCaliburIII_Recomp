@@ -122,6 +122,64 @@ static void checkNames()
     check(joined, "3325230e1f285505-2ffb6918c12c256e-r1x1-00002a94.dds");
 }
 
+static void checkMipReplacements()
+{
+    using namespace bozo::render;
+    using namespace sc3::pcsx2;
+    uint32_t palette[256] = {};
+    auto make = [&](unsigned side, uint64_t bits) {
+        auto image = std::make_shared<Texture>();
+        Record record{packs::PSMT4, side, side, std::vector<uint8_t>(side * side)};
+        packs::decodeRecord(*image, side, side, record.psm, record, palette, 0);
+        note(image, bits << 20, record, palette);
+        return image;
+    };
+    auto base = make(4, 0x2a94), mip = make(2, 0x2654), last = make(1, 0x2214);
+    auto joined = std::make_shared<Texture>(*base);
+    joined->levels = {mip->rgba, last->rgba};
+    join(joined, base, {mip, last});
+
+    const auto folder = std::filesystem::path("stages");
+    std::filesystem::create_directories(folder);
+    const auto full = folder / "179bf729d80ef336-2ffb6918c12c256e-r4x4-00002a94.png";
+    auto lower = folder / "e864e5893a273242-2ffb6918c12c256e-r2x2-00002654.png";
+    const auto write = [](const auto &path, uint32_t side, uint32_t colour) {
+        const std::vector<uint32_t> pixels(side * side, colour);
+        assert(writePng(path.string(), reinterpret_cast<const uint8_t *>(pixels.data()), side, side, true));
+    };
+    auto &replacements = TextureReplacements::instance();
+    write(lower, 4, 0x14141414);
+    replacements.setFolder(folder.string());
+    assert(!replacement(base));
+    auto copy = replacement(joined);
+    assert(copy && copy->rgba == base->rgba && copy->levels[0] == std::vector<uint32_t>(4, 0x14141414));
+    assert(copy->levels[1] == last->rgba);
+    write(full, 8, 0x20202020);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->rgba == std::vector<uint32_t>(64, 0x20202020));
+    assert(copy->levels[0] == std::vector<uint32_t>(16, 0x14141414));
+    std::filesystem::remove(lower);
+    write(lower, 2, 0x30303030);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->levels[0] == base->rgba);
+    write(full, 4, 0x40404040);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->levels[0] == std::vector<uint32_t>(4, 0x30303030));
+    writeBc7(lower);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->levels[0] == std::vector<uint32_t>(4, 0));
+    char native[24];
+    std::snprintf(native, sizeof(native), "%016llx.png", static_cast<unsigned long long>(textureIdentity(*joined)));
+    write(folder / native, 4, 0x50505050);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->rgba[0] == 0x50505050 && copy->levels == joined->levels);
+}
+
 static void checkDds()
 {
     for (unsigned type : {0x31545844u, 0x33545844u, 0x35545844u, 71u, 74u, 77u, 98u})
@@ -165,6 +223,7 @@ int main()
 {
     checkNames();
     checkDds();
+    checkMipReplacements();
     using namespace bozo::render::packs;
     using sc3::TextureKeys;
     TextureKeys pack;
