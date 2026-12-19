@@ -4383,3 +4383,7 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   PCSX2 dépend donc de la façon dont le banc le fait avancer (librement entre deux moments, ou frame par frame).
   Piste : le VU1 en fil séparé de PCSX2 (MTVU), dont le minutage varie quand PCSX2 tourne librement. 980 / 981 : les
   mêmes plages avec `--no-mtvu`.
+- 980/981 (`--no-mtvu`) : écarts identiques au bit près : le VU1 en fil séparé n'y est pour rien. Les pressions de
+  manette sont lues à la bonne frame (357 sur 357). 982 / 983 : les mêmes plages en passe normale, mais avec la
+  mémoire de PCSX2 copiée à chaque frame juste avant l'écart (`--dumps`, PCSX2 alors arrêté à chaque frame comme
+  dans la remontée) : si l'écart disparaît, c'est l'arrêt frame par frame qui change le chemin de PCSX2.
