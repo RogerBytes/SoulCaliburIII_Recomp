@@ -4206,3 +4206,8 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   caméra est mise à jour une frame sur deux, les deux côtés en opposition de phase. La remontée reconnaît maintenant ce
   cas malgré l'écart de flottant. 935 : build fait (écritures de 128 bits). 937 : `--cause 46e984@3700`, l'écrivain du
   mot de parité de trame et ce qu'il lit, pour savoir d'où vient l'opposition de phase.
+- 936 / 0-cause-auto-46ea54-3640 : sur cette passe, la caméra 0x46ea54 est déjà à l'écart à 3640 puis à 3620 ; la
+  remontée recule seule (fenêtres de 20 frames). 937 : le mot de parité 0x46e984 est à l'écart à toutes les frames,
+  la remontée ne donnait donc ni son écrivain ni ses valeurs. Ajouté : pour un mot déjà à l'écart au début de la
+  fenêtre, ses valeurs des deux côtés aux premières frames (une opposition de phase s'y voit) et les fonctions qui
+  l'écrivent dans le port. 938 : la parité refaite avec ce relevé.
