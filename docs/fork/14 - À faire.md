@@ -4016,3 +4016,8 @@ attendent et le reste continue.
   (son IA, 0x5267d8), 1978 (entrées). Cause : l'IA de l'ordinateur tire au hasard ; le mode détaillé donne l'état du
   hasard du portage à chaque frame, le mode rapide jamais. Changement : avec `--fast-give`, l'état du hasard du
   portage donné à chaque pause. 893 (partie4 1582 → 2000), 894 (partie4 complète depuis 1582).
+- 893/894 : l'état du hasard donné aux pauses ne suffit pas : 1823 toujours à l'écart (0x526694, objet d'entrée de
+  l'ordinateur), puis l'IA diverge. partie4 complète : fin de partie bonne (7696-8021 et 8541-8621 identiques),
+  le reste à l'écart. Hypothèse : le hasard de PCSX2 dérive entre deux pauses (remué selon le temps qui passe, comme
+  0x153ef0 déjà neutralisé des deux côtés), le mode détaillé le recalant à chaque frame. Relevé : mots du hasard
+  différents à chaque pause, 895 (partie4, N = 5), 896 (partie3 jusqu'à 3600, où tout était identique).
