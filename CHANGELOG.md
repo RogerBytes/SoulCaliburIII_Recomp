@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **PCSX2 texture packs** (#142). Point `texture_pack` in `video.ini` at an extracted `replacements` folder.
   Matching files load under their original names. DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
 
+### Fixed
+- Keyboard navigation in the F2 settings window no longer controls the game behind it (#140).
+
 ## [0.7.0] - 2026-12-18
 
 ### Added
