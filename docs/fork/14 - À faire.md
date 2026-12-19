@@ -4333,3 +4333,9 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
 - E16 : dans 961, l'image 4042 du passage 1 est l'image 4043 du passage 2, sa 4043 la 4044 du passage 2, 4044 identique :
   une capture prise une frame à côté, jamais aux mêmes frames. Le banc prend maintenant chaque image des deux passages
   qui s'accordent sur elle et signale celles prises une frame à côté. 965 (3900-4100) et 966 (4800-5000) : partie4.
+- 965/966 (E16) : le banc signale les images du port prises une frame à côté (4043, 8543 en partie4) et garde pour
+  chacune celle des deux passages d'accord ; planches de 965/966 sans image décalée. Restent, à la fin des rounds :
+  l'objet caméra (0x46eec0, non donné) à l'écart 71/112 frames, et les écarts des combattants dès 3755 (partie4) /
+  3773 (partie3), la famille des poses de fin de round (A2). 967 : `--cause 4d7760@3756` (partie4), 968 :
+  `--cause 4ba044@3774` (partie3).
+- C6 : bloqué sur F1 (arrondi des flottants, PR #370) ; rien d'autre à faire côté banc pour l'instant.
