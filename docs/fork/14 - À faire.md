@@ -4180,3 +4180,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - 928/929 : rien de neuf : les jumeaux venaient aussi des pointeurs inversés de la caméra (0x46ea50 ↔ 0x46ec10 pris
   pour un déplacement). Corrigé : les jumeaux ne valent que dans le tas, après la fin de l'ELF ; les données statiques
   sont à la même adresse des deux côtés. 930 (pointeur 0x46ee94), 931 (caméra).
+- 930/931 : sur les vidages de 3699-3701, les pointeurs de caméra 0x46ee90… sont **identiques** des deux côtés (ils
+  alternent à chaque frame des deux côtés) ; l'inversion vue à 3670 venait de l'ancien appariement des vidages (port
+  F-1 contre PCSX2 F, avant le correctif de reprise). Pas de tampon inversé, donc. Mais le relevé OBSERVED donne la
+  caméra elle-même (0x46ea50, 0x46ea54) à l'écart **dès 3649**, bien avant l'objet 0x46eed0 (3705) : la remontée
+  partait d'un effet tardif. 932 : `--cause 46ea54@3660` depuis 3600 (fenêtre 3630-3660, relance seule plus tôt si
+  besoin).
