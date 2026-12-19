@@ -4138,3 +4138,9 @@ attendent et le reste continue.
   déplacé, de fenêtre en fenêtre, sans compter ces fenêtres comme des maillons. Corrigé : le décalage le plus
   fréquent des entrées déplacées est essayé sur toutes les autres ; un mot cible seulement déplacé arrête la
   remontée ; chaque nouvelle fenêtre compte comme un maillon. 922 (caméra refaite).
+
+### Travail autonome du 19/12 (8h30) au 19/12 (15h) — plan validé
+
+Sans aucune action de Harry. Dans l'ordre : finir la remontée automatique (`--cause`) sur la caméra (A1) et sur le
+hasard de l'ordinateur en partie4 (C6), puis finir C6, puis E16, puis A1, puis A2. Au moins 2 tests en file,
+réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h), bilan en français à 15h.
