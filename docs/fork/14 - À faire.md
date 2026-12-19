@@ -4266,3 +4266,10 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   voisine. Les pistes « frames jouées en double », « parité FIELD » et « bascule de trame » sont écartées.
   Méthode reprise depuis le début : la remontée sur la copie de caméra au premier écart d'une partie entière (943 :
   1292, le chargement du combat), 8 pas. 951 : partie3 (`--cause 46ec10@1300`), 952 : partie4 (`--cause 46ec10@1420`).
+- 951 (partie3, `--cause 46ec10@1300`) : la copie de caméra s'écarte à 1292, au début du combat ; le port écrit la
+  valeur de PCSX2 **3 frames plus tard** (1295) : la même suite de valeurs, décalée. Au début du combat, la caméra de
+  PCSX2 démarre 3 frames avant celle du port, alors que les combattants sont alignés : la caméra d'intro suit un
+  autre compteur que la logique des combattants (sans doute le temps, en trames), et les chargements ne durent pas
+  pareil des deux côtés. À trouver : ce compteur, pour le donner à PCSX2 comme les autres compteurs de temps.
+- 952 (partie4, `--cause 46ec10@1420`) : remontée partie sur un faux jumeau du tas (0x8e2e00, un pointeur dans PCSX2
+  face à un flottant dans le port) ; la suite automatique (0-cause-auto-8e2e00-1390) suit une fausse piste.
