@@ -228,7 +228,7 @@ namespace sc3::textures
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         // Try every explicit key before considering one inferred from another model.
-        for (const bool fallback : {false, true})
+        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred})
         {
             for (const bool ownOnly : {true, false})
             {
@@ -240,7 +240,7 @@ namespace sc3::textures
                         Group &group = g_building[g];
                         if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
                             continue;
-                        if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game, fallback))
+                        if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game, match))
                             return texture;
                     }
             }

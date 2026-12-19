@@ -290,7 +290,7 @@ namespace sc3
     }
 
     TexturePtr TextureKeys::texture(const Entry &entry, uint64_t tex0, uint32_t width, uint32_t height,
-                                                            const GameData *game, bool fallback)
+                                    const GameData *game, Match match)
     {
         const List &list = *entry.list;
         if (!list.records)
@@ -299,12 +299,12 @@ namespace sc3
         for (auto it = first; it != last; ++it)
         {
             const Key &key = list.keys[it->second];
-            constexpr uint32_t inferred = 1u << 31;
+            constexpr uint32_t flags = static_cast<uint32_t>(Match::Inferred);
             if (key.tex0 != (tex0 & texture_keys::kTex0Key) || key.width != width || key.height != height ||
-                bool(key.firstEntry & inferred) != fallback || (key.firstEntry & ~inferred) < entry.index ||
+                Match(key.firstEntry & flags) != match || (key.firstEntry & ~flags) < entry.index ||
                 key.texels >= list.records->size())
                 continue;
-            if (fallback)
+            if (match != Match::Material)
             {
                 const uint32_t psm = (*list.records)[key.texels].psm;
                 if (bozo::render::packs::psmIndexed(psm))

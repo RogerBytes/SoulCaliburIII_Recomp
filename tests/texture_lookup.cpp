@@ -373,9 +373,9 @@ int main()
     TextureKeys::Entry entry{&list};
     uint8_t ram[] = {1, 2, 3, 4};
     TextureKeys::GameData game{ram, 0, 0, 4, 0, 1};
-    auto lookup = [&] { return pack.texture(entry, key.tex0, 1, 1, &game, true); };
+    auto lookup = [&] { return pack.texture(entry, key.tex0, 1, 1, &game, TextureKeys::Match::Inferred); };
     assert(!pack.texture(entry, key.tex0, 1, 1, &game));
-    assert(!pack.texture(entry, key.tex0 ^ 6u, 2, 1, &game, true)); // same hash, different texture
+    assert(!pack.texture(entry, key.tex0 ^ 6u, 2, 1, &game, TextureKeys::Match::Inferred)); // same hash, different texture
     entry.index = 1;
     assert(!lookup());
     entry.index = 0;
@@ -390,7 +390,7 @@ int main()
     pack.forgetLive();
     assert(lookup()->rgba[0] == 0x04030206);
 
-    const auto base = pack.texture(entry, key.tex0, 1, 1, nullptr, true);
+    const auto base = pack.texture(entry, key.tex0, 1, 1, nullptr, TextureKeys::Match::Inferred);
     const auto source = lookup();
     sc3::recolour::install();
     auto &replacements = bozo::render::TextureReplacements::instance();
