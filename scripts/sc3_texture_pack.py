@@ -20,6 +20,7 @@ The output lives in the build tree and is never committed: it is the user's game
 
 import argparse
 import array
+from collections import deque
 import multiprocessing
 import os
 import struct
@@ -501,6 +502,31 @@ def written_there(gs, tex0):
 
 # CALL lists have at most 254 entries. Bit 31 marks a key inferred from another model.
 FALLBACK = 1 << 31
+PARTIAL = 1 << 30
+
+
+def partial_indices(gs, tex0, w, h, texels, palette_src):
+    """Mark unwritten PSMT4 indices with bit 7 and extend the nearest written colour into each gap."""
+    if ((tex0 >> 20) & 63 != PSM_T4 or NO_SOURCE in palette_src or not written_there(gs, tex0) or
+            w >= 1 << ((tex0 >> 26) & 15) or h >= 1 << ((tex0 >> 30) & 15)):
+        return None
+    bp, bw = tex0 & 0x3FFF, (tex0 >> 14) & 63
+    data = bytearray(texels)
+    queue = deque()
+    for i in range(len(data)):
+        if gs.written[addr4(bp, bw, i % w, i // w) >> 1]:
+            queue.append(i)
+        else:
+            data[i] = 0xff
+    if len(queue) * 2 < len(data) or len(queue) == len(data):
+        return None
+    while queue:
+        i = queue.popleft()
+        for j in (i - w, i + w, i - 1 if i % w else -1, i + 1 if (i + 1) % w else -1):
+            if 0 <= j < w * h and data[j] == 0xff:
+                data[j] = data[i] | 0x80
+                queue.append(j)
+    return bytes(data)
 
 
 def convert_model(d, report, rest=None, *, own=None, candidates=()):
@@ -551,11 +577,17 @@ def convert_model(d, report, rest=None, *, own=None, candidates=()):
             if not written:
                 continue
             reads.append((0 in touched, written[0] - 1, written[-1] - 1))
-            if 0 not in touched:
-                first = written[0] - 1
-                if (tex0, w, h) in fallback:
-                    first |= FALLBACK
-                textures.append((tex0, w, h, psm, texels, palette, first, palette_src, word_runs(texel_words)))
+            first = written[0] - 1
+            if 0 in touched:
+                if (tex0, w, h) not in own:
+                    continue
+                texels = partial_indices(gs, tex0, w, h, texels, palette_src)
+                if texels is None:
+                    continue
+                first |= PARTIAL
+            elif (tex0, w, h) in fallback:
+                first |= FALLBACK
+            textures.append((tex0, w, h, psm, texels, palette, first, palette_src, word_runs(texel_words)))
         complete = [all(not (last >= k) or (not unwritten and first >= k) for unwritten, first, last in reads)
                     for k in range(len(entries))]
         out.append(([q for q, _ in entries], textures, complete))

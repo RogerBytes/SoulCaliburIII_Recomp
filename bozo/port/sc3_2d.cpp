@@ -424,7 +424,7 @@ namespace sc3
                     uint32_t colours[256] = {};
                     if (palette < records->size())
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                    pcsx2::decode(image, width ? width : t.width, height ? height : t.height, t, colours);
                     texture_dump::write(image);
                     ++pages;
                 }
@@ -649,7 +649,7 @@ namespace sc3
                     uint32_t colours[256] = {};
                     if (palette < records->size())
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
+                    pcsx2::decode(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t, colours);
                     pcsx2::note(it->second, out.tex0, t, colours);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
@@ -663,7 +663,7 @@ namespace sc3
                         if (fresh)
                         {
                             base->second = std::make_shared<bozo::render::Texture>();
-                            packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
+                            pcsx2::decode(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t, first);
                             pcsx2::note(base->second, out.tex0, t, first);
                             base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
                             texture_dump::write(*base->second);

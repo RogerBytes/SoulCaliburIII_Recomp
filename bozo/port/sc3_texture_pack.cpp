@@ -147,11 +147,11 @@ namespace sc3
             return (1ull << 62) | (static_cast<uint64_t>(list.index) << 24) | static_cast<uint64_t>(&key - list.keys.data());
         }
 
-        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256],
+        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, uint32_t (&palette)[256],
                               uint64_t id, std::string_view leaf = {})
         {
             auto image = std::make_shared<bozo::render::Texture>();
-            bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
+            pcsx2::decode(*image, key.width, key.height, texels, palette);
             image->key = id;
             if (id)
                 pcsx2::note(image, key.tex0, texels, palette, leaf);
@@ -299,7 +299,7 @@ namespace sc3
         for (auto it = first; it != last; ++it)
         {
             const Key &key = list.keys[it->second];
-            constexpr uint32_t flags = static_cast<uint32_t>(Match::Inferred);
+            constexpr uint32_t flags = static_cast<uint32_t>(Match::Inferred) | static_cast<uint32_t>(Match::Partial);
             if (key.tex0 != (tex0 & texture_keys::kTex0Key) || key.width != width || key.height != height ||
                 Match(key.firstEntry & flags) != match || (key.firstEntry & ~flags) < entry.index ||
                 key.texels >= list.records->size())

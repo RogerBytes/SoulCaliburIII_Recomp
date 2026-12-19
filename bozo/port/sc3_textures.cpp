@@ -228,7 +228,7 @@ namespace sc3::textures
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         // Try every explicit key before considering one inferred from another model.
-        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred})
+        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred, TextureKeys::Match::Partial})
         {
             for (const bool ownOnly : {true, false})
             {

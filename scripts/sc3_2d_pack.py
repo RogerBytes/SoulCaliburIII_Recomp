@@ -48,7 +48,7 @@ sys.path.insert(0, HERE)
 from native_pack import mesh, texture  # noqa: E402
 from sc3_mesh_pack import register_blocks  # noqa: E402
 from sc3_texture_pack import (MODEL_MAGIC, PSM_CT32, PSM_T4, PSM_T4HH, PSM_T4HL, PSM_T8, PSM_T8H, GsMemory,  # noqa: E402
-                              Unsupported, call_lists, clut_ct32, decode, dma_tag, olk_leaves, play_gif, texture_units,
+                              Unsupported, call_lists, clut_ct32, decode, dma_tag, olk_leaves, partial_indices, play_gif, texture_units,
                               walk_chain)
 
 TEXELS_REG = 0x101
@@ -201,11 +201,15 @@ def page_textures(d, blocks):
             except Unsupported:
                 continue
             try:
-                psm, texels, palette, touched = decode(gs, tex0, w, h)[:4]
+                psm, texels, palette, touched, palette_src, _ = decode(gs, tex0, w, h)
             except Unsupported:
                 continue
-            if not touched or 0 in touched:
+            if not touched:
                 continue
+            if 0 in touched:
+                texels = partial_indices(gs, tex0, w, h, texels, palette_src)
+                if texels is None:
+                    continue
             others = []
             if palette is not None:
                 for cbp in sorted(cluts - {(tex0 >> 37) & 0x3FFF}):

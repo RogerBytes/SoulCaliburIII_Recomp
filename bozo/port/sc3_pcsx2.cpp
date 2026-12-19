@@ -114,6 +114,7 @@ namespace sc3::pcsx2
             std::vector<Key> mipKeys;
             unsigned block = 0, stride = 0;
             bool character = false;
+            std::vector<uint8_t> written;
         };
 
         std::mutex mutex;
@@ -132,10 +133,23 @@ namespace sc3::pcsx2
             return {PSMCT32, width, height, TexelBytes::view(data, rgba.size() * 4)};
         }
 
+        bool partial(const Record &r)
+        {
+            return r.psm == PSMT4 && std::any_of(r.texels.begin(), r.texels.end(), [](uint8_t v) { return v & 128; });
+        }
+
         void remember(Source source, const Image &image)
         {
             if (sources.size() > 16384 && sources.size() % 1024 == 0)
                 std::erase_if(sources, [](const auto &item) { return item.second.image.expired(); });
+            const auto &base = source.records.front();
+            if (partial(base))
+            {
+                source.character = false;
+                source.written.reserve(base.texels.size());
+                for (uint8_t v : base.texels)
+                    source.written.push_back(!(v & 128));
+            }
             source.image = image;
             sources[image.get()] = std::move(source);
         }
@@ -198,6 +212,8 @@ namespace sc3::pcsx2
         std::vector<uint64_t> names(const Source &source, size_t first, bool omitPalette = false)
         {
             std::vector<uint64_t> ids;
+            if (!first && !source.written.empty())
+                return ids;
             const auto &base = source.records[first];
             Key key = first ? source.mipKeys[first - 1] : source.key;
             if (omitPalette)
@@ -259,15 +275,20 @@ namespace sc3::pcsx2
         }
     }
 
-    PaletteGuide::PaletteGuide(const bozo::render::Texture &image, bool comparePixels) : source(image)
+    PaletteGuide::PaletteGuide(const bozo::render::Texture &image, bool comparePixels, std::span<const uint8_t> written)
+        : source(image), m_written(written)
     {
         if (comparePixels)
-            m_error = uint64_t(image.rgba.size()) * 4 * 16 * 16;
+        {
+            const size_t count = written.empty() ? image.rgba.size() : std::count(written.begin(), written.end(), uint8_t{1});
+            m_error = uint64_t(count) * 4 * 16 * 16;
+        }
     }
 
     void PaletteGuide::consider(unsigned scale, std::vector<uint32_t> pixels)
     {
         if (scale < 2 || scale > 16 || source.rgba.empty() || source.rgba.size() != size_t(source.width) * source.height ||
+            (!m_written.empty() && m_written.size() != source.rgba.size()) ||
             pixels.size() != source.rgba.size() * scale * scale)
             return;
         std::vector<uint32_t> small(source.rgba.size());
@@ -286,7 +307,8 @@ namespace sc3::pcsx2
             const unsigned count = scale * scale;
             for (int ch = 0; ch < 4; ++ch)
                 small[i] |= ((sum[ch] + count / 2) / count) << (8 * ch);
-            error += distanceSquared(source.rgba[i], small[i]);
+            if (m_written.empty() || m_written[i])
+                error += distanceSquared(source.rgba[i], small[i]);
             if (error >= m_error)
                 return;
         }
@@ -330,7 +352,8 @@ namespace sc3::pcsx2
     Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available,
                      const PaletteGroups &groups)
     {
-        Selection result{native, native, {}};
+        Selection result;
+        result.base = result.cache = native;
         if (available(native))
             return result;
         for (size_t n = 0; n <= image->levels.size(); ++n)
@@ -369,10 +392,15 @@ namespace sc3::pcsx2
                     {
                         result.group = region;
                         result.comparePixels = true;
+                        result.written = source->written;
                     }
                 }
                 if (result.group)
+                {
                     result.cache = XXH3_64bits_withSeed(&result.group, sizeof(result.group), native);
+                    if (!result.written.empty())
+                        result.cache = XXH3_64bits_withSeed(result.written.data(), result.written.size(), result.cache);
+                }
             }
         }
         if (!result.mips.empty())
@@ -428,10 +456,17 @@ namespace sc3::pcsx2
         std::erase_if(pages, [](const Page &page) {
             const Record &r = page.record;
             return (r.psm != PSMT8 && r.psm != PSMT4) || !r.width || r.width > 1024 || r.height > 1024 ||
-                   r.texels.size() != size_t(r.width) * r.height;
+                   r.texels.size() != size_t(r.width) * r.height || partial(r);
         });
         std::lock_guard lock(mutex);
         backgrounds = std::move(pages);
+    }
+
+    void decode(bozo::render::Texture &image, unsigned width, unsigned height, const Record &record, uint32_t (&palette)[256])
+    {
+        if (record.psm == PSMT4)
+            std::copy_n(palette, 16, palette + 128);
+        bozo::render::packs::decodeRecord(image, width, height, record.psm, record, palette, 0);
     }
 
     void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette, std::string_view leaf)
@@ -481,7 +516,7 @@ namespace sc3::pcsx2
         {
             const auto &level = levels[n];
             const auto *part = find(level);
-            if (!part || (part->key.bits & 63) != (source.key.bits & 63))
+            if (!part || !part->written.empty() || (part->key.bits & 63) != (source.key.bits & 63))
                 break;
             if (indexed)
                 source.records.push_back(part->records.front());
