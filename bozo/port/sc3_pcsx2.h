@@ -24,7 +24,7 @@ namespace sc3::pcsx2
     class PaletteGuide
     {
     public:
-        explicit PaletteGuide(const bozo::render::Texture &image) : source(image) {}
+        explicit PaletteGuide(const bozo::render::Texture &image, bool comparePixels = false);
         void consider(unsigned scale, std::vector<uint32_t> pixels);
         unsigned scale() const { return m_scale; }
         std::vector<uint32_t> render();
@@ -41,6 +41,7 @@ namespace sc3::pcsx2
         uint64_t base = 0, cache = 0;
         std::vector<std::pair<size_t, uint64_t>> mips;
         uint64_t group = 0;
+        bool comparePixels = false;
     };
 
     Selection select(const Image &image, uint64_t native, const std::function<bool(uint64_t)> &available,

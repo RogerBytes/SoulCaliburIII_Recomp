@@ -21,6 +21,17 @@ namespace sc3::pcsx2
             uint64_t texels = 0, palette = 0;
             uint32_t bits = 0, width = 0, height = 0;
 
+            uint64_t regionGroup() const
+            {
+                const unsigned psm = bits & 63;
+                const unsigned w = 1u << ((bits >> 6) & 15), h = 1u << ((bits >> 10) & 15);
+                const unsigned x = width ? width : w, y = height ? height : h;
+                if (!palette || !((psm == PSMT8 && x == w && y < h && y % 16) ||
+                                  (psm == PSMT4 && x < w && y < h)))
+                    return 0;
+                return Key{0, palette, bits, x, y}.id();
+            }
+
             uint64_t id() const
             {
                 const uint64_t fields[] = {texels, palette, bits, width, height};
@@ -248,6 +259,12 @@ namespace sc3::pcsx2
         }
     }
 
+    PaletteGuide::PaletteGuide(const bozo::render::Texture &image, bool comparePixels) : source(image)
+    {
+        if (comparePixels)
+            m_error = uint64_t(image.rgba.size()) * 4 * 16 * 16;
+    }
+
     void PaletteGuide::consider(unsigned scale, std::vector<uint32_t> pixels)
     {
         if (scale < 2 || scale > 16 || source.rgba.empty() || source.rgba.size() != size_t(source.width) * source.height ||
@@ -332,16 +349,30 @@ namespace sc3::pcsx2
         if (result.base == native && result.mips.empty() && !groups.empty())
         {
             std::lock_guard lock(mutex);
-            if (const auto *source = find(image); source && source->character)
+            if (const auto *source = find(image))
             {
-                for (uint64_t group : names(*source, 0, true))
+                if (source->character)
                 {
-                    if (!groups.contains(group))
-                        continue;
-                    result.group = group;
-                    result.cache = XXH3_64bits_withSeed(&group, sizeof(group), native);
-                    break;
+                    for (uint64_t group : names(*source, 0, true))
+                        if (groups.contains(group))
+                        {
+                            result.group = group;
+                            break;
+                        }
                 }
+                else
+                {
+                    Key key = source->key;
+                    key.width = image->width;
+                    key.height = image->height;
+                    if (const auto region = key.regionGroup(); region && groups.contains(region))
+                    {
+                        result.group = region;
+                        result.comparePixels = true;
+                    }
+                }
+                if (result.group)
+                    result.cache = XXH3_64bits_withSeed(&result.group, sizeof(result.group), native);
             }
         }
         if (!result.mips.empty())
@@ -384,6 +415,8 @@ namespace sc3::pcsx2
         id = key.id();
         if (groups && palette)
         {
+            if (const auto region = key.regionGroup())
+                (*groups)[region].push_back(id);
             key.palette = 0;
             (*groups)[key.id()].push_back(id);
         }
