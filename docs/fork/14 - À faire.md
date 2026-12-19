@@ -4300,3 +4300,8 @@ Harry absent jusqu'au 20/12, 15h. Ordre : finir A1 (la caméra : intro de partie
 mot s'écarte) ; E16 ; A2 ; puis A3. Une fois tout cela fait : optimisation du code du banc (C2, nettoyage de
 `replay.py`), sans changer ses résultats (témoins avant/après). Tests les plus courts possibles, au moins 2 en file,
 disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résumé pour Harry le 20/12 à 15h.
+- 955 (partie3 1200-1400) : le don « PCSX2 arrivé le premier » s'est fait à 1301 avec la mémoire du port de 1294 :
+  la caméra remise 7 frames en arrière, écart sur 118 frames (29 avant). 956 (partie4 1300-1700) : 58 frames (145
+  avant), même retard de 7 frames. Corrigé : passé une frame, la caméra est donnée avec les valeurs du port de la
+  frame même (les blocs observés que le banc a pour elle), plus avec sa mémoire du changement de phase. 957 / 958 :
+  les mêmes plages.
