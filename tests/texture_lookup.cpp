@@ -99,6 +99,9 @@ static void checkNames()
     };
     test(PSMT4, 32, 16, 0x1154, "539b668bec110cc0-2ffb6918c12c256e-00001154.dds");
     test(PSMT8, 16, 16, 0x1113, "a6edcce773fc2510-de5f15ab6daf7941-00001113.dds");
+    test(PSMT8, 16, 48, 0x1913, "f2d85977d30aa037-de5f15ab6daf7941-r0x48-00001913.dds");
+    test(PSMT8, 16, 17, 0x1513, "6ed64dccbfecf1cc-de5f15ab6daf7941-r0x17-00001513.dds");
+    test(PSMT8, 16, 17, 0x1513, "bad836146fada0e9-de5f15ab6daf7941-r0x17-00001513.dds");
     test(PSMCT32, 8, 8, 0xcc0, "92708b38de6308e1-00000cc0.png");
     auto image = std::make_shared<bozo::render::Texture>();
     image->width = image->height = 1;
