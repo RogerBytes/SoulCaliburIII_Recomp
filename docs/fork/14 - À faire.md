@@ -4152,3 +4152,11 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   liste de ce passage est plus longue (les frames de la fenêtre y sont ajoutées) : il sautait 16 frames. Corrigé :
   l'index est retrouvé par la frame du point de reprise. Ce défaut touchait toute reprise avec `--dumps` différents de
   ceux du passage qui a fait le point de reprise. 923 (caméra), 924 (témoin).
+- 923 (caméra, vidages complets) : 0x46eed0 écrit en 0x135b08 avec la valeur rendue par 0x133c70 (un simple
+  « lire le champ +0x18 de l'objet s1 » ; 0x133c60/68 lisent +0x10/+0x14) : la caméra recopie la position d'un objet.
+  La remontée concluait « mêmes entrées » parce que l'heuristique « rangé ailleurs » (3 mots semblables à moins de
+  64 Ko) écartait aussi les champs de cet objet, à une autre adresse dans PCSX2 mais avec d'autres valeurs.
+  Remplacée par une méthode exacte : les pointeurs que les deux côtés gardent à la même adresse donnent des paires
+  (adresse dans le portage, adresse dans PCSX2) ; un mot du tas est comparé à son jumeau dans PCSX2 (même écart au
+  pointeur le plus proche en dessous, objet de 16 Ko au plus). Vérifié sur les vidages de 3670 : 0x8e2d18 → 0x8e2e18
+  (40358d91 / 40358d83, les derniers bits), 0x8e3008 → 0x8e3108 ; 70 381 paires de pointeurs. 925 (caméra).
