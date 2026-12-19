@@ -193,6 +193,10 @@ in the user folder's `texture_pack` directory. Keep the PCSX2 filenames. Turn th
 Choose a pack for your disc region. Matching uses the original texels, palette, texture format and dimensions.
 The palette check keeps costumes with different colours distinct. A native replacement in the folder root takes priority.
 
+Some menu images have several PCSX2 filenames because the hash includes unused rows left in graphics memory
+by an earlier screen. Keep those files together. The game checks the original image first, then tries names
+that include those unused rows.
+
 With mip levels enabled, a lower-resolution texture with its own matching PCSX2 hash replaces just that level.
 If only a lower level matches, the full-resolution image stays unchanged. The game skips files with a separate
 `-mipN` suffix and archives that haven't been extracted.
