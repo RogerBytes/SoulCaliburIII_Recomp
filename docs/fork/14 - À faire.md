@@ -4101,3 +4101,9 @@ attendent et le reste continue.
   surveille déjà le premier mot (une passe de moins par recherche). Pistes suivantes : une seule passe par maillon
   (moteur : les lectures de la fonction qui vient d'écrire le mot), ne vider que la mémoire utile, départ du
   portage depuis le point de reprise le plus proche.
+- Validé par Harry (19/12) pour C4 : la remontée est une option. À la fin du banc, le rapport HTML (servi en local
+  par le banc, ouvert dans le navigateur) liste les écarts regroupés par famille, avec les images ; on coche les
+  familles à remonter, un bouton « Remonter » lance les recherches les unes après les autres, et les causes
+  s'affichent sous chaque famille. Le menu de réglages (BIOS, ISO, PCSX2, Proton) pourra y entrer aussi. ImGui reste
+  pour l'onglet Debug de F2 dans le jeu. Regroupement automatique des écarts en familles (une remontée par famille,
+  sur son premier mot) : juste après l'accélération de la remontée.
