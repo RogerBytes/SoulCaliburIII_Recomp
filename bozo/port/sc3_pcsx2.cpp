@@ -72,7 +72,7 @@ namespace sc3::pcsx2
                 for (unsigned left = 0; left < w; left += bw)
                 {
                     uint8_t block[256] = {};
-                    for (unsigned y = 0; y < bh; ++y)
+                    for (unsigned y = 0; y < std::min(bh, h - top); ++y)
                         for (unsigned x = 0; x < bw; ++x)
                         {
                             const unsigned at = (top + y) * w + left + x, offset = column(x, y, psm);
@@ -126,7 +126,7 @@ namespace sc3::pcsx2
             XXH3_state_t linear, tiled;
             XXH3_64bits_reset(&linear);
             XXH3_64bits_reset(&tiled);
-            const bool full = w == base.width && h == base.height;
+            bool canTile = w == base.width;
             for (const Record &record : source.records)
             {
                 XXH3_64bits_update(&linear, record.texels.data(), record.texels.size());
@@ -139,14 +139,25 @@ namespace sc3::pcsx2
                     key.height = 0;
                     source.names.push_back(key.id());
                 }
-                if (full && std::has_single_bit(record.width) && std::has_single_bit(record.height))
+                if (base.width == w)
+                {
+                    key.width = 0;
+                    key.height = base.height;
+                    source.names.push_back(key.id());
+                }
+                canTile = canTile && std::has_single_bit(record.width);
+                if (canTile)
                 {
                     blocks(tiled, record);
                     key.texels = XXH3_64bits_digest(&tiled);
-                    key.width = key.height = 0;
+                    key.width = 0;
+                    key.height = base.height;
                     source.names.push_back(key.id());
-                    key.height = h;
-                    source.names.push_back(key.id());
+                    if (base.height == h)
+                    {
+                        key.height = 0;
+                        source.names.push_back(key.id());
+                    }
                 }
             }
             std::reverse(source.names.begin(), source.names.end());
