@@ -4011,3 +4011,8 @@ attendent et le reste continue.
   mode rapide comptait ses frames à partir d'une de trop, la passation suivante décalait le mode détaillé (écarts
   dès 1630). Changement : le départ du mode rapide pris par l'horloge de PCSX2 aussi au point de reprise (comme au
   retour). 891 (N = 5), 892 (N = 20), partie4 1582 → 2000.
+- 891/892 : le départ par l'horloge marche (1581, horloges égales) ; 892 (N = 20) : mode détaillé propre, puis
+  10 contrôles rapides identiques sur 13, écarts à 1822 (un mot de l'objet d'entrée de l'ordinateur, 0x526694), 1874
+  (son IA, 0x5267d8), 1978 (entrées). Cause : l'IA de l'ordinateur tire au hasard ; le mode détaillé donne l'état du
+  hasard du portage à chaque frame, le mode rapide jamais. Changement : avec `--fast-give`, l'état du hasard du
+  portage donné à chaque pause. 893 (partie4 1582 → 2000), 894 (partie4 complète depuis 1582).
