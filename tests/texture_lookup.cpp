@@ -122,6 +122,49 @@ static void checkNames()
     check(joined, "3325230e1f285505-2ffb6918c12c256e-r1x1-00002a94.dds");
 }
 
+static void checkPagePadding()
+{
+    using namespace bozo::render::packs;
+    using namespace sc3::pcsx2;
+    const auto pixels = [](unsigned count, unsigned step, unsigned start) {
+        std::vector<uint8_t> data(count);
+        for (unsigned i = 0; i < count; ++i)
+            data[i] = static_cast<uint8_t>(i * step + start);
+        return data;
+    };
+    Record front{PSMT8, 16, 17, pixels(16 * 17, 73, 13)};
+    Page back{0x40, {PSMT8, 128, 64, pixels(128 * 64, 17, 31)}};
+    const uint64_t tex0 = (uint64_t{0x1513} << 20) | (2u << 14) | 0x44;
+    uint32_t palette[256] = {};
+    auto image = std::make_shared<bozo::render::Texture>();
+    decodeRecord(*image, 16, 17, PSMT8, front, palette, 0);
+    uint64_t padded, original;
+    assert(filename("28beb817f0dd62e9-de5f15ab6daf7941-r0x17-00001513.dds", padded));
+    assert(filename("6ed64dccbfecf1cc-de5f15ab6daf7941-r0x17-00001513.dds", original));
+    const auto found = [&] {
+        setBackgrounds({back});
+        note(image, tex0, front, palette);
+        return select(image, 0, [&](uint64_t id) { return id == padded; }).base;
+    };
+    assert(found() == padded);
+    assert(select(image, 0, [&](uint64_t id) { return id == padded || id == original; }).base == original);
+    back.block = 0x41;
+    assert(!found());
+    back.block = 0x40;
+    palette[6] = 1;
+    assert(!found());
+    palette[6] = 0;
+    auto nibbles = pixels(128 * 128, 17, 31);
+    for (auto &value : nibbles)
+        value &= 15;
+    back.record = {PSMT4, 128, 128, std::move(nibbles)};
+    assert(filename("e63eaba065a3bf43-de5f15ab6daf7941-r0x17-00001513.dds", padded));
+    assert(found() == padded);
+    front.texels = pixels(16 * 17, 73, 14);
+    assert(!found());
+    setBackgrounds({});
+}
+
 static void checkMipReplacements()
 {
     using namespace bozo::render;
@@ -222,6 +265,7 @@ static void checkDds()
 int main()
 {
     checkNames();
+    checkPagePadding();
     checkDds();
     checkMipReplacements();
     using namespace bozo::render::packs;
