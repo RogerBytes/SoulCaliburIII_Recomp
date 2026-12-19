@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_pcsx2.h"
 #include "sc3_draw.h"
 #include "sc3_buttons.h"
 #include "sc3_state.h"
@@ -545,6 +546,7 @@ namespace sc3
             auto texture = std::make_shared<bozo::render::Texture>();
             uint32_t none[256] = {};
             packs::decodeRecord(*texture, w, h, 0u, record, none, 0);
+            pcsx2::note(texture, out.tex0, record, none);
             texture->key = packed.key ^ (sample << 1);
             picture.sample = sample;
             picture.texture = texture;
@@ -648,6 +650,7 @@ namespace sc3
                     if (palette < records->size())
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
                     packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
+                    pcsx2::note(it->second, out.tex0, t, colours);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
                     // Drawn with another CLUT the file uploads (a portrait's, a gauge's, a font's colours): the same
@@ -661,6 +664,7 @@ namespace sc3
                         {
                             base->second = std::make_shared<bozo::render::Texture>();
                             packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
+                            pcsx2::note(base->second, out.tex0, t, first);
                             base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
                             texture_dump::write(*base->second);
                         }

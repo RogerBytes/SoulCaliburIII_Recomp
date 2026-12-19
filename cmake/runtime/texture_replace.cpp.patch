@@ -1,0 +1,172 @@
+--- a/render/texture_replace.cpp
++++ b/render/texture_replace.cpp
+@@ -6,4 +6,6 @@
+
+ #include "bozo/hash.h"
++#include "sc3_pcsx2.h"
++#include "sc3_dds.h"
+ #include "bozo/render/png_read.h"
+ #include "bozo/render/texture_dump.h"
+@@ -82,56 +84,4 @@
+             return path.size() >= 4u && (path.compare(path.size() - 4u, 4u, ".dds") == 0 || path.compare(path.size() - 4u, 4u, ".DDS") == 0);
+         }
+-
+-        // A DDS file of BC7 blocks (the DX10 header's DXGI_FORMAT_BC7_UNORM, 98, or _SRGB, 99, read as UNORM: the texels
+-        // are the game's, as its PNG would hold them) with its whole mip chain, level 0 down to 1 x 1: the GPU takes the
+-        // blocks as they are (no decode) and cannot make levels for a compressed texture. Anything else is refused.
+-        bool readDds(const std::string &path, uint32_t &width, uint32_t &height, std::vector<std::vector<uint8_t>> &blocks,
+-                     std::string &why)
+-        {
+-            std::ifstream in(path, std::ios::binary);
+-            uint8_t head[148];
+-            if (!in.read(reinterpret_cast<char *>(head), sizeof(head)))
+-            {
+-                why = "not a DDS file (too short)";
+-                return false;
+-            }
+-            const auto word = [&](size_t at) { uint32_t v; std::memcpy(&v, head + at, 4); return v; };
+-            if (std::memcmp(head, "DDS ", 4) != 0 || word(4) != 124u || word(76) != 32u)
+-            {
+-                why = "not a DDS file";
+-                return false;
+-            }
+-            constexpr uint32_t kFourCc = 0x4u, kDx10 = 0x30315844u; // DDPF_FOURCC, "DX10"
+-            if (!(word(80) & kFourCc) || word(84) != kDx10 || (word(128) != 98u && word(128) != 99u) || word(132) != 3u || word(140) != 1u)
+-            {
+-                why = "not BC7 (a DX10 header with DXGI_FORMAT_BC7_UNORM, one 2D image)";
+-                return false;
+-            }
+-            height = word(12);
+-            width = word(16);
+-            const uint32_t count = std::max(1u, word(28));
+-            uint32_t chain = 1;
+-            for (uint32_t side = std::max(width, height); side > 1u; side >>= 1)
+-                ++chain;
+-            if (width == 0u || height == 0u || count != chain)
+-            {
+-                char text[120];
+-                std::snprintf(text, sizeof(text), "%ux%u with %u mip levels (it needs its whole chain, %u, down to 1x1)", width, height, count, chain);
+-                why = text;
+-                return false;
+-            }
+-            blocks.assign(count, {});
+-            for (uint32_t n = 0; n < count; ++n)
+-            {
+-                const size_t w = std::max(1u, width >> n), h = std::max(1u, height >> n);
+-                blocks[n].resize(((w + 3u) / 4u) * ((h + 3u) / 4u) * 16u);
+-                if (!in.read(reinterpret_cast<char *>(blocks[n].data()), static_cast<std::streamsize>(blocks[n].size())))
+-                {
+-                    why = "cut short (fewer blocks than its mip levels need)";
+-                    return false;
+-                }
+-            }
+-            return true;
+-        }
+     }
+
+@@ -174,4 +124,5 @@
+         std::string folder;
+         std::unordered_map<uint64_t, File> files;
++        bool pcsx2Files = false;
+         std::unordered_map<uint64_t, Entry> entries;
+         std::list<uint64_t> recent; // ready copies, most recent first
+@@ -195,4 +146,11 @@
+             {
+                 k = Known{texture, textureIdentity(*texture)};
++                if (pcsx2Files && !files.contains(k.identity))
++                    for (uint64_t id : sc3::pcsx2::aliases(texture))
++                        if (files.contains(id))
++                        {
++                            k.identity = id;
++                            break;
++                        }
+                 if (known.size() > 65536u)
+                 {
+@@ -229,16 +187,23 @@
+         {
+             std::unordered_map<uint64_t, File> now;
++            pcsx2Files = false;
+             std::error_code ec;
+             if (!folder.empty())
+-                for (std::filesystem::directory_iterator it(std::filesystem::path(folder), ec), end; !ec && it != end; it.increment(ec))
++                for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec))
+                 {
+                     uint64_t identity = 0;
+-                    if (!identityName(it->path(), identity))
++                    std::error_code fe;
++                    if (!it->is_regular_file(fe))
+                         continue;
+-                    std::error_code fe;
++                    if (it.depth() != 0 || !identityName(it->path(), identity))
++                    {
++                        if (!sc3::pcsx2::filename(it->path(), identity))
++                            continue;
++                        pcsx2Files = true;
++                    }
+                     File f{it->path().string(), it->last_write_time(fe), it->file_size(fe)};
+                     // A DDS file over a PNG of the same texture (made from it: the GPU takes its blocks as they are).
+                     const auto [at, added] = now.emplace(identity, f);
+-                    if (!added && isDds(f.path) && !isDds(at->second.path))
++                    if (!added && (isDds(f.path) != isDds(at->second.path) ? isDds(f.path) : f.path < at->second.path))
+                         at->second = std::move(f);
+                 }
+@@ -247,5 +212,5 @@
+             {
+                 const auto it = now.find(identity);
+-                if (it == now.end() || it->second.time != f.time || it->second.size != f.size)
++                if (it == now.end() || it->second.path != f.path || it->second.time != f.time || it->second.size != f.size)
+                 {
+                     changed = true;
+@@ -256,5 +221,12 @@
+             stats.files = files.size();
+             if (changed)
++            {
++                known.clear();
++                jobs.clear();
++                std::erase_if(entries, [](const auto &e) { return e.second.status == Status::Queued; });
++                if (!busy)
++                    idle.notify_all();
+                 ++generation;
++            }
+             return changed;
+         }
+@@ -266,6 +238,7 @@
+             std::vector<uint32_t> rgba;
+             std::vector<std::vector<uint8_t>> blocks;
++            std::vector<std::vector<uint32_t>> levels;
+             const bool dds = isDds(job.path);
+-            if (dds ? !readDds(job.path, width, height, blocks, why) : !readPng(job.path, width, height, rgba, &why))
++            if (dds ? !sc3::readDds(job.path, width, height, blocks, rgba, levels, why) : !readPng(job.path, width, height, rgba, &why))
+                 return nullptr;
+             const Texture &source = *job.source;
+@@ -287,5 +260,5 @@
+             copy->pages = source.pages;
+             copy->asset = true;
+-            if (dds)
++            if (!blocks.empty())
+             {
+                 copy->compressedFormat = 0x8E8Cu; // GL_COMPRESSED_RGBA_BPTC_UNORM
+@@ -293,5 +266,16 @@
+                 return copy;
+             }
+-            if (factor == 1u)
++            if (dds)
++            {
++                copy->levels = std::move(levels);
++                while ((std::max(width, height) >> (copy->levels.size() + 1)) != 0)
++                {
++                    const auto &last = copy->levels.empty() ? rgba : copy->levels.back();
++                    const auto n = copy->levels.size();
++                    uint32_t nw, nh;
++                    copy->levels.push_back(halve(last, std::max(1u, width >> n), std::max(1u, height >> n), nw, nh));
++                }
++            }
++            else if (factor == 1u)
+                 copy->levels = source.levels;
+             else
+@@ -374,4 +358,5 @@
+         s.folder = folder;
+         s.files.clear();
++        s.known.clear();
+         while (!s.recent.empty())
+             s.drop(s.recent.back());

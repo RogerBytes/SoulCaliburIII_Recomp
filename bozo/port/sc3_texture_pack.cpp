@@ -1,3 +1,4 @@
+#include "sc3_pcsx2.h"
 #include "sc3_texture_pack.h"
 #include "sc3_crc32.h"
 #include "sc3_texture_dump.h"
@@ -151,6 +152,8 @@ namespace sc3
             auto image = std::make_shared<bozo::render::Texture>();
             bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
             image->key = id;
+            if (id)
+                pcsx2::note(image, key.tex0, texels, palette);
             texture_dump::write(*image);
             return image;
         }

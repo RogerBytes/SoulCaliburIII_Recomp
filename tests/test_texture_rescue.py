@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -63,10 +64,14 @@ class TextureLookup(unittest.TestCase):
             self.skipTest('requires BozoEngine and a C++20 compiler')
         with tempfile.TemporaryDirectory() as folder:
             exe = Path(folder) / ('lookup.exe' if os.name == 'nt' else 'lookup')
+            overlay = Path(folder) / 'texture_replace.cpp'
+            subprocess.run([sys.executable, '-I', root / 'scripts/sc3_engine_overlay.py',
+                            engine / 'render/texture_replace.cpp', overlay], check=True)
             subprocess.run([compiler, '-std=c++20', '-I', engine / 'include', root / 'tests/texture_lookup.cpp',
                             root / 'bozo/port/sc3_texture_pack.cpp', engine / 'render/texture_pack.cpp',
                             engine / 'render/mapped_file.cpp', root / 'bozo/port/sc3_recolour.cpp',
-                            engine / 'render/texture_replace.cpp', engine / 'render/worker_priority.cpp',
+                            overlay, '-I', root / 'bozo/port', root / 'bozo/port/sc3_pcsx2.cpp',
+                            root / 'bozo/port/sc3_dds.cpp', engine / 'render/worker_priority.cpp',
                             engine / 'render/texture_dump.cpp',
                             engine / 'render/png_read.cpp', engine / 'render/png_write.cpp', '-pthread', '-o', exe], check=True)
             subprocess.run([exe], cwd=folder, check=True, timeout=30)
