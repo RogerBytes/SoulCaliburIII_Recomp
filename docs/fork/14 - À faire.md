@@ -4126,3 +4126,7 @@ attendent et le reste continue.
   0x8e3108…) : le tas est rangé autrement, ce n'est pas un écart de la logique. Changement : une entrée qui n'est que
   rangée ailleurs (ses 3 mots retrouvés à moins de 64 Ko dans PCSX2, aux derniers bits d'un flottant près) est
   écartée et signalée. 920 (caméra, refait avec la passe unique et ce filtre, après la compilation 918).
+- 918 (compilation avec PS2X_CAUSE) faite. 919 (témoin, nouvelle méthode) : juste, mais 800 s comme avant : après une
+  compilation, le cache du portage et les points de reprise sont tous à refaire (empreinte de la compilation), donc
+  toutes les passes de référence ont tourné. 920 (caméra) repart du démarrage pour la même raison. 921 : le même
+  témoin, cache chaud, pour mesurer le vrai gain.
