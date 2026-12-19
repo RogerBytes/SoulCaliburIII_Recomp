@@ -4237,3 +4237,7 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - Corrigé : après chaque sauvegarde de point de reprise, l'état sauvé est rechargé tout de suite (rien d'en attente
   derrière) et un point de reprise où PCSX2 a bougé n'est pas gardé. Points de reprise passés en version 13 (tous
   refaits). 943 : partie3 entière ; 944 : partie4 entière.
+- Correction générale : avant les dernières avances vers une pression, l'état de PCSX2 est sauvé ; si une avance
+  joue deux frames (PCSX2 au-delà de la frame de la pression), cet état est rechargé et les avances refaites (3
+  essais). Option pour s'en passer : `--no-undo-overshoot`. 943 (en cours) n'a que la correction des points de
+  reprise ; 944 (partie4) et 945 (partie3) ont les deux.
