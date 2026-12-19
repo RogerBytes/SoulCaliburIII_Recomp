@@ -148,10 +148,11 @@ namespace sc3::pcsx2
 
         void remember(Source source, const Image &image, const uint32_t *palette = nullptr)
         {
-            if (sources.size() > 16384 && sources.size() % 1024 == 0)
+            static unsigned insertions = 0;
+            if (++insertions % 512 == 0)
                 std::erase_if(sources, [](const auto &item) { return item.second.image.expired(); });
             const auto &base = source.records.front();
-            if (partial(base))
+            if (source.written.empty() && partial(base))
             {
                 source.character = false;
                 source.written.reserve(base.texels.size());
@@ -416,7 +417,7 @@ namespace sc3::pcsx2
                 }
             }
         }
-        if (!result.mips.empty())
+        if (!result.mips.empty() || (result.base != native && !image->levels.empty()))
         {
             for (const auto &[level, id] : result.mips)
             {
@@ -462,6 +463,12 @@ namespace sc3::pcsx2
             (*groups)[key.id()].push_back(id);
         }
         return true;
+    }
+
+    void clearSources()
+    {
+        std::lock_guard lock(mutex);
+        sources.clear();
     }
 
     void setBackgrounds(std::vector<Page> pages)
@@ -530,21 +537,32 @@ namespace sc3::pcsx2
         const auto &fresh = front->records.front().texels;
         std::vector<uint8_t> indices(fresh.size());
         auto merged = std::make_shared<bozo::render::Texture>(*image);
+        bool added = false, incomplete = false;
         for (size_t i = 0; i < fresh.size(); ++i)
         {
-            indices[i] = front->written[i] ? fresh[i] : old[i];
-            if (indices[i] >= 16)
+            if (front->written[i] || (old[i] & 128))
+                indices[i] = fresh[i];
+            else
+            {
+                indices[i] = old[i];
+                added = true;
+            }
+            if (indices[i] & 0x70)
                 return image;
-            merged->rgba[i] = upload.palette[indices[i]];
+            incomplete |= (indices[i] & 128) != 0;
+            merged->rgba[i] = upload.palette[indices[i] & 15];
         }
+        if (!added)
+            return image;
         merged->key = XXH3_64bits_withSeed(indices.data(), indices.size(), image->key);
         Source source;
         source.key = front->key;
-        source.written = front->written;
+        if (!incomplete)
+            source.written = front->written;
         source.records.push_back({PSMT4, image->width, image->height, std::move(indices)});
         upload.previous = previous;
         upload.combined = merged;
-        remember(std::move(source), merged);
+        remember(std::move(source), merged, upload.palette);
         return merged;
     }
 
@@ -588,6 +606,7 @@ namespace sc3::pcsx2
             return;
         Source source;
         source.key = first->key;
+        source.character = first->character;
         const unsigned psm = source.key.bits & 63;
         if (psmIndexed(psm))
         {
@@ -595,8 +614,14 @@ namespace sc3::pcsx2
             indices.reserve(size_t(image->width) * image->height);
             for (unsigned y = 0; y < image->height; ++y)
             {
-                const auto *row = first->records.front().texels.data() + (top + y) * base->width + left;
+                const size_t offset = size_t(top + y) * base->width + left;
+                const auto *row = first->records.front().texels.data() + offset;
                 indices.insert(indices.end(), row, row + image->width);
+                if (!first->written.empty())
+                {
+                    const auto *mask = first->written.data() + offset;
+                    source.written.insert(source.written.end(), mask, mask + image->width);
+                }
             }
             source.records.push_back({psm, image->width, image->height, std::move(indices)});
         }

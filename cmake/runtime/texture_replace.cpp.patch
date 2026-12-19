@@ -342,7 +342,7 @@
          }
 -        s.entries[identity].status = State::Status::Queued;
 -        s.jobs.push_back(State::Job{identity, s.generation, file->second.path, source});
-+        s.entries[identity].composite = !known.mips.empty() || known.group;
++        s.entries[identity].composite = identity != known.base;
 +        State::Job job{identity, s.generation, file == s.files.end() ? std::string{} : file->second.path, source, {}, {}, known.comparePixels, known.written};
 +        if (known.group)
 +            for (const auto id : s.groups.at(known.group))

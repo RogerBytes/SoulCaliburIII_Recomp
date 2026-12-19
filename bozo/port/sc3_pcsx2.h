@@ -52,6 +52,7 @@ namespace sc3::pcsx2
                      const PaletteGroups &groups = {});
     bool filename(const std::filesystem::path &file, uint64_t &id, PaletteGroups *groups = nullptr);
     void setBackgrounds(std::vector<Page> pages);
+    void clearSources();
     void decode(bozo::render::Texture &image, unsigned width, unsigned height, const Record &record, uint32_t (&palette)[256]);
     void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette, std::string_view leaf = {});
     Image overPrevious(const Image &image, const Image &previous);
