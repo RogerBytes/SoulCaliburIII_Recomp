@@ -4292,3 +4292,11 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   arrivé le premier se fait à la première frame comparée après le changement de phase du port (pas seulement à sa
   frame exacte), sans le bloc entier des combattants s'il date de plus d'une frame. 955 : partie3 1200-1400 (l'intro),
   956 : partie4 1300-1700 (la caméra à 1452).
+
+### Travail autonome du 19/12 (17h) au 20/12 (17h) — plan validé
+
+Harry absent jusqu'au 20/12, 15h. Ordre : finir A1 (la caméra : intro de partie3, 1452 de partie4) et C6 (premier
+écart du mode rapide, drapeaux « commande acceptée » à 1930) ; A1b (faux jumeaux du tas, saut direct à la frame où un
+mot s'écarte) ; E16 ; A2 ; puis A3. Une fois tout cela fait : optimisation du code du banc (C2, nettoyage de
+`replay.py`), sans changer ses résultats (témoins avant/après). Tests les plus courts possibles, au moins 2 en file,
+disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résumé pour Harry le 20/12 à 15h.
