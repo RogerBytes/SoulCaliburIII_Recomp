@@ -4043,3 +4043,7 @@ attendent et le reste continue.
   différent dans PCSX2 et dans le portage. Essai : 0x154208 neutralisée des deux côtés (`--extra-skip 154208`, sans
   toucher à state.txt, ses propres points de reprise, donc une première partie depuis le démarrage) : 903 (partie3),
   904 (partie4).
+- 903/904 (0x154208 neutralisée) : sans point de reprise pour ce réglage, les deux ont tourné depuis le démarrage en
+  mode détaillé (le mode rapide ne part que d'une reprise). Résultat utile quand même : la neutralisation ne casse
+  rien (menus, adversaires suivis ; partie4 sans aucun écart jusqu'à 2000, partie3 4 petits écarts à 1366), et les
+  points de reprise de ce réglage existent maintenant. Le mode rapide : 905 (partie3), 906 (partie4).
