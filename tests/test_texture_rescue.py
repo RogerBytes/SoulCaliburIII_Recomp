@@ -10,6 +10,42 @@ import unittest
 
 from test_2d_pack import BLUE, CBP, RED, SIDE, TBP, TEX0, qword, texture_file, transfer
 import sc3_texture_pack as pack
+from sc3_2d_pack import page_textures
+from sc3_mesh_pack import register_blocks
+
+
+class PartialUpload(unittest.TestCase):
+    tex0 = TBP | 1 << 14 | pack.PSM_T4 << 20 | 7 << 26 | 7 << 30 | CBP << 37
+
+    def model(self, width=4, rows=2):
+        data = bytearray(texture_file((1, 1)))
+        data[0x40:0x60] = bytes(32)
+        data[0x100:0x160] = bytes(96)
+        data[0x100:0x120] = qword(1 | 1 << 60, 0xE | 16 << 32 | 8 << 48) + qword(self.tex0, 6)
+        data[0x200:] = (transfer(TBP, pack.PSM_CT32, width, 8, bytes([0x55]) * (width * 32), False)
+                        + transfer(CBP, pack.PSM_CT32, 8, rows, bytes(rows * 32), True))
+        return bytes(data)
+
+    def test_mask_is_shared_by_both_packs(self):
+        data = self.model()
+        calls, textures, complete = pack.convert_leaf(data, [])[0]
+        self.assertEqual((calls, complete), ([0x20], [False]))
+        key, = textures
+        self.assertEqual(key[6], pack.PARTIAL)
+        self.assertEqual(key[4].count(5), 64)
+        self.assertEqual(key[4].count(0x85), 64)
+        self.assertEqual(key[4], page_textures(data, register_blocks(data))[0x100][3])
+        self.assertNotIn(pack.NO_SOURCE, key[7])
+        self.assertTrue(all(offset < len(data) for offset, size in key[8]))
+
+    def test_reject_incomplete_palette_or_sparse_texels(self):
+        for data in (self.model(rows=1), self.model(width=2)):
+            self.assertFalse(pack.convert_leaf(data, [])[0][1])
+            self.assertNotIn(0x100, page_textures(data, register_blocks(data)))
+
+    def test_cannot_infer_a_partial_upload_from_another_model(self):
+        data = self.model()
+        self.assertFalse(pack.convert_model(data, [], own=set(), candidates={(self.tex0, 16, 8)})[0][1])
 
 
 class TextureRescue(unittest.TestCase):

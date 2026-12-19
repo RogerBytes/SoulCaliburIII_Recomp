@@ -103,6 +103,11 @@ static void checkNames()
     test(PSMT8, 16, 17, 0x1513, "6ed64dccbfecf1cc-de5f15ab6daf7941-r0x17-00001513.dds");
     test(PSMT8, 16, 17, 0x1513, "bad836146fada0e9-de5f15ab6daf7941-r0x17-00001513.dds");
     test(PSMCT32, 8, 8, 0xcc0, "92708b38de6308e1-00000cc0.png");
+    auto blank = std::make_shared<bozo::render::Texture>();
+    Record clear{PSMCT32, 128, 96, std::vector<uint8_t>(128 * 96 * 4)};
+    decode(*blank, 128, 96, clear, palette);
+    note(blank, uint64_t{0x1dc0} << 20, clear, palette);
+    check(blank, "abfafd04ea2d4800-r0x96-00001dc0.dds");
     auto image = std::make_shared<bozo::render::Texture>();
     image->width = image->height = 1;
     Record record{PSMT4, 1, 1, {0}};
@@ -282,11 +287,11 @@ static void checkRegionGuides()
     std::filesystem::create_directories(folder);
     const auto path = folder / "abcdef-3f80fbbd3c7b93f3-r2x2-00002a94.png";
     uint32_t palette[256] = {0x800000ff, 0x8000ff00};
-    const auto make = [&](std::vector<uint8_t> indices) {
+    const auto make = [&](std::vector<uint8_t> indices, std::string_view leaf = {}) {
         Record r{packs::PSMT4, 2, 2, std::move(indices)};
         auto image = std::make_shared<Texture>();
-        packs::decodeRecord(*image, 2, 2, r.psm, r, palette, 0);
-        note(image, uint64_t{0x2a94} << 20, r, palette);
+        decode(*image, 2, 2, r, palette);
+        note(image, uint64_t{0x2a94} << 20, r, palette, leaf);
         return image;
     };
     uint32_t pixels[16];
@@ -299,6 +304,15 @@ static void checkRegionGuides()
     const auto guided = replacement(source);
     assert(guided && guided->levels.at(0) == source->rgba);
     assert(guided->rgba[0] == palette[0] && guided->rgba[3] == palette[1]);
+    const auto top = make({0, 1, 128, 129}, "/6/1");
+    const auto bottom = make({128, 129, 0, 1});
+    assert(top->rgba == bottom->rgba && top->rgba[2] == palette[0] && top->rgba[3] == palette[1]);
+    assert(aliases(top).empty() && aliases(bottom).empty());
+    const auto partial = replacement(top);
+    assert(partial && partial->levels.at(0) == top->rgba);
+    assert(!replacement(bottom));
+    assert(replacement(top) == partial);
+    assert(!replacement(make({0, 1, 0, 1})));
     const auto rejected = make({1, 0, 0, 1});
     assert(!replacement(rejected));
     pool.setDerived([source](const auto &, bool &) { return source; });
@@ -306,6 +320,7 @@ static void checkRegionGuides()
     pool.setDerived({});
     palette[5] = 1;
     assert(!replacement(make({0, 1, 1, 0})));
+    assert(!replacement(make({0, 1, 128, 129}, "/6/1")));
 }
 
 static void checkDds()
@@ -374,6 +389,10 @@ int main()
     uint8_t ram[] = {1, 2, 3, 4};
     TextureKeys::GameData game{ram, 0, 0, 4, 0, 1};
     auto lookup = [&] { return pack.texture(entry, key.tex0, 1, 1, &game, TextureKeys::Match::Inferred); };
+    key.firstEntry = 1u << 30;
+    assert(!lookup() && !pack.texture(entry, key.tex0, 1, 1));
+    assert(pack.texture(entry, key.tex0, 1, 1, nullptr, TextureKeys::Match::Partial));
+    key.firstEntry = 1u << 31;
     assert(!pack.texture(entry, key.tex0, 1, 1, &game));
     assert(!pack.texture(entry, key.tex0 ^ 6u, 2, 1, &game, TextureKeys::Match::Inferred)); // same hash, different texture
     entry.index = 1;
