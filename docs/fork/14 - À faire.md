@@ -4021,3 +4021,7 @@ attendent et le reste continue.
   le reste à l'écart. Hypothèse : le hasard de PCSX2 dérive entre deux pauses (remué selon le temps qui passe, comme
   0x153ef0 déjà neutralisé des deux côtés), le mode détaillé le recalant à chaque frame. Relevé : mots du hasard
   différents à chaque pause, 895 (partie4, N = 5), 896 (partie3 jusqu'à 3600, où tout était identique).
+- 895/896 : le hasard de PCSX2 dérive bien entre deux pauses. partie3 : toujours 8 mots, et tous les contrôles
+  identiques (une dérive sans effet sur le combat). partie4 : 6 à 43 mots, et l'IA de l'ordinateur diverge (avec
+  N = 5, dès 1652). Relevé des mots du hasard qui diffèrent à chaque pause (adresses, valeurs) : 897 (partie4
+  1582 → 1900), 898 (partie3 1514 → 2100), pour trouver ce qui le remue dans PCSX2 et pas dans le portage.
