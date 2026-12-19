@@ -2,6 +2,7 @@
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
+#include "sc3_pcsx2.h"
 #include "sc3_textures.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
@@ -228,7 +229,7 @@ namespace sc3::textures
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         // Try every explicit key before considering one inferred from another model.
-        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred, TextureKeys::Match::Partial})
+        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred})
         {
             for (const bool ownOnly : {true, false})
             {
@@ -242,6 +243,20 @@ namespace sc3::textures
                             continue;
                         if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game, match))
                             return texture;
+                        if (match != TextureKeys::Match::Material || ((tex0 >> 20) & 63) != bozo::render::packs::PSMT4)
+                            continue;
+                        auto partial = g_pack.texture(*group.entry, tex0, width, height, &group.game, TextureKeys::Match::Partial);
+                        if (!partial)
+                            continue;
+                        for (size_t i = g; i-- > 0;)
+                        {
+                            Group &older = g_building[i];
+                            if (!older.entry)
+                                continue;
+                            if (auto previous = g_pack.texture(*older.entry, tex0, width, height, &older.game))
+                                return pcsx2::overPrevious(partial, previous);
+                        }
+                        return partial;
                     }
             }
         }

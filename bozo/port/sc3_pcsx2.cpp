@@ -106,6 +106,13 @@ namespace sc3::pcsx2
                 }
         }
 
+        struct Partial
+        {
+            uint32_t palette[16];
+            std::weak_ptr<const bozo::render::Texture> previous;
+            Image combined;
+        };
+
         struct Source
         {
             std::weak_ptr<const bozo::render::Texture> image;
@@ -115,6 +122,7 @@ namespace sc3::pcsx2
             unsigned block = 0, stride = 0;
             bool character = false;
             std::vector<uint8_t> written;
+            std::unique_ptr<Partial> upload;
         };
 
         std::mutex mutex;
@@ -138,7 +146,7 @@ namespace sc3::pcsx2
             return r.psm == PSMT4 && std::any_of(r.texels.begin(), r.texels.end(), [](uint8_t v) { return v & 128; });
         }
 
-        void remember(Source source, const Image &image)
+        void remember(Source source, const Image &image, const uint32_t *palette = nullptr)
         {
             if (sources.size() > 16384 && sources.size() % 1024 == 0)
                 std::erase_if(sources, [](const auto &item) { return item.second.image.expired(); });
@@ -149,6 +157,11 @@ namespace sc3::pcsx2
                 source.written.reserve(base.texels.size());
                 for (uint8_t v : base.texels)
                     source.written.push_back(!(v & 128));
+                if (palette)
+                {
+                    source.upload = std::make_unique<Partial>();
+                    std::copy_n(palette, 16, source.upload->palette);
+                }
             }
             source.image = image;
             sources[image.get()] = std::move(source);
@@ -212,7 +225,7 @@ namespace sc3::pcsx2
         std::vector<uint64_t> names(const Source &source, size_t first, bool omitPalette = false)
         {
             std::vector<uint64_t> ids;
-            if (!first && !source.written.empty())
+            if (!first && !source.written.empty() && partial(source.records.front()))
                 return ids;
             const auto &base = source.records[first];
             Key key = first ? source.mipKeys[first - 1] : source.key;
@@ -498,7 +511,41 @@ namespace sc3::pcsx2
             source.records.push_back(direct(record.width, record.height, image->rgba));
         }
         std::lock_guard lock(mutex);
-        remember(std::move(source), image);
+        remember(std::move(source), image, palette);
+    }
+
+    Image overPrevious(const Image &image, const Image &previous)
+    {
+        std::lock_guard lock(mutex);
+        auto *front = find(image);
+        const auto *back = find(previous);
+        if (!front || !front->upload || !back || back->key.bits != front->key.bits ||
+            image->rgba.size() != front->written.size() || back->records.front().texels.size() != front->written.size() ||
+            previous->width != image->width || previous->height != image->height)
+            return image;
+        Partial &upload = *front->upload;
+        if (upload.combined && upload.previous.lock() == previous)
+            return upload.combined;
+        const auto &old = back->records.front().texels;
+        const auto &fresh = front->records.front().texels;
+        std::vector<uint8_t> indices(fresh.size());
+        auto merged = std::make_shared<bozo::render::Texture>(*image);
+        for (size_t i = 0; i < fresh.size(); ++i)
+        {
+            indices[i] = front->written[i] ? fresh[i] : old[i];
+            if (indices[i] >= 16)
+                return image;
+            merged->rgba[i] = upload.palette[indices[i]];
+        }
+        merged->key = XXH3_64bits_withSeed(indices.data(), indices.size(), image->key);
+        Source source;
+        source.key = front->key;
+        source.written = front->written;
+        source.records.push_back({PSMT4, image->width, image->height, std::move(indices)});
+        upload.previous = previous;
+        upload.combined = merged;
+        remember(std::move(source), merged);
+        return merged;
     }
 
     void join(const Image &image, const Image &base, const std::vector<Image> &levels)
@@ -510,13 +557,15 @@ namespace sc3::pcsx2
         Source source;
         source.key = first->key;
         source.character = first->character;
+        if (!first->upload)
+            source.written = first->written;
         const bool indexed = psmIndexed(source.key.bits & 63);
         source.records.push_back(indexed ? first->records.front() : direct(image->width, image->height, image->rgba));
         for (size_t n = 0; n < levels.size(); ++n)
         {
             const auto &level = levels[n];
             const auto *part = find(level);
-            if (!part || !part->written.empty() || (part->key.bits & 63) != (source.key.bits & 63))
+            if (!part || part->upload || (part->key.bits & 63) != (source.key.bits & 63))
                 break;
             if (indexed)
                 source.records.push_back(part->records.front());

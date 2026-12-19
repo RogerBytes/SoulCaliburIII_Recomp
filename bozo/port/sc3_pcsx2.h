@@ -54,6 +54,7 @@ namespace sc3::pcsx2
     void setBackgrounds(std::vector<Page> pages);
     void decode(bozo::render::Texture &image, unsigned width, unsigned height, const Record &record, uint32_t (&palette)[256]);
     void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette, std::string_view leaf = {});
+    Image overPrevious(const Image &image, const Image &previous);
     void crop(const Image &image, const Image &base, uint32_t left, uint32_t top);
     void join(const Image &image, const Image &base, const std::vector<Image> &levels);
     std::vector<uint64_t> aliases(const Image &image, size_t first = 0);
