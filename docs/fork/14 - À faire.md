@@ -4025,3 +4025,9 @@ attendent et le reste continue.
   identiques (une dérive sans effet sur le combat). partie4 : 6 à 43 mots, et l'IA de l'ordinateur diverge (avec
   N = 5, dès 1652). Relevé des mots du hasard qui diffèrent à chaque pause (adresses, valeurs) : 897 (partie4
   1582 → 1900), 898 (partie3 1514 → 2100), pour trouver ce qui le remue dans PCSX2 et pas dans le portage.
+- 897/898 : les mots du hasard qui dérivent : 0x4b5c40-0x4b5c54 (l'état d'un générateur, semé par 0x153008, lui-même
+  appelé par la fonction de semis 0x154208, appelée une fois en 0x12d600 avec les compteurs de performance et le
+  timer, donc pas la cause en combat), 0x579b98/9c en partie3, et en partie4 0x5fa4c4 (0x10 contre 6 ou 7, près de
+  l'écart de 1823). Le mode détaillé ne garde le hasard aligné que parce qu'il le redonne après chaque appui (et à
+  chaque frame avec `--follow-all`). Relevé : une frame jouée après chaque pause, le hasard comparé : 899
+  (partie4), 900 (partie3), pour savoir si PCSX2 tire autrement en une seule frame.
