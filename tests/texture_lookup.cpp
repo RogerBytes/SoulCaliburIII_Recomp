@@ -202,6 +202,16 @@ static void checkMipReplacements()
     copy = replacement(joined);
     assert(copy && copy->rgba == std::vector<uint32_t>(64, 0x20202020));
     assert(copy->levels[0] == std::vector<uint32_t>(16, 0x14141414));
+    write(full, 64, 0x21212121);
+    write(lower, 32, 0x15151515);
+    assert(replacements.rescan());
+    copy = replacement(joined);
+    assert(copy && copy->rgba == std::vector<uint32_t>(64 * 64, 0x21212121));
+    assert(copy->levels[0] == std::vector<uint32_t>(32 * 32, 0x15151515));
+    write(full, 128, 0x22222222);
+    assert(replacements.rescan());
+    assert(!replacement(joined));
+    write(full, 8, 0x20202020);
     std::filesystem::remove(lower);
     write(lower, 2, 0x30303030);
     assert(replacements.rescan());
