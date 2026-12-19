@@ -4378,3 +4378,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   La remontée le dit maintenant clairement (« not apart in this pass at all… depends on its timing ») au lieu de
   « derniers bits d'un flottant ». 978 (partie3 4247-4600) et 979 (partie4 1882-2300) : les mêmes plages en passe
   normale, pour savoir si ces écarts reviennent sans la remontée.
+- 978/979 (passes normales) : les écarts reviennent à l'identique (4460, 0x4ba33c… ; 2173, 0x4d7858…), alors que les
+  passes de la remontée, où PCSX2 avance frame par frame dans toute la fenêtre, ne les ont jamais. Le chemin de
+  PCSX2 dépend donc de la façon dont le banc le fait avancer (librement entre deux moments, ou frame par frame).
+  Piste : le VU1 en fil séparé de PCSX2 (MTVU), dont le minutage varie quand PCSX2 tourne librement. 980 / 981 : les
+  mêmes plages avec `--no-mtvu`.
