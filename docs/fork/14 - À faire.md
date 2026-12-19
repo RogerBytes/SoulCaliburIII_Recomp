@@ -4111,3 +4111,10 @@ attendent et le reste continue.
   sa fenêtre : nouvelle fenêtre plus tôt, PCSX2 repris du point de reprise le plus proche, seulement les passes
   nécessaires (pas tout le banc, pas les passes de référence). Un plafond de maillons reste comme garde-fou
   (une piste qui tourne en rond), signalé dans le rapport s'il est atteint.
+- Pendant l'absence de Harry (19/12, 6h30) : `--cause` se relance seul quand la cause est plus ancienne que sa
+  fenêtre (une commande `queue/0-cause-auto-<mot>-<frame>.cmd` ajoutée en tête de file : nouvelle fenêtre, reprise
+  avant elle, maillons restants ; `--cause-no-auto` pour ne pas). Et une seule passe du portage par maillon : moteur,
+  `PS2X_CAUSE=<frame>` garde toutes les lectures de cette frame dans un anneau (16 384) et les écrit avant chaque
+  écriture surveillée : l'auteur et ce qu'il a lu, fonctions appelées comprises (les 1 500 dernières lectures prises
+  comme entrées). Sans la nouvelle compilation, l'ancienne méthode (deux passes) reste. 918 (compilation), 919 (témoin),
+  920 (caméra), pour comparer durée et résultat avec 916/917.
