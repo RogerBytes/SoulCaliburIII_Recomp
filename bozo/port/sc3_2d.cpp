@@ -180,6 +180,7 @@ namespace sc3
             std::map<uint32_t, Movie> movies;
             std::map<uint32_t, uint32_t> movieDests, moviePages;
             std::map<uint32_t, uint32_t> movieBuffers;
+            std::map<uint32_t, std::pair<uint32_t, uint32_t>> movieSizes;
             std::map<uint64_t, pcsx2::Image> clearedMovies;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
@@ -709,6 +710,10 @@ namespace sc3
             {
                 m.number = number;
                 m.scale = scale;
+                if (scale && width % scale == 0 && height % scale == 0)
+                    s.movieSizes[handle] = {width / scale, height / scale};
+                else
+                    s.movieSizes.erase(handle);
                 auto picture = std::make_shared<bozo::render::Texture>();
                 picture->width = width;
                 picture->height = height;
@@ -725,10 +730,10 @@ namespace sc3
         {
             State &s = g_state;
             const auto buffer = s.movieBuffers.find(block);
-            const auto &last = s.movies[handle];
-            if (!last.picture || !s.rdram || buffer == s.movieBuffers.end() || ((out.tex0 >> 20) & 63) != packs::PSMCT32 ||
+            const auto size = s.movieSizes.find(handle);
+            if (size == s.movieSizes.end() || !s.rdram || buffer == s.movieBuffers.end() || ((out.tex0 >> 20) & 63) != packs::PSMCT32 ||
                 !out.width || !out.height || out.width > 1024 || out.height > 1024 ||
-                out.width * last.scale != last.picture->width || out.height * last.scale != last.picture->height)
+                out.width != size->second.first || out.height != size->second.second)
                 return {};
             const uint32_t bytes = out.width * out.height * 4;
             const uint32_t at = buffer->second;
@@ -4535,10 +4540,16 @@ namespace sc3
         leavesState(a, s.leaves);
         bozo::state::fields(a, s.olkLbn, s.requestDest, s.requestPos, s.requestPending, s.nextKey, s.frames, s.uploadFilesSeen, s.pageCopies,
                             s.movies, s.movieDests, s.moviePages);
+        if (a.loading())
+        {
+            s.movieBuffers.clear();
+            s.movieSizes.clear();
+        }
+        if (a.loading() ? a.sectionLeft() != 0 : !s.movieBuffers.empty())
+            bozo::state::fields(a, s.movieBuffers, s.movieSizes);
         if (!a.loading())
             return;
         s.wipe = {};
-        s.movieBuffers.clear();
         s.effectSlot.reset();
         for (auto &[block, copy] : s.pageCopies)
             if (copy.resolved)
