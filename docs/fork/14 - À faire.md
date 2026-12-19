@@ -4096,3 +4096,8 @@ attendent et le reste continue.
   5.0, 2.0…), à l'écart depuis 3690 au moins. Suite : 917, 0x8e2d18 depuis 3600 (fenêtre 3645-3690). À surveiller :
   si ces objets sont seulement rangés ailleurs dans le tas de PCSX2, la remontée suit une fausse piste (à vérifier
   sur les vidages : mêmes valeurs à une autre adresse).
+- Accélération de `--cause`, première étape (19/12, 6h20, Harry : « imagine s'il y a 100 bugs ») : la fenêtre ne
+  touche plus aux passes 1 et 2 du portage (reprises du cache) ; une seule passe du portage vide la fenêtre et
+  surveille déjà le premier mot (une passe de moins par recherche). Pistes suivantes : une seule passe par maillon
+  (moteur : les lectures de la fonction qui vient d'écrire le mot), ne vider que la mémoire utile, départ du
+  portage depuis le point de reprise le plus proche.
