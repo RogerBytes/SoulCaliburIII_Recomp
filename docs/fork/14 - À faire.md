@@ -4247,3 +4247,11 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   800 pour 799 ; 4848 : 6072 pour 6071) : le rechargement ne suffit pas. La reprise générale des avances (944, 945)
   les couvre. Les relevés de caméra restent à l'écart sur ~400 frames (dès 1292, le chargement du combat), à
   regarder une fois 944 lu.
+- 944 : `--auto-resume` repris à 8843 malgré `--until 2100`, rien comparé ; corrigé (reprise avant la frame d'arrêt).
+- 9455 (partie4 1582-2100, détaillé) : aucun écart des combattants ni de l'IA ; la caméra et sa copie à l'écart dès
+  la reprise, PCSX2 ayant les valeurs du port une frame avant ou après (les deux tampons échangés). Aucune avance
+  n'a joué deux frames : ce n'était donc pas la cause. 946 (même plage, mode rapide) : l'IA s'écarte toujours à 1824
+  (0x526694). Hypothèse : la parité de trame de PCSX2 à l'entrée du combat dépend de la durée de ses chargements,
+  pas la même d'une partie à l'autre (943 presque en phase, 940 presque à l'opposé) ; une fois ses points de reprise
+  faits, elle est figée. 947 (détaillé) et 948 (rapide) : la même plage, le port avec l'autre parité
+  (`PS2X_FIELD_INVERT=1`), les points de reprise de PCSX2 gardés.
