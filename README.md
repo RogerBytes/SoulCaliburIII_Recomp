@@ -185,6 +185,23 @@ While a texture pack is active, the game disables upscaling to avoid extra work 
 Your saved setting returns when you turn the pack off. For a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or
 `PS2X_TEXTURE_UPSCALE=4x` to upscale textures the pack leaves out. Pack replacements still take priority.
 
+**Use a PCSX2 texture pack.** Extract the archive and set `texture_pack` in the [user folder's](#saves-settings-and-logs)
+`video.ini` to the full path of its `replacements` folder. For example, on Windows the US disc might use
+`texture_pack = D:\PCSX2\textures\SLUS-21216\replacements`. You can also put the files and their subfolders
+in the user folder's `texture_pack` directory. Keep the PCSX2 filenames. Turn the pack on or off in **F2 → Video**.
+
+Choose a pack for your disc region. Matching uses the original texels, palette, texture format and dimensions.
+The game keeps the original texture when these differ or a region or group of mip levels is unavailable.
+Separate PCSX2 mip files and unopened archives are skipped. A native replacement in the folder root takes priority.
+
+**Make a pack.** Turn on **F2 → Debug → Texture dump**, then visit the scenes you want to edit. Copy the PNGs from
+`texture_dump` into `texture_pack` in the [user folder](#saves-settings-and-logs). Keep each 16-digit hexadecimal
+name and the original alpha scale (128 is opaque). Restart to pick up the edits. **Prepare the game** creates
+`sc3_2d_textures.pack` and the other disc packs automatically. Leave those files alone.
+
+Both naming schemes accept PNG and BC1, BC2, BC3 or BC7 DDS. Use the original dimensions or scale both axes
+by 2, 4 or 8, up to 8192 pixels per side. The game fills in missing DDS mip levels and prefers DDS over PNG.
+
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
 pack. Their HD copy is made from the pack's texture in its first colours (`<identity>.dds`, else `.png`): each HD
@@ -550,6 +567,8 @@ repository. Never commit or redistribute it.
   glyphs redrawn, for the big titles). They are read with [stb_truetype](https://github.com/nothings/stb) 1.28 by Sean
   Barrett and contributors (public domain or MIT, `bozo/port/third_party/stb_truetype.h`).
 - [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai (MIT or public domain, `bozo/port/third_party/bcdec.h`)
-  reads the texture pack's BC7 `.dds` files for the recoloured textures.
+  decodes compressed DDS textures.
+- [xxHash](https://github.com/Cyan4973/xxHash) 0.8.4 by Yann Collet (BSD 2-Clause, `bozo/port/third_party/xxhash.h`)
+  computes XXH3 hashes for PCSX2 texture packs.
 - The controller buttons (`SC3_BUTTONS`): [Input Prompts](https://kenney.nl/assets/input-prompts) by Kenney (CC0).
 - *Soulcalibur III* © Bandai Namco Entertainment, developed by Project Soul. This is an unofficial fan project, not affiliated with or endorsed by them.

@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Added
+- **PCSX2 texture packs** (#142). Point `texture_pack` in `video.ini` at an extracted `replacements` folder.
+  Matching files load under their original names. DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added
