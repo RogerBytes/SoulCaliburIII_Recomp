@@ -4255,3 +4255,8 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   pas la même d'une partie à l'autre (943 presque en phase, 940 presque à l'opposé) ; une fois ses points de reprise
   faits, elle est figée. 947 (détaillé) et 948 (rapide) : la même plage, le port avec l'autre parité
   (`PS2X_FIELD_INVERT=1`), les points de reprise de PCSX2 gardés.
+- 947/948 (le port avec l'autre parité FIELD) : la caméra du port identique au bit près, les mêmes écarts (l'IA à
+  1829 en mode rapide). La caméra ne suit donc pas FIELD ici mais la bascule de trame du jeu (0x46e984). Les valeurs le
+  montrent : la caméra de PCSX2 est la copie du port et sa copie la caméra du port, les deux tampons remplis à
+  l'inverse dès la reprise. La bascule passe en `timer` dans state.txt (donnée de port à PCSX2 comme les compteurs
+  des combattants). 949 (détaillé) et 950 (rapide) : partie4 1700-2100 avec ce don.
