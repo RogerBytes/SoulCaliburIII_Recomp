@@ -4160,3 +4160,10 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   (adresse dans le portage, adresse dans PCSX2) ; un mot du tas est comparé à son jumeau dans PCSX2 (même écart au
   pointeur le plus proche en dessous, objet de 16 Ko au plus). Vérifié sur les vidages de 3670 : 0x8e2d18 → 0x8e2e18
   (40358d91 / 40358d83, les derniers bits), 0x8e3008 → 0x8e3108 ; 70 381 paires de pointeurs. 925 (caméra).
+- 924 (témoin) : juste, 260 s. 925 (caméra, jumeaux du tas) : 399 s ; les 139 entrées du tas sont identiques à leur
+  jumeau dans PCSX2 : **la remontée a resserré la cause de la caméra sur un calcul de la frame 3705 fait à partir
+  d'entrées identiques**. La chaîne : 0x46eed0 (caméra) ← 0x133c70 (champ +0x18 d'un objet s1) ← 0x132220, qui
+  construit la matrice de cet objet à partir de ses angles (+0x120, +0x124, +0.5) : fonctions 0x101398 et 0x101138
+  (rotations : sinus et cosinus), puis 0x1010d0 (produit de matrices, VU0). Mêmes angles, autre résultat : le
+  portage calcule autrement (fonctions mathématiques natives, arrondis du FPU ou de VU0). Essais : 926 (sin/cos du
+  jeu au lieu des fonctions natives : `PS2X_NO_NATIVE=libm`), 927 (`PS2X_FPU_MATH=chop`, arrondi vers zéro).
