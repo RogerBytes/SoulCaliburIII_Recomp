@@ -4368,3 +4368,9 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   sauvegarde est retiré (il ne tenait pas : PCSX2 repartait après le chargement) ; à la place, si PCSX2 est au-delà
   d'une pression juste après un point de reprise, l'état que ce point vient de sauver est rechargé et les avances
   refaites. Vérifié à la prochaine reconstruction des points de reprise.
+- 975 (partie3 entière depuis le démarrage) : 972 écarts. Par centaine de frames : 2 à 1400, 1 à 1800, 30-45 par
+  centaine de 3700 à 4000 (fin du round 1), puis presque chaque frame de 4460 à la fin (5300). Le dernier bloc : deux
+  flottants du combattant 1, 0x4ba33c / 0x4ba354 (0,604 / 0,681 et 1,396 / 1,318), et leurs pareils au combattant 2
+  (0x4d7abc, 0x4d7ad4), à l'écart dès le changement de phase de 4456 et jamais rattrapés malgré le don. 976 :
+  `--cause 4ba33c@4462`. 974 (partie4) : un écart isolé à 2173, drapeaux du combattant 2 (0x4d7858…) ; 977 :
+  `--cause 4d7858@2174`.
