@@ -4193,3 +4193,8 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   seul côté, les écritures du port juste avant et juste après : si le port écrit la valeur de PCSX2 une frame plus
   tard, c'est un décalage de phase (une frame sautée ou jouée deux fois), pas un calcul. 933 : la même remontée avec
   ce relevé. 934 : partie4, `--cause 5fa4c4@1830` (l'état du hasard).
+- 933 : le port écrit le quadruple mot de la caméra aux frames paires (3644, 3646, 3648…), PCSX2 change 0x46ea54 à
+  3647. Les valeurs relevées ne pouvaient pas être comparées : une écriture de 128 bits était journalisée avec son
+  premier mot (0x46ea50), pas avec le mot surveillé. Corrigé dans le moteur (branche bench) : le mot surveillé à sa
+  propre adresse ; les écritures des bibliothèques natives (memcpy…) portent leur frame et la remontée les cite. 935 :
+  build, 936 : la remontée de la caméra refaite.
