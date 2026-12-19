@@ -4260,3 +4260,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   montrent : la caméra de PCSX2 est la copie du port et sa copie la caméra du port, les deux tampons remplis à
   l'inverse dès la reprise. La bascule passe en `timer` dans state.txt (donnée de port à PCSX2 comme les compteurs
   des combattants). 949 (détaillé) et 950 (rapide) : partie4 1700-2100 avec ce don.
+- 949/950 (la bascule 0x46e984 donnée) : rien ne change, mêmes valeurs au bit près que 9455/946. La caméra est
+  écrite par 0x101058 appelée de 0x12a198-0x12a1c0, ses tampons choisis par les pointeurs de l'objet 0x46ea48
+  (+0x448…+0x45c = 0x46ee90…), identiques des deux côtés ; seuls 19 des 323 écarts sont la valeur du port d'une frame
+  voisine. Les pistes « frames jouées en double », « parité FIELD » et « bascule de trame » sont écartées.
+  Méthode reprise depuis le début : la remontée sur la copie de caméra au premier écart d'une partie entière (943 :
+  1292, le chargement du combat), 8 pas. 951 : partie3 (`--cause 46ec10@1300`), 952 : partie4 (`--cause 46ec10@1420`).
