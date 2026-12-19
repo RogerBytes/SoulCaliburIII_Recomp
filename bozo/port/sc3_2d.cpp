@@ -179,6 +179,8 @@ namespace sc3
             MoviePicture moviePictures = nullptr;
             std::map<uint32_t, Movie> movies;
             std::map<uint32_t, uint32_t> movieDests, moviePages;
+            std::map<uint32_t, uint32_t> movieBuffers;
+            std::map<uint64_t, pcsx2::Image> clearedMovies;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
@@ -719,6 +721,34 @@ namespace sc3
             return m.picture;
         }
 
+        pcsx2::Image clearedMovie(uint32_t block, uint32_t handle, const Page &out)
+        {
+            State &s = g_state;
+            const auto buffer = s.movieBuffers.find(block);
+            const auto &last = s.movies[handle];
+            if (!last.picture || !s.rdram || buffer == s.movieBuffers.end() || ((out.tex0 >> 20) & 63) != packs::PSMCT32 ||
+                !out.width || !out.height || out.width > 1024 || out.height > 1024 ||
+                out.width * last.scale != last.picture->width || out.height * last.scale != last.picture->height)
+                return {};
+            const uint32_t bytes = out.width * out.height * 4;
+            const uint32_t at = buffer->second;
+            if (!at || at > kRamMask + 1u - bytes || !std::all_of(s.rdram + at, s.rdram + at + bytes, [](uint8_t v) { return !v; }))
+                return {};
+            const uint64_t key = (out.tex0 & 0x3fff00000ull) | (uint64_t(out.width) << 36) | out.height;
+            auto &clear = s.clearedMovies[key];
+            if (!clear)
+            {
+                auto image = std::make_shared<bozo::render::Texture>();
+                packs::TextureRecord record{packs::PSMCT32, out.width, out.height, packs::TexelBytes::view(s.rdram + at, bytes)};
+                uint32_t palette[256] = {};
+                pcsx2::decode(*image, out.width, out.height, record, palette);
+                pcsx2::note(image, out.tex0, record, palette);
+                image->key = kMovieKey | (1ull << 62) | key;
+                clear = std::move(image);
+            }
+            return clear;
+        }
+
         bool moviePage(uint32_t block, Page &out)
         {
             State &s = g_state;
@@ -728,7 +758,12 @@ namespace sc3
             uint32_t scale = 1;
             std::shared_ptr<const bozo::render::Texture> picture = moviePicture(it->second, scale);
             if (!picture)
-                return false;
+            {
+                picture = clearedMovie(block, it->second, out);
+                if (!picture)
+                    return false;
+                scale = 1;
+            }
             out.texture = std::move(picture);
             out.textureScale = scale;
             ++s.movieTextures;
@@ -833,11 +868,19 @@ namespace sc3
             const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
-            if (it == s.movieDests.end() || !fileAddress(file))
+            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !fileAddress(file))
                 return;
             const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
             for (uint32_t i = 0; i < pages; ++i)
-                s.moviePages[peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu] = it->second;
+            {
+                const uint32_t block = peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu;
+                if (it != s.movieDests.end())
+                    s.moviePages[block] = it->second;
+                if (pages == 1 && it != s.movieDests.end())
+                    s.movieBuffers[block] = pixels;
+                else
+                    s.movieBuffers.erase(block);
+            }
         }
 
         // ---- the OT: 0x10DDF8's link of a packet into a fixed bucket, for the two quadwords a marker takes
@@ -4495,6 +4538,7 @@ namespace sc3
         if (!a.loading())
             return;
         s.wipe = {};
+        s.movieBuffers.clear();
         s.effectSlot.reset();
         for (auto &[block, copy] : s.pageCopies)
             if (copy.resolved)
