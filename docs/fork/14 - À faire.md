@@ -4118,3 +4118,11 @@ attendent et le reste continue.
   écriture surveillée : l'auteur et ce qu'il a lu, fonctions appelées comprises (les 1 500 dernières lectures prises
   comme entrées). Sans la nouvelle compilation, l'ancienne méthode (deux passes) reste. 918 (compilation), 919 (témoin),
   920 (caméra), pour comparer durée et résultat avec 916/917.
+- 916 (témoin) : **juste** : « 0x4ba2f8 diverge pendant la frame 1400 ; la dernière écriture du jeu (0x1b25c0) laisse
+  0, la frame finit à 7eadbeef dans le portage : changé après, par aucune fonction du jeu (écriture forcée) ». La
+  remontée ne se trompe pas sur le cas simple.
+- 917 (caméra, maillon 2) : 0x8e2d18 déjà à l'écart avant 3645. Vérifié sur les vidages de 3670 : **fausse piste**.
+  Le tableau d'objets lu par la caméra est le même dans PCSX2, décalé de 0x100 (0x8e2d14 → 0x8e2e14, 0x8e3008 →
+  0x8e3108…) : le tas est rangé autrement, ce n'est pas un écart de la logique. Changement : une entrée qui n'est que
+  rangée ailleurs (ses 3 mots retrouvés à moins de 64 Ko dans PCSX2, aux derniers bits d'un flottant près) est
+  écartée et signalée. 920 (caméra, refait avec la passe unique et ce filtre, après la compilation 918).
