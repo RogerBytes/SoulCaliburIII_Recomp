@@ -4305,3 +4305,9 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   avant), même retard de 7 frames. Corrigé : passé une frame, la caméra est donnée avec les valeurs du port de la
   frame même (les blocs observés que le banc a pour elle), plus avec sa mémoire du changement de phase. 957 / 958 :
   les mêmes plages.
+- 957 (partie3) : 29-33 frames d'écart de caméra dans l'intro, comme sans le don ; 958 (partie4) : 258 frames, pire.
+  Donnée une seule fois, la caméra d'intro de PCSX2 repart de son propre état (son intro commencée 2 frames plus tôt,
+  lectures et sons minutés autrement) : ce don rend les choses instables. Laissé à l'option `--phase-first`, éteint
+  par défaut ; la caméra reste dans `phasestate` (donnée quand PCSX2 arrive après le port, 953 : bonne ensuite). L'écart
+  de caméra pendant l'intro est un décalage de minutage des deux côtés, pas une erreur de calcul. 959 (rapide) et 960
+  (détaillé) : partie4 1300-2100, la base pour C6 (premier écart du mode rapide).
