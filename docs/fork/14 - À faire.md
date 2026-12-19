@@ -4279,3 +4279,10 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   caméra (hors `phasestate`) restait décalée. Corrigé : l'état est donné aussi quand PCSX2 est arrivé le premier, à
   la frame de changement de phase du port ; la caméra (0x46e980, 0xf80 octets) ajoutée à `phasestate`.
   953 : partie3 1200-1500 ; 954 : partie4 1300-2100 en mode rapide (l'IA à 1824).
+- 953 (partie3 1200-1500, caméra dans `phasestate`) : l'état de début de phase donné à 1324 (PCSX2 5 frames après)
+  porte maintenant la caméra ; après lui, la caméra et sa copie sont les mêmes à chaque frame jusqu'à 1500. Reste
+  l'intro, 1292-1324 (~30 frames), où PCSX2 est en avance : le don « PCSX2 arrivé le premier » ne s'est pas fait
+  (1294 n'est sans doute pas un moment comparé), à reprendre. 954 (partie4 rapide) en cours.
+- Disque : 163 Go dans runs/, dont 140 Go de passes du port gardées par le cache (629 dossiers). Cache limité à ses
+  24 passes les plus récentes, copies de mémoire de PCSX2 et des remontées supprimées après 30 min, 20 dossiers et
+  2 jeux de points de reprise gardés ; `clean_disk.py` (nettoyage immédiat) et `du_bench.py` (mesure) ajoutés.
