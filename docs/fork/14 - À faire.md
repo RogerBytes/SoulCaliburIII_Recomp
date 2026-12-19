@@ -4211,3 +4211,14 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   la remontée ne donnait donc ni son écrivain ni ses valeurs. Ajouté : pour un mot déjà à l'écart au début de la
   fenêtre, ses valeurs des deux côtés aux premières frames (une opposition de phase s'y voit) et les fonctions qui
   l'écrivent dans le port. 938 : la parité refaite avec ce relevé.
+- 0-cause-auto-46ea54-3600 : la caméra s'écarte à 3592, écrite par 0x101058 (appelée de 0x12a1a0) ; toutes ses
+  entrées égales sauf le pointeur de tampon 0x46ee98 (PCSX2 0x46ea50, le port 0x46ec10) : les deux tampons de la
+  caméra servent à l'envers.
+- 938 : le mot 0x46e984, aux mêmes frames : PCSX2 01010000 / 00000000, le port 01000000 / 00010000. Ses écrivains
+  dans le port : 0x12cf60 et 0x12ecfc. 0x12cf60 lit le registre CSR du GS (0x12001000), bit 13 FIELD (la trame paire ou
+  impaire), et y recale la bascule de trame du jeu. Dans le moteur, FIELD est la parité du nombre de vblanks depuis le
+  démarrage ; ce nombre n'est pas le même que dans PCSX2 (les chargements ne durent pas pareil), d'où la parité
+  inverse et la caméra en opposition de phase.
+- Option de banc ajoutée au moteur : `PS2X_FIELD_INVERT=1` (l'autre parité). 939 : build ; 940 : partie3 3347-3800
+  avec l'option ; 941 : partie4 1700-2100 avec l'option. Si la caméra et le hasard de partie4 suivent, le banc
+  choisira lui-même la parité de PCSX2 au début de chaque reprise.
