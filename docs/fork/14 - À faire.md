@@ -4144,3 +4144,6 @@ attendent et le reste continue.
 Sans aucune action de Harry. Dans l'ordre : finir la remontée automatique (`--cause`) sur la caméra (A1) et sur le
 hasard de l'ordinateur en partie4 (C6), puis finir C6, puis E16, puis A1, puis A2. Au moins 2 tests en file,
 réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h), bilan en français à 15h.
+- La chaîne relancée seule sur le tableau déplacé s'est arrêtée d'elle-même avec la correction (fenêtre 3558 :
+  « rangé ailleurs dans le tas, pas un écart de la logique : arrêt »). 921 (témoin, cache chaud) : juste, **266 s**
+  (contre 800 s à froid, et 13 min avant l'accélération) ; une fenêtre de la chaîne : 140 à 178 s.
