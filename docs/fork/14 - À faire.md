@@ -4107,3 +4107,7 @@ attendent et le reste continue.
   s'affichent sous chaque famille. Le menu de réglages (BIOS, ISO, PCSX2, Proton) pourra y entrer aussi. ImGui reste
   pour l'onglet Debug de F2 dans le jeu. Regroupement automatique des écarts en familles (une remontée par famille,
   sur son premier mot) : juste après l'accélération de la remontée.
+- Validé par Harry (19/12) pour `--cause` : la remontée se relance toute seule quand la cause est plus ancienne que
+  sa fenêtre : nouvelle fenêtre plus tôt, PCSX2 repris du point de reprise le plus proche, seulement les passes
+  nécessaires (pas tout le banc, pas les passes de référence). Un plafond de maillons reste comme garde-fou
+  (une piste qui tourne en rond), signalé dans le rapport s'il est atteint.
