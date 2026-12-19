@@ -4031,3 +4031,8 @@ attendent et le reste continue.
   l'écart de 1823). Le mode détaillé ne garde le hasard aligné que parce qu'il le redonne après chaque appui (et à
   chaque frame avec `--follow-all`). Relevé : une frame jouée après chaque pause, le hasard comparé : 899
   (partie4), 900 (partie3), pour savoir si PCSX2 tire autrement en une seule frame.
+- 899/900 : après avoir reçu l'état du portage, PCSX2 a déjà un autre hasard au bout d'une seule frame (6 à 12 mots).
+  Indice : en partie3, la valeur de 0x4b5c40 de PCSX2 à une pause est celle du portage à la pause suivante (PCSX2
+  en avance d'un tirage, ou des clés de frame décalées). Relevé : où se trouvent, dans les frames du portage, les
+  mots du générateur de PCSX2 après une frame : 901 (N = 20), 902 (N = 40 : une avance qui dépend du nombre de
+  pauses, ou du nombre de frames ?).
