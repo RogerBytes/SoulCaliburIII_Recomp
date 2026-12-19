@@ -4339,3 +4339,9 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   3773 (partie3), la famille des poses de fin de round (A2). 967 : `--cause 4d7760@3756` (partie4), 968 :
   `--cause 4ba044@3774` (partie3).
 - C6 : bloqué sur F1 (arrondi des flottants, PR #370) ; rien d'autre à faire côté banc pour l'instant.
+- 967/968 (remontée sur les écarts de fin de round, A2) : « pas à l'écart dans la fenêtre » des deux côtés. Les
+  copies de mémoire sont prises avant la comparaison et avant tout don : dans ces passes-là, PCSX2 n'avait donc pas
+  l'écart. Dans 965, l'écart de 3755 tombe une frame avant le changement de phase de fin de round du port (3756,
+  l'horloge du combat 50 → 1) : PCSX2 y est passé une frame plus tôt. Hypothèse : le moment exact de la fin de round
+  varie d'un passage de PCSX2 à l'autre (minutage). 969 (partie4 3743-3800) et 970 (partie3 3647-3800) : les mêmes
+  plages refaites, pour voir si l'écart revient.
