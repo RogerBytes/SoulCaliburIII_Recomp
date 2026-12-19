@@ -4228,3 +4228,12 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   0-cause-auto-46ee98-3580 : le pointeur de tampon déjà inversé à 3560, la remontée a épuisé ses pas.
   942 : partie3 entière, les pointeurs de tampon observés (`observe 0x46ee90 0x18`) pour la frame exacte de
   l'inversion.
+- 942 (partie3 entière, reprise au point de reprise de 3647) : la caméra, sa copie et le mot de parité s'écartent
+  tous ensemble à 3649, juste après la reprise ; les pointeurs de tampon, eux, restent les mêmes. Ce point de reprise
+  porte la frame 4602 de PCSX2, celui de 932 la frame 4600 : après sa sauvegarde, l'avance suivante de PCSX2 a joué
+  deux frames (« 4602 pour 4601 »). PCSX2 se retrouve alors une trame plus loin, et la caméra (mise à jour une trame
+  sur deux) passe sur l'autre phase. L'écart de la caméra (A1) et celui de l'IA de partie4 (C6) viennent donc du
+  banc, pas du portage.
+- Corrigé : après chaque sauvegarde de point de reprise, l'état sauvé est rechargé tout de suite (rien d'en attente
+  derrière) et un point de reprise où PCSX2 a bougé n'est pas gardé. Points de reprise passés en version 13 (tous
+  refaits). 943 : partie3 entière ; 944 : partie4 entière.
