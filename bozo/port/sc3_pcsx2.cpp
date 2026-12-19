@@ -101,9 +101,11 @@ namespace sc3::pcsx2
             Key key;
             std::vector<Record> records;
             std::vector<Key> mipKeys;
+            unsigned block = 0, stride = 0;
         };
 
         std::mutex mutex;
+        std::vector<Page> backgrounds;
         std::unordered_map<const bozo::render::Texture *, Source> sources;
 
         Source *find(const Image &image)
@@ -124,6 +126,61 @@ namespace sc3::pcsx2
                 std::erase_if(sources, [](const auto &item) { return item.second.image.expired(); });
             source.image = image;
             sources[image.get()] = std::move(source);
+        }
+
+        unsigned blockAt(unsigned base, unsigned stride, unsigned x, unsigned y)
+        {
+            const unsigned page = (y / 64) * stride + x / 128;
+            constexpr unsigned columns[] = {0, 1, 4, 5, 16, 17, 20, 21};
+            constexpr unsigned rows[] = {0, 2, 8, 10};
+            return base + page * 32 + rows[y / 16 % 4] + columns[x / 16 % 8];
+        }
+
+        // PCSX2 hashes the entire last GS block, including rows the foreground upload never touched.
+        void paddedNames(const Source &source, std::vector<uint64_t> &ids)
+        {
+            const Record &base = source.records.front();
+            const unsigned width = base.width, top = base.height & ~15u, rows = base.height - top;
+            XXH3_state_t prefix;
+            XXH3_64bits_reset(&prefix);
+            blocks(prefix, {base.psm, width, top, bozo::render::packs::TexelBytes::view(base.texels.data(), size_t(width) * top)});
+            const unsigned written = ((rows + 3) / 4) * 64;
+            std::vector<uint8_t> tail(width * 16);
+            for (unsigned left = 0; left < width; left += 16)
+                packBlock(tail.data() + left * 16, base, left, top);
+            Key key = source.key;
+            key.height = base.height;
+            const unsigned first = blockAt(source.block, source.stride, 0, top);
+            for (const Page &page : backgrounds)
+            {
+                const Record &back = page.record;
+                const unsigned stride = (back.width + 127) / 128;
+                const bool four = back.psm == PSMT4;
+                const unsigned pageHeight = four ? 128 : 64;
+                if (page.block > first || (first - page.block) / 32 >= stride * ((back.height + pageHeight - 1) / pageHeight))
+                    continue;
+                unsigned left = 0;
+                for (; left < width; left += 16)
+                {
+                    const unsigned at = blockAt(source.block, source.stride, left, top) - page.block;
+                    const unsigned column = (at & 1) | ((at >> 1) & 2) | ((at >> 2) & 4);
+                    const unsigned line = ((at >> 1) & 1) | ((at >> 2) & 2);
+                    const unsigned x = at / 32 % stride * 128 + (four ? line * 32 : column * 16);
+                    const unsigned y = at / 32 / stride * pageHeight + (four ? column : line) * 16;
+                    if (x + (four ? 32 : 16) > back.width || y + 16 > back.height)
+                        break;
+                    uint8_t block[256] = {};
+                    packBlock(block, back, x, y);
+                    std::memcpy(tail.data() + left * 16 + written, block + written, 256 - written);
+                }
+                if (left != width)
+                    continue;
+                XXH3_state_t tiled;
+                XXH3_copyState(&tiled, &prefix);
+                XXH3_64bits_update(&tiled, tail.data(), tail.size());
+                key.texels = XXH3_64bits_digest(&tiled);
+                ids.push_back(key.id());
+            }
         }
 
         std::vector<uint64_t> names(const Source &source, size_t first)
@@ -171,6 +228,8 @@ namespace sc3::pcsx2
                 }
             }
             std::reverse(ids.begin(), ids.end());
+            if (!first && source.stride && !backgrounds.empty())
+                paddedNames(source, ids);
             return ids;
         }
     }
@@ -234,6 +293,17 @@ namespace sc3::pcsx2
         return true;
     }
 
+    void setBackgrounds(std::vector<Page> pages)
+    {
+        std::erase_if(pages, [](const Page &page) {
+            const Record &r = page.record;
+            return (r.psm != PSMT8 && r.psm != PSMT4) || !r.width || r.width > 1024 || r.height > 1024 ||
+                   r.texels.size() != size_t(r.width) * r.height;
+        });
+        std::lock_guard lock(mutex);
+        backgrounds = std::move(pages);
+    }
+
     void note(const Image &image, uint64_t tex0, const Record &record, const uint32_t *palette)
     {
         const auto psm = record.psm;
@@ -247,6 +317,13 @@ namespace sc3::pcsx2
         {
             source.key.palette = XXH3_64bits(palette, psmEightBit(psm) ? 1024 : 64);
             source.records.push_back(record);
+            if (psm == PSMT8 && record.width >= 16 && record.width == (1u << ((tex0 >> 26) & 15)) &&
+                record.height >= 16 && record.height % 16 && record.height % 16 <= 12 &&
+                record.height < (1u << ((tex0 >> 30) & 15)))
+            {
+                source.block = tex0 & 0x3fff;
+                source.stride = (tex0 >> 15) & 31;
+            }
         }
         else
         {

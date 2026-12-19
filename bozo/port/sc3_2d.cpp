@@ -4462,6 +4462,7 @@ namespace sc3
     void twoD::shutdown()
     {
         texture_dump::stopExports();
+        pcsx2::setBackgrounds({});
         g_owner.reset();
     }
 
@@ -4539,6 +4540,31 @@ namespace sc3
             std::fprintf(stderr, "[sc3:2d] %s_textures.pack: not a PS2XTEX1 pack\n", stem.c_str());
             return;
         }
+        std::vector<pcsx2::Page> backgrounds;
+        for (const packs::MeshFile &file : s.pack.files())
+        {
+            const auto *records = s.textures.file(file.name);
+            if (!records)
+                continue;
+            for (const auto &block : file.blocks)
+            {
+                uint64_t tex0 = 0, index = kNoRecord;
+                for (const auto &[reg, value] : block.writes)
+                {
+                    if (reg == 6 || reg == 7)
+                        tex0 = value;
+                    if (reg == kTexelsReg)
+                        index = value;
+                }
+                if (index >= records->size())
+                    continue;
+                const auto &record = (*records)[index];
+                if ((record.psm == packs::PSMT8 || record.psm == packs::PSMT4) && ((tex0 >> 20) & 63) == record.psm &&
+                    (record.width + 127) / 128 == ((tex0 >> 15) & 31))
+                    backgrounds.push_back({static_cast<unsigned>(tex0 & 0x3fff), record});
+            }
+        }
+        pcsx2::setBackgrounds(std::move(backgrounds));
         if (!readLeaves(leaves))
         {
             std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());
