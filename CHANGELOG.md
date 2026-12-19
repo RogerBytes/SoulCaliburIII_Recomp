@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
   Matching files load under their original names. DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
 
 ### Fixed
+- The 91st Museum illustration now fills its frame. **Prepare the game** rebuilds the affected textures (#141).
 - Keyboard navigation in the F2 settings window no longer controls the game behind it (#140).
 
 ## [0.7.0] - 2026-12-18
