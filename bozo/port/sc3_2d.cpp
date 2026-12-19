@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_pcsx2.h"
 #include "sc3_draw.h"
 #include "sc3_buttons.h"
 #include "sc3_state.h"
@@ -178,6 +179,9 @@ namespace sc3
             MoviePicture moviePictures = nullptr;
             std::map<uint32_t, Movie> movies;
             std::map<uint32_t, uint32_t> movieDests, moviePages;
+            std::map<uint32_t, uint32_t> movieBuffers;
+            std::map<uint32_t, std::pair<uint32_t, uint32_t>> movieSizes;
+            std::map<uint64_t, pcsx2::Image> clearedMovies;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
@@ -423,7 +427,7 @@ namespace sc3
                     uint32_t colours[256] = {};
                     if (palette < records->size())
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(image, width ? width : t.width, height ? height : t.height, t.psm, t, colours, 0);
+                    pcsx2::decode(image, width ? width : t.width, height ? height : t.height, t, colours);
                     texture_dump::write(image);
                     ++pages;
                 }
@@ -545,6 +549,7 @@ namespace sc3
             auto texture = std::make_shared<bozo::render::Texture>();
             uint32_t none[256] = {};
             packs::decodeRecord(*texture, w, h, 0u, record, none, 0);
+            pcsx2::note(texture, out.tex0, record, none);
             texture->key = packed.key ^ (sample << 1);
             picture.sample = sample;
             picture.texture = texture;
@@ -647,7 +652,8 @@ namespace sc3
                     uint32_t colours[256] = {};
                     if (palette < records->size())
                         std::memcpy(colours, (*records)[palette].texels.data(), std::min<size_t>(sizeof(colours), (*records)[palette].texels.size()));
-                    packs::decodeRecord(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, colours, 0);
+                    pcsx2::decode(*it->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t, colours);
+                    pcsx2::note(it->second, out.tex0, t, colours);
                     it->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(cbp) << 26) | (block - image.base);
                     texture_dump::write(*it->second);
                     // Drawn with another CLUT the file uploads (a portrait's, a gauge's, a font's colours): the same
@@ -660,7 +666,8 @@ namespace sc3
                         if (fresh)
                         {
                             base->second = std::make_shared<bozo::render::Texture>();
-                            packs::decodeRecord(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t.psm, t, first, 0);
+                            pcsx2::decode(*base->second, out.width ? out.width : t.width, out.height ? out.height : t.height, t, first);
+                            pcsx2::note(base->second, out.tex0, t, first);
                             base->second->key = (static_cast<uint64_t>(image.index) << 40) | (static_cast<uint64_t>(ownCbp) << 26) | (block - image.base);
                             texture_dump::write(*base->second);
                         }
@@ -703,6 +710,10 @@ namespace sc3
             {
                 m.number = number;
                 m.scale = scale;
+                if (scale && width % scale == 0 && height % scale == 0)
+                    s.movieSizes[handle] = {width / scale, height / scale};
+                else
+                    s.movieSizes.erase(handle);
                 auto picture = std::make_shared<bozo::render::Texture>();
                 picture->width = width;
                 picture->height = height;
@@ -715,6 +726,34 @@ namespace sc3
             return m.picture;
         }
 
+        pcsx2::Image clearedMovie(uint32_t block, uint32_t handle, const Page &out)
+        {
+            State &s = g_state;
+            const auto buffer = s.movieBuffers.find(block);
+            const auto size = s.movieSizes.find(handle);
+            if (size == s.movieSizes.end() || !s.rdram || buffer == s.movieBuffers.end() || ((out.tex0 >> 20) & 63) != packs::PSMCT32 ||
+                !out.width || !out.height || out.width > 1024 || out.height > 1024 ||
+                out.width != size->second.first || out.height != size->second.second)
+                return {};
+            const uint32_t bytes = out.width * out.height * 4;
+            const uint32_t at = buffer->second;
+            if (!at || at > kRamMask + 1u - bytes || !std::all_of(s.rdram + at, s.rdram + at + bytes, [](uint8_t v) { return !v; }))
+                return {};
+            const uint64_t key = (out.tex0 & 0x3fff00000ull) | (uint64_t(out.width) << 36) | out.height;
+            auto &clear = s.clearedMovies[key];
+            if (!clear)
+            {
+                auto image = std::make_shared<bozo::render::Texture>();
+                packs::TextureRecord record{packs::PSMCT32, out.width, out.height, packs::TexelBytes::view(s.rdram + at, bytes)};
+                uint32_t palette[256] = {};
+                pcsx2::decode(*image, out.width, out.height, record, palette);
+                pcsx2::note(image, out.tex0, record, palette);
+                image->key = kMovieKey | (1ull << 62) | key;
+                clear = std::move(image);
+            }
+            return clear;
+        }
+
         bool moviePage(uint32_t block, Page &out)
         {
             State &s = g_state;
@@ -724,7 +763,12 @@ namespace sc3
             uint32_t scale = 1;
             std::shared_ptr<const bozo::render::Texture> picture = moviePicture(it->second, scale);
             if (!picture)
-                return false;
+            {
+                picture = clearedMovie(block, it->second, out);
+                if (!picture)
+                    return false;
+                scale = 1;
+            }
             out.texture = std::move(picture);
             out.textureScale = scale;
             ++s.movieTextures;
@@ -829,11 +873,19 @@ namespace sc3
             const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
-            if (it == s.movieDests.end() || !fileAddress(file))
+            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !fileAddress(file))
                 return;
             const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
             for (uint32_t i = 0; i < pages; ++i)
-                s.moviePages[peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu] = it->second;
+            {
+                const uint32_t block = peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu;
+                if (it != s.movieDests.end())
+                    s.moviePages[block] = it->second;
+                if (pages == 1 && it != s.movieDests.end())
+                    s.movieBuffers[block] = pixels;
+                else
+                    s.movieBuffers.erase(block);
+            }
         }
 
         // ---- the OT: 0x10DDF8's link of a packet into a fixed bucket, for the two quadwords a marker takes
@@ -4458,6 +4510,7 @@ namespace sc3
     void twoD::shutdown()
     {
         texture_dump::stopExports();
+        pcsx2::setBackgrounds({});
         g_owner.reset();
     }
 
@@ -4487,6 +4540,13 @@ namespace sc3
         leavesState(a, s.leaves);
         bozo::state::fields(a, s.olkLbn, s.requestDest, s.requestPos, s.requestPending, s.nextKey, s.frames, s.uploadFilesSeen, s.pageCopies,
                             s.movies, s.movieDests, s.moviePages);
+        if (a.loading())
+        {
+            s.movieBuffers.clear();
+            s.movieSizes.clear();
+        }
+        if (a.loading() ? a.sectionLeft() != 0 : !s.movieBuffers.empty())
+            bozo::state::fields(a, s.movieBuffers, s.movieSizes);
         if (!a.loading())
             return;
         s.wipe = {};
@@ -4535,6 +4595,31 @@ namespace sc3
             std::fprintf(stderr, "[sc3:2d] %s_textures.pack: not a PS2XTEX1 pack\n", stem.c_str());
             return;
         }
+        std::vector<pcsx2::Page> backgrounds;
+        for (const packs::MeshFile &file : s.pack.files())
+        {
+            const auto *records = s.textures.file(file.name);
+            if (!records)
+                continue;
+            for (const auto &block : file.blocks)
+            {
+                uint64_t tex0 = 0, index = kNoRecord;
+                for (const auto &[reg, value] : block.writes)
+                {
+                    if (reg == 6 || reg == 7)
+                        tex0 = value;
+                    if (reg == kTexelsReg)
+                        index = value;
+                }
+                if (index >= records->size())
+                    continue;
+                const auto &record = (*records)[index];
+                if ((record.psm == packs::PSMT8 || record.psm == packs::PSMT4) && ((tex0 >> 20) & 63) == record.psm &&
+                    (record.width + 127) / 128 == ((tex0 >> 15) & 31))
+                    backgrounds.push_back({static_cast<unsigned>(tex0 & 0x3fff), record});
+            }
+        }
+        pcsx2::setBackgrounds(std::move(backgrounds));
         if (!readLeaves(leaves))
         {
             std::fprintf(stderr, "[sc3:2d] %s: no leaves\n", leaves.c_str());

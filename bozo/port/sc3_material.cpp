@@ -4,6 +4,7 @@
 #include "sc3_wide.h"
 #include "sc3_port.h"
 #include "sc3_texture_dump.h"
+#include "sc3_pcsx2.h"
 
 #include <cstdlib>
 
@@ -214,6 +215,7 @@ namespace sc3::draw
                     out->rgba[static_cast<size_t>(y) * u.size + x] = image->rgba[static_cast<size_t>(v.first + y) * image->width + u.first + x];
             out->key = (image->key * 0x9E3779B97F4A7C15ull) ^ clamp;
             out->asset = image->asset;
+            pcsx2::crop(out, image, u.first, v.first);
             texture_dump::write(*out);
             // Drop one cache reference per insertion. In-flight draws keep their own.
             static std::deque<std::pair<uint64_t, uint64_t>> order;

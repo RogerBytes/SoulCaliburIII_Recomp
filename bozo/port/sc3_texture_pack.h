@@ -52,8 +52,9 @@ namespace sc3
         // Decoded on first use and kept for the program's life. With `game`, the upload data the texture comes from is
         // the game's own: where the game changed it since it read the disc (a palette a colour edit rewrote), the
         // texture is decoded from the game's data instead (kept by content).
+        enum class Match : uint32_t { Material = 0, Inferred = 1u << 31, Partial = 1u << 30 };
         TexturePtr texture(const Entry &entry, uint64_t tex0, uint32_t width, uint32_t height,
-                                                   const GameData *game = nullptr, bool fallback = false);
+                           const GameData *game = nullptr, Match match = Match::Material);
         LiveStats takeLiveStats();
         // Every key's texture decoded with its pack palette and handed to texture_dump::write (SC3_TEXTURE_EXPORT), none kept.
         void exportAll() const;

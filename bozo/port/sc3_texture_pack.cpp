@@ -1,3 +1,4 @@
+#include "sc3_pcsx2.h"
 #include "sc3_texture_pack.h"
 #include "sc3_crc32.h"
 #include "sc3_texture_dump.h"
@@ -146,11 +147,14 @@ namespace sc3
             return (1ull << 62) | (static_cast<uint64_t>(list.index) << 24) | static_cast<uint64_t>(&key - list.keys.data());
         }
 
-        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, const uint32_t (&palette)[256], uint64_t id)
+        TexturePtr decodeInto(const TextureKeys::Key &key, const bozo::render::packs::TextureRecord &texels, uint32_t (&palette)[256],
+                              uint64_t id, std::string_view leaf = {})
         {
             auto image = std::make_shared<bozo::render::Texture>();
-            bozo::render::packs::decodeRecord(*image, key.width, key.height, texels.psm, texels, palette, 0);
+            pcsx2::decode(*image, key.width, key.height, texels, palette);
             image->key = id;
+            if (id)
+                pcsx2::note(image, key.tex0, texels, palette, leaf);
             texture_dump::write(*image);
             return image;
         }
@@ -164,7 +168,8 @@ namespace sc3
         {
             uint32_t palette[256];
             texture_keys::packPalette(*list.records, key.palette, palette);
-            decoded = m_decoded.emplace(&key, texture_keys::decodeInto(key, (*list.records)[key.texels], palette, texture_keys::stableId(list, key))).first;
+            auto image = texture_keys::decodeInto(key, (*list.records)[key.texels], palette, texture_keys::stableId(list, key), list.name);
+            decoded = m_decoded.emplace(&key, std::move(image)).first;
         }
         return decoded->second->rgba.empty() ? nullptr : decoded->second;
     }
@@ -285,7 +290,7 @@ namespace sc3
     }
 
     TexturePtr TextureKeys::texture(const Entry &entry, uint64_t tex0, uint32_t width, uint32_t height,
-                                                            const GameData *game, bool fallback)
+                                    const GameData *game, Match match)
     {
         const List &list = *entry.list;
         if (!list.records)
@@ -294,12 +299,12 @@ namespace sc3
         for (auto it = first; it != last; ++it)
         {
             const Key &key = list.keys[it->second];
-            constexpr uint32_t inferred = 1u << 31;
+            constexpr uint32_t flags = static_cast<uint32_t>(Match::Inferred) | static_cast<uint32_t>(Match::Partial);
             if (key.tex0 != (tex0 & texture_keys::kTex0Key) || key.width != width || key.height != height ||
-                bool(key.firstEntry & inferred) != fallback || (key.firstEntry & ~inferred) < entry.index ||
+                Match(key.firstEntry & flags) != match || (key.firstEntry & ~flags) < entry.index ||
                 key.texels >= list.records->size())
                 continue;
-            if (fallback)
+            if (match != Match::Material)
             {
                 const uint32_t psm = (*list.records)[key.texels].psm;
                 if (bozo::render::packs::psmIndexed(psm))
