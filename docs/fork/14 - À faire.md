@@ -4036,3 +4036,10 @@ attendent et le reste continue.
   en avance d'un tirage, ou des clés de frame décalées). Relevé : où se trouvent, dans les frames du portage, les
   mots du générateur de PCSX2 après une frame : 901 (N = 20), 902 (N = 40 : une avance qui dépend du nombre de
   pauses, ou du nombre de frames ?).
+- 901/902 : après une frame, les mots du générateur 0x4b5c40 de PCSX2 se retrouvent souvent dans les frames
+  suivantes du portage (1 à 3 frames plus loin) : même suite, PCSX2 en avance de quelques tirages. Le générateur
+  0x4b5c40 n'est tiré qu'en 0x153ef0 (déjà neutralisé) ; il est avancé par 0x154208, appelée en 0x12d600 avec un
+  nombre de pas pris dans les compteurs de performance et un timer (0x10001800) : un nombre qui dépend du temps,
+  différent dans PCSX2 et dans le portage. Essai : 0x154208 neutralisée des deux côtés (`--extra-skip 154208`, sans
+  toucher à state.txt, ses propres points de reprise, donc une première partie depuis le démarrage) : 903 (partie3),
+  904 (partie4).
