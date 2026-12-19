@@ -4316,3 +4316,10 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   avance), jamais rattrapée. Les deux matrices de caméra (0x46ea50, 0x46ec10 ; des flottants, aucun pointeur) passent
   en `timer` : données de port à PCSX2 à chaque frame comparée, comme les compteurs des combattants. L'objet caméra
   (0x46eec0) reste observé. 961 (détaillé) et 962 (rapide) : partie4 1300-2100.
+- 961 (partie4 1300-2100 détaillé, matrices de caméra données) : caméra et copie identiques à chaque frame, l'objet
+  caméra à l'écart 1 frame (l'intro). Aucun écart des combattants ni de l'IA. **A1 : la caméra est réglée en mode
+  détaillé.** 962 (rapide) : premier écart toujours à 1930 (drapeaux des combattants) ; entre deux pauses, l'état du
+  hasard (0x4b5c40…) de PCSX2 s'écarte encore de celui du port (6 à 12 mots à chaque pause) : c'est lui, pas la
+  caméra, qui reste pour C6. 963 : `--cause 4b5c40@1666` (qui écrit le hasard dans le port entre deux pauses).
+- A1b : dans le tas, un pointeur face à une valeur d'une autre sorte (0x8e2e00 en 952) n'est plus suivi comme un
+  écart. 964 : le témoin (poke à 1400) refait après ce changement.
