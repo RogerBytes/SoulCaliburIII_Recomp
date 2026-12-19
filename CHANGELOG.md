@@ -7,7 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Added
 - **PCSX2 texture packs** (#142). Point `texture_pack` in `video.ini` at an extracted `replacements` folder.
-  Matching files load under their original names. DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
+  Matching files load under their original names, including lower mip levels with their own PCSX2 hashes.
+  DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
 
 ### Fixed
 - The 91st Museum illustration now fills its frame. **Prepare the game** rebuilds the affected textures (#141).

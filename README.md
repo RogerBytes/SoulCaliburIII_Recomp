@@ -191,8 +191,11 @@ Your saved setting returns when you turn the pack off. For a partial pack, set `
 in the user folder's `texture_pack` directory. Keep the PCSX2 filenames. Turn the pack on or off in **F2 → Video**.
 
 Choose a pack for your disc region. Matching uses the original texels, palette, texture format and dimensions.
-The game keeps the original texture when these differ or a region or group of mip levels is unavailable.
-Separate PCSX2 mip files and unopened archives are skipped. A native replacement in the folder root takes priority.
+The palette check keeps costumes with different colours distinct. A native replacement in the folder root takes priority.
+
+With mip levels enabled, a lower-resolution texture with its own matching PCSX2 hash replaces just that level.
+If only a lower level matches, the full-resolution image stays unchanged. The game skips files with a separate
+`-mipN` suffix and archives that haven't been extracted.
 
 **Make a pack.** Turn on **F2 → Debug → Texture dump**, then visit the scenes you want to edit. Copy the PNGs from
 `texture_dump` into `texture_pack` in the [user folder](#saves-settings-and-logs). Keep each 16-digit hexadecimal
