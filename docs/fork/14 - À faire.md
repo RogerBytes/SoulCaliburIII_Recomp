@@ -4177,3 +4177,6 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   18/12). La remontée ignorait ces pointeurs (« le tas rangé autrement ») : un pointeur est maintenant à l'écart
   quand celui de PCSX2 ne désigne pas le jumeau de l'objet du portage (995 pointeurs sur 188 077 dans le vidage de
   3670, dont 0x46ee94). 928 (caméra refaite), 929 (remontée sur le pointeur 0x46ee94 lui-même).
+- 928/929 : rien de neuf : les jumeaux venaient aussi des pointeurs inversés de la caméra (0x46ea50 ↔ 0x46ec10 pris
+  pour un déplacement). Corrigé : les jumeaux ne valent que dans le tas, après la fin de l'ELF ; les données statiques
+  sont à la même adresse des deux côtés. 930 (pointeur 0x46ee94), 931 (caméra).
