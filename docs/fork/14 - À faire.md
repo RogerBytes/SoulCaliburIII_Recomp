@@ -4273,3 +4273,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   pareil des deux côtés. À trouver : ce compteur, pour le donner à PCSX2 comme les autres compteurs de temps.
 - 952 (partie4, `--cause 46ec10@1420`) : remontée partie sur un faux jumeau du tas (0x8e2e00, un pointeur dans PCSX2
   face à un flottant dans le port) ; la suite automatique (0-cause-auto-8e2e00-1390) suit une fausse piste.
+- 951, suite : à 1292 le banc note « a phase word apart » : l'étape d'intro du combat (0x4f2ee8) change dans PCSX2 à
+  1292, dans le port à 1294 (lectures et sons minutés autrement). Le banc donnait l'état de début de phase
+  (`phasestate`) seulement quand PCSX2 arrive après le port ; ici PCSX2 arrive avant, rien n'était donné, et la
+  caméra (hors `phasestate`) restait décalée. Corrigé : l'état est donné aussi quand PCSX2 est arrivé le premier, à
+  la frame de changement de phase du port ; la caméra (0x46e980, 0xf80 octets) ajoutée à `phasestate`.
+  953 : partie3 1200-1500 ; 954 : partie4 1300-2100 en mode rapide (l'IA à 1824).
