@@ -359,6 +359,18 @@ def play_gif(gs, data, qwords=None):
             bits = 32 if dpsm == PSM_CT32 else 8 if dpsm in (PSM_T8, PSM_T8H) else 4
             sources = qwords[q // 16 - nloop:q // 16]
             need = (w * h * bits + 127) // 128
+            while nloop < need and q + 16 <= len(data):
+                tag, = struct.unpack_from('<Q', data, q)
+                if (tag >> 58) & 3 != 2:
+                    break
+                count = tag & 0x7FFF
+                q += 16
+                if q + count * 16 > len(data):
+                    raise Unsupported('truncated IMAGE continuation')
+                payload += data[q:q + count * 16]
+                sources.extend(qwords[q // 16:q // 16 + count])
+                q += count * 16
+                nloop += count
             if nloop < need:
                 payload += bytes((need - nloop) * 16)
                 sources = sources + [NO_SOURCE] * (need - nloop)
