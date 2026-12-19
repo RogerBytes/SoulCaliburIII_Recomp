@@ -4345,3 +4345,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   l'horloge du combat 50 → 1) : PCSX2 y est passé une frame plus tôt. Hypothèse : le moment exact de la fin de round
   varie d'un passage de PCSX2 à l'autre (minutage). 969 (partie4 3743-3800) et 970 (partie3 3647-3800) : les mêmes
   plages refaites, pour voir si l'écart revient.
+- 969/970 : les écarts de fin de round reviennent à l'identique dans les passes normales (partie4 : 3755, puis
+  3756-3800 ; partie3 : 3736 puis 3772-3795), mais pas dans les passes de la remontée, qui copient toute la mémoire de
+  PCSX2 à chaque frame de leur fenêtre (32 Mo, une pause plus longue) : le moment de la fin de round dans PCSX2 dépend
+  donc du temps réel (sons, IOP), comme le début du combat. Famille A2 : minutage de la fin de round, pas un calcul du
+  portage. 971/972 : les mêmes plages avec `--phase-first` (l'état de la phase donné quand PCSX2 y est le premier).
