@@ -4201,3 +4201,8 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - 934 : partie4, le mot du hasard 0x5fa4c4 s'écarte à 1808, écrit par 0x1533d0 (appelée de 0x15c558) ; parmi ses
   entrées déjà à l'écart : 0x46ec50, la copie de la caméra. L'IA du CPU lit donc la caméra : l'écart de C6 (partie4)
   et celui de A1 ont la même source. La remontée continue seule sur 0x46ec50 avant 1800.
+- 0-cause-auto-46ec50-1800 (suite de 934) : la copie de caméra 0x46ec50 change dans PCSX2 à la frame 1791, le port
+  l'écrit aux frames paires (1790, 1792) et sa valeur de 1792 est celle de PCSX2 à 1791 aux derniers bits près : la
+  caméra est mise à jour une frame sur deux, les deux côtés en opposition de phase. La remontée reconnaît maintenant ce
+  cas malgré l'écart de flottant. 935 : build fait (écritures de 128 bits). 937 : `--cause 46e984@3700`, l'écrivain du
+  mot de parité de trame et ce qu'il lit, pour savoir d'où vient l'opposition de phase.
