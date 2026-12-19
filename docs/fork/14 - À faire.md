@@ -4186,3 +4186,10 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   caméra elle-même (0x46ea50, 0x46ea54) à l'écart **dès 3649**, bien avant l'objet 0x46eed0 (3705) : la remontée
   partait d'un effet tardif. 932 : `--cause 46ea54@3660` depuis 3600 (fenêtre 3630-3660, relance seule plus tôt si
   besoin).
+- 932 : la caméra 0x46ea54 s'écarte pendant la frame 3647 : PCSX2 l'écrit, le port ne l'écrit pas cette frame-là.
+  Les autres relevés de la même passe : la copie de caméra 0x46ec10 s'écarte la première (3421), puis 0x46ea50 (3484)
+  ; le mot 0x46e980 (parité de trame, alternance des tampons) diffère à toutes les frames ; un changement de manette
+  n'a plus les mêmes boutons à 3504 (PCSX2 6f9f7300, le port 7f9f7300). Le banc dit désormais, pour un mot écrit d'un
+  seul côté, les écritures du port juste avant et juste après : si le port écrit la valeur de PCSX2 une frame plus
+  tard, c'est un décalage de phase (une frame sautée ou jouée deux fois), pas un calcul. 933 : la même remontée avec
+  ce relevé. 934 : partie4, `--cause 5fa4c4@1830` (l'état du hasard).
