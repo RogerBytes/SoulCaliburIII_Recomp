@@ -2534,7 +2534,7 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
-C6   Mode rapide (contrôle réglable, retour en arrière)   ████████░░  75 %   (combat OK ; passation au détaillé aux changements de phase OK ; reste : retour au rapide, chargements)
+C6   Mode rapide (contrôle réglable, retour en arrière)   ████████▌░  85 %   (combat, passation et retour au rapide OK ; reste : chargements entre combats, partie complète)
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -3988,3 +3988,9 @@ attendent et le reste continue.
   propre de 2133 à 2700). Retiré : l'écart du point de reprise reste juste, le mode rapide suivant le compteur de
   frames de PCSX2 une pour une. Le dérapage de 879 venait de la passation à 1620 (fausse phase). 883 (essai : départ
   du retour par l'horloge, passations aux seuls changements de phase), 884 (témoin : poke à 3300).
+- 883/884 : **le retour au mode rapide marche**. 1514 → 3600 : 4 passages rapides (57 contrôles, 55 identiques,
+  2 à une frame près, aucun écart), passations aux changements de phase 2152, 2274, 2764, 3582 ; témoin : le poke de
+  3300 trouvé au contrôle suivant (3301, seul mot 0x4ba2f8). Le mode détaillé entre deux ne montre que les familles
+  connues (fin de round 2280 : drapeaux d'entrée, poses 0x4ba044/4c). C6 à 85 %. Changement : avec `--fast-return`,
+  une reprise où l'horloge du combat ne tourne pas (avant un combat) commence en mode détaillé. 885 (partie3
+  complète), 886 (partie4 complète, chargements entre combats).
