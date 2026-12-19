@@ -2534,7 +2534,7 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
-C6   Mode rapide (contrôle réglable, retour en arrière)   ████████▌░  85 %   (combat, passation et retour au rapide OK ; reste : chargements entre combats, partie complète)
+C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  90 %   (parties complètes rapide + détaillé OK, chargements compris ; reste : écarts du 1er combat de partie4 en rapide, 1824-1979)
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -4000,3 +4000,9 @@ attendent et le reste continue.
   A1 et A2 : caméra, ligne du combattant 2), le mode détaillé donne les valeurs du portage et continue, le mode
   rapide ne donnait rien, donc tout ce qui suit diverge. Changement : `--fast-give`, à un contrôle à l'écart, les
   mots du portage donnés à PCSX2 (comme le mode détaillé), l'écart restant signalé. 887 (partie3), 888 (partie4).
+- 887/888 (`--fast-give`) : partie3 identique jusqu'à 3600 ; après, des écarts qui restent : 3636-3690 (fin du
+  1er combat : famille A1) et dès 4007 la valeur 0x4ba354 (1,2766 contre 1,3187) et 0x4d7ad4 : la ligne du combattant
+  2 (famille A2), recalculée à chaque frame depuis la table, donc revient malgré les mots donnés ; elle disparaîtra
+  avec la correction du portage (A2). partie4 : un écart propre au mode rapide dans le 1er combat (1824 : 0x526694 ;
+  1875, 1979 : mots d'entrée), à éclaircir : 889 (mode détaillé 1700-2000), 890 (mode rapide N = 5, même
+  passage). C6 à 90 %.
