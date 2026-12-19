@@ -207,7 +207,7 @@ name and the original alpha scale (128 is opaque). Restart to pick up the edits.
 `sc3_2d_textures.pack` and the other disc packs automatically. Leave those files alone.
 
 Both naming schemes accept PNG and BC1, BC2, BC3 or BC7 DDS. Use the original dimensions or scale both axes
-by 2, 4 or 8, up to 8192 pixels per side. The game fills in missing DDS mip levels and prefers DDS over PNG.
+by 2, 4, 8 or 16, up to 8192 pixels per side. The game fills in missing DDS mip levels and prefers DDS over PNG.
 
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
