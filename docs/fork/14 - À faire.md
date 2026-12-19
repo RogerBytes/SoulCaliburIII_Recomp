@@ -4363,3 +4363,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   à l'écart sur 1263 frames. Images : une seule prise une frame à côté (8543), corrigée par le vote. Encore 6 « went
   past » : 4 de 1 frame (4344, 7944, 8544, 428 ; la reprise des avances n'a pas suffi) et 2 grands sauts dans les menus
   (556, 643 : l'attente d'un écran, autre mécanisme).
+- 974 : aucune ligne « played past » : la reprise des avances ne s'armait pas, PCSX2 étant déjà au-delà de la
+  pression en y arrivant (juste après un point de reprise : 4343 sauvé à 5727, 5729 pour 5728). Le rechargement à la
+  sauvegarde est retiré (il ne tenait pas : PCSX2 repartait après le chargement) ; à la place, si PCSX2 est au-delà
+  d'une pression juste après un point de reprise, l'état que ce point vient de sauver est rechargé et les avances
+  refaites. Vérifié à la prochaine reconstruction des points de reprise.
