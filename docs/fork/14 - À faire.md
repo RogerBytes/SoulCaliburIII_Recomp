@@ -4147,3 +4147,8 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - La chaîne relancée seule sur le tableau déplacé s'est arrêtée d'elle-même avec la correction (fenêtre 3558 :
   « rangé ailleurs dans le tas, pas un écart de la logique : arrêt »). 921 (témoin, cache chaud) : juste, **266 s**
   (contre 800 s à froid, et 13 min avant l'accélération) ; une fenêtre de la chaîne : 140 à 178 s.
+- 922 (caméra) : conclusion fausse (« entrées identiques ») : les vidages de PCSX2 de 3690 à 3705 manquaient. Cause :
+  à une reprise, le banc reprenait la liste des moments à l'index enregistré par le point de reprise, alors que la
+  liste de ce passage est plus longue (les frames de la fenêtre y sont ajoutées) : il sautait 16 frames. Corrigé :
+  l'index est retrouvé par la frame du point de reprise. Ce défaut touchait toute reprise avec `--dumps` différents de
+  ceux du passage qui a fait le point de reprise. 923 (caméra), 924 (témoin).
