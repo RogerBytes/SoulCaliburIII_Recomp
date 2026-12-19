@@ -274,6 +274,40 @@ static void checkPaletteGuides()
     assert(!replacement(base) && !replacement(other));
 }
 
+static void checkRegionGuides()
+{
+    using namespace bozo::render;
+    using namespace sc3::pcsx2;
+    const auto folder = std::filesystem::path("regions");
+    std::filesystem::create_directories(folder);
+    const auto path = folder / "abcdef-3f80fbbd3c7b93f3-r2x2-00002a94.png";
+    uint32_t palette[256] = {0x800000ff, 0x8000ff00};
+    const auto make = [&](std::vector<uint8_t> indices) {
+        Record r{packs::PSMT4, 2, 2, std::move(indices)};
+        auto image = std::make_shared<Texture>();
+        packs::decodeRecord(*image, 2, 2, r.psm, r, palette, 0);
+        note(image, uint64_t{0x2a94} << 20, r, palette);
+        return image;
+    };
+    uint32_t pixels[16];
+    for (unsigned i = 0; i < 16; ++i)
+        pixels[i] = palette[(i / 8) ^ (i / 2 % 2)] - 0x01000000;
+    assert(writePng(path.string(), reinterpret_cast<const uint8_t *>(pixels), 4, 4, true));
+    auto &pool = TextureReplacements::instance();
+    pool.setFolder(folder.string());
+    const auto source = make({0, 1, 1, 0});
+    const auto guided = replacement(source);
+    assert(guided && guided->levels.at(0) == source->rgba);
+    assert(guided->rgba[0] == palette[0] && guided->rgba[3] == palette[1]);
+    const auto rejected = make({1, 0, 0, 1});
+    assert(!replacement(rejected));
+    pool.setDerived([source](const auto &, bool &) { return source; });
+    assert(replacement(rejected) == source);
+    pool.setDerived({});
+    palette[5] = 1;
+    assert(!replacement(make({0, 1, 1, 0})));
+}
+
 static void checkDds()
 {
     for (unsigned type : {0x31545844u, 0x33545844u, 0x35545844u, 71u, 74u, 77u, 98u})
@@ -319,6 +353,7 @@ int main()
     checkPagePadding();
     checkDds();
     checkPaletteGuides();
+    checkRegionGuides();
     checkMipReplacements();
     using namespace bozo::render::packs;
     using sc3::TextureKeys;
