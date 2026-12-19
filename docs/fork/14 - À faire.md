@@ -4241,3 +4241,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
   joue deux frames (PCSX2 au-delà de la frame de la pression), cet état est rechargé et les avances refaites (3
   essais). Option pour s'en passer : `--no-undo-overshoot`. 943 (en cours) n'a que la correction des points de
   reprise ; 944 (partie4) et 945 (partie3) ont les deux.
+- 943 (partie3 entière, points de reprise v13 rechargés après sauvegarde) : la pose de victoire (planche 16, port
+  4847 / PCSX2 6071) et la reprise du combat (planche 17) ont la même caméra des deux côtés ; avant, la caméra de
+  victoire différait. Deux avances jouent encore deux frames, chaque fois juste après un point de reprise (415 :
+  800 pour 799 ; 4848 : 6072 pour 6071) : le rechargement ne suffit pas. La reprise générale des avances (944, 945)
+  les couvre. Les relevés de caméra restent à l'écart sur ~400 frames (dès 1292, le chargement du combat), à
+  regarder une fois 944 lu.
