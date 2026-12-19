@@ -120,6 +120,7 @@ class GsMemory:
     def __init__(self):
         self.mem = bytearray(GS_BYTES)
         self.written = bytearray(GS_BYTES)
+        self.high = self.written
         self.src = array.array('I', [NO_SOURCE]) * (GS_BYTES // 4)
         self.entry = 1
 
@@ -132,11 +133,15 @@ class GsMemory:
                 a = addr32(bp, bw, x, y)
                 mem[a:a + 4] = data[i:i + 4]
                 written[a:a + 4] = mark
+                if self.high is not written:
+                    self.high[a:a + 4] = mark
                 src[a >> 2] = source(sources, i, 15)
                 i += 4
 
     def write_high(self, psm, bp, bw, sx, sy, w, h, data, sources):
         mem, written, src = self.mem, self.written, self.src
+        if psm != PSM_T8H and self.high is written:
+            self.high = written.copy()
         i = 0
         for y in range(sy, sy + h):
             for x in range(sx, sx + w):
@@ -144,21 +149,25 @@ class GsMemory:
                 b = i if psm == PSM_T8H else i >> 1
                 if psm == PSM_T8H:
                     mem[a] = data[i]
+                    written[a] = self.high[a] = self.entry
                 else:
                     v = (data[i >> 1] >> ((i & 1) * 4)) & 0xF
                     mem[a] = (mem[a] & 0xF0) | v if psm == PSM_T4HL else (mem[a] & 0x0F) | (v << 4)
-                written[a] = self.entry
+                    (written if psm == PSM_T4HL else self.high)[a] = self.entry
                 src[a >> 2] = source(sources, b, 12)
                 i += 1
 
     def write_indexed(self, psm, bp, bw, sx, sy, w, h, data, sources):
         mem, written, src = self.mem, self.written, self.src
+        if psm == PSM_T4 and self.high is written:
+            self.high = written.copy()
         i = 0
         for y in range(sy, sy + h):
             for x in range(sx, sx + w):
                 if psm == PSM_T8:
                     a = addr8(bp, bw, x, y)
                     mem[a] = data[i]
+                    written[a] = self.high[a] = self.entry
                     b = i
                 else:
                     n = addr4(bp, bw, x, y)
@@ -166,13 +175,15 @@ class GsMemory:
                     v = (data[i >> 1] >> ((i & 1) * 4)) & 0xF
                     mem[a] = (mem[a] & 0xF0) | v if not n & 1 else (mem[a] & 0x0F) | (v << 4)
                     b = i >> 1
-                written[a] = self.entry
+                    (self.high if n & 1 else written)[a] = self.entry
                 src[a >> 2] = source(sources, b, 12)
                 i += 1
 
     def ct32(self, bp, bw, x, y, touched, words=None):
         a = addr32(bp, bw, x, y)
         touched.update(self.written[a:a + 4])
+        if self.high is not self.written:
+            touched.update(self.high[a:a + 4])
         if words is not None:
             words.append(self.src[a >> 2])
         return struct.unpack_from('<I', self.mem, a)[0]
@@ -225,15 +236,20 @@ def decode(gs, tex0, w, h):
                 if psm == PSM_T8:
                     a = addr8(tbp, tbw, x, y)
                     touched.add(written[a])
+                    if gs.high is not written:
+                        touched.add(gs.high[a])
                     out[i] = mem[a]
                 elif psm == PSM_T4:
                     n = addr4(tbp, tbw, x, y)
                     a = n >> 1
-                    touched.add(written[a])
+                    touched.add((gs.high if n & 1 else written)[a])
                     out[i] = (mem[a] >> ((n & 1) * 4)) & 0xF
                 else:
                     a = addr32(tbp, tbw, x, y) + 3
-                    touched.add(written[a])
+                    if psm != PSM_T4HH:
+                        touched.add(written[a])
+                    if psm != PSM_T4HL:
+                        touched.add(gs.high[a])
                     v = mem[a]
                     out[i] = v if psm == PSM_T8H else (v & 0xF if psm == PSM_T4HL else v >> 4)
                 texel_words.add(src[a >> 2])
@@ -497,7 +513,8 @@ def written_there(gs, tex0):
     """Whether a list's uploads wrote the first block of the texture's texels and, indexed, of its CLUT."""
     psm = (tex0 >> 20) & 0x3F
     lane = 3 if psm in (PSM_T8H, PSM_T4HL, PSM_T4HH) else 0
-    if not gs.written[(tex0 & 0x3FFF) * 256 + lane]:
+    at = (tex0 & 0x3FFF) * 256 + lane
+    if not (gs.high[at] if psm == PSM_T4HH else gs.written[at]):
         return False
     return psm == PSM_CT32 or bool(gs.written[((tex0 >> 37) & 0x3FFF) * 256])
 
@@ -516,7 +533,8 @@ def partial_indices(gs, tex0, w, h, texels, palette_src):
     data = bytearray(texels)
     queue = deque()
     for i in range(len(data)):
-        if gs.written[addr4(bp, bw, i % w, i // w) >> 1]:
+        n = addr4(bp, bw, i % w, i // w)
+        if (gs.high if n & 1 else gs.written)[n >> 1]:
             queue.append(i)
         else:
             data[i] = 0xff
