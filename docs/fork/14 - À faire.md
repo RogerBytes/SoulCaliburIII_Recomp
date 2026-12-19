@@ -4006,3 +4006,8 @@ attendent et le reste continue.
   avec la correction du portage (A2). partie4 : un écart propre au mode rapide dans le 1er combat (1824 : 0x526694 ;
   1875, 1979 : mots d'entrée), à éclaircir : 889 (mode détaillé 1700-2000), 890 (mode rapide N = 5, même
   passage). C6 à 90 %.
+- 889 (partie4 en mode détaillé, 1582 → 2000) : propre (captures 1643 et 1943 identiques) : l'écart de 888 vient
+  du mode rapide. 890 : au départ du point de reprise 1582, l'horloge de PCSX2 vaut 90 et celle du portage 91 : le
+  mode rapide comptait ses frames à partir d'une de trop, la passation suivante décalait le mode détaillé (écarts
+  dès 1630). Changement : le départ du mode rapide pris par l'horloge de PCSX2 aussi au point de reprise (comme au
+  retour). 891 (N = 5), 892 (N = 20), partie4 1582 → 2000.
