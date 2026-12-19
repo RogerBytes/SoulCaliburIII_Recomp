@@ -233,6 +233,47 @@ static void checkMipReplacements()
     assert(copy && copy->rgba[0] == 0x50505050 && copy->levels == joined->levels);
 }
 
+static void checkPaletteGuides()
+{
+    using namespace bozo::render;
+    using namespace sc3::pcsx2;
+    const auto folder = std::filesystem::path("guides");
+    std::filesystem::create_directories(folder);
+    const auto variant = folder / "5e5764bda317df0f-2ffb6918c12c256e-r2x2-00002a94.png";
+    const auto exact = folder / "5e5764bda317df0f-3f80fbbd3c7b93f3-r2x2-00002a94.png";
+    uint32_t pixels[16];
+    for (unsigned i = 0; i < 16; ++i)
+        pixels[i] = ((i / 8) ^ (i / 2 % 2)) ? 0x80ff0000 : 0x80000000;
+    assert(writePng(variant.string(), reinterpret_cast<const uint8_t *>(pixels), 4, 4, true));
+    auto &pool = TextureReplacements::instance();
+    pool.setFolder(folder.string());
+    const auto make = [](const char *leaf, uint32_t colour, uint8_t last) {
+        uint32_t palette[256] = {colour, 0x8000ff00};
+        Record r{packs::PSMT4, 2, 2, {0, 1, 1, last}};
+        auto image = std::make_shared<Texture>();
+        packs::decodeRecord(*image, 2, 2, r.psm, r, palette, 0);
+        note(image, uint64_t{0x2a94} << 20, r, palette, leaf);
+        return image;
+    };
+    assert(!replacement(make("/2/1", 0x800000ff, 0)));
+    assert(!replacement(make("/5/1", 0x800000ff, 1)));
+    const auto base = make("/5/1", 0x800000ff, 0);
+    const auto other = make("/6/1", 0x80000040, 0);
+    const auto guided = replacement(base);
+    assert(guided && guided->width == 4 && guided->height == 4 && guided->levels.at(0) == base->rgba);
+    assert(guided->rgba[0] == 0x800000ff && guided->rgba[3] == 0x8000ff00);
+    for (auto pixel : guided->rgba)
+        assert((pixel & 0xffff0000) == 0x80000000);
+    assert(replacement(other)->rgba[0] == 0x80000040);
+    assert(replacement(base) == guided);
+    std::filesystem::rename(variant, exact);
+    assert(pool.rescan());
+    assert(replacement(base)->rgba[3] == 0x80ff0000);
+    std::filesystem::remove(exact);
+    assert(pool.rescan());
+    assert(!replacement(base) && !replacement(other));
+}
+
 static void checkDds()
 {
     for (unsigned type : {0x31545844u, 0x33545844u, 0x35545844u, 71u, 74u, 77u, 98u})
@@ -277,6 +318,7 @@ int main()
     checkNames();
     checkPagePadding();
     checkDds();
+    checkPaletteGuides();
     checkMipReplacements();
     using namespace bozo::render::packs;
     using sc3::TextureKeys;
