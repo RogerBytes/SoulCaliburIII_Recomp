@@ -4222,3 +4222,9 @@ réveils calés sur la fin des tests, réveils de secours (9h30, 11h, 12h30, 14h
 - Option de banc ajoutée au moteur : `PS2X_FIELD_INVERT=1` (l'autre parité). 939 : build ; 940 : partie3 3347-3800
   avec l'option ; 941 : partie4 1700-2100 avec l'option. Si la caméra et le hasard de partie4 suivent, le banc
   choisira lui-même la parité de PCSX2 au début de chaque reprise.
+- 940 (FIELD inversé dans le port dès le départ) : pire, la caméra à l'écart dès le début du combat (1291) au lieu
+  de 3421. Les deux côtés sont donc en phase au départ et se décalent à un moment du combat (une frame où l'un des
+  deux compte une trame de plus). L'option n'est pas la correction ; elle reste comme option de banc.
+  0-cause-auto-46ee98-3580 : le pointeur de tampon déjà inversé à 3560, la remontée a épuisé ses pas.
+  942 : partie3 entière, les pointeurs de tampon observés (`observe 0x46ee90 0x18`) pour la frame exacte de
+  l'inversion.
