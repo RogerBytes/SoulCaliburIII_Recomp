@@ -4392,3 +4392,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   encore à 0 ; à 4460 ces deux-là reçoivent du port les valeurs données, mais 0x4ba354 / 0x4d7ad4 restent à l'écart :
   ce sont eux la source, posés avant 4456 (fin du round 1 ou intro du round 2). Les remontées de 976 partaient du
   mauvais mot. 984 : `--cause 4ba354@4456` (fenêtre 30) ; 985 : la remontée de 2173 (partie4) avec `--dumps`.
+- 984 : 0x4ba354 déjà à l'écart à 4426, réécrit à chaque frame par 0x1b2650 (appelée de 0x1d5e60) avec la même
+  valeur ; la remontée recule seule (0-cause-auto-4ba354-4426). Le rapport de 975 montre qu'il s'écarte dès 3925, le
+  changement de phase de l'intro du round 2 (donné du port 3 fois, puis noté). 986 : `--cause 4ba354@3928` en partant
+  directement de là. 985 (partie4, 2173 avec `--dumps`) : l'écart ne se produit pas dans la passe de remontée
+  (minutage).
