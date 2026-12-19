@@ -3984,3 +3984,7 @@ attendent et le reste continue.
   inutiles, retirées). Vraie cause : après une passation, le mode détaillé place PCSX2 avec l'écart du point de
   reprise (horloge 9000 contre 0700 dès 1659), alors que le mode rapide l'a laissé ailleurs. Changement : l'écart
   repris là où le mode rapide laisse PCSX2. 881 (essai), 882 (témoin : poke à 3300).
+- 881/882 : l'écart repris après la passation est pire (écarts dès 2135, alors que 875, sans ce changement, était
+  propre de 2133 à 2700). Retiré : l'écart du point de reprise reste juste, le mode rapide suivant le compteur de
+  frames de PCSX2 une pour une. Le dérapage de 879 venait de la passation à 1620 (fausse phase). 883 (essai : départ
+  du retour par l'horloge, passations aux seuls changements de phase), 884 (témoin : poke à 3300).
