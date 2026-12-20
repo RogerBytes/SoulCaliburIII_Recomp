@@ -4438,3 +4438,5 @@ une plage de partie4), puis :
   même (`PS2X_FPU_MATH=chop`, `PS2X_FPU_MUL=chop`), essayés le 17/12 avant les corrections de caméra et de phase.
   994 / 995 : C6 (partie4 1700-2100, mode rapide) avec chacun d'eux : si l'IA ne s'écarte plus à 1824, le banc
   compare le port réglé comme PCSX2, et F1 reste la question de la console elle-même (PR #370).
+- F1 : la PR #370 (arrondi de mul.s) est déjà fusionnée dans BozoEngine. Reste seulement, sans rien bloquer, la
+  confirmation sur une vraie PS2. C6 : selon 994/995 (le port réglé comme PCSX2).
