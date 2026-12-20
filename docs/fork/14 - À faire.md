@@ -4402,3 +4402,7 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
 - A1b, saut direct : quand le mot est déjà à l'écart au début de la fenêtre, la fenêtre suivante finit juste après
   sa première frame d'écart dans le dernier rapport (lignes « noted », dons, DIFFERENCE), au lieu de reculer de 30
   frames à la fois (0x4ba354 : 5 fenêtres de 4456 à 4306 pour un écart né à 3925).
+- 987 : 0x4ba354 s'écarte à 3929, écrit par 0x1b2650 (appelée de 0x1d5e60) ; 48 de ses 444 entrées déjà à l'écart.
+  La remontée a pris 0x88d3a5 (un octet du tas) alors que ses voisines 0x88d38c…0x88d3a4 sont 0x80 plus loin dans
+  PCSX2 : faux jumeau. Corrigé : une entrée sans jumeau propre est essayée au décalage de ses voisines déplacées.
+  988 : la même remontée refaite (la suite automatique sur 0x88d3a5 est une fausse piste).
