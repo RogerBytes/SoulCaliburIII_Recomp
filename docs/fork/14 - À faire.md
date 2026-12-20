@@ -2531,7 +2531,7 @@ B4   Autres modes                 ░░░░░░░░░░   0 %
 Partie C — Outil rapide et propre
 C1   Sauvegardes d'état           ██████████ 100 %
 C1b  Paliers, reprise auto        ██████████ 100 %
-C2   Nettoyage                    ███░░░░░░░  30 %
+C2   Nettoyage                    ███░░░░░░░  30 %   (à retirer : le vote des images sur trois passes, inutile depuis le 18/12 ; captures du portage identiques au pixel entre passes, 999986)
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
