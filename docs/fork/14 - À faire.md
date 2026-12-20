@@ -2509,7 +2509,7 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 20/12/2026, 6h)
+### Avancement (mis à jour le 20/12/2026, 7h40)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  97 %   (caméra réglée : identique en mode détaillé, 961/990/999982 ; reste l'écart du round 2 de partie3 vers 3929, en vérification avec le PCSX2 du banc)
-A1b  Remontée automatique (--cause) █████████░  93 %   (+ écritures et lectures vues dans PCSX2, trace instruction par instruction avec l'arrondi de chaque calcul ; à valider : 999984, 999985, 999987)
+A1b  Remontée automatique (--cause) █████████░  95 %   (écritures et lectures vues dans PCSX2, mises en regard de celles du portage (sans noyau ni pile, pointeurs tolérés) ; trace instruction par instruction ; étape suivante lancée seule avec l'adresse de chaque côté ; à valider : une chaîne complète, A005)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -2535,10 +2535,10 @@ C2   Nettoyage                    ███░░░░░░░  30 %   (à ret
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
-C5b  PCSX2 du banc (fork bench-pine)  █████████░  90 %   (commandes PINE, verrou par vsync, captures, surveillances, trace ; test de partie4 : 1 min 29 au lieu de 15 min 11 ; reste à valider les captures par PINE et la trace)
+C5b  PCSX2 du banc (fork bench-pine)  ██████████ 100 %   (PINE, verrou par vsync, captures vérifiées à la bonne frame, surveillances, trace ; AppImage publiée en release bench-latest, Linux seul ; partie4 : 1 min 29 au lieu de 15 min 11)
 C7   Orchestrateur + conteneur + interface graphique  ░░░░░░░░░░   0 %   (après la validation du banc)
 C8   Corrections proposées et testées seules  ░░░░░░░░░░   0 %   (après A1b : pour les types d'écarts connus — arrondi des calculs, fonctions dépendant du temps machine, tirages au hasard — le banc propose la correction, relance le test avec et dit si l'écart disparaît ; la liste grandit à chaque nouveau type ; un catalogue de fiches dans le banc, une par type d'écart : comment le reconnaître dans le rapport, la correction à essayer (réglage du moteur, ligne de state.txt, patch type), le test qui la vérifie ; d'autres utilisateurs ajoutent les leurs par PR)
-C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  90 %   (parties complètes rapide + détaillé OK, chargements compris ; reste : écarts du 1er combat de partie4 en rapide, 1824-1979)
+C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  92 %   (trace : les multiplications coupées vers zéro dans PCSX2, au plus près dans le moteur ; avec PS2X_FPU_MUL=chop, un autre écart reste à 1821 (0x526694) à remonter)
 
 Partie D — Autres jeux
 D1   state.txt trouvé seul        █░░░░░░░░░   5 %
@@ -2549,7 +2549,7 @@ E1–E12                            ░░░░░░░░░░   0 %
 E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte                                            █████████░  90 %   (831 : 0 image décalée sur 14 ; reste : captures de la 3e passe, 840)
+E16  Captures du portage à la frame exacte                                            ██████████ 100 %   (identiques au pixel entre passes depuis le 18/12 ; le vote des trois passes à retirer en C2)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
