@@ -4449,6 +4449,15 @@ une plage de partie4), puis :
   en file d'elle-même une fois) mises en regard de celles du port dans le même ordre : la première valeur lue
   différemment apparaît, avec l'adresse de chaque côté. Tests : 996 (contrôle partie4), 997 (partie3-b050 3800-3940
   avec l'avance par PINE), 998 (remontée 0x4ba354), 999 (objet du tas 0x89ab2f).
+- 20/12 matin : 9965 (partie4 1700-2100, tout par le fork) en 3 min 44 au lieu de 15 min 11 (990), mêmes résultats.
+  Passes du portage reprises d'un état vérifié avant `--resume-at` (10 à 15 s chacune au lieu de 2 à 3 min) ; les
+  écrans d'avant l'état leur sont rendus (sans eux, 99962 ne voyait pas l'écran du combat et ne comparait rien).
+  Défauts trouvés et corrigés : capture par PINE appelée hors du fil GS (PCSX2 fermé, corrigé dans le fork, capture par
+  la touche en attendant), PCSX2 resté ouvert après un test arrêté (Vulkan refusé aux suivants : le banc le ferme
+  avant chaque test), relâche de la manette après la fermeture de PCSX2. Reste du temps PCSX2 : ~100 ms par frame,
+  surtout la mise en pause et la reprise à chaque frame : verrou par vsync (« lockstep », PINE 0x30-0x32), la machine
+  tourne et s'arrête à chaque vsync jusqu'au feu vert du banc, sans pause ni reprise ; vitesse illimitée pendant ce
+  temps.
 - PCSX2 sans affichage (point 3) : à décider sur les mesures du 9965 (part du dessin dans chaque avance). Si on le
   fait : dessiner quand même les quelques frames avant chaque capture (flou de mouvement, traînées, reflets
   réutilisent l'image d'avant), puis comparer ces captures à celles du mode normal.
