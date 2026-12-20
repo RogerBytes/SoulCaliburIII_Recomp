@@ -4519,11 +4519,12 @@ Le banc tourne en continu, avec des tests toujours en file et des réveils progr
 
 1. Les remontées automatiques en cours (partie3 : 0x4ba0d8 à 1424 par 0x1b2160, et les nombres de la caméra à 1422 ; partie4 : le premier écart recopié, 0x4d7858 à 1583, avant 1821). Seul le point de départ est lancé à la main ; les corrections portent sur le banc, avec des contrôles de chaque étape.
 2. A1c (registres VU0 vérifiés sur un vrai écart), A1e (demandes à l'IOP comparées sur la seule fenêtre de PCSX2).
-3. C6 (l'écart de 1821).
-4. A2.
-5. C2 (retrait du vote des images sur trois passes).
-6. C3 et C4 (rapport).
-7. C7 (ligne de commande pour un agent : rapport JSON, codes de sortie, AGENTS.md).
-8. C8 (catalogue des corrections).
+3. E13 et tout le périmètre des données, avant le reste (décision du 20/12 : un écart d'image ou de son doit pouvoir se remonter comme un écart de logique) : image (captures à chaque frame, paquets envoyés au GS), textures (empreinte de chaque envoi, par frame, des deux côtés), modèles (données de sommets envoyées à la VU1 par VIF1, par frame), son (sortie audio de PCSX2 et du portage enregistrée et comparée par frame) ; chacun relié à la remontée.
+4. C6 (l'écart de 1821).
+5. A2.
+6. C2 (retrait du vote des images sur trois passes).
+7. C3 et C4 (rapport).
+8. C7 (ligne de commande pour un agent : rapport JSON, codes de sortie, AGENTS.md).
+9. C8 (catalogue des corrections).
 
 Bilan le 21/12 à 20h, avec le planning.
