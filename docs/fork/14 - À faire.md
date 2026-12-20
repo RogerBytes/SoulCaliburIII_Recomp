@@ -4478,6 +4478,19 @@ une plage de partie4), puis :
   (faux) ; `PS2X_FPU_MUL=chop` (995) corrige cette fonction mais un autre écart reste à 1821 (tirage au hasard déjà
   différent à 1668) : à remonter avec `PS2X_FPU_MUL=chop`. F1 : la console elle-même (test PR #370 à lancer sur une
   PS2) ; ps2autotests (1.0 × 0x3fffffff = 0x3ffffffe) et PCSX2 vont dans le sens de la coupe.
+- Remontée (20/12, matin), ce qu'elle couvre désormais : écritures et lectures du jeu des deux côtés (PCSX2 par son
+  fork, filtrées sur la frame en cause), mises en regard dans l'ordre (sans le noyau ni la pile ; deux pointeurs qui
+  diffèrent ne comptent pas comme un écart quand la mémoire est rangée autrement, mais comptent quand PCSX2 a l'objet
+  du portage à la même adresse : il pointe alors vers un autre) ; l'adresse de chaque côté passée d'une étape à la
+  suivante (`--cause-twin`) ; l'étape suivante lancée seule sur la première valeur lue autrement ; les copies
+  matérielles dans la surveillance (DMA depuis l'IOP — fichiers du disque virtuel, carte mémoire, manette, son — et
+  depuis le scratchpad) ; les registres du matériel lus (compteurs de temps : la valeur dite « un moment, pas un
+  calcul », pas suivie) ; `--events` : les lectures du disque virtuel des deux côtés par frame, la première arrivée à
+  une autre frame signalée (moteur : `PS2X_EVENT_LOG=1`).
+- Ce qu'elle ne couvre pas encore : les programmes propres des unités vectorielles (VU0 en micro-mode, VU1 : surtout
+  l'image ; les instructions VU0 « macro » du processeur principal sont dans la trace, sans les registres de la VU0 —
+  à ajouter si un écart y mène) ; la comparaison du contenu du scratchpad entre les deux côtés ; la cause d'un écart de
+  timing au-delà du premier événement décalé ; l'image et le son (E13).
 - PCSX2 sans affichage (point 3) : pas utile pour l'instant (10 ms par frame avec le verrou) ; décidé sur les mesures (part du dessin dans chaque avance). Si on le
   fait : dessiner quand même les quelques frames avant chaque capture (flou de mouvement, traînées, reflets
   réutilisent l'image d'avant), puis comparer ces captures à celles du mode normal.
