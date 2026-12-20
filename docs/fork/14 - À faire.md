@@ -4425,3 +4425,9 @@ une plage de partie4), puis :
 2. Surveillance des écritures côté PCSX2 (points d'arrêt mémoire de son débogueur, exposés par PINE) : la fonction qui
    écrit un mot dans PCSX2, comparée à celle du port ; la remontée des deux côtés.
 3. PCSX2 sans affichage entre deux captures (seulement si la vitesse reste un problème).
+4. Lecture et écriture de plusieurs plages en un appel (les blocs comparés et les dons de chaque frame : aujourd'hui
+   des milliers de petits messages).
+5. « Avancer jusqu'à ce qu'un mot vaille X » (une phase, un écran, l'horloge du combat) : PCSX2 s'arrête de lui-même au
+   bon moment au lieu d'être interrogé sans cesse.
+6. Points de reprise sans compression (sauvegarde et chargement plus rapides, place disque surveillée).
+7. Le son coupé côté sortie pendant les tests (sans toucher à l'émulation du son) : moins de travail pour la machine.
