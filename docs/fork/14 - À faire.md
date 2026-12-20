@@ -4416,7 +4416,7 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
 
 ### PCSX2 du banc (fork RogerBytes/pcsx2, branche `bench-pine`) — à faire
 
-Fait (20/12) : PINE 0x20-0x27 (mémoire entière vers un fichier et retour, avance d'exactement N frames, compteur de
+Fait (20/12) : PINE 0x20-0x2D (0x28-0x2B : avancer jusqu'à ce qu'un mot vaille X, plusieurs plages lues et écrites par un fichier ; 0x2C-0x2D : écritures surveillées dans PCSX2, journalisées dans un fichier sans pause, par les points d'arrêt mémoire de son recompilateur ; états non compressés et son coupé par réglages) ; avant : 0x20-0x27 (mémoire entière vers un fichier et retour, avance d'exactement N frames, compteur de
 frames, sauvegarde et chargement d'état synchrones, pression de manette directe, image d'une frame dans un fichier).
 Ordre : valider la première AppImage (elle compile, le banc s'en sert, résultats identiques à la 2.8.2 d'origine sur
 une plage de partie4), puis :
