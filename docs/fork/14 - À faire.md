@@ -2550,7 +2550,7 @@ D2   Steambot Chronicles          █░░░░░░░░░   5 %   (choisi
 
 Partie E — Idées pour après
 E1–E12                            ░░░░░░░░░░   0 %
-E13  Images et son sur toutes les frames (capture sans perte, comparaison hors ligne)   ░░░░░░░░░░   0 %
+E13  Tout le périmètre (image, GS, textures, modèles, VU1, son, SPU2, vidéos, carte mémoire)   ░░░░░░░░░░   0 %   (20/12 : décidé avant le reste du planning, juste après les remontées en cours)
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
 E16  Captures du portage à la frame exacte                                            ██████████ 100 %   (identiques au pixel entre passes depuis le 18/12 ; le vote des trois passes à retirer en C2)
@@ -4519,7 +4519,16 @@ Le banc tourne en continu, avec des tests toujours en file et des réveils progr
 
 1. Les remontées automatiques en cours (partie3 : 0x4ba0d8 à 1424 par 0x1b2160, et les nombres de la caméra à 1422 ; partie4 : le premier écart recopié, 0x4d7858 à 1583, avant 1821). Seul le point de départ est lancé à la main ; les corrections portent sur le banc, avec des contrôles de chaque étape.
 2. A1c (registres VU0 vérifiés sur un vrai écart), A1e (demandes à l'IOP comparées sur la seule fenêtre de PCSX2).
-3. E13 et tout le périmètre des données, avant le reste (décision du 20/12 : un écart d'image ou de son doit pouvoir se remonter comme un écart de logique) : image (captures à chaque frame, paquets envoyés au GS), textures (empreinte de chaque envoi, par frame, des deux côtés), modèles (données de sommets envoyées à la VU1 par VIF1, par frame), son (sortie audio de PCSX2 et du portage enregistrée et comparée par frame) ; chacun relié à la remontée.
+3. E13 et tout le périmètre des données, avant le reste (décision du 20/12 : tout écart doit pouvoir se remonter, qu'il soit de logique, d'image ou de son), dans cet ordre, chacun relevé des deux côtés, comparé par frame et relié à la remontée :
+   1. Image : captures à chaque frame, paquets envoyés au GS (les dessins).
+   2. Textures : empreinte de chaque envoi, par frame.
+   3. Modèles : données de sommets envoyées à la VU1 (VIF1), par frame.
+   4. Mémoire de la VU1 : ce qu'elle fait des modèles.
+   5. Carte graphique : mémoire (VRAM) et registres du GS (mode d'affichage, entrelacement, textures en place).
+   6. Son : sortie audio enregistrée et comparée par frame.
+   7. Mémoire du son (SPU2) et ses voix (quel son, quel volume, à quel moment).
+   8. Vidéos : le décodeur IPU (cinématiques, aperçus).
+   9. Carte mémoire : ce que le jeu y écrit (sauvegardes, options).
 4. C6 (l'écart de 1821).
 5. A2.
 6. C2 (retrait du vote des images sur trois passes).
