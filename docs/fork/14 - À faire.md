@@ -4470,12 +4470,13 @@ une plage de partie4), puis :
   demande du conteneur, regroupe tous les processus d'un test pour tout fermer d'un coup, et sert de point d'entrée à
   l'interface graphique. Le banc marche sous X11 comme sous Wayland (son weston sans écran est indépendant du bureau).
 - C6, trace instruction par instruction (999997, partie4 vers 1823, fonction 0x1eb000-0x1ec000) : 7057 instructions,
-  1087 calculs à virgule. PCSX2 additionne et soustrait comme la PS2 : les deux nombres alignés avec un seul bit de
-  garde (les bits plus bas du plus petit perdus), puis le résultat coupé vers zéro ; 513 additions et soustractions
-  sur 513 suivent exactement cette règle, alors qu'un arrondi au plus près ou une simple coupe vers zéro du résultat
-  exact en ratent 23 (ex. add.s à 0x1eb16c : -0,2009 + 1,0 donne 3f4c92e3 dans PCSX2, 3f4c92e2 au plus près comme
-  vers zéro). Explique pourquoi `PS2X_FPU_MATH=chop` (994/995) ne suffisait pas. À faire dans le moteur : l'addition
-  et la soustraction à la manière de la PS2 (PR BozoEngine), puis refaire C6.
+  1087 calculs à virgule. Additions et soustractions : PCSX2 suit la règle de la PS2 (un bit de garde, puis coupe vers
+  zéro), 513 sur 513 ; le moteur fait déjà de même (ops_fpu.h, Q1). Multiplications (567) : PCSX2 coupe vers zéro
+  (200 résultats où l'arrondi au plus près donnerait autre chose), le moteur arrondit au plus près (Q3) : c'est
+  l'écart de cette fonction. `PS2X_FPU_MATH=chop` (994) remplaçait aussi la bonne addition par une coupe simple
+  (faux) ; `PS2X_FPU_MUL=chop` (995) corrige cette fonction mais un autre écart reste à 1821 (tirage au hasard déjà
+  différent à 1668) : à remonter avec `PS2X_FPU_MUL=chop`. F1 : la console elle-même (test PR #370 à lancer sur une
+  PS2) ; ps2autotests (1.0 × 0x3fffffff = 0x3ffffffe) et PCSX2 vont dans le sens de la coupe.
 - PCSX2 sans affichage (point 3) : pas utile pour l'instant (10 ms par frame avec le verrou) ; décidé sur les mesures (part du dessin dans chaque avance). Si on le
   fait : dessiner quand même les quelques frames avant chaque capture (flou de mouvement, traînées, reflets
   réutilisent l'image d'avant), puis comparer ces captures à celles du mode normal.
