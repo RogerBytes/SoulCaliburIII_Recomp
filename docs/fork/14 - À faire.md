@@ -2509,15 +2509,15 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
-### Avancement (mis à jour le 19/12/2026, 15h)
+### Avancement (mis à jour le 20/12/2026, 6h)
 
 Estimations, à mettre à jour à chaque étape franchie.
 
 ```
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  95 %   (reste la caméra : mise à jour une trame sur deux, PCSX2 sur l'autre trame ; parité de trame en test, 947/948)
-A1b  Remontée automatique (--cause) █████████░  90 %   (écritures 128 bits, déphasage reconnu, mots à l'écart dès le départ : valeurs et écrivains)
+A1   Un combat entier sans écart  █████████░  97 %   (caméra réglée : identique en mode détaillé, 961/990/999982 ; reste l'écart du round 2 de partie3 vers 3929, en vérification avec le PCSX2 du banc)
+A1b  Remontée automatique (--cause) █████████░  93 %   (+ écritures et lectures vues dans PCSX2, trace instruction par instruction avec l'arrondi de chaque calcul ; à valider : 999984, 999985, 999987)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
@@ -2535,6 +2535,8 @@ C2   Nettoyage                    ███░░░░░░░  30 %
 C3   Réglages automatiques        ██░░░░░░░░  20 %
 C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
+C5b  PCSX2 du banc (fork bench-pine)  █████████░  90 %   (commandes PINE, verrou par vsync, captures, surveillances, trace ; test de partie4 : 1 min 29 au lieu de 15 min 11 ; reste à valider les captures par PINE et la trace)
+C7   Orchestrateur + conteneur + interface graphique  ░░░░░░░░░░   0 %   (après la validation du banc)
 C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  90 %   (parties complètes rapide + détaillé OK, chargements compris ; reste : écarts du 1er combat de partie4 en rapide, 1824-1979)
 
 Partie D — Autres jeux
