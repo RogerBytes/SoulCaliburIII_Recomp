@@ -4397,3 +4397,8 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   changement de phase de l'intro du round 2 (donné du port 3 fois, puis noté). 986 : `--cause 4ba354@3928` en partant
   directement de là. 985 (partie4, 2173 avec `--dumps`) : l'écart ne se produit pas dans la passe de remontée
   (minutage).
+- 986 (`--cause 4ba354@3928`) : pas d'écart dans cette passe jusqu'à 3928 ; dans 975, l'écart y était donné du port
+  à 3925 et 3928 puis noté à 3931 (PCSX2 le recalcule autrement après chaque don). 987 : fenêtre jusqu'à 3936.
+- A1b, saut direct : quand le mot est déjà à l'écart au début de la fenêtre, la fenêtre suivante finit juste après
+  sa première frame d'écart dans le dernier rapport (lignes « noted », dons, DIFFERENCE), au lieu de reculer de 30
+  frames à la fois (0x4ba354 : 5 fenêtres de 4456 à 4306 pour un écart né à 3925).
