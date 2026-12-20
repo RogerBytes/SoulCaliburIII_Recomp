@@ -4406,3 +4406,10 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   La remontée a pris 0x88d3a5 (un octet du tas) alors que ses voisines 0x88d38c…0x88d3a4 sont 0x80 plus loin dans
   PCSX2 : faux jumeau. Corrigé : une entrée sans jumeau propre est essayée au décalage de ses voisines déplacées.
   988 : la même remontée refaite (la suite automatique sur 0x88d3a5 est une fausse piste).
+- 988 : même résultat que 987. 0x88d3a5 est un octet lu seul ; la remontée comparait le mot de 4 octets, à l'écart à
+  cause de l'octet 0x88d3a8 (PCSX2 0, le port 0x9f). Corrigé : une lecture d'un octet ou d'un demi-mot est comparée sur
+  sa propre taille. 989 : la remontée refaite.
+- PCSX2 du banc : fork RogerBytes/pcsx2, branche `bench-pine` (depuis v2.8.2). Six commandes PINE ajoutées (0x20-0x25 :
+  mémoire entière vers un fichier et retour, avance d'exactement N frames, compteur de frames, sauvegarde et chargement
+  d'état synchrones dans un fichier), l'émulation inchangée. AppImage compilée par GitHub Actions. `pine.py` s'en sert
+  quand ce PCSX2 répond (lecture de toute la mémoire en un fichier), sinon comme avant.
