@@ -2550,7 +2550,7 @@ D2   Steambot Chronicles          █░░░░░░░░░   5 %   (choisi
 
 Partie E — Idées pour après
 E1–E12                            ░░░░░░░░░░   0 %
-E13  Tout le périmètre (image, GS, textures, modèles, VU1, son, SPU2, vidéos, carte mémoire)   ░░░░░░░░░░   0 %   (20/12 : décidé avant le reste du planning, juste après les remontées en cours)
+E13  Tout le périmètre (image, GS, textures, modèles, VU1, son, SPU2, vidéos, carte mémoire, horloge)   ████░░░░░░  40 %   (20/12 : écrits des deux côtés et comparés dans --events : empreintes des envois GIF/VIF1 et des textures, voix du son démarrées, lectures de l'horloge ; carte mémoire comparée en fin de test ; à vérifier : A053, A056 ; restent la sortie audio et les vidéos)
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
 E16  Captures du portage à la frame exacte                                            ██████████ 100 %   (identiques au pixel entre passes depuis le 18/12 ; le vote des trois passes à retirer en C2)
