@@ -8,7 +8,9 @@ a model's DMA addresses are relative to it). A model's texture uploads are CALL 
 (runs of DMA CALL tags into upload units, ended by RET; a unit is a CNT with GIF A+D BITBLTBUF / TRXPOS / TRXREG /
 TRXDIR and an IMAGE tag, then a REF to the texels) and upload chains it CALLs itself (animated textures). Each list
 is played into a model of GS memory (offline only), and every texture a material of the model selects (its TEX0, at
-the used size the material's GIF tag keeps) whose texels and CLUT the list wrote becomes a record.
+the used size the material's GIF tag keeps) whose texels and CLUT the list wrote becomes a record. A cropped
+PSMT4 material with a complete CLUT and at least half its texels written can also supply a last-resort record.
+Bit 7 of each such index marks a gap filled from a neighbouring texel.
 
 Writes <out.pack>, BozoEngine's texture pack (PS2XTEX1, tools/native_pack/texture.py): one file per CALL list,
 named '<leaf>@<list offset in the leaf>', its records the textures (indexed: an index a byte; CT32) each followed by
@@ -20,6 +22,7 @@ The output lives in the build tree and is never committed: it is the user's game
 
 import argparse
 import array
+from collections import deque
 import multiprocessing
 import os
 import struct
@@ -117,6 +120,7 @@ class GsMemory:
     def __init__(self):
         self.mem = bytearray(GS_BYTES)
         self.written = bytearray(GS_BYTES)
+        self.high = self.written
         self.src = array.array('I', [NO_SOURCE]) * (GS_BYTES // 4)
         self.entry = 1
 
@@ -129,11 +133,15 @@ class GsMemory:
                 a = addr32(bp, bw, x, y)
                 mem[a:a + 4] = data[i:i + 4]
                 written[a:a + 4] = mark
+                if self.high is not written:
+                    self.high[a:a + 4] = mark
                 src[a >> 2] = source(sources, i, 15)
                 i += 4
 
     def write_high(self, psm, bp, bw, sx, sy, w, h, data, sources):
         mem, written, src = self.mem, self.written, self.src
+        if psm != PSM_T8H and self.high is written:
+            self.high = written.copy()
         i = 0
         for y in range(sy, sy + h):
             for x in range(sx, sx + w):
@@ -141,21 +149,25 @@ class GsMemory:
                 b = i if psm == PSM_T8H else i >> 1
                 if psm == PSM_T8H:
                     mem[a] = data[i]
+                    written[a] = self.high[a] = self.entry
                 else:
                     v = (data[i >> 1] >> ((i & 1) * 4)) & 0xF
                     mem[a] = (mem[a] & 0xF0) | v if psm == PSM_T4HL else (mem[a] & 0x0F) | (v << 4)
-                written[a] = self.entry
+                    (written if psm == PSM_T4HL else self.high)[a] = self.entry
                 src[a >> 2] = source(sources, b, 12)
                 i += 1
 
     def write_indexed(self, psm, bp, bw, sx, sy, w, h, data, sources):
         mem, written, src = self.mem, self.written, self.src
+        if psm == PSM_T4 and self.high is written:
+            self.high = written.copy()
         i = 0
         for y in range(sy, sy + h):
             for x in range(sx, sx + w):
                 if psm == PSM_T8:
                     a = addr8(bp, bw, x, y)
                     mem[a] = data[i]
+                    written[a] = self.high[a] = self.entry
                     b = i
                 else:
                     n = addr4(bp, bw, x, y)
@@ -163,13 +175,15 @@ class GsMemory:
                     v = (data[i >> 1] >> ((i & 1) * 4)) & 0xF
                     mem[a] = (mem[a] & 0xF0) | v if not n & 1 else (mem[a] & 0x0F) | (v << 4)
                     b = i >> 1
-                written[a] = self.entry
+                    (self.high if n & 1 else written)[a] = self.entry
                 src[a >> 2] = source(sources, b, 12)
                 i += 1
 
     def ct32(self, bp, bw, x, y, touched, words=None):
         a = addr32(bp, bw, x, y)
         touched.update(self.written[a:a + 4])
+        if self.high is not self.written:
+            touched.update(self.high[a:a + 4])
         if words is not None:
             words.append(self.src[a >> 2])
         return struct.unpack_from('<I', self.mem, a)[0]
@@ -222,15 +236,20 @@ def decode(gs, tex0, w, h):
                 if psm == PSM_T8:
                     a = addr8(tbp, tbw, x, y)
                     touched.add(written[a])
+                    if gs.high is not written:
+                        touched.add(gs.high[a])
                     out[i] = mem[a]
                 elif psm == PSM_T4:
                     n = addr4(tbp, tbw, x, y)
                     a = n >> 1
-                    touched.add(written[a])
+                    touched.add((gs.high if n & 1 else written)[a])
                     out[i] = (mem[a] >> ((n & 1) * 4)) & 0xF
                 else:
                     a = addr32(tbp, tbw, x, y) + 3
-                    touched.add(written[a])
+                    if psm != PSM_T4HH:
+                        touched.add(written[a])
+                    if psm != PSM_T4HL:
+                        touched.add(gs.high[a])
                     v = mem[a]
                     out[i] = v if psm == PSM_T8H else (v & 0xF if psm == PSM_T4HL else v >> 4)
                 texel_words.add(src[a >> 2])
@@ -359,6 +378,18 @@ def play_gif(gs, data, qwords=None):
             bits = 32 if dpsm == PSM_CT32 else 8 if dpsm in (PSM_T8, PSM_T8H) else 4
             sources = qwords[q // 16 - nloop:q // 16]
             need = (w * h * bits + 127) // 128
+            while nloop < need and q + 16 <= len(data):
+                tag, = struct.unpack_from('<Q', data, q)
+                if (tag >> 58) & 3 != 2:
+                    break
+                count = tag & 0x7FFF
+                q += 16
+                if q + count * 16 > len(data):
+                    raise Unsupported('truncated IMAGE continuation')
+                payload += data[q:q + count * 16]
+                sources.extend(qwords[q // 16:q // 16 + count])
+                q += count * 16
+                nloop += count
             if nloop < need:
                 payload += bytes((need - nloop) * 16)
                 sources = sources + [NO_SOURCE] * (need - nloop)
@@ -482,19 +513,46 @@ def written_there(gs, tex0):
     """Whether a list's uploads wrote the first block of the texture's texels and, indexed, of its CLUT."""
     psm = (tex0 >> 20) & 0x3F
     lane = 3 if psm in (PSM_T8H, PSM_T4HL, PSM_T4HH) else 0
-    if not gs.written[(tex0 & 0x3FFF) * 256 + lane]:
+    at = (tex0 & 0x3FFF) * 256 + lane
+    if not (gs.high[at] if psm == PSM_T4HH else gs.written[at]):
         return False
     return psm == PSM_CT32 or bool(gs.written[((tex0 >> 37) & 0x3FFF) * 256])
 
 
 # CALL lists have at most 254 entries. Bit 31 marks a key inferred from another model.
 FALLBACK = 1 << 31
+PARTIAL = 1 << 30
+
+
+def partial_indices(gs, tex0, w, h, texels, palette_src):
+    """Mark unwritten PSMT4 indices with bit 7 and extend the nearest written colour into each gap."""
+    if ((tex0 >> 20) & 63 != PSM_T4 or NO_SOURCE in palette_src or not written_there(gs, tex0) or
+            w >= 1 << ((tex0 >> 26) & 15) or h >= 1 << ((tex0 >> 30) & 15)):
+        return None
+    bp, bw = tex0 & 0x3FFF, (tex0 >> 14) & 63
+    data = bytearray(texels)
+    queue = deque()
+    for i in range(len(data)):
+        n = addr4(bp, bw, i % w, i // w)
+        if (gs.high if n & 1 else gs.written)[n >> 1]:
+            queue.append(i)
+        else:
+            data[i] = 0xff
+    if len(queue) * 2 < len(data) or len(queue) == len(data):
+        return None
+    while queue:
+        i = queue.popleft()
+        for j in (i - w, i + w, i - 1 if i % w else -1, i + 1 if (i + 1) % w else -1):
+            if 0 <= j < w * h and data[j] == 0xff:
+                data[j] = data[i] | 0x80
+                queue.append(j)
+    return bytes(data)
 
 
 def convert_model(d, report, rest=None, *, own=None, candidates=()):
     """[(entries, textures, complete)] per CALL list of one model (its addresses are relative to its start), and per
     upload chain no list CALLs (the game CALLs those itself: animated textures), as a list of one entry at its start: entries are the CALL tags' offsets; textures (tex0, w, h, rgba,
-    first entry) are those whose texels and CLUT the entries from `first entry` to the list's end all wrote; complete[k]
+    first entry) include partial PSMT4 records marked PARTIAL, which never make the list complete. complete[k]
     says every material texture reading what entries k.. wrote is among them (their uploads can be left out). `rest`: the
     leaf from the model's start, where upload chains are followed (a REF may reach past a 03 04 04 00 in texel data)."""
     units = texture_units(d)
@@ -539,11 +597,17 @@ def convert_model(d, report, rest=None, *, own=None, candidates=()):
             if not written:
                 continue
             reads.append((0 in touched, written[0] - 1, written[-1] - 1))
-            if 0 not in touched:
-                first = written[0] - 1
-                if (tex0, w, h) in fallback:
-                    first |= FALLBACK
-                textures.append((tex0, w, h, psm, texels, palette, first, palette_src, word_runs(texel_words)))
+            first = written[0] - 1
+            if 0 in touched:
+                if (tex0, w, h) not in own:
+                    continue
+                texels = partial_indices(gs, tex0, w, h, texels, palette_src)
+                if texels is None:
+                    continue
+                first |= PARTIAL
+            elif (tex0, w, h) in fallback:
+                first |= FALLBACK
+            textures.append((tex0, w, h, psm, texels, palette, first, palette_src, word_runs(texel_words)))
         complete = [all(not (last >= k) or (not unwritten and first >= k) for unwritten, first, last in reads)
                     for k in range(len(entries))]
         out.append(([q for q, _ in entries], textures, complete))
@@ -601,7 +665,7 @@ def write_keys(path, olk_size, leaves):
 
     "SC3KEYS2", u64 ROOT.OLK size, u32 list count, then per list: u16 name length, name, u64 leaf offset, u32 leaf
     size, u32 entry count, u32 texture count, entries (u32 offset, u32 complete), textures (u64 tex0, u16 width,
-    u16 height, u32 first entry (bit 31: fallback), u32 texel record, u32 palette record, u16 palette entries, u32 texel runs, u32 CRC-32,
+    u16 height, u32 first entry (bit 31: inferred, bit 30: partial), u32 texel record, u32 palette record, u16 palette entries, u32 texel runs, u32 CRC-32,
     the palette entries' u32 offsets, the runs' u32 offset and u32 bytes)."""
     with open(path + '.tmp', 'wb') as out:
         lists = [(name, offset, size, calls, keys, complete) for name, offset, size, calls, keys, complete in leaves]

@@ -3,6 +3,7 @@
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_port.h"
 #include "sc3_draw.h"
+#include "sc3_plugins.h"
 #include "sc3_wide.h"
 
 #include "bozo/app/frame_pacer.h"
@@ -438,6 +439,7 @@ namespace sc3::frame
                 put<uint32_t>(rdram, addr::KickedFrameNumber, 0u);
                 put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
                 ot::dropFrame(rdram);
+                plugins::frameEnd(rdram, ctx, runtime);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
@@ -451,6 +453,7 @@ namespace sc3::frame
             put<uint32_t>(rdram, addr::FinishCount, get<uint32_t>(rdram, addr::FinishCount) + 1u);
             put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
             put<uint32_t>(rdram, addr::Signals, 0u);
+            plugins::frameEnd(rdram, ctx, runtime);
             ctx->pc = getRegU32(ctx, 31);
         }
 

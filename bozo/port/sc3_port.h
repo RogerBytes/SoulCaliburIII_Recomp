@@ -105,8 +105,15 @@ namespace sc3
         constexpr float kWideZoomOn = 1.1f;
         void setWideZoomOn(bool on);
         // SC3_2D_DUMP=1: every 2D draw of one frame, two seconds into each scene, written to stderr (its place, size,
-        // texture): what the 16:9 rules for a screen are made from.
+        // texture): what the 16:9 rules for a screen are made from. Also the Debug tab's "2D draw notes" (F2), from the
+        // next frame, any thread.
         bool dump2d();
+        void setDump2d(bool on);
+        // With the notes on and the Modern interface: one frame's 2D draws written once (the Debug tab's button, as a
+        // file named draws.txt does), named `tag` in the log. Any thread.
+        void requestDraws(const char *tag);
+        // The frame's draw list asked by requestDraws: true once per request, its tag given (sc3_wide.cpp).
+        bool takeDrawsRequest(std::string &tag);
         // Context 2's XYOFFSET against the frame's origin (0x6C00, 0x7200), in pixels, as the game last set it (0 when the
         // same): a context 2 draw lands at its coordinates minus this.
         void contextOffset(float &dx, float &dy);

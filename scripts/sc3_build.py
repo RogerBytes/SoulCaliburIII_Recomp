@@ -521,6 +521,8 @@ class Build:
         if step == 'compile':
             return fingerprint(prev('recompile'), prev('packs'),
                                tree_stamp(os.path.join(ROOT, 'bozo'), SOURCE_EXTS + ('.png',)),
+                               tree_stamp(os.path.join(ROOT, 'cmake', 'runtime'), ('.patch',)),
+                               file_stamp(os.path.join(ROOT, 'scripts', 'sc3_engine_overlay.py')),
                                file_stamp(os.path.join(ROOT, 'scripts', 'sc3_buttons_embed.py')),
                                file_stamp(os.path.join(ROOT, 'scripts', 'sc3_irx_images.py')),
                                tree_stamp(os.path.join(ENGINE, 'runtime'), SOURCE_EXTS))
@@ -1129,18 +1131,29 @@ def main():
     sys.exit(Build(args).main())
 
 
+LOCAL_FILES = 'release_files.local.txt'
+
+
 def remove_stale_sources():
     """A release's source folder lists its files (release_files.txt, scripts/make_release.py). A newer release unzipped
     over an older one leaves the files it no longer has; CMake globs some folders (bozo/port/*.cpp, BozoEngine's
     sources), so they are removed here: regular files under the source folder only, never through a link, never
-    Python's caches; then the folders left empty."""
+    Python's caches; then the folders left empty. A mod's own files listed in release_files.local.txt (one path per
+    line, a folder ending in /, # for a comment) are kept."""
     listing = os.path.join(ROOT, 'release_files.txt')
     if not os.path.isfile(listing):
         return
     with open(listing, encoding='utf-8') as f:
         keep = set(l.strip() for l in f if l.strip())
+    local = set()
+    local_listing = os.path.join(ROOT, LOCAL_FILES)
+    if os.path.isfile(local_listing):
+        with open(local_listing, encoding='utf-8') as f:
+            local = set(l.strip().replace('\\', '/') for l in f if l.strip() and not l.lstrip().startswith('#'))
+    kept_folders = tuple(l for l in local if l.endswith('/'))
     removed = 0
     tops = sorted(set(rel.split('/', 1)[0] for rel in keep if '/' in rel))
+    keep |= local
     linked = lambda p: os.path.islink(p) or (hasattr(os.path, 'isjunction') and os.path.isjunction(p))
     for top in tops:
         if top in ('', '.', '..') or os.path.isabs(top) or '\\' in top or ':' in top:
@@ -1158,7 +1171,7 @@ def remove_stale_sources():
             for n in names:
                 p = os.path.join(dirpath, n)
                 rel = os.path.relpath(p, ROOT).replace('\\', '/')
-                if rel not in keep and not linked(p) and os.path.isfile(p):
+                if rel not in keep and not rel.startswith(kept_folders) and not linked(p) and os.path.isfile(p):
                     os.remove(p)
                     removed += 1
         for dirpath in reversed(visited):

@@ -1,6 +1,7 @@
 // SC3's 3D parts in plain C++: the hooks at the game's per-part calls find each part in the mesh pack and shade it under the
 // header and material the game sends (the microprograms' arithmetic), and the draw joins the native ordering table where the
 // game links the part's packet. RECOMP_NOTES "Native meshes". No VIF or GIF packet is read or needed: there is no VU1 path.
+#include "sc3_pcsx2.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_state.h"
@@ -902,6 +903,7 @@ namespace sc3
             texture->levels.clear();
             for (const TexturePtr &level : levels)
                 texture->levels.push_back(level->rgba);
+            pcsx2::join(texture, base, levels);
             joined = Joined{base, std::move(levels), texture};
             return texture;
         }

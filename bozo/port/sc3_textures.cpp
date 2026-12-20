@@ -2,6 +2,7 @@
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
+#include "sc3_pcsx2.h"
 #include "sc3_textures.h"
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
@@ -227,22 +228,44 @@ namespace sc3::textures
     TexturePtr atHook(uint64_t tex0, uint32_t width, uint32_t height, uint32_t part)
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
+        const auto priority = [part, list](const Group &group) {
+            const bool own = part && part >= group.game.lo && part < group.game.hi;
+            return (own ? 0 : 2) + (group.vifList == list ? 0 : 1);
+        };
         // Try every explicit key before considering one inferred from another model.
-        for (const bool fallback : {false, true})
+        for (const auto match : {TextureKeys::Match::Material, TextureKeys::Match::Inferred})
         {
-            for (const bool ownOnly : {true, false})
+            std::vector<TexturePtr> layers;
+            size_t end = g_building.size();
+            for (int rank = part ? 0 : 2; rank < 4 && end; ++rank)
             {
-                if (ownOnly && part == 0u)
-                    continue;
-                for (const bool sameList : {true, false})
-                    for (size_t g = g_building.size(); g-- > 0;)
+                for (size_t g = end; g-- > 0;)
+                {
+                    Group &group = g_building[g];
+                    if (!group.entry || priority(group) != rank)
+                        continue;
+                    if (auto texture = g_pack.texture(*group.entry, tex0, width, height, &group.game, match))
                     {
-                        Group &group = g_building[g];
-                        if (!group.entry || (ownOnly && (part < group.game.lo || part >= group.game.hi)) || (sameList && group.vifList != list))
-                            continue;
-                        if (TexturePtr texture = g_pack.texture(*group.entry, tex0, width, height, &group.game, fallback))
+                        if (layers.empty())
                             return texture;
+                        layers.push_back(texture);
+                        end = 0;
+                        break;
                     }
+                    if (match == TextureKeys::Match::Material && ((tex0 >> 20) & 63) == bozo::render::packs::PSMT4)
+                        if (auto partial = g_pack.texture(*group.entry, tex0, width, height, &group.game, TextureKeys::Match::Partial))
+                        {
+                            layers.push_back(partial);
+                            end = g;
+                        }
+                }
+            }
+            if (!layers.empty())
+            {
+                auto result = layers.back();
+                for (size_t i = layers.size() - 1; i-- > 0;)
+                    result = pcsx2::overPrevious(layers[i], result);
+                return result;
             }
         }
         return nullptr;
@@ -294,6 +317,7 @@ namespace sc3::textures
         texture_dump::stopExports();
         g_ready = false;
         g_building.clear();
+        pcsx2::clearSources();
         g_packOwner.reset();
     }
 }

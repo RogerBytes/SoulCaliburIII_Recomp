@@ -5,6 +5,76 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+### Added
+- **PCSX2 texture packs** (#142). Run **Prepare the game** after updating, then point `texture_pack` in
+  `video.ini` at the extracted `replacements` folder for your disc region. No conversion is needed.
+  Matching files load under their original names, including lower mip levels with their own PCSX2 hashes.
+  When an exact match is missing, compatible HD images can guide upscaling for alternate costume palettes
+  and partially uploaded textures while preserving the original colours.
+  DDS support now includes BC1, BC2, BC3 and incomplete mip chains.
+
+### Fixed
+- The 91st Museum illustration now fills its frame. **Prepare the game** rebuilds the affected textures (#141).
+- Keyboard navigation in the F2 settings window no longer controls the game behind it (#140).
+
+## [0.7.0] - 2026-12-18
+
+### Added
+- **Plugins** (#135). A `.dll` or `.so` in `game/plugins/` is loaded when the game starts and can read the game's
+  memory, take over game functions, receive the text the game draws, and follow the settings window, the engine's
+  keys and the pads, through a plain C interface. This lets mods such as Soulcalibur III Access, which reads the game
+  aloud for blind players, work without patching the source. See `docs/PLUGINS.md`.
+- Source files a mod adds can be listed in `release_files.local.txt` so updates keep them (#135).
+
+### Changed
+- `input.ini` is now written with the default bindings the first time the game starts without one, so you can edit
+  your controls by hand without opening the Controls window first (#131).
+- BozoEngine updated from 0.7.72 to 0.7.88. It brings the `input.ini` and Save states fixes and the hooks that let
+  plugins follow the settings window, the engine's notices and the pads.
+
+### Fixed
+- Museum art gallery: full-screen pictures no longer keep showing the previous picture (#134).
+- Settings window, Save states: a slot's Save and Load buttons no longer cover its label in a small window (#133).
+
+## [0.6.0] - 2026-12-18
+
+### Added
+- **HD recoloured textures** (#120, RogerBytes). With a texture pack, textures the game recolours as it plays
+  (Character Creation items, costumes, the Chronicle's armies) now get HD copies made from the pack's texture,
+  keeping its shading and detail. They are built in the background, with at most 768 MB kept in memory.
+- **Chronicle map cheats** (#122, RogerBytes). On R-AE builds, F2 → Cheats → Chronicle's map sets each side on
+  its own: your units take no damage and your fortresses stay at full durability, while the enemy's units fall at
+  the first blow and their fortresses are held at 1. Your side is the one holding the fewest fortresses when the
+  map starts.
+- **Debug tab rows for Soulcalibur III** (#128, #129, RogerBytes). Under F2 → Debug, the texture dump and the 2D
+  draw notes can be switched on while the game runs. The texture dump writes each texture under the name a texture
+  pack uses, so it is a starting point for making one. If its folder cannot be opened, the dump stays off and the
+  tab says so.
+- **Determinism test** (#124, RogerBytes). `scripts/sc3_determinism.py` records a match and replays it to check
+  that the port reproduces it frame for frame.
+
+### Changed
+- Updated BozoEngine from 0.7.64 to 0.7.72 (#130). Ordinary draws take less GPU time, the sound queue is steadier
+  and adapts to the audio device's clock drift, the D-pad and the arrow keys now reach every switch, choice and
+  key in the settings window (#132), the Video tab gains a Texture pack memory setting, and the engine's Debug tab is new.
+- Texture upscaling is turned off and greyed out while a texture pack is on (#123). Your saved setting returns
+  when the pack is turned off. With a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or `4x` to upscale the textures
+  it leaves out.
+- Modern fonts are now a sub-option of the Modern interface and only appear while it is selected (#125).
+- `sc3.exe` started on its own, without arguments, finds the boot ELF and disc image next to it, so it can be
+  added to Steam or started from a shortcut (#91).
+- The log records game timing changes next to the frame statistics, and the README explains how to tell slow
+  rendering from slow game timing in a frame rate report (#112).
+
+### Fixed
+- Title screen and menus no longer look too bright from the glow effect (#126, RogerBytes).
+- Scrolling through the mode menu with the HD movie pack no longer slows the game or makes the sound crackle as its
+  preview movies start and stop (#121, RogerBytes).
+- On Arch and CachyOS, a missing CMake now gets a clear error naming the package to install (#127).
+- Loading a save state in a freshly started game now reconnects model memory before the first draw.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

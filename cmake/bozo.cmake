@@ -154,6 +154,27 @@ add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+function(sc3_runtime_source target relative)
+    set(original "${BOZO_ENGINE_DIR}/runtime/${relative}")
+    set(output "${CMAKE_BINARY_DIR}/sc3_runtime/${relative}")
+    set(script "${CMAKE_SOURCE_DIR}/scripts/sc3_engine_overlay.py")
+    get_filename_component(name "${relative}" NAME)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${original}" "${script}" "${CMAKE_SOURCE_DIR}/cmake/runtime/${name}.patch")
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -I "${script}" "${original}" "${output}" COMMAND_ERROR_IS_FATAL ANY)
+    get_target_property(sources ${target} SOURCES)
+    if(NOT relative IN_LIST sources)
+        message(FATAL_ERROR "Missing BozoEngine source ${relative} in ${target}")
+    endif()
+    list(REMOVE_ITEM sources "${relative}")
+    set_property(TARGET ${target} PROPERTY SOURCES "${sources};${output}")
+endfunction()
+
+if(SC3_WINDOW)
+    sc3_runtime_source(bozo_app app/panel.cpp)
+endif()
+sc3_runtime_source(bozo_render render/texture_replace.cpp)
+target_include_directories(bozo_render PRIVATE "${CMAKE_SOURCE_DIR}/bozo/port")
+
 # The ELF the recompiler and the externals writer read: the disc's, or for R-AE a copy whose .text takes in the mod's
 # code past it (the same loaded bytes; the game runs the disc's ELF).
 set(sc3_code_elf "${SC3_ELF}")
@@ -180,6 +201,9 @@ set(overrides_list "${gen_dir}/sc3_overrides.txt")
 set(externals "${gen_dir}/sc3_externals.txt")
 set(port_dir "${CMAKE_SOURCE_DIR}/bozo/port")
 file(GLOB SC3_PORT_SOURCES CONFIGURE_DEPENDS "${port_dir}/*.cpp")
+set(sc3_replacements "${port_dir}/sc3_dds.cpp" "${port_dir}/sc3_pcsx2.cpp")
+list(REMOVE_ITEM SC3_PORT_SOURCES ${sc3_replacements})
+target_sources(bozo_render PRIVATE ${sc3_replacements})
 
 add_custom_command(
     OUTPUT ${overrides_list}
@@ -282,7 +306,16 @@ add_custom_command(
 # An object library: BOZO_PORT's registration must be linked whatever references it.
 add_library(sc3_port OBJECT ${SC3_PORT_SOURCES} "${button_art}" ${region_dir}/sc3_region.h)
 target_include_directories(sc3_port PUBLIC "${port_dir}" ${gen_dir} ${region_dir})
-target_link_libraries(sc3_port PUBLIC bozo_port bozo_render bozo_libs bozo_runtime_core)
+target_link_libraries(sc3_port PUBLIC bozo_port bozo_render bozo_libs bozo_runtime_core ${CMAKE_DL_LIBS})
+set(sc3_version dev)
+if(EXISTS "${CMAKE_SOURCE_DIR}/release.ini")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/release.ini")
+    file(STRINGS "${CMAKE_SOURCE_DIR}/release.ini" sc3_version_line REGEX "^version = ")
+    if(sc3_version_line)
+        string(REGEX REPLACE "^version = " "" sc3_version "${sc3_version_line}")
+    endif()
+endif()
+set_property(SOURCE "${port_dir}/sc3_plugins.cpp" APPEND PROPERTY COMPILE_DEFINITIONS SC3_VERSION="${sc3_version}")
 add_dependencies(sc3_port sc3_generated sc3_region)
 if(sc3_port_defines)
     target_compile_definitions(sc3_port PUBLIC ${sc3_port_defines})

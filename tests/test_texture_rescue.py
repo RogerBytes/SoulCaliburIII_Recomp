@@ -4,11 +4,64 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from test_2d_pack import BLUE, CBP, RED, SIDE, TBP, TEX0, qword, texture_file, transfer
 import sc3_texture_pack as pack
+from sc3_2d_pack import page_textures
+from sc3_mesh_pack import register_blocks
+
+
+class PartialUpload(unittest.TestCase):
+    tex0 = TBP | 1 << 14 | pack.PSM_T4 << 20 | 7 << 26 | 7 << 30 | CBP << 37
+
+    def test_four_bit_coverage_counts_each_nibble(self):
+        gs = pack.GsMemory()
+        gs.write_ct32(CBP, 1, 0, 0, 8, 2, bytes(64), [0, 16, 32, 48])
+        gs.write_indexed(pack.PSM_T4, TBP, 1, 0, 0, 32, 2, bytes([0x33]) * 32, [64, 80])
+        _, pixels, _, touched, palette, _ = pack.decode(gs, self.tex0, 32, 4)
+        self.assertIn(0, touched)
+        mask = pack.partial_indices(gs, self.tex0, 32, 4, pixels, palette)
+        self.assertEqual(mask, bytes([3]) * 64 + bytes([0x83]) * 64)
+        _, pixels, _, _, palette, _ = pack.decode(gs, self.tex0, 32, 8)
+        self.assertIsNone(pack.partial_indices(gs, self.tex0, 32, 8, pixels, palette))
+        gs.entry = 2
+        gs.write_indexed(pack.PSM_T4, TBP, 1, 0, 2, 32, 2, bytes([0x44]) * 32, [96, 112])
+        _, pixels, _, touched, _, _ = pack.decode(gs, self.tex0, 32, 4)
+        self.assertEqual(touched, {1, 2})
+        self.assertEqual(pixels, bytes([3]) * 64 + bytes([4]) * 64)
+
+    def model(self, width=4, rows=2):
+        data = bytearray(texture_file((1, 1)))
+        data[0x40:0x60] = bytes(32)
+        data[0x100:0x160] = bytes(96)
+        data[0x100:0x120] = qword(1 | 1 << 60, 0xE | 16 << 32 | 8 << 48) + qword(self.tex0, 6)
+        data[0x200:] = (transfer(TBP, pack.PSM_CT32, width, 8, bytes([0x55]) * (width * 32), False)
+                        + transfer(CBP, pack.PSM_CT32, 8, rows, bytes(rows * 32), True))
+        return bytes(data)
+
+    def test_mask_is_shared_by_both_packs(self):
+        data = self.model()
+        calls, textures, complete = pack.convert_leaf(data, [])[0]
+        self.assertEqual((calls, complete), ([0x20], [False]))
+        key, = textures
+        self.assertEqual(key[6], pack.PARTIAL)
+        self.assertEqual(key[4].count(5), 64)
+        self.assertEqual(key[4].count(0x85), 64)
+        self.assertEqual(key[4], page_textures(data, register_blocks(data))[0x100][3])
+        self.assertNotIn(pack.NO_SOURCE, key[7])
+        self.assertTrue(all(offset < len(data) for offset, size in key[8]))
+
+    def test_reject_incomplete_palette_or_sparse_texels(self):
+        for data in (self.model(rows=1), self.model(width=2)):
+            self.assertFalse(pack.convert_leaf(data, [])[0][1])
+            self.assertNotIn(0x100, page_textures(data, register_blocks(data)))
+
+    def test_cannot_infer_a_partial_upload_from_another_model(self):
+        data = self.model()
+        self.assertFalse(pack.convert_model(data, [], own=set(), candidates={(self.tex0, 16, 8)})[0][1])
 
 
 class TextureRescue(unittest.TestCase):
@@ -63,10 +116,14 @@ class TextureLookup(unittest.TestCase):
             self.skipTest('requires BozoEngine and a C++20 compiler')
         with tempfile.TemporaryDirectory() as folder:
             exe = Path(folder) / ('lookup.exe' if os.name == 'nt' else 'lookup')
+            overlay = Path(folder) / 'texture_replace.cpp'
+            subprocess.run([sys.executable, '-I', root / 'scripts/sc3_engine_overlay.py',
+                            engine / 'render/texture_replace.cpp', overlay], check=True)
             subprocess.run([compiler, '-std=c++20', '-I', engine / 'include', root / 'tests/texture_lookup.cpp',
                             root / 'bozo/port/sc3_texture_pack.cpp', engine / 'render/texture_pack.cpp',
                             engine / 'render/mapped_file.cpp', root / 'bozo/port/sc3_recolour.cpp',
-                            engine / 'render/texture_replace.cpp', engine / 'render/worker_priority.cpp',
+                            overlay, '-I', root / 'bozo/port', root / 'bozo/port/sc3_pcsx2.cpp',
+                            root / 'bozo/port/sc3_dds.cpp', engine / 'render/worker_priority.cpp',
                             engine / 'render/texture_dump.cpp',
                             engine / 'render/png_read.cpp', engine / 'render/png_write.cpp', '-pthread', '-o', exe], check=True)
             subprocess.run([exe], cwd=folder, check=True, timeout=30)

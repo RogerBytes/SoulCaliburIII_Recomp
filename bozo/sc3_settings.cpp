@@ -5,6 +5,7 @@
 #include "sc3_port.h"
 #include "sc3_volume.h"
 #include "sc3_fonts.h"
+#include "sc3_texture_dump.h"
 
 #include "bozo/app/app.h"
 #include "bozo/app/settings_tabs.h"
@@ -351,6 +352,7 @@ namespace sc3::settings
                     options::setMovieVolume(volume);
                     g_saved.movieVolume = options::movieVolume();
                 }
+                ui::reportFocus("slider", (std::to_string(volume) + " %").c_str());
                 if (ImGui::IsItemDeactivatedAfterEdit())
                     saved();
                 ui::endRow(ImGui::IsItemFocused());
@@ -406,6 +408,50 @@ namespace sc3::settings
         }
     }
 
+    namespace
+    {
+        // The Debug tab's Soulcalibur III rows (F2, under the engine's): tools for the 16:9 rules and for texture packs,
+        // off at each launch (their variables turn them on from the start), applied at once.
+        void drawDebug()
+        {
+            ui::heading("Soulcalibur III");
+            bool notes = twoD::dump2d();
+            if (ui::toggleRow("2D draw notes", atLaunch("Two seconds into each scene, every 2D draw and mesh of one frame "
+                                                        "in the log (place, size, depth, texture): what the 16:9 rules are "
+                                                        "made from.", "SC3_2D_DUMP").c_str(), &notes))
+                twoD::setDump2d(notes);
+            if (notes)
+            {
+                ImGui::BeginDisabled(!twoD::modernUi());
+                if (ImGui::Button("Write this frame's 2D draws"))
+                    twoD::requestDraws("debug-tab");
+                ui::reportFocus("button", "", "Write this frame's 2D draws");
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                ImGui::TextDisabled(twoD::modernUi() ? "In the log ([sc3:2ddump])." : "With the Modern interface.");
+            }
+            static bool startFailed = false;
+            bool dump = sc3::texture_dump::on();
+            const std::string folder = sc3::texture_dump::folder();
+            const std::string where = folder.empty() ? (bozo::app::userDirectory() / "texture_dump").string() : folder;
+            if (ui::toggleRow("Texture dump", atLaunch("Each texture the game decodes written once as <identity>.png, the "
+                                                       "name the texture_pack folder takes: a start for a texture pack. Names "
+                                                       "already there are skipped.", "SC3_TEXTURE_DUMP").c_str(), &dump))
+            {
+                if (dump)
+                    sc3::texture_dump::start(where);
+                else
+                    sc3::texture_dump::stop();
+                startFailed = dump && !sc3::texture_dump::on();
+            }
+            if (startFailed)
+                ImGui::TextWrapped("Could not open %s. Check the log and try again.", where.c_str());
+            else if (sc3::texture_dump::on() || !folder.empty())
+                ImGui::TextDisabled("%s: %llu written this session", where.c_str(),
+                                    static_cast<unsigned long long>(sc3::texture_dump::written()));
+        }
+    }
+
     void install()
     {
         load();
@@ -446,6 +492,7 @@ namespace sc3::settings
             buttons::setChoice(g_saved.prompts);
         buttons::setFilled(g_saved.buttonsFilled);
         bozo::app::ui::registerTab("Game", &draw);
+        bozo::app::ui::registerDebugOptions(&drawDebug);
         const char *upscale = std::getenv("PS2X_TEXTURE_UPSCALE");
         uint8_t factor = 1;
         const bool explicitUpscale = upscale && bozo::render::parseUpscaleFactor(upscale, factor) && factor > 1;

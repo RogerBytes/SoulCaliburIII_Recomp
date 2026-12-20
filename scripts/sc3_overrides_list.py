@@ -1,6 +1,8 @@
 """SC3's override list for BozoEngine's bozo-externals: every address bozo/port/*.cpp registers
 (runtime.registerFunction(addr::Name, ...), or each element of an addr:: array a loop registers), whatever environment
-toggle guards it, and every store the store patch tells apart (a "// bozo:store addr::Name" line next to it).
+toggle guards it, and every store the store patch tells apart (a "// bozo:store addr::Name" line next to it). A
+registration marked "// bozo:rewrap" puts a new function at an address already registered (a plugin's wrapper) and
+adds none.
 
     python scripts/sc3_overrides_list.py <port folder> <out.txt> [--column ntsc|pal|kor] [--literals [source.cpp]]
 
@@ -45,7 +47,7 @@ def main():
         return v
 
     for f in sorted(folder.glob('*.cpp')):
-        text = f.read_text(encoding='utf-8')
+        text = '\n'.join(l for l in f.read_text(encoding='utf-8').splitlines() if 'bozo:rewrap' not in l)
         loops = {var: arr for var, arr in LOOP.findall(text)}
         for expr in REGISTER.findall(text):
             expr = expr.strip()

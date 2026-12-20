@@ -185,6 +185,40 @@ While a texture pack is active, the game disables upscaling to avoid extra work 
 Your saved setting returns when you turn the pack off. For a partial pack, set `PS2X_TEXTURE_UPSCALE=2x` or
 `PS2X_TEXTURE_UPSCALE=4x` to upscale textures the pack leaves out. Pack replacements still take priority.
 
+**Use a PCSX2 texture pack.** Extract the archive and set `texture_pack` in the [user folder's](#saves-settings-and-logs)
+`video.ini` to the full path of its `replacements` folder. For example, on Windows the US disc might use
+`texture_pack = D:\PCSX2\textures\SLUS-21216\replacements`. You can also put the files and their subfolders
+in the user folder's `texture_pack` directory. Keep the PCSX2 filenames. Turn the pack on or off in **F2 → Video**.
+
+Choose a pack for your disc region. Matching uses the original texels, palette, texture format and dimensions.
+The palette check keeps costumes with different colours distinct. A native replacement in the folder root takes priority.
+
+Some menu images have several PCSX2 filenames because the hash includes unused rows left in graphics memory
+by an earlier screen. Keep those files together. The game checks the original image first, then tries names
+that include those unused rows. For a four-bit texture that the game only partly overwrites, the loader
+can recover the remaining pixel indices from an earlier upload and check the resulting PCSX2 filename.
+
+When no exact replacement matches, the game can use an HD image to guide upscaling. Another costume can
+supply edge detail if its pixel indices match. The game keeps the original colours. For partial uploads,
+the palette, format and dimensions must match. The game checks the images at their original resolution,
+ignoring gaps in four-bit uploads. These fallbacks can leave out hand-painted details.
+
+Rebuild the game's local packs after upgrading to pick up partial four-bit textures. Keep the extracted
+PCSX2 files as they are. Some emulator dumps show a previous screen's pixels or a snapshot of a fade.
+The native renderer uses live frames for fades, so a DDS of a particular frame may never appear.
+
+With mip levels enabled, a lower-resolution texture with its own matching PCSX2 hash replaces just that level.
+If only a lower level matches, the full-resolution image stays unchanged. The game skips files with a separate
+`-mipN` suffix and archives that haven't been extracted.
+
+**Make a pack.** Turn on **F2 → Debug → Texture dump**, then visit the scenes you want to edit. Copy the PNGs from
+`texture_dump` into `texture_pack` in the [user folder](#saves-settings-and-logs). Keep each 16-digit hexadecimal
+name and the original alpha scale (128 is opaque). Restart to pick up the edits. **Prepare the game** creates
+`sc3_2d_textures.pack` and the other disc packs automatically. Leave those files alone.
+
+Both naming schemes accept PNG and BC1, BC2, BC3 or BC7 DDS. Use the original dimensions or scale both axes
+by 2, 4, 8 or 16, up to 8192 pixels per side. The game fills in missing DDS mip levels and prefers DDS over PNG.
+
 **Recoloured textures with a texture pack:** the game draws some textures in other colours than the disc's
 (Character Creation's items, costumes, the Chronicle's armies), each colour a texture with no file of its own in the
 pack. Their HD copy is made from the pack's texture in its first colours (`<identity>.dds`, else `.png`): each HD
@@ -365,10 +399,16 @@ Windows).
 
 ### Running
 
-**Checking frame rate.** The log records the game’s target as `[sc3:video] game timing` and measured performance
-as `[window]` game frames per second. A European boot can start at 50 Hz before switching to 59.94 Hz. For a
-slowdown report, include both lines from the affected scene, the disc region, CPU, GPU, RAM, render scale, and
-whether texture or movie packs are active.
+**Checking frame rate.** Press F3 during a fight to show the frame rate. In the [log](#saves-settings-and-logs),
+compare the latest `[sc3:video] game timing` with a few `[window]` lines from that fight. A European boot can
+start at 50 Hz before switching to 59.94 Hz. In PAL50 mode, 50 game frames per second is full speed.
+
+If `game frames/s` stays near 60 but `presents/s` drops to 40, the game is advancing faster than the window can
+show it. Press F2, open **Video** and set **Render scale** to **100%**. At 200% the renderer draws four times
+as many pixels. Compare the same fight at the same window size before and after the change.
+
+For a slowdown report, include those log lines, the `[window] OpenGL` line, disc region, CPU, GPU, RAM, window
+size, render scale, and whether texture or movie packs are active.
 
 ```
 sc3 [--iso image] [--elf SLUS_212.16|SCES_533.12|SCKA_200.59] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
@@ -394,7 +434,7 @@ mid-run.
 | Variable | Effect |
 |---|---|
 | `SC3_TEXTURE_PACK`, `SC3_MESH_PACK`, `SC3_2D_PACK` | The packs. Without the mesh or 2D pack that layer is not drawn; the game still runs |
-| `SC3_TEXTURE_DUMP=<folder>` | Each texture the game decodes written once to the folder as `<identity>.png`, the name the `texture_pack` folder takes: a start for a texture pack. Names already there are skipped, so the folder fills over several sessions |
+| `SC3_TEXTURE_DUMP=<folder>` | (Also the Debug tab's "Texture dump", F2: into the user folder's `texture_dump`, from the moment it is ticked, for that session.) Each texture the game decodes written once to the folder as `<identity>.png`, the name the `texture_pack` folder takes: a start for a texture pack. Names already there are skipped, so the folder fills over several sessions |
 | `SC3_TEXTURE_EXPORT=1` | With `SC3_TEXTURE_DUMP`: every texture of the packs written at start, without playing (the 3D pack's in `3d/`, the 2D pack's pages in `2d/`) |
 | `SC3_SYMBOL_MAP`, `SC3_ISO` | The symbol map, the disc image |
 | `SC3_LANGUAGE=en\|fr\|de\|es\|it` | The European disc's language (the console setting it reads). Set, it wins over the Game tab's "Language" (F2, kept in `sc3.ini`, at the next launch): SC3 Launcher sets it to the language chosen in its settings. Unset, the Game tab's, else `SC3_LANGUAGE_DEFAULT` (SC3 Launcher sets it to the system's language), else English |
@@ -422,7 +462,7 @@ mid-run.
 | `SC3_INTERFACE=modern\|standard` | (Also the Game tab's "Interface", F2, kept in `sc3.ini` as `interface`.) `standard` (default): the game as the options above have it. `modern`: the Modern interface, an alpha still being tested (please do not report its bugs yet): in the game's 16:9 setting, the 2D at its own proportions whatever `SC3_WIDE_2D` says, placed for 16:9 screen by screen, and the port's retouches (help bands, Chronicles, title screen, move list, the mode menu). Nothing in 4:3 |
 | `SC3_TTF_FONTS=1` | (Also the Game tab's "Modern fonts", F2, shown under Interface while Modern is chosen, kept in `sc3.ini` as `ttf_fonts`.) With the Modern interface only, and not with the Korean disc (Latin fonts), an alpha too: the menus', the help's and the fights' letters drawn with EB Garamond, BIZ UDPMincho and Della Respira, and the round markers as circles. The pictures of the big titles it has drawn are listed in the user folder's `fonts_seen.txt`, to make them ahead at the next launch |
 | `SC3_WIDE_ZOOM=1..1.333` | (Also the Game tab's "Fight zoom", F2, on: 1.1, kept in `sc3.ini`.) In the game's 16:9 setting, the camera framed closer in a fight once the bars are on (eased in over half a second): `1` none (default). Nothing in 4:3 |
-| `SC3_2D_DUMP=1` | Every 2D draw and mesh of one frame, two seconds into each scene, in the log (place, size, depth, texture): what the 16:9 rules for a screen are made from (diagnostic). With the Modern interface: one frame each time a file named `draws.txt` appears in the current folder (its first word names the dump; the file is removed), and each text the game draws from its font pages, once (`[sc3:letters]`) |
+| `SC3_2D_DUMP=1` | (Also the Debug tab's "2D draw notes", F2, for that session; with the Modern interface its "Write this frame's 2D draws" button does what `draws.txt` does.) Every 2D draw and mesh of one frame, two seconds into each scene, in the log (place, size, depth, texture): what the 16:9 rules for a screen are made from (diagnostic). With the Modern interface: one frame each time a file named `draws.txt` appears in the current folder (its first word names the dump; the file is removed), and each text the game draws from its font pages, once (`[sc3:letters]`) |
 | `SC3_NATIVE_2D=0`, `SC3_NATIVE_MESHES=0` | That layer's hooks not installed: nothing of it is drawn (diagnostic) |
 | `SC3_HOLD_FRAMES=n,...` | The game stands 1 s at the end of those frames, so a capture by frame (`--capture-frames`) has that frame's picture |
 | `SC3_HIDE_EE=<addr>,...`, `SC3_HIDE_TBP=<tbp>,...` | Leave out the draws of those builders, or of textures at those pages (diagnostic) |
@@ -465,6 +505,13 @@ recording replaces the previous one in that folder.
 
 Every run prints `[sc3:acknowledged] N hits` at its end: the game's accesses to device registers, which have no device
 behind them. It is 0 on every route checked; a non-zero count names a site still to replace (`--profile-io` lists them).
+
+### Plugins
+
+A `.dll` (Windows) or `.so` (Linux) in `game/plugins/` is loaded when the game window starts. It can read the game's
+memory, take over game functions, receive the text the game draws, and observe the settings window, the engine's
+keys and the pads, through a plain C interface (`bozo/port/sc3_plugin.h`). See [docs/PLUGINS.md](docs/PLUGINS.md)
+and the example in `examples/plugin/`. `SC3_NO_PLUGINS=1` starts without them.
 
 ## How it works
 
@@ -537,6 +584,8 @@ repository. Never commit or redistribute it.
   glyphs redrawn, for the big titles). They are read with [stb_truetype](https://github.com/nothings/stb) 1.28 by Sean
   Barrett and contributors (public domain or MIT, `bozo/port/third_party/stb_truetype.h`).
 - [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai (MIT or public domain, `bozo/port/third_party/bcdec.h`)
-  reads the texture pack's BC7 `.dds` files for the recoloured textures.
+  decodes compressed DDS textures.
+- [xxHash](https://github.com/Cyan4973/xxHash) 0.8.4 by Yann Collet (BSD 2-Clause, `bozo/port/third_party/xxhash.h`)
+  computes XXH3 hashes for PCSX2 texture packs.
 - The controller buttons (`SC3_BUTTONS`): [Input Prompts](https://kenney.nl/assets/input-prompts) by Kenney (CC0).
 - *Soulcalibur III* © Bandai Namco Entertainment, developed by Project Soul. This is an unofficial fan project, not affiliated with or endorsed by them.
