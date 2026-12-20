@@ -4458,7 +4458,16 @@ une plage de partie4), puis :
   surtout la mise en pause et la reprise à chaque frame : verrou par vsync (« lockstep », PINE 0x30-0x32), la machine
   tourne et s'arrête à chaque vsync jusqu'au feu vert du banc, sans pause ni reprise ; vitesse illimitée pendant ce
   temps.
-- PCSX2 sans affichage (point 3) : à décider sur les mesures du 9965 (part du dessin dans chaque avance). Si on le
+- 999982 (partie4 1700-2100, verrou par vsync, passes du portage en cache) : 1 min 29 au lieu de 15 min 11 (990) ;
+  ~10 ms par frame côté PCSX2 au lieu de ~110 ; mêmes résultats (aucun écart, sync identique sur 700 frames, caméra
+  identique). Avec le verrou, la touche de capture n'écrit plus d'image : captures par la commande PINE (corrigée).
+  Cause des échecs Vulkan de la nuit : des weston et PCSX2 du banc restés ouverts après des tests arrêtés ; le banc
+  ferme les siens (socket `bozo-bench-*`, AppImage du banc) avant chaque test et à la fin.
+- Plus tard (idée validée) : le banc dans un conteneur (comparaison, remontée, cache, rapports, file), PCSX2 et le
+  portage sous Proton restant sur la machine ; un petit orchestrateur sur la machine lance PCSX2 et le portage à la
+  demande du conteneur, regroupe tous les processus d'un test pour tout fermer d'un coup, et sert de point d'entrée à
+  l'interface graphique. Le banc marche sous X11 comme sous Wayland (son weston sans écran est indépendant du bureau).
+- PCSX2 sans affichage (point 3) : pas utile pour l'instant (10 ms par frame avec le verrou) ; décidé sur les mesures (part du dessin dans chaque avance). Si on le
   fait : dessiner quand même les quelques frames avant chaque capture (flou de mouvement, traînées, reflets
   réutilisent l'image d'avant), puis comparer ces captures à celles du mode normal.
 - Partie3-b050, round 2 : à 3924 PCSX2 arrive dans la nouvelle phase 34 frames après le port ; l'écart de 0x4ba354
