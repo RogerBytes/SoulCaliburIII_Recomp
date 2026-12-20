@@ -4449,6 +4449,9 @@ une plage de partie4), puis :
   en file d'elle-même une fois) mises en regard de celles du port dans le même ordre : la première valeur lue
   différemment apparaît, avec l'adresse de chaque côté. Tests : 996 (contrôle partie4), 997 (partie3-b050 3800-3940
   avec l'avance par PINE), 998 (remontée 0x4ba354), 999 (objet du tas 0x89ab2f).
+- PCSX2 sans affichage (point 3) : à décider sur les mesures du 9965 (part du dessin dans chaque avance). Si on le
+  fait : dessiner quand même les quelques frames avant chaque capture (flou de mouvement, traînées, reflets
+  réutilisent l'image d'avant), puis comparer ces captures à celles du mode normal.
 - Partie3-b050, round 2 : à 3924 PCSX2 arrive dans la nouvelle phase 34 frames après le port ; l'écart de 0x4ba354
   vient 5 frames plus tard : probablement encore une question de cadence, 997 le dira.
 - F1 : la PR #370 (arrondi de mul.s) est déjà fusionnée dans BozoEngine. Reste seulement, sans rien bloquer, la
