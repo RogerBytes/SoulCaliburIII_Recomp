@@ -4438,5 +4438,18 @@ une plage de partie4), puis :
   même (`PS2X_FPU_MATH=chop`, `PS2X_FPU_MUL=chop`), essayés le 17/12 avant les corrections de caméra et de phase.
   994 / 995 : C6 (partie4 1700-2100, mode rapide) avec chacun d'eux : si l'IA ne s'écarte plus à 1824, le banc
   compare le port réglé comme PCSX2, et F1 reste la question de la console elle-même (PR #370).
+- Fait (20/12, nuit) : la dernière AppImage de `bench-pine` est téléchargée d'elle-même par le banc à chaque test
+  `--bench-pcsx2` quand elle est nouvelle (`fetch_pcsx2.update`) ; avance d'une frame par PINE (0x22, jamais deux) ;
+  surveillance des écritures et des lectures dans PCSX2 (0x2C, 0x2F), chaque accès avec son adresse exacte, sa taille
+  et sa valeur, filtrable par les adresses d'instruction d'une fonction (0x2E) ; défaut corrigé : plusieurs
+  surveillances à la fois recevaient une adresse faussée.
+- Remontée (`--cause`) avec le PCSX2 du banc : les écrivains du mot dans PCSX2 à côté de ceux du port ; un mot du tas
+  rangé ailleurs dans PCSX2 cherché par les écritures de la même fonction (`--pcsx2-watch`, posé de lui-même sur la
+  fenêtre suivante) ; les lectures de la fonction qui écrit le mot, côté PCSX2 (`--pcsx2-watch-read`, une passe mise
+  en file d'elle-même une fois) mises en regard de celles du port dans le même ordre : la première valeur lue
+  différemment apparaît, avec l'adresse de chaque côté. Tests : 996 (contrôle partie4), 997 (partie3-b050 3800-3940
+  avec l'avance par PINE), 998 (remontée 0x4ba354), 999 (objet du tas 0x89ab2f).
+- Partie3-b050, round 2 : à 3924 PCSX2 arrive dans la nouvelle phase 34 frames après le port ; l'écart de 0x4ba354
+  vient 5 frames plus tard : probablement encore une question de cadence, 997 le dira.
 - F1 : la PR #370 (arrondi de mul.s) est déjà fusionnée dans BozoEngine. Reste seulement, sans rien bloquer, la
   confirmation sur une vraie PS2. C6 : selon 994/995 (le port réglé comme PCSX2).
