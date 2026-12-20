@@ -4512,3 +4512,18 @@ une plage de partie4), puis :
 - À décider : faire terminer les chargements du portage aux mêmes frames qu'une PS2 (A2, disque), ou donner ce compteur depuis le portage (essayé le 16/12 : le banc perdait sa place).
 
 - 20/12 après-midi : l'écart de 1424 (indicateur d'entrée du combattant 1, 0x4ba0d8, octet 0x4ba0da) remonté jusqu'à la fonction 0x1b2160 (appelée de 0x1d6028), qui écrit 1 dans le portage et 0 dans PCSX2 à partir des mêmes 267 mots lus ; mots calculés du compteur de vblanks (0x4d9910, 0x4d9920) donnés comme compteurs de temps ; écritures d'un octet prises en compte par la remontée.
+
+### Plan de travail autonome jusqu'au 21/12 à 20h
+
+Le banc tourne en continu, avec des tests toujours en file et des réveils programmés toutes les deux heures en plus de ceux calés sur chaque test. Ordre suivi :
+
+1. Les remontées automatiques en cours (partie3 : 0x4ba0d8 à 1424 par 0x1b2160, et les nombres de la caméra à 1422 ; partie4 : le premier écart recopié, 0x4d7858 à 1583, avant 1821). Seul le point de départ est lancé à la main ; les corrections portent sur le banc, avec des contrôles de chaque étape.
+2. A1c (registres VU0 vérifiés sur un vrai écart), A1e (demandes à l'IOP comparées sur la seule fenêtre de PCSX2).
+3. C6 (l'écart de 1821).
+4. A2.
+5. C2 (retrait du vote des images sur trois passes).
+6. C3 et C4 (rapport).
+7. C7 (ligne de commande pour un agent : rapport JSON, codes de sortie, AGENTS.md).
+8. C8 (catalogue des corrections).
+
+Bilan le 21/12 à 20h, avec le planning.
