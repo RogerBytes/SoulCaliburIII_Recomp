@@ -2518,9 +2518,9 @@ Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  90 %   (20/12 : depuis le démarrage, premier écart à 1424 dans partie3 — les indicateurs d'entrée du combattant 1 ; l'écart du round 2 vers 3929 en découle ; remontée en cours)
 A1b  Remontée automatique (--cause) █████████░  90 %   (20/12 : première remontée de bout en bout, lancée seule : 0x4d9910 à 1366 ← fonction 0x1e4ef0 (appelée de 0x1dbd28) ← compteur de vblanks depuis le démarrage 0x473e10, PCSX2 2278 / portage 1353 : une question de temps, pas de calcul)
-A1c  Remontée : registres de la VU0 dans la trace   ░░░░░░░░░░   0 %   (les calculs VU0 « macro » du processeur principal, comparés au moteur ; probable pour SC3 : matrices, caméra)
-A1d  Remontée : scratchpad comparé des deux côtés   ░░░░░░░░░░   0 %   (si un écart y mène)
-A1e  Remontée : timing au-delà du 1er événement     ░░░░░░░░░░   0 %   (les sons et les échanges avec l'IOP dans --events, pas seulement les lectures du disque)
+A1c  Remontée : registres de la VU0 dans la trace   ██████░░░░  60 %   (20/12 : PCSX2 du banc 5eac383 : chaque instruction VU0 tracée avec fd, fs, ft, ACC, Q ; listées par insn_trace ; reste : la vérification sur un vrai écart)
+A1d  Remontée : scratchpad comparé des deux côtés   ███████░░░  70 %   (20/12 : op PINE 0x36 côté PCSX2, scratch_<frame>.bin côté moteur, comparés à la frame de la remontée ; reste : compilation et vérification)
+A1e  Remontée : timing au-delà du 1er événement     ████░░░░░░  40 %   (20/12 : les demandes du processeur principal à l'IOP (SIF1) dans le journal d'événements ; un compteur de temps reconnu seul (+1 par frame des deux côtés, écart constant) ; reste : le même relevé côté portage pour comparer)
 A1f  Remontée : programmes propres de la VU0 / VU1   ░░░░░░░░░░   0 %   (gros morceau, surtout l'image : seulement si un écart y mène)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
