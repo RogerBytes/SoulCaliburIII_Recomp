@@ -4413,3 +4413,15 @@ disque surveillé (`du_bench.py`). Réveils de sécurité toutes les 4 h, résum
   mémoire entière vers un fichier et retour, avance d'exactement N frames, compteur de frames, sauvegarde et chargement
   d'état synchrones dans un fichier), l'émulation inchangée. AppImage compilée par GitHub Actions. `pine.py` s'en sert
   quand ce PCSX2 répond (lecture de toute la mémoire en un fichier), sinon comme avant.
+
+### PCSX2 du banc (fork RogerBytes/pcsx2, branche `bench-pine`) — à faire
+
+Fait (20/12) : PINE 0x20-0x27 (mémoire entière vers un fichier et retour, avance d'exactement N frames, compteur de
+frames, sauvegarde et chargement d'état synchrones, pression de manette directe, image d'une frame dans un fichier).
+Ordre : valider la première AppImage (elle compile, le banc s'en sert, résultats identiques à la 2.8.2 d'origine sur
+une plage de partie4), puis :
+1. Le banc branché sur les nouvelles commandes : avance par PINE au lieu des touches de la manette de contrôle,
+   pressions de jeu par PINE au lieu de la manette virtuelle, images par PINE, points de reprise par fichiers.
+2. Surveillance des écritures côté PCSX2 (points d'arrêt mémoire de son débogueur, exposés par PINE) : la fonction qui
+   écrit un mot dans PCSX2, comparée à celle du port ; la remontée des deux côtés.
+3. PCSX2 sans affichage entre deux captures (seulement si la vitesse reste un problème).
