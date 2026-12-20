@@ -4431,3 +4431,10 @@ une plage de partie4), puis :
    bon moment au lieu d'être interrogé sans cesse.
 6. Points de reprise sans compression (sauvegarde et chargement plus rapides, place disque surveillée).
 7. Le son coupé côté sortie pendant les tests (sans toucher à l'émulation du son) : moins de travail pour la machine.
+- 990 (passes du port côte à côte, tout refait) : sync test identique sur 7798 frames, partie4 1582-2100 sans écart des
+  combattants, caméra identique partout.
+- F1 / C6 : PCSX2 2.8.2 n'a pas de multiplication « exacte comme la console » (pas de PS2Float dans ses sources) ; son
+  EE calcule en simple précision arrondie vers zéro (réglage « Chop »). Le moteur a déjà les réglages pour faire de
+  même (`PS2X_FPU_MATH=chop`, `PS2X_FPU_MUL=chop`), essayés le 17/12 avant les corrections de caméra et de phase.
+  994 / 995 : C6 (partie4 1700-2100, mode rapide) avec chacun d'eux : si l'IA ne s'écarte plus à 1824, le banc
+  compare le port réglé comme PCSX2, et F1 reste la question de la console elle-même (PR #370).
