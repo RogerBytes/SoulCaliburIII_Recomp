@@ -4530,6 +4530,7 @@ Le banc tourne en continu, avec des tests toujours en file et des réveils progr
    8. Vidéos : le décodeur IPU (cinématiques, aperçus).
    9. Carte mémoire : ce que le jeu y écrit (sauvegardes, options).
    10. Horloge de la console (date et heure lues par le jeu : sauvegardes, hasard).
+   Constat du 20/12 (A053) : dans le portage de SC3, le jeu n'envoie presque rien par DMA (4 envois sur le test) : ses fonctions de dessin sont remplacées par le rendu natif avant de construire les listes. Les empreintes GIF/VIF1 servent donc aux autres jeux ; pour SC3, les données de dessin (listes, modèles, textures dans la mémoire du jeu) sont couvertes par la comparaison de la mémoire, et le résultat par l'image.
    Note (20/12) : le portage de SC3 dessine lui-même (rendu natif) ; il n'a ni VRAM, ni registres du GS, ni mémoire de la VU1. Ces trois points sont couverts par ce que le jeu envoie (listes de dessin GIF, modèles VIF1, textures dans le GIF : une empreinte par envoi, la même marche des chaînes DMA des deux côtés, BenchDmaDigest.h) et par l'image finale. Fait le 20/12 : les empreintes des envois GIF et VIF1 et des textures, des deux côtés, comparées dans --events ; à vérifier (A052, A053).
 4. C6 (l'écart de 1821).
 5. A2.
