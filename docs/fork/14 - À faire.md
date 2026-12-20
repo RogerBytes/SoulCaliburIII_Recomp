@@ -2517,7 +2517,7 @@ Estimations, à mettre à jour à chaque étape franchie.
 Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  90 %   (20/12 : depuis le démarrage, premier écart à 1424 dans partie3 — les indicateurs d'entrée du combattant 1 ; l'écart du round 2 vers 3929 en découle ; remontée en cours)
-A1b  Remontée automatique (--cause) ████████░░  85 %   (20/12 : écritures, lectures, DMA, trace et lectures du disque côté PCSX2 ; étape suivante et écart plus ancien mis en file seuls ; mauvais points d'arrêt écartés seuls ; états du portage vérifiés sur 500 frames ; pas encore un écart remonté de bout en bout)
+A1b  Remontée automatique (--cause) █████████░  90 %   (20/12 : première remontée de bout en bout, lancée seule : 0x4d9910 à 1366 ← fonction 0x1e4ef0 (appelée de 0x1dbd28) ← compteur de vblanks depuis le démarrage 0x473e10, PCSX2 2278 / portage 1353 : une question de temps, pas de calcul)
 A1c  Remontée : registres de la VU0 dans la trace   ░░░░░░░░░░   0 %   (les calculs VU0 « macro » du processeur principal, comparés au moteur ; probable pour SC3 : matrices, caméra)
 A1d  Remontée : scratchpad comparé des deux côtés   ░░░░░░░░░░   0 %   (si un écart y mène)
 A1e  Remontée : timing au-delà du 1er événement     ░░░░░░░░░░   0 %   (les sons et les échanges avec l'IOP dans --events, pas seulement les lectures du disque)
@@ -4502,3 +4502,11 @@ une plage de partie4), puis :
   vient 5 frames plus tard : probablement encore une question de cadence, 997 le dira.
 - F1 : la PR #370 (arrondi de mul.s) est déjà fusionnée dans BozoEngine. Reste seulement, sans rien bloquer, la
   confirmation sur une vraie PS2. C6 : selon 994/995 (le port réglé comme PCSX2).
+
+
+### Remontée automatique, 20/12 (matin)
+
+- Les problèmes trouvés en partant du démarrage, tous corrigés dans le banc : relâchement des boutons par PINE (directions), mauvais points d'arrêt (enregistrés après une longue attente de phase ; supprimés près d'un décrochage ; un point d'où la partie décroche tout de suite est écarté et le test refait), un ordre d'arrêt resté en attente dans la file, l'écart plus ancien remonté en premier (ordre : écart recopié, décrochage, puis mot noté), plus aucune recopie depuis le portage pendant une remontée (sauf à un changement de phase), la frame d'après prise quand la remontée s'arrête sur le mot lui-même.
+- Les états du portage sont complets : vérifiés contre la passe entière 30 puis 500 frames après (0x4bc124 n'était pas un défaut d'état : l'intro démarre 2 frames plus tôt dans PCSX2, le portage écrit la même valeur 20,0 à 1293).
+- Première remontée de bout en bout (lancée seule par celle de 0x4ba0d8 à 1424) : 0x4d9910 / 0x4d9920 (PCSX2 1f800000, portage 0) écrit à 1365 par la fonction 0x1e4ef0 (appelée de 0x1dbd28), qui lit 0x473e10 et ses copies 0x4f7e0c… : le compteur de vblanks depuis le démarrage (PCSX2 2278, portage 1353). L'écart vient du temps que chaque côté a mis pour arriver là (chargements plus longs dans PCSX2), pas d'un calcul. La remontée s'arrête désormais d'elle-même sur un compteur de temps (state.txt).
+- À décider : faire terminer les chargements du portage aux mêmes frames qu'une PS2 (A2, disque), ou donner ce compteur depuis le portage (essayé le 16/12 : le banc perdait sa place).
