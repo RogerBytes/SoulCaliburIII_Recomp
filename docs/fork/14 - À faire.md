@@ -2518,6 +2518,10 @@ Partie A — Mode Arcade
 A0   Menus frame par frame        ██████████ 100 %
 A1   Un combat entier sans écart  █████████░  97 %   (caméra réglée : identique en mode détaillé, 961/990/999982 ; reste l'écart du round 2 de partie3 vers 3929, en vérification avec le PCSX2 du banc)
 A1b  Remontée automatique (--cause) █████████░  95 %   (écritures et lectures vues dans PCSX2, mises en regard de celles du portage (sans noyau ni pile, pointeurs tolérés) ; trace instruction par instruction ; étape suivante lancée seule avec l'adresse de chaque côté ; à valider : une chaîne complète, A005)
+A1c  Remontée : registres de la VU0 dans la trace   ░░░░░░░░░░   0 %   (les calculs VU0 « macro » du processeur principal, comparés au moteur ; probable pour SC3 : matrices, caméra)
+A1d  Remontée : scratchpad comparé des deux côtés   ░░░░░░░░░░   0 %   (si un écart y mène)
+A1e  Remontée : timing au-delà du 1er événement     ░░░░░░░░░░   0 %   (les sons et les échanges avec l'IOP dans --events, pas seulement les lectures du disque)
+A1f  Remontée : programmes propres de la VU0 / VU1   ░░░░░░░░░░   0 %   (gros morceau, surtout l'image : seulement si un écart y mène)
 A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
 A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
 A4   Cas particuliers             ░░░░░░░░░░   0 %
