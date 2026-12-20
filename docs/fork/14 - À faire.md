@@ -2537,7 +2537,7 @@ C4   Rapport HTML                 █░░░░░░░░░  10 %
 C5   Optimisation (vitesse)       ██████████ 100 %
 C5b  PCSX2 du banc (fork bench-pine)  █████████░  90 %   (commandes PINE, verrou par vsync, captures, surveillances, trace ; test de partie4 : 1 min 29 au lieu de 15 min 11 ; reste à valider les captures par PINE et la trace)
 C7   Orchestrateur + conteneur + interface graphique  ░░░░░░░░░░   0 %   (après la validation du banc)
-C8   Corrections proposées et testées seules  ░░░░░░░░░░   0 %   (après A1b : pour les types d'écarts connus — arrondi des calculs, fonctions dépendant du temps machine, tirages au hasard — le banc propose la correction, relance le test avec et dit si l'écart disparaît ; la liste grandit à chaque nouveau type)
+C8   Corrections proposées et testées seules  ░░░░░░░░░░   0 %   (après A1b : pour les types d'écarts connus — arrondi des calculs, fonctions dépendant du temps machine, tirages au hasard — le banc propose la correction, relance le test avec et dit si l'écart disparaît ; la liste grandit à chaque nouveau type ; un catalogue de fiches dans le banc, une par type d'écart : comment le reconnaître dans le rapport, la correction à essayer (réglage du moteur, ligne de state.txt, patch type), le test qui la vérifie ; d'autres utilisateurs ajoutent les leurs par PR)
 C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  90 %   (parties complètes rapide + détaillé OK, chargements compris ; reste : écarts du 1er combat de partie4 en rapide, 1824-1979)
 
 Partie D — Autres jeux
