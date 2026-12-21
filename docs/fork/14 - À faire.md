@@ -2548,6 +2548,42 @@ vraie cause était deux défauts du banc lui-même :
 Avec les deux corrections (A104), la remontée de 1898 trouve la fonction 0x1b2160 et continue seule. Les anciens
 verdicts « dépend du minutage de PCSX2 » (1424, 1530) sont douteux et seront refaits par la remontée automatique.
 
+### Banc sans tolérance (21/12)
+
+Par défaut, le banc ne laisse plus rien de côté : les nombres à virgule sont comparés exactement, aucun mot n'est
+« noté » sans être un écart. Trois choses restent données à PCSX2 comme synchronisation, et sont écrites dans le
+rapport : l'état du hasard, l'état de début de phase, les compteurs de temps (le temps des chargements diffère :
+sans eux, les compteurs des combattants s'écartent dès 1382, après l'attente de phase de 1377). Les adresses de
+deux tas différents ne sont pas comparées entre elles ; les mots de chargement (un pointeur d'un côté, 0 de
+l'autre, ou les mots « loaded » de state.txt) sont listés mais pas remontés en premier, et une ligne CHECK sort
+s'ils apparaissent loin de toute pression ou changement de phase. `--tolerant` redonne l'ancien comportement,
+seulement pour comparer avec un ancien test.
+
+Défauts du banc corrigés le 21/12 :
+
+- remontée décalée d'une frame (mémoire copiée au début de la frame, écart relevé après elle) ;
+- valeurs du portage écrites dans PCSX2 avant sa copie de mémoire (la remontée comparait deux valeurs égales) ;
+- lectures de manette pendant les frames de rattrapage d'une phase comptées comme fausses ;
+- points de reprise enregistrés après des valeurs données (passes de remontée) : reprises faussées à 1514 et
+  1809 ; plus de point de reprise après un écart donné, et les passes qui donnent des valeurs ont les leurs ;
+- un pointeur vers le même objet (même contenu) n'est plus suivi ;
+- un écart de temps (valeurs du portage d'une frame voisine) n'arrête plus une passe de remontée ;
+- une valeur copiée depuis le scratchpad est suivie jusqu'à sa case d'origine (PCSX2 du banc : source des copies
+  fromSPR dans le journal) ;
+- une valeur mise à jour au même rythme des deux côtés, avec un décalage constant, est reconnue comme un écart
+  de temps ; les compteurs qui gardent ce décalage sont cherchés dans la mémoire et essayés.
+
+Résultats : jusqu'à 1600 (partie3) et 2000 (partie4), le seul écart restant est un dernier chiffre de nombres à
+virgule dans le bloc 0x4d98c0 (partie3 dès 1303, partie4 dès 1405). La fonction qui l'écrit (0x102fd0) calcule
+comme PCSX2 (instructions tracées : multiplications, sommes et madd arrondies vers zéro, comme le moteur avec
+l'arrondi console). L'écart vient d'une de ses entrées : 0x4c0b90, une valeur d'animation calculée chaque frame
+dans le scratchpad (0x700021a0) et recopiée en mémoire toutes les 3 frames, une frame plus tôt dans PCSX2 ; le
+compteur 0x46f1f0 garde ce décalage (trouvé et gardé par le banc dans auto_timers.txt). Avec lui, 0x4c0b90 est
+identique ; l'écart de 1303 reste, la remontée continue sur l'entrée suivante.
+
+Le PCSX2 du banc est maintenant dans son propre dépôt (RogerBytes/pcsx2-bench, branche bench-pine) : GitHub
+coupait d'eux-mêmes les workflows du fork. Seule la compilation Linux du banc y reste, qui publie la release.
+
 ### Enregistrer une partie pour le banc (demandé le 21/12)
 
 - **Option du moteur, pour n'importe quel jeu** : un mode qui enregistre les entrées du joueur image par image (base :
