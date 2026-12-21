@@ -2509,6 +2509,18 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
+### Corrections du moteur ou du portage trouvées par le banc : PR à faire (21/12)
+
+Chaque écart dont la cause est dans le moteur ou le portage (pas dans le banc) donne une PR vers le projet d'origine,
+après la mise à jour du fork avec ses derniers commits. Le banc fournit l'avant/après, images à l'appui.
+
+- **PR moteur : arrondis à la manière de la console** (à proposer une fois l'écart de 1898 remonté, pour l'inclure
+  s'il est aussi un arrondi). Multiplications du FPU et du VU0 vers zéro, additions du VU0 vers zéro (celles du FPU
+  le sont déjà) ; d'abord sous forme de réglage par jeu, sans changer le comportement par défaut (TMB). Résultat du
+  banc : avec `PS2X_FPU_MUL=chop` et `PS2X_VU0_MATH=chop`, le premier écart de partie3 passe de 1424 à 1898 (A085,
+  A088, A089). Sources : ps2autotests (multiplication, F1), documentation de PCSX2 sur le VU, émulateur PS2 de Sony
+  sur PS3 (arrondi vers zéro pour le FPU et le VU0). Test sur console : PR #370.
+
 ### Critères de réussite (21/12)
 
 Une étape n'est déclarée finie que lorsque son critère est atteint et vérifié.
