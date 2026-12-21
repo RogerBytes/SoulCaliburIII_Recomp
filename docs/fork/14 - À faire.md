@@ -2536,6 +2536,18 @@ passes du banc (gardé pour les passes rapides de survol). Seulement si le banc 
 MTVU déterministe dans le PCSX2 du banc (synchronisation du VU1 à des moments fixes), en vérifiant que la fidélité
 n'en souffre pas.
 
+### Enregistrer une partie pour le banc (demandé le 21/12)
+
+- **Option du moteur, pour n'importe quel jeu** : un mode qui enregistre les entrées du joueur image par image (base :
+  l'enregistreur `RecordInput` du moteur, `bozo/libs/pad.h`) pour pouvoir reproduire un problème sur le banc. Nom à
+  choisir (par exemple « mode banc » / `PS2X_BENCH_RECORD`). Ce mode coupe tout ce qui écarte le jeu de son
+  fonctionnement d'origine, comme dans PCSX2 : améliorations propres au portage (upscale, 60 images/s, 16:9,
+  interface moderne, triches, raccourcis de chargement), pour que l'enregistrement se rejoue à l'identique des deux
+  côtés.
+- **Interface du banc** (point C7) : une option « Enregistrer une partie » qui lance le jeu dans ce mode et sauve
+  l'enregistrement là où le banc le reprend (aujourd'hui : `port.py --record <nom>` en ligne de commande).
+- Une PR vers le moteur pour l'option, une fois la façon de couper les améliorations définie par jeu.
+
 ### Critères de réussite (21/12)
 
 Une étape n'est déclarée finie que lorsque son critère est atteint et vérifié.
@@ -2594,6 +2606,7 @@ E13  Tout le périmètre (image, GS, textures, modèles, VU1, son, SPU2, vidéos
 E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
 E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
 E16  Captures du portage à la frame exacte                                            ██████████ 100 %   (identiques au pixel entre passes depuis le 18/12 ; le vote des trois passes à retirer en C2)
+E17  Enregistrer une partie pour le banc : option du moteur (tout jeu) + bouton de l'interface   ░░░░░░░░░░   0 %   (21/12 : voir la section « Enregistrer une partie pour le banc »)
 
 Partie F — Moteur
 F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
