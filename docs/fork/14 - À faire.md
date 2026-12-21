@@ -2514,6 +2514,9 @@ Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 Chaque écart dont la cause est dans le moteur ou le portage (pas dans le banc) donne une PR vers le projet d'origine,
 après la mise à jour du fork avec ses derniers commits. Le banc fournit l'avant/après, images à l'appui.
 
+**Ordre de travail (décidé le 21/12)** : quand les tests en cours (partie3, partie4) n'ont plus d'écart, faire d'abord
+les PR nécessaires, puis seulement lancer d'autres tests ou faire de nouveaux enregistrements.
+
 - **PR moteur : arrondis à la manière de la console** (à proposer une fois l'écart de 1898 remonté, pour l'inclure
   s'il est aussi un arrondi). Multiplications du FPU et du VU0 vers zéro, additions du VU0 vers zéro (celles du FPU
   le sont déjà). Par défaut : l'arrondi de la console. Une option garde l'ancien comportement (au plus proche), pour
