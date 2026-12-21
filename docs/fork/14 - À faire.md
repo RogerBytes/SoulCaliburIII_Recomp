@@ -2611,6 +2611,23 @@ compteurs trouvés redonnés sans tolérance ; vérification d'un compteur faite
 écart plus ancien déjà remonté (même objet) non remonté de nouveau ; valeurs déjà données n'arrêtent plus une
 passe stricte ; attente de phase arrêtée si le jeu ne bouge plus (4096 : PCSX2 attendu 900 frames, à étudier).
 
+### Relevé des registres flottants aux écritures (21/12, soir)
+
+- A134 (partie3, attente de 900 frames à 4096) : PCSX2 n'est déjà plus dans la même manche ; l'attente est une suite
+  des écarts de flottants donnés avant (1878 écarts hors changements de phase), pas un défaut du banc.
+- A135 (partie4 entière, sans tolérance) : 1623 écarts donnés (derniers bits des flottants de la caméra 0x4d98c0 à
+  partir de 1405), puis divergence à 3704. Les lectures de manette sont toutes justes (2208 sur 2208) ; les espacements
+  différents d'un appui à l'autre suivent le décalage des frames, ils ne sont pas la cause.
+- Moteur (branche bench) : `PS2X_WRITE_WATCH_REGS=1` écrit, à chaque écriture surveillée, l'accumulateur et les 32
+  registres flottants du portage.
+- Banc : `replay.py --store-regs ADDR@FRAME:FN-FIN` relève les registres flottants à chaque écriture du mot, côté
+  PCSX2 (trace d'instructions) et côté portage, aligne les écritures par leurs valeurs et nomme, à la première écriture
+  qui diffère, les registres qui diffèrent. La remontée l'ajoute d'elle-même à son étape de trace quand la fonction
+  tracée est celle qui écrit le mot.
+- Le banc compile lui-même le portage du banc (`build.py`, par SSH dans la VM) : pas de compilation à la main.
+- Premier essai : 0x4bb844 de partie4 à 2002 (écrit par 0x1e2480, `swc1` en 0x1e2484 : bbfad140 chez PCSX2,
+  bbfad100 chez le portage).
+
 ### Enregistrer une partie pour le banc (demandé le 21/12)
 
 - **Option du moteur, pour n'importe quel jeu** : un mode qui enregistre les entrées du joueur image par image (base :
