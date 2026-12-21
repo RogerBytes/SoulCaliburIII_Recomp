@@ -2536,6 +2536,18 @@ passes du banc (gardé pour les passes rapides de survol). Seulement si le banc 
 MTVU déterministe dans le PCSX2 du banc (synchronisation du VU1 à des moments fixes), en vérifiant que la fidélité
 n'en souffre pas.
 
+Résultat (A101, A102, A103, A104) : MTVU n'est pas en cause, l'écart de 1898 restait invisible avec ou sans lui. La
+vraie cause était deux défauts du banc lui-même :
+
+- la mémoire est copiée au début de chaque frame : un écart relevé « après la frame F » n'apparaît que dans la copie
+  de F+1, or la fenêtre de remontée s'arrêtait à F (corrigé : la remontée part de F+1, la fenêtre va une frame plus
+  loin) ;
+- la valeur du portage est écrite dans PCSX2 avant la copie suivante : la remontée comparait deux valeurs
+  identiques (corrigé : la valeur propre de PCSX2 est gardée et remise dans sa copie pour la remontée).
+
+Avec les deux corrections (A104), la remontée de 1898 trouve la fonction 0x1b2160 et continue seule. Les anciens
+verdicts « dépend du minutage de PCSX2 » (1424, 1530) sont douteux et seront refaits par la remontée automatique.
+
 ### Enregistrer une partie pour le banc (demandé le 21/12)
 
 - **Option du moteur, pour n'importe quel jeu** : un mode qui enregistre les entrées du joueur image par image (base :
