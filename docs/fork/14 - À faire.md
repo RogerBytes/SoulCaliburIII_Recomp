@@ -2509,6 +2509,19 @@ Constats SC3 :
 
 Une étape n'est validée que si le banc passe sans écart, images à l'appui.
 
+### Critères de réussite (21/12)
+
+Une étape n'est déclarée finie que lorsque son critère est atteint et vérifié.
+
+- **Remontée automatique finie** : partie d'un écart de combat, elle arrive seule au calcul en cause, sans aucun
+  lancement à la main hormis le point de départ et sans que la file se vide ; vrai sur partie3 et sur partie4.
+- **Correction du moteur (arrondis) réussie** : les écarts de 1424 et 1468 (partie3) disparaissent sans aucune
+  tolérance ; les images restent identiques à PCSX2 ; aucun nouvel écart n'apparaît plus tôt ; pas de ralentissement
+  visible du jeu.
+- **Points de sauvegarde après une attente de phase corrigés** : une reprise à 1420 retrouve le même écart à 1424,
+  sans place perdue (A087) ; les étapes d'une remontée repartent de moins de 30 frames avant leur cible.
+- **Banc 1.0** : définition à fixer ensemble.
+
 ### Avancement (mis à jour le 20/12/2026, 7h40)
 
 Estimations, à mettre à jour à chaque étape franchie.
