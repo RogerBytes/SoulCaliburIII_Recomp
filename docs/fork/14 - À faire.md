@@ -2584,6 +2584,33 @@ identique ; l'écart de 1303 reste, la remontée continue sur l'entrée suivante
 Le PCSX2 du banc est maintenant dans son propre dépôt (RogerBytes/pcsx2-bench, branche bench-pine) : GitHub
 coupait d'eux-mêmes les workflows du fork. Seule la compilation Linux du banc y reste, qui publie la release.
 
+### Écarts de jeu sans tolérance (21/12, après-midi)
+
+- partie3 jusqu'à 2600 (A128) : combattants identiques ; partie3 en entier (A130) : premier écart de jeu à 2278
+  (0x4ba020, combattant 1), écrit à 2276 par 0x1d6bb8 à partir de la caméra (0x46eed0 : 3,2 contre 2,6 dans le
+  portage). La caméra s'écarte peu à peu à partir des derniers chiffres de 1303 : ces petits écarts finissent par
+  changer le jeu.
+- partie4 (A129) : premier écart de jeu à 2006 (0x4ba0b4), décidé par 0x4bb844 : exactement 0 dans le portage,
+  un résidu (-3e-8) dans PCSX2 ; à 2002, 0x1e2480 y écrit bbfad140 (PCSX2) contre bbfad100 (portage). Les anciens
+  écarts 1583 et 1821 (C6) ont disparu.
+- Calculs vérifiés instruction par instruction dans PCSX2 (0x102fd0, 0x1e2000-0x1e2880, 0x1d7e00-0x1d8400) :
+  toutes les opérations suivent le modèle du moteur (additions avec un bit de garde puis coupe vers zéro,
+  multiplications vers zéro, madd = somme coupée du produit coupé, 4041 sur 4041 ; division et racine au plus
+  proche). Les valeurs qui diffèrent arrivent donc par des entrées passées en registres, que le banc ne voit pas
+  côté portage.
+- Compteurs de phase trouvés par le banc (auto_timers.txt) : 0x46f1f0 (copie d'animation toutes les 3 frames),
+  0x4d6050 ; 0x4b88d0 gardé par une vérification sans valeur (corrigée depuis), à revérifier.
+
+À faire, demande une compilation du portage : un relevé des registres flottants à l'entrée et à la sortie d'une
+fonction dans le moteur (option du banc, comme PS2X_WRITE_WATCH), pour mettre le déroulé du portage à côté de celui
+de PCSX2 et trouver l'entrée qui diffère.
+
+Banc, corrections du 21/12 après-midi : PCSX2 du banc dans son propre dépôt ; écritures SQC2 relevées avec le
+registre vectoriel ; copies depuis le scratchpad suivies ; écritures du scratchpad comparées par valeurs ;
+compteurs trouvés redonnés sans tolérance ; vérification d'un compteur faite sur le mot de départ de la chaîne ;
+écart plus ancien déjà remonté (même objet) non remonté de nouveau ; valeurs déjà données n'arrêtent plus une
+passe stricte ; attente de phase arrêtée si le jeu ne bouge plus (4096 : PCSX2 attendu 900 frames, à étudier).
+
 ### Enregistrer une partie pour le banc (demandé le 21/12)
 
 - **Option du moteur, pour n'importe quel jeu** : un mode qui enregistre les entrées du joueur image par image (base :
