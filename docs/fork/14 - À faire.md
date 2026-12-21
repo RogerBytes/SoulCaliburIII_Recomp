@@ -2527,6 +2527,15 @@ les PR nécessaires, puis seulement lancer d'autres tests ou faire de nouveaux e
   A088, A089). Sources : ps2autotests (multiplication, F1), documentation de PCSX2 sur le VU, émulateur PS2 de Sony
   sur PS3 (arrondi vers zéro pour le FPU et le VU0). Test sur console : PR #370.
 
+### Piste gardée en réserve : MTVU déterministe dans le PCSX2 du banc (21/12)
+
+Les passes de remontée voient parfois des écarts que les passes normales n'ont pas (1530 avec l'arrondi corrigé, 1424
+avant) : le résultat de PCSX2 dépend de sa vitesse. Suspect : MTVU (le VU1 dans un fil séparé), testé en A093.
+Ordre décidé : confirmer la cause, puis mesurer le coût de MTVU coupé ; s'il est petit, MTVU coupé pour toutes les
+passes du banc (gardé pour les passes rapides de survol). Seulement si le banc devient nettement plus lent : rendre
+MTVU déterministe dans le PCSX2 du banc (synchronisation du VU1 à des moments fixes), en vérifiant que la fidélité
+n'en souffre pas.
+
 ### Critères de réussite (21/12)
 
 Une étape n'est déclarée finie que lorsque son critère est atteint et vérifié.
