@@ -2743,6 +2743,13 @@ Suivi (22/12, 3h40) :
 - Étape 4 : à la reprise, un point de reprise dont la mémoire n'est pas celle sauvée, ou dont un mot de phase n'est
   pas celui du portage, est jeté aussitôt et le test refait.
 - Étape 5 : A153 (partie4, `--cause 4d9940@1405` seul) lancé.
+- Étape 5, suite (6h05) : la remontée d'A153 s'est éparpillée en branches et en comparaisons du scratchpad inutiles.
+  Défauts corrigés : (a) une entrée écrite par une copie DMA et non par une fonction arrêtait la remontée : elle a
+  maintenant son étape à elle ; (b) un mot de timing n'est plus remonté en premier ; (c) surtout, la fenêtre
+  cherchait la toute première frame où le mot différait, alors qu'un mot qui diffère puis redevient identique (0x4c0b90 :
+  différent à 1348-1350, identique à 1351-1353, différent ensuite) doit être pris au début de la série d'écarts qui
+  atteint la frame demandée. Les étapes périmées ont été retirées de la file et seul le point de départ est relancé
+  (A154).
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
