@@ -2724,6 +2724,17 @@ Ordre (22/12, 3h20, validé par Harry) — à suivre dans cet ordre, sans en cha
 Les PR (arrondi vers 0, corrections du moteur) viennent après, une fois partie3 et partie4 passées et la remontée
 validée.
 
+Suivi (22/12, 3h40) :
+- Étape 1 : la trace de 0x1e3d18 n'a pas abouti : la passe stricte s'est arrêtée à 1351 sur 0x4f2eec, un mot que la
+  remontée avait déjà reconnu comme un écart de timing. Corrigé : les mots reconnus comme timing sont gardés
+  (`games/<jeu>/timing_words.txt`), donnés et listés dans les passes de remontée, sans arrêt. Trace relancée.
+- Étape 2 : A147 (fenêtre de copies après 1292) se perd quand même à 1294 : les copies à chaque frame ne sont pas la
+  cause. La cause : à 1292, la phase change d'un côté seulement, et la passe donne au même moment 78 mots du portage à
+  PCSX2, qui se retrouve avec un état de phase à moitié celui du portage et attend ensuite 900 frames une phase qu'il
+  n'atteint jamais. La passe normale (A141), elle, avait trouvé PCSX2 deux frames en avance et l'avait attendu.
+- Étape 3 : correction : à la frame où une phase change d'un seul côté, rien n'est donné ; la comparaison reprend à la
+  frame suivante (attente ou rattrapage, puis les écarts donnés comme avant). Test : A152.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
