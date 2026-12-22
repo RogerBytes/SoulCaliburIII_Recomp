@@ -166,6 +166,11 @@ RecompLauncher, SC3 Launcher starts a ready game straight away and leaves update
 A controller is used when one is connected, otherwise the keyboard; both are rebound in the settings window and kept
 in `input.ini`.
 
+**Settings and quitting with a controller.** The middle button (PS, Xbox, Home) opens the settings window, and **Quit
+game** is at the bottom of its list. Steam keeps that button for its own menu, in Big Picture and on the Steam Deck
+too. There, give **Settings window** another button under **F2 → Controls**, or map a spare button to the F2 key in
+Steam Input.
+
 **Controller prompts** use the game's original icons by default. Under **F2 → Game → Buttons on screen**,
 choose PlayStation, Xbox or Nintendo Switch for HD icons. Auto follows player one's assigned controller and
 falls back to PlayStation if its type is unknown. **Coloured buttons** fills the PlayStation and Xbox face
