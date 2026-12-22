@@ -2832,6 +2832,19 @@ Suivi (22/12, soir) :
 - `timing_words.txt` vidé : ses 4 mots avaient été classés pendant que la surveillance faussait PCSX2 ; un mot qui
   n'est pas différent à sa frame n'est plus jamais classé comme écart de timing.
 
+Suivi (nuit du 22 au 23/12) :
+- A199 (partie4, 0x4c0b90 à 1398, sans les 5 compteurs du cycle) : 0x4c0b90 diffère dès 1389 ; il est recopié du
+  scratchpad (0x700021a0), où 0x1c56ac écrit d'autres valeurs (PCSX2 3ab7d8c0, le portage 3abaa9c0) : un calcul à
+  partir d'entrées différentes, pas seulement un décalage de rythme.
+- Banc : un écart d'écriture dans le scratchpad est maintenant suivi jusqu'à sa fonction (étape `0-cause-writer`) :
+  les mots qu'elle lit déjà différents (`--trace-fn`) et ses opérations (trace de PCSX2, vérification du calcul).
+  Premier essai, 0x1c56ac à 1389 : 11 264 résultats VU0 identiques à PCSX2, aucune des 18 lectures en mémoire
+  principale différente : ses entrées sont dans le scratchpad lui-même (chargées par `lqc2`).
+- Limite trouvée : la surveillance des lectures du portage ne donne pas la valeur des lectures du scratchpad (et pas du
+  tout celles de 128 bits) ; celle de PCSX2 ne couvre que la mémoire principale. À ajouter des deux côtés pour suivre
+  les entrées de 0x1c56ac (les autres écrivains du scratchpad à cette frame : 0x10d588, 0x13b408, 0x141574, 0x1c16c8,
+  0x1c5960).
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
