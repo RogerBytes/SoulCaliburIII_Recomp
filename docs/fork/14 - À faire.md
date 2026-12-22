@@ -2712,6 +2712,18 @@ Partie M — Support de mods (après A3)
 M1   Étude de R-AE                                      ░░░░░░░░░░   0 %
 ```
 
+Ordre (22/12, 3h20, validé par Harry) — à suivre dans cet ordre, sans en changer :
+1. Trace de la fonction 0x1e3d18 à 1353 (partie4) : l'opération qui calcule la caméra autrement (en cours).
+2. Test du changement de phase (A147, partie3, fenêtre courte) : la cause de la perte de place à 1292.
+3. Correction du banc au changement de phase.
+4. Vérification automatique de chaque point de reprise juste après la reprise (mémoire, menus, phase).
+5. Relancer seulement le point de départ de partie4 (--cause 4d9940@1405) : la remontée doit aller seule jusqu'à
+   l'origine.
+6. Corriger dans le moteur l'erreur de calcul de la caméra trouvée en 1.
+7. Relancer partie3 et partie4, puis traiter l'écart suivant, un à la fois.
+Les PR (arrondi vers 0, corrections du moteur) viennent après, une fois partie3 et partie4 passées et la remontée
+validée.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
