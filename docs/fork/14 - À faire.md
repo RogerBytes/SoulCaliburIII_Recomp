@@ -2703,7 +2703,7 @@ E17  Enregistrer une partie pour le banc                ░░░░░░░░
 
 Partie F — Moteur
 F1   Programme de test d'arrondi sur PS2 (PR #370)      ██████████ 100 %   (fusionnée)
-F2   Arrondi vers 0 par défaut (FPU, VU0)               ███████░░░  70 %   (fait dans le fork, rapide, testé ; reste mesure de vitesse puis PR)
+F2   Arrondi vers 0 par défaut (FPU, VU0)               █████████░  90 %   (fait, testé, vitesse mesurée (+2 %) ; reste la PR)
 
 Partie N — Netplay
 N1   Déterminisme sur un autre PC                       █████████░  90 %
@@ -2761,6 +2761,12 @@ Suivi (22/12, 3h40) :
 - Vitesse (profils 1300-1900 de partie4) : arrondi vers 0 11,2 s, arrondi au plus proche 10,0 s ; deux fonctions du
   jeu (0x101058, 0x101d78) deux fois plus longues : la multiplication calculait les deux arrondis à chaque fois.
   Corrigé (6091e09) ; nouvelle mesure, deux passes de chaque (A156, A157), puis la remontée relancée (A158).
+- Vitesse, suite : A156/A157 toujours +20 % (8 830 échantillons de calcul contre 7 350) : les calculs du VU0 changeaient
+  le mode d'arrondi du processeur (MXCSR) à chaque opération. Corrigé sans aucune écriture de MXCSR : le résultat arrondi
+  au plus proche, puis reculé d'un cran vers zéro quand l'arrondi s'est éloigné de zéro (produit exact en double,
+  erreur exacte de la somme par two-sum) ; identique au bit près sur 2 millions de cas VU0, 4 millions de sommes et
+  20 millions de produits. Mesure A160 (deux passes de chaque, alternées) : arrondi vers zéro 7 408 et 7 328, au plus
+  proche 7 199 et 7 275 : environ +2 %, dans le bruit des mesures.
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
