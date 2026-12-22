@@ -2653,61 +2653,63 @@ Une étape n'est déclarée finie que lorsque son critère est atteint et vérif
   sans place perdue (A087) ; les étapes d'une remontée repartent de moins de 30 frames avant leur cible.
 - **Banc 1.0** : définition à fixer ensemble.
 
-### Avancement (mis à jour le 20/12/2026, 7h40)
+### Avancement (mis à jour le 22/12/2026, 3h15)
 
-Estimations, à mettre à jour à chaque étape franchie.
+Estimations revues à la baisse le 22/12 : les chiffres du 20/12 étaient trop optimistes (aucun combat ne passe sans
+écart ; plusieurs défauts du banc trouvés le 21/12).
 
 ```
 Partie A — Mode Arcade
-A0   Menus frame par frame        ██████████ 100 %
-A1   Un combat entier sans écart  █████████░  90 %   (20/12 : depuis le démarrage, premier écart à 1424 dans partie3 — les indicateurs d'entrée du combattant 1 ; l'écart du round 2 vers 3929 en découle ; remontée en cours)
-A1b  Remontée automatique (--cause) █████████░  90 %   (20/12 : première remontée de bout en bout, lancée seule : 0x4d9910 à 1366 ← fonction 0x1e4ef0 (appelée de 0x1dbd28) ← compteur de vblanks depuis le démarrage 0x473e10, PCSX2 2278 / portage 1353 : une question de temps, pas de calcul)
-A1c  Remontée : registres de la VU0 dans la trace   ██████░░░░  60 %   (20/12 : PCSX2 du banc 5eac383 : chaque instruction VU0 tracée avec fd, fs, ft, ACC, Q ; listées par insn_trace ; reste : la vérification sur un vrai écart)
-A1d  Remontée : scratchpad comparé des deux côtés   █████████░  90 %   (20/12 : relevé des deux côtés, vérifié ; zone de travail : presque tout diffère en fin de frame, donné pour information)
-A1e  Remontée : timing au-delà du 1er événement     ████████░░  80 %   (20/12 : les demandes à l'IOP (appels RPC) relevées des deux côtés et mises en face (PCSX2 9d28283 : SIF1, en-tête après la balise DMA ; moteur : PS2X_EVENT_LOG) ; un compteur de temps reconnu seul ; reste : comparer seulement sur la fenêtre de PCSX2 quand il repart d'un point d'arrêt)
-A1f  Remontée : programmes propres de la VU0 / VU1   ░░░░░░░░░░   0 %   (gros morceau, surtout l'image : seulement si un écart y mène)
-A2   Deux combats d'affilée       ████████░░  85 %   (écarts classés ; disque : vitesse gardée ; valeur du combattant 2 à corriger dans le portage, avec PR)
-A3   Parcours Arcade complet      ░░░░░░░░░░   0 %   (après C6, E16, A1 et A2 à 100 %)
-A4   Cas particuliers             ░░░░░░░░░░   0 %
+A0   Menus frame par frame                              ██████████ 100 %
+A1   Un combat entier sans écart                        ██████░░░░  60 %   (écart de caméra : calcul différent dans 0x1e3d18 à 1353, partie4 ; trace en cours)
+A1b  Remontée automatique (--cause)                     ███████░░░  75 %   (sans limite d'étapes ni filtre depuis le 21/12 ; à prouver seule de bout en bout)
+A1b2 Recalage au changement de phase (remontée)         ██░░░░░░░░  20 %   (défaut connu : perte de place à 1292, partie3 ; cause pas trouvée)
+A1c  Remontée : registres dans la trace                 ██████░░░░  60 %   (FPU fait ; écritures de vecteurs du VU0 à ajouter)
+A1d  Remontée : scratchpad comparé des deux côtés       ███████░░░  70 %   (appariement corrigé le 22/12, à valider)
+A1e  Remontée : timing au-delà du 1er événement         ████████░░  80 %
+A1f  Remontée : programmes propres de la VU0 / VU1      ░░░░░░░░░░   0 %
+A2   Deux combats d'affilée                             █████░░░░░  50 %
+A3   Parcours Arcade complet                            ░░░░░░░░░░   0 %
+A4   Cas particuliers                                   ░░░░░░░░░░   0 %
 
 Partie B — Autres modes
-B1   Versus contre l'ordinateur   ░░░░░░░░░░   0 %
-B2   Tales of Souls               ░░░░░░░░░░   0 %
-B3   Chronicles of the Sword      ░░░░░░░░░░   0 %
-B4   Autres modes                 ░░░░░░░░░░   0 %
+B1   Versus contre l'ordinateur                         ░░░░░░░░░░   0 %
+B2   Tales of Souls                                     ░░░░░░░░░░   0 %
+B3   Chronicles of the Sword                            ░░░░░░░░░░   0 %
+B4   Autres modes                                       ░░░░░░░░░░   0 %
 
 Partie C — Outil rapide et propre
-C1   Sauvegardes d'état           ██████████ 100 %
-C1b  Paliers, reprise auto        ██████████ 100 %
-C2   Nettoyage                    ███░░░░░░░  30 %   (à retirer : le vote des images sur trois passes, inutile depuis le 18/12 ; captures du portage identiques au pixel entre passes, 999986)
-C3   Réglages automatiques        ██░░░░░░░░  20 %
-C4   Rapport HTML                 █░░░░░░░░░  10 %
-C5   Optimisation (vitesse)       ██████████ 100 %
-C5b  PCSX2 du banc (fork bench-pine)  ██████████ 100 %   (PINE, verrou par vsync, captures vérifiées à la bonne frame, surveillances, trace ; AppImage publiée en release bench-latest, Linux seul ; partie4 : 1 min 29 au lieu de 15 min 11)
-C7   Orchestrateur + conteneur + interface graphique  ░░░░░░░░░░   0 %   (après la validation du banc ; utilisable aussi par un agent IA en ligne de commande : rapport JSON en plus du texte, codes de sortie clairs (pas d'écart / écart / cause trouvée / erreur), quelques commandes simples et stables (comparer une plage, remonter un écart, tester une correction), AGENTS.md ; l'interface graphique appelle ces mêmes commandes)
-C8   Corrections proposées et testées seules  ░░░░░░░░░░   0 %   (après A1b : pour les types d'écarts connus — arrondi des calculs, fonctions dépendant du temps machine, tirages au hasard — le banc propose la correction, relance le test avec et dit si l'écart disparaît ; la liste grandit à chaque nouveau type ; un catalogue de fiches dans le banc, une par type d'écart : comment le reconnaître dans le rapport, la correction à essayer (réglage du moteur, ligne de state.txt, patch type), le test qui la vérifie ; d'autres utilisateurs ajoutent les leurs par PR)
-C6   Mode rapide (contrôle réglable, retour en arrière)   █████████░  92 %   (trace : les multiplications coupées vers zéro dans PCSX2, au plus près dans le moteur ; avec PS2X_FPU_MUL=chop, un autre écart reste à 1821 (0x526694) à remonter)
+C1   Sauvegardes d'état                                 ██████████ 100 %
+C1b  Paliers, reprise auto                              █████████░  90 %   (vérification systématique après reprise à faire)
+C2   Nettoyage                                          ███░░░░░░░  30 %
+C3   Réglages automatiques                              ██░░░░░░░░  20 %
+C4   Rapport HTML                                       █░░░░░░░░░  10 %
+C5   Optimisation (vitesse)                             ██████████ 100 %
+C5b  PCSX2 du banc (dépôt pcsx2-bench)                  ██████████ 100 %
+C6   Mode rapide                                        █████████░  92 %
+C7   Orchestrateur + conteneur + interface graphique    ░░░░░░░░░░   0 %
+C8   Corrections proposées et testées seules            ░░░░░░░░░░   0 %
 
 Partie D — Autres jeux
-D1   state.txt trouvé seul        █░░░░░░░░░   5 %
-D2   Steambot Chronicles          █░░░░░░░░░   5 %   (choisi)
+D1   state.txt trouvé seul                              █░░░░░░░░░   5 %
+D2   Steambot Chronicles                                █░░░░░░░░░   5 %
 
 Partie E — Idées pour après
-E1–E12                            ░░░░░░░░░░   0 %
-E13  Tout le périmètre (image, GS, textures, modèles, VU1, son, SPU2, vidéos, carte mémoire, horloge)   █████░░░░░  50 %   (20/12 : carte mémoire identique, horloge de la console identique à la minute (A059), sons démarrés comparés (sons de combat : hauteurs un peu différentes, à suivre) ; dessins de SC3 couverts par la mémoire et l'image ; restent la sortie audio par frame et les vidéos)
-E14  Robot de jeu (menus par route, combats au hasard rejouables)                      ░░░░░░░░░░   0 %
-E15  Longues sessions (mode rapide, captures seulement aux écarts)                     ░░░░░░░░░░   0 %
-E16  Captures du portage à la frame exacte                                            ██████████ 100 %   (identiques au pixel entre passes depuis le 18/12 ; le vote des trois passes à retirer en C2)
-E17  Enregistrer une partie pour le banc : option du moteur (tout jeu) + bouton de l'interface   ░░░░░░░░░░   0 %   (21/12 : voir la section « Enregistrer une partie pour le banc »)
+E1–E12                                                  ░░░░░░░░░░   0 %
+E13  Tout le périmètre                                  █████░░░░░  50 %
+E14  Robot de jeu                                       ░░░░░░░░░░   0 %
+E16  Captures du portage à la frame exacte              (inchangé)
+E17  Enregistrer une partie pour le banc                ░░░░░░░░░░   0 %
 
 Partie F — Moteur
-F1   Arrondi de mul.s (relevé ps2autotests), PR #370 (test sur PS2)   ████░░░░░░  40 %
+F1   Programme de test d'arrondi sur PS2 (PR #370)      ██████████ 100 %   (fusionnée)
+F2   Arrondi vers 0 par défaut (FPU, VU0)               ███████░░░  70 %   (fait dans le fork, rapide, testé ; reste mesure de vitesse puis PR)
 
 Partie N — Netplay
-N1   Déterminisme sur un autre PC   █████████░  90 %   (OK : Ryzen 7 3800X, i7-10750H, i3-7020U ; 4e test, court, version actuelle, envoyé le 18/12)
+N1   Déterminisme sur un autre PC                       █████████░  90 %
 
 Partie M — Support de mods (après A3)
-M1   Étude de R-AE (skins, personnages, gameplay AE)   ░░░░░░░░░░   0 %
+M1   Étude de R-AE                                      ░░░░░░░░░░   0 %
 ```
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
