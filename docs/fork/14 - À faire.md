@@ -2750,6 +2750,17 @@ Suivi (22/12, 3h40) :
   différent à 1348-1350, identique à 1351-1353, différent ensuite) doit être pris au début de la série d'écarts qui
   atteint la frame demandée. Les étapes périmées ont été retirées de la file et seul le point de départ est relancé
   (A154).
+- Étape 5, A154 (7h00) : la remontée, seule, arrive à 0x102fd0 à 1405 (« autre valeur à partir des mêmes entrées »)
+  et lance elle-même la trace de la fonction. Vérifié dans la trace : les 7983 opérations de la FPU suivent la console
+  (produit coupé vers zéro, puis addition) — les 4 « ni l'un ni l'autre » étaient une erreur du banc pour un `madd`
+  dont l'ACC vaut 0, corrigée ; les opérations du VU0 qui écrivent l'ACC (VMULA, VMSUBA) : 489 champs sur 489 comme la
+  console ; le VMADD qui donne 0x4d9940 : PCSX2 = le calcul de la console sur ses propres entrées (bf748a89). La
+  fonction calcule donc comme le moteur : l'écart vient de ses entrées dans cette passe (14 déjà différentes), et la
+  conclusion « mêmes entrées » d'une autre passe venait de mots réécrits plus tard dans la frame. Corrigé : les lectures
+  de PCSX2 sont mises en face de celles du portage à partir de la première écriture de la frame.
+- Vitesse (profils 1300-1900 de partie4) : arrondi vers 0 11,2 s, arrondi au plus proche 10,0 s ; deux fonctions du
+  jeu (0x101058, 0x101d78) deux fois plus longues : la multiplication calculait les deux arrondis à chaque fois.
+  Corrigé (6091e09) ; nouvelle mesure, deux passes de chaque (A156, A157), puis la remontée relancée (A158).
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
