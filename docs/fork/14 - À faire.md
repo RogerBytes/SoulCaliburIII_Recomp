@@ -2800,6 +2800,29 @@ Suivi (22/12, de 9h à 15h) :
 - Reste connu : un registre différent n'est suivi que jusqu'à l'appelant direct ; le résultat d'une instruction placée
   juste après un saut n'est pas dans la trace de PCSX2.
 
+Suivi (22/12, de 15h à 21h) :
+- Surveillance de PCSX2 : n'est plus compilée que pour les fonctions surveillées (bench-pine ed85414) ; vérifié :
+  relevés identiques ligne pour ligne avec l'ancienne version (1 840 lignes ; seuls diffèrent un pointeur du tas et le
+  décalage des numéros de frame dû au point de reprise), écarts identiques.
+- Surveillances et traces posées 3 frames avant la frame demandée (et non plus 50 frames avant, faute d'un arrêt du
+  mode rapide) : relevés de quelques centaines de Ko au lieu de 6,6 Go.
+- Trace de PCSX2 : l'instruction placée juste après un saut (l'emplacement de délai) est maintenant relevée
+  (bench-pine 20302f5, ligne finie par « ds ») : l'écriture de la caméra (le `sqc2` après `jr ra` de 0x102fd0) est
+  retrouvée exactement, au lieu d'un appel deviné par ses registres (la piste « f12 différent » de partie3 venait de
+  cette devinette ; une devinette n'est plus suivie). Vérification du calcul étendue au VMADD.
+- 0x102fd0 (partie4 à 1405, partie3 à 1303) : aucun registre d'entrée différent, calcul du portage identique à PCSX2
+  sur les opérandes de PCSX2 (9 153 et 8 425 résultats). L'écart d'un chiffre vient d'une entrée réécrite plus tôt dans
+  la même frame : partie4, 0x4d9950 lu bf74e2bf / bf74e2be ; partie3, l'ordre des lectures diffère juste avant
+  (PCSX2 lit 0x4d782f, le portage 0x4f2ee8 : un autre chemin dans le code).
+- Compteurs : la remontée avait gardé 5 « compteurs » pour le même mot (0x4c0b90 à 1398 : 0x46ee90, 0x5bc7b8,
+  0x473380, 0x473dbc, 0x4d5a60), sans faire disparaître l'écart de caméra. Corrigé : plus de second compteur pour un
+  mot qu'un compteur gardé rend déjà identique. A196 (partie4 sans ces 5 compteurs) : écarts identiques à la passe
+  avec eux : ils ne changent rien à la comparaison normale. Proposition en attente de validation : ne garder que
+  0x46ee90.
+- Défauts corrigés au passage : plantage de la comparaison des registres (champ ajouté), écriture de 8 ou 16 octets
+  non retrouvée dans le relevé de PCSX2 (partie3), racine carrée en emplacement de délai prise pour un calcul faux,
+  étapes refaites quand les vérifications de la trace changent.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
