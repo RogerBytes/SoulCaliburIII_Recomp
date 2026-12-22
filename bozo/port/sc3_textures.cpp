@@ -1,6 +1,7 @@
 // SC3's texture pack at the game's per-part hooks: which upload lists the frame being built has CALLed, from the game's own
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
 #include "sc3_draw.h"
+#include "sc3_loaded_reads.h"
 #include "sc3_meshes.h"
 #include "sc3_pcsx2.h"
 #include "sc3_textures.h"
@@ -20,6 +21,8 @@
 
 namespace sc3::textures
 {
+    static void io(bozo::state::Archive &a, Read &read) { bozo::state::fields(a, read.end, read.olk); }
+
     namespace
     {
         constexpr uint32_t kModelCopyMin = 0x1000u;
@@ -33,12 +36,6 @@ namespace sc3::textures
             TextureKeys::GameData game;
         };
 
-        struct Read
-        {
-            uint32_t end = 0;
-            uint64_t olk = 0;
-        };
-
         std::optional<TextureKeys> g_packOwner{std::in_place};
         TextureKeys &g_pack = *g_packOwner;
         bool g_ready = false;
@@ -46,13 +43,11 @@ namespace sc3::textures
         int64_t g_olkLbn = -1;
         uint32_t g_requestDest = 0, g_requestPos = 0;
         bool g_requestPending = false;
-        std::map<uint32_t, Read> g_reads;
+        Reads g_reads;
         std::vector<Group> g_building;
         uint64_t g_frames = 0, g_upload = 0;
         uint64_t g_calls = 0, g_packed = 0, g_inModels = 0;
         std::map<uint32_t, uint64_t> g_unknownCalls;
-
-        void io(bozo::state::Archive &a, Read &read) { bozo::state::fields(a, read.end, read.olk); }
 
         uint32_t peek32(uint32_t address)
         {
@@ -117,16 +112,6 @@ namespace sc3::textures
                 }
             }
             return entry;
-        }
-
-        void noteRead(uint32_t buffer, uint32_t end, uint64_t olk)
-        {
-            auto it = g_reads.lower_bound(buffer);
-            if (it != g_reads.begin() && std::prev(it)->second.end > buffer)
-                --it;
-            while (it != g_reads.end() && it->first < end)
-                it = g_reads.erase(it);
-            g_reads[buffer] = Read{end, olk};
         }
 
         uint32_t callTarget(R5900Context *ctx, uint32_t ra)
@@ -195,7 +180,7 @@ namespace sc3::textures
         if (g_olkLbn < 0 && g_requestPending && buffer == (g_requestDest & kRamMask) && (g_requestPos % kSector) == 0u)
             g_olkLbn = static_cast<int64_t>(lbn) - g_requestPos / kSector;
         if (g_olkLbn >= 0 && lbn >= g_olkLbn && sectors != 0u)
-            noteRead(buffer, buffer + sectors * kSector, static_cast<uint64_t>(lbn - g_olkLbn) * kSector);
+            noteRead(g_reads, buffer, buffer + sectors * kSector, static_cast<uint64_t>(lbn - g_olkLbn) * kSector);
     }
 
     void noteCopy(uint8_t *rdram, R5900Context *ctx)
@@ -206,7 +191,7 @@ namespace sc3::textures
         {
             auto read = g_reads.upper_bound(from);
             if (read != g_reads.begin() && from + size <= (--read)->second.end)
-                noteRead(to, to + size, read->second.olk + (from - read->first));
+                noteRead(g_reads, to, to + size, read->second.olk + (from - read->first));
         }
     }
 
