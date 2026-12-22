@@ -2823,6 +2823,15 @@ Suivi (22/12, de 15h à 21h) :
   non retrouvée dans le relevé de PCSX2 (partie3), racine carrée en emplacement de délai prise pour un calcul faux,
   étapes refaites quand les vérifications de la trace changent.
 
+Suivi (22/12, soir) :
+- A197 (partie4, 0x4d9950 à 1405, lectures surveillées) : la fonction 0x1e3f84 lit, au même endroit, une valeur
+  différente : PCSX2 0x4c4b90 = bf748164, le portage 0x4c0b90 = bf7437c7. Les deux adresses sont le même objet placé
+  ailleurs dans le tas de chaque côté (décalage 0x4000, déjà vu) : ce n'est pas un autre tampon ; la valeur lue diffère,
+  et la remontée la suit déjà (0x4c0b90 ← scratchpad 0x700021a0 ← cycle de 3 frames, PCSX2 une frame après le
+  portage). La cause de ce décalage de cycle reste à trouver.
+- `timing_words.txt` vidé : ses 4 mots avaient été classés pendant que la surveillance faussait PCSX2 ; un mot qui
+  n'est pas différent à sa frame n'est plus jamais classé comme écart de timing.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
