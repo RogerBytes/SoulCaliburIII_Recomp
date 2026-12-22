@@ -116,8 +116,9 @@ disc, never read from packets at run time.
   origin back, and read there, in 4:3, it drew them 196 px to the right, behind the menu (#144). 0x13AB70 writes ZBUF (0x13AA98: flag >= 0
   ZBUF_2, ZMSK when it is 0) to the GIF list, the VIF1 list or the layer's first bucket: the views mask ZBUF_2 for
   their layer and unmask it after, so the menus' 2D writes depth and, testing GEQUAL, a dialog hides the text under it
-  (seen in a PCSX2 GS dump of the SAVE dialog). Both become state entries of the ordering table where the game linked
-  the packet; a frame starts at (0x6C00, 0x7200) with ZBUF_2 unmasked (0x12DB20's set-up packet). Not followed:
+  (seen in a PCSX2 GS dump of the SAVE dialog). ZBUF_2, and XYOFFSET_1 for the GIF list's 2D, become state entries of
+  the ordering table where the game linked the packet; XYOFFSET_1 in the VIF1 list leaves an empty one, which keeps the
+  second list's place after it. A frame starts at (0x6C00, 0x7200) with ZBUF_2 unmasked (0x12DB20's set-up packet). Not followed:
   XYOFFSET_2 (context 2 parts and 2D keep the default origin; 0x13CDC0 reads its shadow itself), the XYOFFSET_1 and
   ZBUF_2 the off-screen passes' set-ups write (0x13AC88, 0x13B3F0), ZBUF_1 from 0x13AB70. The route's stills with and
   without the ZBUF_2 depth writes differ only by animation phase.
