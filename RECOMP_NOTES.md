@@ -92,6 +92,10 @@ disc, never read from packets at run time.
   second list's texels and kept the eye colour's CLUT out (#33). `/5/736`'s two lists are two colours of one 0x2C44
   texture; the vest took the sash's. On the route no part changes texture; on the CCC route only those three models'
   parts do.
+- **Palettes the game rewrites** (`sc3_loaded_reads.h`). A palette is read again from the game's memory where the file it
+  came from is still known to be there. A later read or copy over part of a file takes only that part off the map:
+  Zasalamel's second costume (`/6/287`, read in two chunks) has the end of its second chunk reused, and losing the whole
+  chunk kept Color Edit's colours off it (#146).
 - **Pack misses.** A 2D page or mesh part the packs lack is built natively and its draw dropped (`[sc3:2d] ... pages
   dropped`, `[sc3:mesh] ... dropped for the packs`); the game's builders run only for structural refusals. So the game
   state does not depend on the packs: a headless route with older packs (7,397 2D pages dropped) and with the current
@@ -106,8 +110,10 @@ disc, never read from packets at run time.
   0x172E90; the port reads the grid from the buffer and draws it straight onto the frame (`Material::sampleTarget`).
 - **View state** (the views' own packets, which no builder makes). 0x12CB40 writes a view's XYOFFSET (its +0x3F0 /
   +0x3F4, (2048 - centre) * 16); for mode > 0 with bit 0, XYOFFSET_1 goes to the VIF1 list (and to the GIF list with
-  bit 0x4000), and the context 1 parts after it are drawn with that move of the origin (Custom Character Creation's
-  model in the arch at (0x7840, 0x71D0), the character select's weapon). 0x13AB70 writes ZBUF (0x13AA98: flag >= 0
+  bit 0x4000), and the context 1 parts made after it are drawn with that move of the origin (Custom Character Creation's
+  model in the arch at (0x7840, 0x71D0), the character select's weapon). A part keeps the origin it was made with: the
+  second VIF1 list, the faces' see-through layers (brows, painted beards, scars), plays after the first has put the
+  origin back, and read there, in 4:3, it drew them 196 px to the right, behind the menu (#144). 0x13AB70 writes ZBUF (0x13AA98: flag >= 0
   ZBUF_2, ZMSK when it is 0) to the GIF list, the VIF1 list or the layer's first bucket: the views mask ZBUF_2 for
   their layer and unmask it after, so the menus' 2D writes depth and, testing GEQUAL, a dialog hides the text under it
   (seen in a PCSX2 GS dump of the SAVE dialog). Both become state entries of the ordering table where the game linked
