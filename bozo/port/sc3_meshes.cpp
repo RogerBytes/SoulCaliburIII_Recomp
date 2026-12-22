@@ -1869,17 +1869,10 @@ namespace sc3
             }
         }
 
-        // XYOFFSET_1 where 0x12CB40 links it (mode > 0 with bit 0: the VIF1 list, with bit 0x4000 the GIF list too), as a
-        // move of the screen origin's (0x6C00, 0x7200) for the context 1 parts played after it.
-        float g_offset[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        // The same move given to the 2D (ScreenOffset with 0x4000), where the frame's playback is.
+        // XYOFFSET_1 as 0x12CB40 sets it (mode > 0 with bit 0: in the VIF1 list, with bit 0x4000 in the GIF list too), as a
+        // move of the screen origin's (0x6C00, 0x7200): g_submitOffset for the context 1 parts made after it, this one for
+        // the 2D, where the frame's playback is.
         float g_gifOffset[2] = {0.0f, 0.0f};
-
-        void setOffset(float x, float y)
-        {
-            g_offset[12] = x;
-            g_offset[13] = y;
-        }
 
         void screenOffset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -1892,31 +1885,25 @@ namespace sc3
             if (x == -160.0f && y == -94.0f)
                 g_weaponAgo = 0;
             g_submitOffset[0] = x, g_submitOffset[1] = y;
-            ot::appendVif(rdram, [x, y](bozo::render::Renderer &) { setOffset(x, y); });
+            // Draws nothing, but holds the packet's place: the second VIF1 list is played after the first one's last entry.
+            ot::appendVif(rdram, [](bozo::render::Renderer &) {});
             if ((mode & 0x4000) != 0)
-                ot::appendGif(rdram, [x, y](bozo::render::Renderer &) {
-                    setOffset(x, y);
-                    g_gifOffset[0] = x, g_gifOffset[1] = y;
-                });
+                ot::appendGif(rdram, [x, y](bozo::render::Renderer &) { g_gifOffset[0] = x, g_gifOffset[1] = y; });
         }
 
-        // sorted: played after the list has put the origin back, so with the origin the part was made with. In 16:9 every
-        // part is played with the origin as the game had it when the part was made, kept with it: one whose packet is sent
-        // after the origin was put back would be played unmoved (the weapon select's weapon, moved left: its glowing
-        // pieces, Irkalla's pink arc, Soul Edge's eye, stayed in the middle).
-        ot::Draw asDraw(Sc3Draw &&part, bool sorted = false)
+        // A part is played with the origin the game had set when it was made, not the one the list has reached: a part sorted
+        // by depth, or in the second VIF1 list (a created face's eyebrows, lips and beard), is played after the first list has
+        // put the origin back, and would be drawn unmoved, in the middle of the screen.
+        ot::Draw asDraw(Sc3Draw &&part)
         {
             auto held = std::make_shared<Sc3Draw>(std::move(part));
-            const bool wide = twoD::screenWide();
-            const bool ownOrigin = sorted || wide;
-            const float ox = wide ? held->offset[0] : g_submitOffset[0], oy = wide ? held->offset[1] : g_submitOffset[1];
-            return [held, ownOrigin, ox, oy](bozo::render::Renderer &renderer)
+            return [held](bozo::render::Renderer &renderer)
             {
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !held->colourOnly && !held->far && !held->overlay && !g_depthMasked;
-                float own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1};
-                const float *matrix = held->secondContext ? kIdentity : ownOrigin ? own : g_offset;
+                const float moved[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, held->offset[0], held->offset[1], 0, 1};
+                const float *matrix = held->secondContext ? kIdentity : moved;
                 if (held->texture)
                     renderer.draw(held->material, matrix, held->vertices.data(), static_cast<uint32_t>(held->vertices.size()), held->texture);
                 else
@@ -1940,7 +1927,7 @@ namespace sc3
         {
             State &s = g_state;
             for (size_t i : s.unflushed)
-                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]), true)))
+                if (ot::linkLayerBucket(rdram, bucket, asDraw(std::move(s.pendingDraws[i]))))
                     ++s.stats.drawsSubmitted;
             s.unflushed.clear();
             s.pendingDraws.clear();
@@ -2143,7 +2130,6 @@ namespace sc3
         if (g_weaponAgo < 1000u)
             ++g_weaponAgo;
         g_depthMasked = false;
-        setOffset(0.0f, 0.0f);
         g_gifOffset[0] = g_gifOffset[1] = 0.0f;
         g_submitOffset[0] = g_submitOffset[1] = 0.0f;
     }
