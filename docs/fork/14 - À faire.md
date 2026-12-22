@@ -2664,7 +2664,7 @@ A0   Menus frame par frame                              ████████
 A1   Un combat entier sans écart                        ██████░░░░  60 %   (écart de caméra : calcul différent dans 0x1e3d18 à 1353, partie4 ; trace en cours)
 A1b  Remontée automatique (--cause)                     ███████░░░  75 %   (sans limite d'étapes ni filtre depuis le 21/12 ; à prouver seule de bout en bout)
 A1b2 Recalage au changement de phase (remontée)         ██░░░░░░░░  20 %   (défaut connu : perte de place à 1292, partie3 ; cause pas trouvée)
-A1c  Remontée : registres dans la trace                 ██████░░░░  60 %   (FPU fait ; écritures de vecteurs du VU0 à ajouter)
+A1c  Remontée : registres dans la trace                 ████████░░  80 %   (FPU, VU0, écritures après un saut ; calcul vérifié par le banc)
 A1d  Remontée : scratchpad comparé des deux côtés       ███████░░░  70 %   (appariement corrigé le 22/12, à valider)
 A1e  Remontée : timing au-delà du 1er événement         ████████░░  80 %
 A1f  Remontée : programmes propres de la VU0 / VU1      ░░░░░░░░░░   0 %
@@ -2767,6 +2767,38 @@ Suivi (22/12, 3h40) :
   erreur exacte de la somme par two-sum) ; identique au bit près sur 2 millions de cas VU0, 4 millions de sommes et
   20 millions de produits. Mesure A160 (deux passes de chaque, alternées) : arrondi vers zéro 7 408 et 7 328, au plus
   proche 7 199 et 7 275 : environ +2 %, dans le bruit des mesures.
+
+Suivi (22/12, de 9h à 15h) :
+- A165 (partie4, compteur 0x46ee90 donné) : l'écart d'un chiffre de la caméra à 1405 reste ; le décalage du cycle de
+  3 frames expliquait l'écart de 0x4c0b90, pas celui-là.
+- Vérification du calcul du portage, faite par le banc (`arith_check.py`, `arith_check.cpp`) : chaque opération de la
+  FPU et du VU0 relevée dans la trace de PCSX2 est refaite avec le code du moteur (compilé dans la VM contre le moteur
+  du portage) et comparée au résultat de PCSX2. 0x102fd0 (partie4 et partie3) : 8 788 et 8 009 résultats, aucun écart.
+  Contrôle : avec l'arrondi au plus proche forcé, 3 220 écarts trouvés.
+- Registres : la valeur passée par registre est comparée des deux côtés, y compris pour une écriture placée juste après
+  un saut (que la trace de PCSX2 ne relève pas) ; seuls les registres que la fonction lit sont comparés (une première
+  version a pris f16, inutilisé par 0x102fd0, pour une entrée : fausse piste retirée). Si les entrées en mémoire sont
+  les mêmes et qu'un registre lu diffère, la remontée passe d'elle-même au code de l'appelant avant l'appel.
+- Manettes (partie3) : PCSX2 lisait aux frames 1277-1287 les appuis de 1214-1224 (63 frames plus tôt) : la table de
+  64 cases n'était réécrite que sur 3 cases de part et d'autre. Elle est maintenant réécrite en entier ; B-A167 :
+  0 mauvaise lecture sur 152 (11 avant), partie3 passe de 26 à 11 écarts.
+- Compteurs trouvés par le banc : un mot n'est gardé comme compteur que si le donner ne fait apparaître aucun autre
+  écart (sinon c'est une valeur du jeu, suivie comme un écart). Option `--without-timer` pour un test.
+- Passes non identiques : les passes avec surveillance de toute la mémoire de PCSX2 jouaient une autre partie (14
+  entrées différentes au lieu de 0). Tests : deux passes identiques sans surveillance, identiques (A170, A171) ; avec la
+  trace seule, identique (A172) ; avec la surveillance des lectures, écart dès la frame de sa mise en route (A173) ; sans
+  MTVU, pareil (A178, A179) ; petite zone surveillée, identique (A181) ; toute la mémoire sans les minuteries, écart
+  (A180). Cause : surveiller toute la mémoire rend PCSX2 lent (plusieurs secondes par frame) ; après une frame laissée
+  passer, le banc n'attendait que 3 s, puis laissait PCSX2 tourner seul : des frames en trop, le mot 0x4f2eec (frame en
+  retard) passé à -1. Corrigé : la frame est attendue jusqu'à ce que PCSX2 soit de nouveau tenu, si long soit-il.
+  A182 (partie3) et A183 (partie4), avec toute la mémoire surveillée : identiques aux passes normales.
+- Deux changements de PCSX2 du banc faits en cherchant (bench-pine d27bce9 : les surveillances vérifiées dans les
+  blocs sans les couper ; 6854c13 : posées et retirées sans pause du jeu) : ce n'était pas la cause, ils sont gardés
+  (aucun effet sur les passes normales).
+- Conséquence : les conclusions tirées des étapes avec surveillance sont annulées ; la remontée est relancée depuis ses
+  points de départ (A184 : partie4 `--cause 4d9940@1405` ; B-A185 : partie3 `--cause 4d9948@1303`).
+- Reste connu : un registre différent n'est suivi que jusqu'à l'appelant direct ; le résultat d'une instruction placée
+  juste après un saut n'est pas dans la trace de PCSX2.
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
