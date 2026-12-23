@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### Added
+- Holding **Select + R3** on the controller for a second opens or closes the settings window, where **Quit game** is.
+  It is meant for Steam, which keeps the controller's middle button for itself. It can be turned off in the
+  Controls tab (#145).
+
+### Changed
+- BozoEngine 0.7.99 (was 0.7.88). After a long frame, the sound catches up over the next few frames instead of
+  skipping. With frames drawn between the game's own, the scenery stays in step while the camera turns.
+
 ### Fixed
 - Character Creation in 4:3: eyebrows, painted beards, scars, tattoos and blush are back on the face instead of drawn
   faintly behind the menu (#144).
