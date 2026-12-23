@@ -2845,6 +2845,22 @@ Suivi (nuit du 22 au 23/12) :
   les entrées de 0x1c56ac (les autres écrivains du scratchpad à cette frame : 0x10d588, 0x13b408, 0x141574, 0x1c16c8,
   0x1c5960).
 
+Suivi (23/12, matin) :
+- A205 (partie4) : la caméra 0x4bcad0 diffère dès 981, au changement d'écran ; juste avant, PCSX2 a 0 et le portage
+  déjà une valeur. A206 (compteur 0x8966a0 à 1177) remonte au même endroit.
+- Banc, trois défauts corrigés :
+  1. le nettoyage effaçait les copies mémoire du portage demandées par `--dumps` (l'étape `0-cause-writer` ne pouvait
+     pas lire les entrées de la fonction) ; ces copies sont maintenant gardées ;
+  2. l'étape scratchpad prenait les écritures de PCSX2 au compteur de frames du jeu (1812) au lieu de la vsync de
+     PCSX2 (1910), soit un autre moment du jeu. Les conclusions des étapes scratchpad précédentes (chaîne de 1389 :
+     0x700021a0 vers 0x1c56ac, 0x700004e0 vers 0x102fa0) sont annulées et refaites (A211, A212) ;
+  3. les écritures 128 bits de PCSX2 n'étaient lues que sur leur premier mot. L'étape suit maintenant l'écriture qui a
+     laissé la valeur réellement lue (`--spr-value`), et non plus l'ordre des écritures.
+- A210 (0x700000c4 à 981) : la valeur du portage (3f3781a2) est écrite par PCSX2, avec la même fonction 0x102fa0,
+  33 vsyncs plus tard (1943). Au changement d'écran, le portage a donc une trentaine d'images d'avance.
+- Les branches suivantes (0x4f8abc, 0x4f8ab0, 0x8a0c50, 0x8a0c54, vers 978-981) s'arrêtent toutes sur un mot
+  posé d'un seul côté (PCSX2 encore à 0) : la même avance du portage au chargement.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
