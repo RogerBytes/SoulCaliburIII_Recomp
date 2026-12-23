@@ -2896,6 +2896,20 @@ Suivi (23/12, soir) :
   dans une frame (le journal faisait 1,2 Go à cause de la boucle d'attente) ; le banc la redéveloppe à la lecture.
 - `phasestate` n'est plus recopié par défaut (`--phasestate` pour un test).
 
+Suivi (nuit du 23 au 24/12) :
+- Banc : une remontée qui reprend le même mot quelques frames plus tôt (les mots lus par le gestionnaire de vsyncs
+  0x12e1c0, à 1197, 1194, 1193…) passe à `--cause-history` : le mot dans les deux mémoires toutes les 30 frames depuis
+  le début, la première copie où il diffère, puis sa cause dans les 30 frames d'avant.
+- Origine trouvée (partie4, `0-cause-history-473e10`) : le compteur de vsyncs 0x473e10 diffère dès la première copie
+  (frame 60 : PCSX2 0x29, portage 0x38). Pendant les menus il avance de 30 des deux côtés toutes les 30 frames ; à
+  chaque chargement, PCSX2 compte des vsyncs en plus (frame 120 : +0xc1 au lieu de 30 ; de 780 à 870, chargement du
+  stage : +0x172, +0x298, +0x150), le portage aucune. En combat, une frame du jeu sur cinq environ dure deux vsyncs
+  dans PCSX2, une seule dans le portage. Le jeu lit ce compteur à chaque frame (dont 0x14515c, appelée par 0x1479b8,
+  qui écrit les mots décalés d'une frame) : les écarts d'une frame en viennent.
+- Décision à prendre (Harry) : faire compter au portage les vsyncs des chargements et des frames lentes comme la PS2
+  (PCSX2), ou admettre ces écarts de temps. En attendant, les étapes de remontée qui en découlent sont suspendues ;
+  A219 et A220 (partie4 et partie3 complètes) tournent.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
