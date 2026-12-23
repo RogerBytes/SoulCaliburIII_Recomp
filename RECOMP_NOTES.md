@@ -79,6 +79,11 @@ disc, never read from packets at run time.
   depth. The bones come from 0x10B330's VIF0 transfer to VU0 memory (bone k at quadwords 4k to 4k + 3), which the
   hook does natively; each triangle linked from 0x10B4D8 becomes a draw of the part's material in the game's bucket.
   LOST counts the table's parts that do not reach 0x10B3F0 ("routine table").
+  A model of strand parts only has no object in the mesh pack, only its materials: 58 files of `/5`, among them Nobleman
+  Moustache (`/5/308`-`322`), Baron's Beard (`/5/278`-`292`) and Warrior's Beard (`/5/293`-`307`). Left out of the pack,
+  their triangles were refused for want of a material (#144).
+- **What the game lists as unlocked.** 2,404 items (creation parts, characters and more), four bits each, in the array
+  0x5045D0 points to; 0x1FF320 reads one, 0x1FF048 writes it. Creation shows an item at 5 or 6; 7 is no item.
 - **Textures** (`sc3_textures.cpp`, `sc3_texture_pack.cpp`, `scripts/sc3_texture_pack.py`). Each upload list of a
   model is played offline into a picture of GS memory and every texture a material selects becomes a record, keyed by
   the list's place in `ROOT.OLK` and the material's TEX0 (`.keys`). Stage materials carry the game's own mip levels
