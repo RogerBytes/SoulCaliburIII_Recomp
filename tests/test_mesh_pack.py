@@ -2,6 +2,7 @@
 whose second byte differs from model to model (Soul Calibur in Tales of Souls' cutscenes: 09 0b 1c 0b)."""
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -47,6 +48,34 @@ class ModelStarts(unittest.TestCase):
         d[0x10:0x14] = bytes((0x09, 0x0B, 0x1D, 0x0B))
         d[0x20:0x24] = bytes((0x08, 0x0B, 0x1C, 0x0B))
         self.assertEqual(pack.model_starts(bytes(d)), [0])
+
+
+def material():
+    ad = [(0x14, 0), (0x06, 0x2007A486A930BD28), (0x08, 0), (0x42, 0x44), (0x47, 0x5002D)]
+    tag = struct.pack('<QQ', 1 << 60 | 0x8000 | len(ad), 0x004000800001020E)
+    return tag + b''.join(struct.pack('<QQ', value, reg) for reg, value in ad)
+
+
+class StrandOnlyModels(unittest.TestCase):
+    def convert(self, magic, blocks=True):
+        d = bytearray(0x200)
+        d[0:4] = magic
+        if blocks:
+            d[0x100:0x100 + len(material())] = material()
+        with tempfile.NamedTemporaryFile() as f:
+            f.write(bytes(16) + d)
+            f.flush()
+            return pack.convert_leaf((f.name, '/5/290', 16, len(d)))[3:], bytes(d)
+
+    def test_character_keeps_its_materials(self):
+        encoded, d = self.convert(bytes((0x09, 0x0B, 0x1C, 0x0B)))
+        expected = pack.mesh.MeshFile('/5/290', d)
+        expected.add_register_block(0x100, pack.register_blocks(d)[0][1])
+        self.assertEqual(encoded, (expected.encode(), True))
+
+    def test_other_files_without_parts_stay_out(self):
+        self.assertEqual(self.convert(struct.pack('<I', pack.MODEL_MAGIC))[0], (None, False))
+        self.assertEqual(self.convert(bytes((0x09, 0x0B, 0x1C, 0x0B)), blocks=False)[0], (None, False))
 
 
 if __name__ == '__main__':
