@@ -67,6 +67,7 @@ namespace sc3
             uint32_t base = 0;
             uint32_t covered = 0;
             bool bound = false;
+            static constexpr bool strandsOnly = false;
         };
 
         // A texture page's registers, as the offline pack recorded the game's block (TEX0, TEX1, CLAMP, used size).

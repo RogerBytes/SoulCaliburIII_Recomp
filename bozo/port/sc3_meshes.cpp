@@ -116,6 +116,7 @@ namespace sc3
             uint32_t base = 0;     // EE address the reads put its start at
             uint32_t covered = 0;  // bytes read there so far
             bool bound = false;
+            bool strandsOnly = false; // no object in the pack, its materials only
         };
 
         struct Stats
@@ -2107,6 +2108,8 @@ namespace sc3
                     continue;
                 leaf.offset = std::strtoull(offset.c_str(), nullptr, 16);
                 leaf.size = static_cast<uint32_t>(std::strtoul(size.c_str(), nullptr, 16));
+                std::string kind;
+                leaf.strandsOnly = (fields >> kind) && kind == "strands";
                 g_state.leaves.push_back(leaf);
             }
             std::sort(g_state.leaves.begin(), g_state.leaves.end(), [](const Leaf &a, const Leaf &b) { return a.offset < b.offset; });
