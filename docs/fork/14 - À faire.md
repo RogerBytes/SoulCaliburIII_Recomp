@@ -2861,6 +2861,18 @@ Suivi (23/12, matin) :
 - Les branches suivantes (0x4f8abc, 0x4f8ab0, 0x8a0c50, 0x8a0c54, vers 978-981) s'arrêtent toutes sur un mot
   posé d'un seul côté (PCSX2 encore à 0) : la même avance du portage au chargement.
 
+Suivi (23/12, après-midi) :
+- Moteur (branche `bench`) : `rsqrt.s` coupé vers zéro (racine puis division), comme PCSX2 ; `div.s` et `sqrt.s`
+  restent au plus proche (PCSX2 : réglage FPUDivFPCR et racine forcée au plus proche). `PS2X_FPU_RSQRT=nearest` pour
+  l'ancien arrondi. Vérifié par A218 : 0 opération différente à 1389 sur 89 785 résultats. Un essai avec `div.s` coupé
+  aussi avait fait apparaître un écart à 1276 : annulé.
+- Banc, plus aucune tolérance (choix de Harry) : `timing_words.txt` et `auto_timers.txt` vidés et plus jamais écrits ;
+  les compteurs de temps de `state.txt` ne sont plus recopiés du portage dans PCSX2. Un compteur ou un mot décalé dans le
+  temps est suivi par l'étape `--cause-when` : quand chaque côté a posé la valeur, où le décalage a commencé (sur tout
+  l'historique du mot, et non plus une frame en arrière à chaque étape), puis la fonction du portage qui l'a écrit.
+- Constat : à 1383, le portage écrit 0x4750f8 (fonction 0x1479b8) une vsync avant PCSX2 (même valeur, même fonction) :
+  le décalage d'une frame.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
