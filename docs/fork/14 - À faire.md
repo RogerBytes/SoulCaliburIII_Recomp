@@ -2888,6 +2888,13 @@ Suivi (23/12, soir) :
   vsync par frame ; dans PCSX2, une frame du jeu sur cinq environ en dure deux. Le compteur de frames du jeu 0x473dbc
   diffère de 1 à 1100 et à 1340, et le pointeur de double tampon 0x46ee90 change de parité d'une copie à l'autre.
   Piste : les écarts d'une frame viennent des frames qui durent deux vsyncs dans PCSX2 et une seule dans le portage.
+- Lecteurs du compteur de vsyncs 0x473e10 (PCSX2, combat, frames 2305 à 2350) : une boucle d'attente (0x12e800) et,
+  une fois par frame, 0x12d030, 0x12e368, 0x12fbf8, 0x23d62c, 0x3770c4 / 0x377284 et 0x14515c, appelée depuis 0x147c64,
+  c'est-à-dire depuis la fonction 0x1479b8 qui écrit les mots décalés (0x4750e0 à 0x4750f8). Le jeu lit donc le compteur
+  de vsyncs là où naissent les écarts d'une frame.
+- Banc : PCSX2 (bench-56aa609) n'écrit plus qu'une ligne pour une lecture répétée à l'identique par la même instruction
+  dans une frame (le journal faisait 1,2 Go à cause de la boucle d'attente) ; le banc la redéveloppe à la lecture.
+- `phasestate` n'est plus recopié par défaut (`--phasestate` pour un test).
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
