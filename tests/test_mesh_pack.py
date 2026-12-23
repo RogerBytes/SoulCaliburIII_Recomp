@@ -62,10 +62,10 @@ class StrandOnlyModels(unittest.TestCase):
         d[0:4] = magic
         if blocks:
             d[0x100:0x100 + len(material())] = material()
-        with tempfile.NamedTemporaryFile() as f:
-            f.write(bytes(16) + d)
-            f.flush()
-            return pack.convert_leaf((f.name, '/5/290', 16, len(d)))[3:], bytes(d)
+        with tempfile.TemporaryDirectory() as folder:
+            olk = Path(folder) / 'ROOT.OLK'
+            olk.write_bytes(bytes(16) + d)
+            return pack.convert_leaf((str(olk), '/5/290', 16, len(d)))[3:], bytes(d)
 
     def test_character_keeps_its_materials(self):
         encoded, d = self.convert(bytes((0x09, 0x0B, 0x1C, 0x0B)))
