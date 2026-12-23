@@ -2873,6 +2873,22 @@ Suivi (23/12, après-midi) :
 - Constat : à 1383, le portage écrit 0x4750f8 (fonction 0x1479b8) une vsync avant PCSX2 (même valeur, même fonction) :
   le décalage d'une frame.
 
+Suivi (23/12, soir) :
+- `--cause-when` corrigé deux fois : valeurs du portage lues d'après la taille de l'écriture (le journal les écrit sans
+  zéros de tête) ; décalage compté sur les copies mémoire comparées (une écriture de PCSX2 à la vsync V n'est visible
+  que dans la copie de V + 1). Les mots suivis (0x474c24 à 1381, 0x4750ec à 1338) : même valeur, même fonction, une
+  frame plus tard dans PCSX2 ; 0x4750f8 à 1384 : deux frames.
+- Banc : un seul mot suivi par bloc de mots voisins (les champs d'un même objet menaient tous à la même étape) ; la
+  limite de 4 mots suivis par étape retirée.
+- `phasestate` (state.txt : caméra 0x46e980, combattants 0x4b5000) est encore une recopie du portage dans PCSX2 au
+  début du combat, sans les pointeurs : à retirer comme les autres tolérances. Partie4 rejouée sans elle (copies de
+  940 à 1340).
+- Constat sur ces copies : le compteur de vsyncs 0x473e10 avance de 289 dans PCSX2 pour 240 frames du portage
+  (1100 à 1340, en plein combat), de 285 pour 156 (944 à 1100, chargement et intro). Le portage fait toujours une
+  vsync par frame ; dans PCSX2, une frame du jeu sur cinq environ en dure deux. Le compteur de frames du jeu 0x473dbc
+  diffère de 1 à 1100 et à 1340, et le pointeur de double tampon 0x46ee90 change de parité d'une copie à l'autre.
+  Piste : les écarts d'une frame viennent des frames qui durent deux vsyncs dans PCSX2 et une seule dans le portage.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
