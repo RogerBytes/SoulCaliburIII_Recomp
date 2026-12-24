@@ -3023,6 +3023,9 @@ Modèle de temps du moteur (préparation, 24/12) :
     que dans PCSX2 la lecture prend du temps pendant que la boucle de chargement continue de tourner. Les +44 « vsyncs »
     de PCSX2 sont ces tours. Ce point était déjà connu (`PS2X_CD_TIMED`, mis de côté le 15/12 à cause de
     l'enregistrement à recaler) : A250 le rejoue avec l'option.
+  - A250 (`PS2X_CD_TIMED=1`, sans recalage) : plus aucune frame du portage au-delà de 6 M de cycles (le chargement ne
+    saute plus de trames), mais l'enregistrement ne suit plus : appuis non pris, 231 écarts dès 1219 (comme le 15/12).
+    A251 recale `partie4` en `partie4-cd` (`--retime`), A252 compare avec l'option jusqu'à 1400.
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
