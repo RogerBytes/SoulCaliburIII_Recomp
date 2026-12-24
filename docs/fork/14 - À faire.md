@@ -2961,6 +2961,18 @@ Modèle de temps du moteur (préparation, 24/12) :
   - [ ] les lectures du disque (le moteur charge 114 400 cycles par secteur ; PCSX2 avec `fastCDVD`) ;
   - [ ] l'IOP (son, manettes) et ses échanges avec l'EE (SIF).
   A234 (temps de travail et d'attente de l'EE à chaque vsync, des deux côtés) dit lesquelles regarder d'abord.
+- Suivi 24/12 matin :
+  - A234 : inexploitable (l'attente n'était repérée d'aucun côté). PCSX2 repère maintenant la boucle d'attente du
+    noyau par son adresse physique ; le portage écrit les cycles de chaque frame (`PS2X_CYCLE_LOG`).
+  - A236 : en combat, l'EE de PCSX2 n'est jamais dans la boucle d'attente du noyau : il tourne toute la vsync. Le jeu
+    attend donc dans ses propres boucles (le budget de frame sur les lignes et l'horloge de frame, l'attente du FINISH du
+    GS), et le temps « occupé » de PCSX2 ne sépare pas le travail de l'attente.
+  - A237 (option de banc `PS2X_SYNCV_WAIT` : `sceGsSyncV` attend la vblank) : aucun effet, +242 vsyncs comme sans elle
+    (PCSX2 +286). Le jeu n'appelle `sceGsSyncV` que 3 fois, au démarrage : il se cale sur ses propres boucles, que le
+    portage remplace par `sc3_clock.cpp` (lignes, horloge de frame) et dont il retire les attentes du GS
+    (`sc3_patches.txt`, « Main loop: FINISH timeout, budget wait »). Piste écartée.
+  - A238 : le temps de PCSX2 par endroit du programme (pc par 256 octets, à chaque vsync) en combat : quelle boucle
+    d'attente s'allonge dans les frames à deux vsyncs (attente du FINISH du GS ou des transferts, ou budget de frame).
 - Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
