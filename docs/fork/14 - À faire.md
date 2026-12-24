@@ -2941,6 +2941,15 @@ Modèle de temps du moteur (préparation, 24/12) :
 - Piste : le recompilateur additionne pour chaque bloc le coût de ses instructions selon la même table que PCSX2, et le
   charge à la sortie du bloc, derrière une option. À vérifier ensuite : les autres attentes que PCSX2 compte (accès
   mémoire, transferts DMA, VU0).
+- Fait (24/12, moteur `bench`, ddd3214) : `PS2X_CONSOLE_TIMING=1` ; chaque bloc charge le coût de PCSX2 de ses
+  instructions (table reprise de PCSX2, en huitièmes, ×2 sauf `PS2X_CONSOLE_TIMING_DIE=1`), les charges forfaitaires
+  (32, 8, et 8 au lancement par le dispatcher) passent à 0. A229 compile ; A230 (option désactivée) donne exactement
+  les écarts d'A228 (avant le changement). A231 (option activée, PCSX2 `EECycleRate=0`, sans « une vsync par frame ») :
+  mêmes écarts, 3 frames plus tôt ; compteur de vsyncs de 1100 à 1340 : portage +242, PCSX2 +285. Le coût des
+  instructions seul n'explique pas les frames lentes de PCSX2 : son temps en plus vient d'ailleurs (attentes des
+  transferts vers VU1 et le GS, que le moteur fait instantanément ; fonctions de bibliothèque exécutées en natif, sans
+  coût). A232 (variante DIE=1, coût moitié moindre) arrêté : il ne pouvait pas en montrer plus.
+- Suite : mesurer dans PCSX2 ce qui remplit ses frames (cycles de l'EE exécutés, attentes) avant d'aller plus loin.
 - Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
