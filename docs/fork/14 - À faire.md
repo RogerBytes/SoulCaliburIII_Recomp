@@ -2917,6 +2917,42 @@ Suivi (nuit du 23 au 24/12) :
   écart (1276), longtemps après les chargements qui l'ont fait diverger. La seule vérification valable est dans le
   moteur : faire compter au portage les vsyncs des chargements. Décision de Harry attendue.
 
+Suivi (24/12, nuit) :
+- A224 (partie4 sans « une vsync par frame », `--field-per-frame`) : mêmes écarts avec les mêmes valeurs (0x4bc124,
+  0x4d9940 à une unité près), environ 5 frames plus tôt dans la numérotation du portage, et un écart de plus à 1233
+  (124 mots) : ce réglage n'est pas la cause. A225 (sans ce réglage, PCSX2 sans accélération, `EECycleRate=0`) en cours.
+- A226 : remontée de l'écart d'une unité de 0x4d9940 à 1405, pour chercher une autre opération qui calcule autrement
+  que PCSX2. Si A225 et A226 ne trouvent rien côté banc : le moteur comptera les vsyncs des chargements et des frames
+  lentes comme PCSX2 (accord de Harry), derrière une option qui garde le mode actuel.
+- Moteur : branche `bench` mise à jour avec le projet d'origine (0.7.100, 29 commits ; un conflit d'`#include` réglé).
+  A227 recompile, A228 vérifie partie4 jusqu'à 1410 (premiers écarts attendus identiques à A219).
+
+PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront faits :
+- Contenu : produits de la FPU et calculs de VU0 coupés vers zéro par défaut (commits du 21 et 22/12) ; `rsqrt.s` coupé
+  vers zéro (commits du 23/12, regroupés en un seul). Les outils du banc (`PS2X_*` de mesure) restent sur le fork.
+- Avant l'envoi : mesurer le coût en performance (temps moyen par frame sur une même partie, arrondi vers zéro contre
+  `PS2X_FPU_MUL=nearest` / `PS2X_VU0_MATH=nearest` / `PS2X_FPU_RSQRT=nearest`). Si le coût est notable : le réduire, ou
+  proposer l'arrondi en option plutôt que par défaut.
+- Le texte de la PR, neutre : comment l'écart a été trouvé (le banc, la comparaison avec PCSX2 frame par frame, la
+  remontée jusqu'à l'instruction) ; les chiffres avant et après (ex. `rsqrt.s` : 317 résultats à une unité de PCSX2,
+  0 après) et l'option pour revenir à l'ancien arrondi ; un lien vers le banc (`tools/bench`) pour le relancer.
+- Ne pas demander aux développeurs du moteur de ralentir leurs changements : le fork se met à jour aux moments choisis
+  (avant une modification du moteur ou une PR), et un passage court du banc vérifie chaque mise à jour.
+
+Netplay (pour plus tard) :
+- Le moteur a déjà un mode déterministe (`PS2X_DETERMINISTIC=1`, venu du projet d'origine) : tout ce que le jeu voit
+  suit l'horloge interne. En jeu normal (temps réel), les minuteries du jeu et l'horloge du son de l'IOP suivent celle
+  du PC : pour le netplay, jouer en mode déterministe et vérifier que le son y joue bien. La VSync de l'écran n'y joue
+  aucun rôle.
+- Plus le portage est fidèle et déterministe, plus le netplay est simple : les deux vont dans le même sens. Si le
+  moteur compte un jour les frames lentes, ce sera sur le temps de calcul simulé de la console (pareil sur toutes les
+  machines), jamais sur l'horloge du PC.
+- Idée : une option « chargements rapides » (un nombre fixe de vsyncs par chargement, ou aucun) qui reste
+  déterministe ; les deux joueurs doivent avoir le même réglage.
+- Netplay croisé avec la version de PCSX2 modifiée pour le netplay (dans un sens ou dans l'autre) : abandonné. Elle
+  utilise le rollback, qui demande de charger les états de l'autre côté, et ceux de PCSX2 et du portage n'ont pas la
+  même forme.
+
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
 100 %, puis A3. Les corrections du portage se font au fil de l'eau, avec une pull request à chaque fois.
