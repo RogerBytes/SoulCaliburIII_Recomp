@@ -3016,6 +3016,13 @@ Modèle de temps du moteur (préparation, 24/12) :
     118 M de cycles, 12 à 24 vblanks du noyau chacune, 1 ou 2 incréments seulement. Le décalage du compteur vient donc
     de ce chargement, pas du rythme du combat. A249 : l'interruption vblank (cause 2) est-elle masquée par le jeu
     pendant ce chargement (vblanks fusionnées dans `Kernel::irq`) ?
+  - A249 (journal des interruptions) : aucune vblank masquée. Correction de lecture : 0x473e10 n'est pas un compteur
+    de vblanks mais de tours de la boucle principale du jeu (incrémenté par 0x12fbd0, appelée par la boucle de combat
+    0x12eaa0 et par la boucle de chargement 0x12ddac). Au chargement de 1224 à 1231, le portage avance d'un coup de 12 à
+    24 trames (58 M de cycles à la même date : la lecture du disque est synchrone), donc le jeu fait peu de tours, alors
+    que dans PCSX2 la lecture prend du temps pendant que la boucle de chargement continue de tourner. Les +44 « vsyncs »
+    de PCSX2 sont ces tours. Ce point était déjà connu (`PS2X_CD_TIMED`, mis de côté le 15/12 à cause de
+    l'enregistrement à recaler) : A250 le rejoue avec l'option.
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
