@@ -5230,3 +5230,13 @@ Bilan le 21/12 à 20h, avec le planning.
 - Nouveau recalage `--retime-menu-ready` (replay.py) / `--menu-ready` (retime.py) : chaque appui est placé sur la logique de son menu (les pas du compteur de menu le plus actif de l'écran, `MENU_COUNTERS` sans le mot de frame), à la même valeur que dans l'enregistrement, puis le même nombre de frames après. Un appui déplacé change les chargements qui suivent : un appui au plus est réglé par essai, les suivants suivent du même décalage. Compteur forçable par `RETIME_COUNTER`.
 - A287 : l'enregistrement partie3 rejoué tel quel ne donne plus ses écrans avec le portage d'aujourd'hui (0x1e à 481 au lieu de 423). Le recalage « menu prêt » part donc d'abord de l'enregistrement recalé par écrans à l'allure d'origine (`partie3-base`, gardé).
 - A289 (recalage) et A290 (comparaison jusqu'à 1900) en file.
+
+### Recalage appui par appui (A289–A301, 24/12 au soir)
+
+- A289 : les compteurs de menu (0x531170, 0x509f38) avancent à chaque frame, chargements compris. Ils ne disent pas quand un menu est prêt : recaler sur eux ne change rien (à la sélection, la partie revenait à l'écran 0x6 au lieu d'aller à 0xb).
+- Nouveau critère (`replay.py NOM --retime NOUVEAU --retime-menu-ready`) : l'effet de chaque appui sur les mots de curseur (0x47689c, 0x5760e0, 0x5bc468, 0x614e70), lu de la frame avant l'appui jusqu'à l'appui suivant, comparé à celui de l'enregistrement recalé par écrans à l'allure d'origine (`partie3-base`).
+  - appui qui change d'écran : jugé par l'écran obtenu ;
+  - appui sans aucun effet : perdu (menu pas prêt), il attend lui-même, 5 frames par essai ;
+  - appui avec une partie de son effet : pris, mais son chargement n'est pas fini à l'appui suivant ; l'appui suivant attend, de la durée lue dans la passe (frame où l'effet est complet).
+- Corrections en route : fenêtre de lecture trop courte (A291 : 20 frames ; A297 : 120), attente mal placée (A293–A295).
+- A299 : premier passage à l'écran 0xb avec le modèle de lecture PCSX2 (CROIX sur 0x6 : l'appui suivant attend 91 frames). A301 : la première flèche sur 0xb n'est prise que 30 frames plus tard que dans l'enregistrement.
