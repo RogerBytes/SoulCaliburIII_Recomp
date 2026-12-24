@@ -3070,6 +3070,12 @@ Modèle de temps du moteur (préparation, 24/12) :
   différents) ; A267 (avec surveillance) : 0x856. Tant que ce n'est pas corrigé, les comparaisons ont un bruit de
   quelques frames. A270 et A271 (même commande, jusqu'à 700, PCSX2 relève à chaque vsync le compteur de frames du jeu et
   l'écran) : la première vsync où les deux runs se séparent.
+- Cause trouvée du PCSX2 non reproductible (lecture du code du banc) : à plusieurs endroits, le banc laissait PCSX2
+  tourner seul (le verrou de vsync levé) puis le rattrapait : attente qu'un écran arrive, qu'une image soit assez claire
+  ou ressemble à celle du portage, qu'un menu soit immobile, qu'un chargement fasse repartir le compteur de frames, et
+  `run_to`. L'endroit où PCSX2 s'arrêtait dépendait alors de la vitesse du PC. Corrigé : sous le verrou, « tourner » veut
+  dire avancer d'une vsync à la fois (`tick()`), le verrou n'est jamais levé (sauf `--freerun`, demandé exprès). A270 et
+  A271 (deux fois la même commande) le vérifient.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
