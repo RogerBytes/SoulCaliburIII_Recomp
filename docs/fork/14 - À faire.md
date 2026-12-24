@@ -3076,6 +3076,12 @@ Modèle de temps du moteur (préparation, 24/12) :
   `run_to`. L'endroit où PCSX2 s'arrêtait dépendait alors de la vitesse du PC. Corrigé : sous le verrou, « tourner » veut
   dire avancer d'une vsync à la fois (`tick()`), le verrou n'est jamais levé (sauf `--freerun`, demandé exprès). A270 et
   A271 (deux fois la même commande) le vérifient.
+- A270/A271 (deux fois la même commande, jusqu'à 700, après la correction `tick()`) : les journaux de PCSX2 (compteur de
+  frames du jeu, écran, T0 et T3 à chacune des 1 399 vsyncs, cycles par endroit) sont identiques à l'octet ; les deux
+  rapports aussi. PCSX2 rejoue maintenant à l'identique.
+- A268 : recalage `partie4-cd3` réussi (disque au pas mesuré de PCSX2 ; appuis de la sélection des personnages retardés
+  de 40 frames ; combat à 1652). A269 arrêté (son `--until 1500` finissait avant le combat), remplacé par A272
+  (jusqu'à 1800, `--events`).
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
