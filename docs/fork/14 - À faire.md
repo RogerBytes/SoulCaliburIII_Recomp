@@ -3036,6 +3036,13 @@ Modèle de temps du moteur (préparation, 24/12) :
   - À tester : le banc donne encore à PCSX2 l'état du hasard du portage à chaque appui et l'adversaire tiré au sort
     (state.txt « random », « decided ») ; la fonction 0x153ef0 (brassage du hasard pendant les attentes) est neutralisée
     des deux côtés. Un test sans ces dons dira si le hasard diverge de lui-même.
+  - Ajouté : `--no-random-give` (le hasard du portage et l'adversaire tiré ne sont plus écrits dans PCSX2, seulement
+    comptés). A254 rejoue `partie4-cd` avec. Le reste des écritures dans PCSX2 relu : les compteurs de temps (vides sans
+    tolérance), `--resync`, `--give-floats`, `--fast-give` et `phasestate` ne jouent que si on les demande ; les écarts
+    rangés « timing » ou « chargement » restent comptés et écrits au rapport (pas tus), mais ne sont pas remontés en
+    premier.
+  - A251 : recalage de `partie4` pour `PS2X_CD_TIMED=1` réussi (`partie4-cd`, 4 écrans déplacés, le combat à 1305 au
+    lieu de 1223). A252 compare, A253 recale `partie3`.
   - À revoir : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
