@@ -3043,7 +3043,11 @@ Modèle de temps du moteur (préparation, 24/12) :
     premier.
   - A251 : recalage de `partie4` pour `PS2X_CD_TIMED=1` réussi (`partie4-cd`, 4 écrans déplacés, le combat à 1305 au
     lieu de 1223). A252 compare, A253 recale `partie3`.
-  - À revoir : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
+  - Moteur : `PS2X_SYNCV_WAIT` retiré (A237 : SC3 n'appelle `sceGsSyncV` que 3 fois, au démarrage). `PS2X_CONSOLE_TIMING`
+    (le coût des instructions de PCSX2) reste sur la branche `bench`, désactivé, mais n'est plus proposé en PR : il
+    avait été fait pour l'écart de « vsyncs » de 0x473e10, qui venait en fait du disque (A249) ; aucun test ne montre
+    encore qu'il corrige un écart. Les plans de PR du « modèle de temps » plus haut sont donc suspendus.
+  - Ancien point : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
