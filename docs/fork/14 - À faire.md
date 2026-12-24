@@ -3066,6 +3066,10 @@ Modèle de temps du moteur (préparation, 24/12) :
     `BENCH_CYCLE_LOG`. À vérifier par un test : les surveillances d'écriture et de lecture (compilées dans les blocs
     depuis d27bce9/ed85414) ne changent pas le temps du jeu dans PCSX2 (même partie avec et sans surveillance, mêmes
     copies de mémoire).
+  - Branche `bench` du jeu (8 commits du banc relus) : tout ne joue qu'avec une variable du banc (`PS2X_CD_TIMED`,
+    `PS2X_CLOCK_DRIFT`, `PS2X_NUSOUND_DELAY`, `PS2X_RANDOM_LOG`, `PS2X_SKIP`, `SC3_CLOCK_LOG`), sauf 971c9c5 (la lecture
+    d'horloge inchangée va au début de la ligne suivante) : une correction, prouvée par A245 (budget 9675, PCSX2 9676 ;
+    9742 avant), à proposer au portage avec l'accord de Harry.
   - Ancien point : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
