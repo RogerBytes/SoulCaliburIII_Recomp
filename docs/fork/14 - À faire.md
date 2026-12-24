@@ -2950,8 +2950,12 @@ Modèle de temps du moteur (préparation, 24/12) :
   par exemple « Console frame timing (PS2 slowdowns) ». En netplay, elle est forcée à désactivée quel que soit ce
   réglage.
 - PR de cette option : la proposer désactivée par défaut, avec les preuves : les écarts avec PCSX2 avant et après sur
-  le banc, le coût en performance mesuré (temps moyen par frame avec et sans l'option), et l'effet sur les
-  ralentissements expliqué.
+  le banc, le coût en performance mesuré, et l'effet sur les ralentissements expliqué.
+- Écriture : le coût n'est chargé qu'aux points de comptage déjà existants (sauts, appels), aucun point ajouté ; à ces
+  points, le nombre ajouté est choisi selon l'option (choix fixe pendant la partie, prédit par le processeur).
+- Mesure de performance, trois passages sur une même partie (temps moyen par frame) : 1. le moteur avant le
+  changement ; 2. après le changement, option désactivée (doit être égal au 1) ; 3. après le changement, option
+  activée.
 
 PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront faits :
 - Contenu : produits de la FPU et calculs de VU0 coupés vers zéro par défaut (commits du 21 et 22/12) ; `rsqrt.s` coupé
