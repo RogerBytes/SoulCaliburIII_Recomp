@@ -2945,6 +2945,10 @@ Modèle de temps du moteur (préparation, 24/12) :
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
   PCSX2), désactivée par défaut aussi en netplay (les deux joueurs doivent avoir le même réglage).
+- Menu en jeu : l'option va dans l'onglet Debug (F2), pas dans les réglages normaux (outil de test, et un joueur qui
+  l'activerait sans comprendre croirait que le portage rame), avec un libellé en anglais comme le reste de l'onglet,
+  par exemple « Console frame timing (PS2 slowdowns) ». En netplay, elle est forcée à désactivée quel que soit ce
+  réglage.
 - PR de cette option : la proposer désactivée par défaut, avec les preuves : les écarts avec PCSX2 avant et après sur
   le banc, le coût en performance mesuré (temps moyen par frame avec et sans l'option), et l'effet sur les
   ralentissements expliqué.
