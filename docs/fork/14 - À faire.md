@@ -2931,6 +2931,18 @@ Suivi (24/12, nuit) :
 - Moteur : branche `bench` mise à jour avec le projet d'origine (0.7.100, 29 commits ; un conflit d'`#include` réglé).
   A227 recompile, A228 vérifie partie4 jusqu'à 1410 (premiers écarts attendus identiques à A219).
 
+Modèle de temps du moteur (préparation, 24/12) :
+- BozoEngine compte le temps de calcul seulement aux sauts : 32 cycles par saut arrière (une boucle), 8 par appel ou
+  sortie de fonction (`kBackwardCycles`, `kLeaveCycles`, recompiler/src/emitter.h). Le code entre deux sauts ne compte
+  rien.
+- PCSX2 compte chaque instruction : `opcode.cycles` de sa table des instructions, × (2 − le bit BPE de Config), en
+  huitièmes, puis mis à l'échelle à la fin du bloc (`scaleblockcycles`, `EECycleRate`). Les blocs de PCSX2 sont plus
+  lourds : d'où ses frames lentes (une sur cinq environ en combat) que le portage n'a pas.
+- Piste : le recompilateur additionne pour chaque bloc le coût de ses instructions selon la même table que PCSX2, et le
+  charge à la sortie du bloc, derrière une option (désactivée par défaut dans une PR). À vérifier ensuite : les autres
+  attentes que PCSX2 compte (accès mémoire, transferts DMA, VU0).
+- Avant la PR : mesurer le coût en performance (temps moyen par frame avec et sans l'option).
+
 PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront faits :
 - Contenu : produits de la FPU et calculs de VU0 coupés vers zéro par défaut (commits du 21 et 22/12) ; `rsqrt.s` coupé
   vers zéro (commits du 23/12, regroupés en un seul). Les outils du banc (`PS2X_*` de mesure) restent sur le fork.
