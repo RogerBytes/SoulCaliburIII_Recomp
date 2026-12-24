@@ -3035,6 +3035,15 @@ Modèle de temps du moteur (préparation, 24/12) :
 - A256 : PCSX2 écrit, à chaque vsync, T0, T3 et le compteur de frames du jeu (0x473e08) : quelles frames du combat
   durent deux vsyncs dans PCSX2 et une dans le portage. A253 a échoué (`partie3-cd` existait déjà) : A255 recale
   `partie3` en `partie3-cd2`.
+- A256 (frame du jeu 0x473e08 relevée à chaque vsync dans PCSX2) : en combat, PCSX2 avance d'une frame de jeu à
+  chaque vsync, sans exception ; le portage aussi (une trame par frame). Il n'y a donc pas de « frames à deux vsyncs »
+  en combat. Le retard d'une frame d'A252 est là dès le début du combat : à 1314, outre les compteurs des combattants
+  (7/8) et un drapeau (0x4ba0c8 01000000/01010000), l'étape de l'intro du combat 0x4f2eec vaut -1 dans PCSX2 et 0 dans
+  le portage, et les positions diffèrent : le combat ne commence pas à la même frame de l'intro des deux côtés.
+- Défaut du banc trouvé (vérification) : PCSX2 tournait toujours avec `fastCDVD` (disque instantané, une aide du 12/12),
+  donc même avec `PS2X_CD_TIMED=1` les deux côtés ne lisaient pas le disque au même rythme. Corrigé : avec
+  `PS2X_CD_TIMED=1`, PCSX2 lit aussi le disque au rythme d'un lecteur. A259 (`partie4-cd`) et A260 (`partie3-cd2`,
+  recalée par A255) comparent ainsi.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
