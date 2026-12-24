@@ -3047,6 +3047,11 @@ Modèle de temps du moteur (préparation, 24/12) :
     (le coût des instructions de PCSX2) reste sur la branche `bench`, désactivé, mais n'est plus proposé en PR : il
     avait été fait pour l'écart de « vsyncs » de 0x473e10, qui venait en fait du disque (A249) ; aucun test ne montre
     encore qu'il corrige un écart. Les plans de PR du « modèle de temps » plus haut sont donc suspendus.
+  - Moteur, branche `bench` relue (24 fichiers, 1 237 lignes) : tout ce qui a été ajouté ne joue qu'avec une variable
+    `PS2X_*` du banc, sauf les arrondis vers zéro (FPU, VU0, rsqrt), actifs par défaut comme décidé, et le test constant
+    du modèle de temps quand il est désactivé.
+  - Banc : `step_done` (une étape faite avec un code du banc plus ancien est refaite) et la limite d'étapes (désactivée
+    depuis le 21/12) confirmés ; la surveillance des blocages (`bench_queue.py`, 25 min sans écrire) confirmée.
   - Ancien point : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
