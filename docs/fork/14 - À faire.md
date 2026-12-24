@@ -3062,6 +3062,14 @@ Modèle de temps du moteur (préparation, 24/12) :
   partir de 16). A263 compile, A264 recale `partie4` en `partie4-cd3`, A265 compare jusqu'à 1500 avec `--events`.
 - A257/A261 non comparables (A261 avec le disque réel de PCSX2, après la correction de `fastCDVD`) : A266 refait A261
   (deux runs identiques de PCSX2 donnent-ils la même copie ?) et A267 la même avec surveillance.
+- A264 (recalage avec le pas de lecture de PCSX2) : échec à la sélection des personnages (un appui arrivé avant que
+  l'écran ne le prenne : écran 0x6 au lieu de 0xb). `retime.py` corrigé : les appuis d'un écran qui ne mène plus au bon
+  écran sont retardés de 10 frames à chaque essai (80 essais au plus). A268 refait le recalage, A269 compare.
+- Défaut du banc trouvé : deux runs identiques de PCSX2 ne donnent pas la même partie. A261 et A266 (même commande) :
+  la copie « à la frame 1100 du portage » est prise à la frame 0x877 du jeu dans l'un, 0x86c dans l'autre (236 752 mots
+  différents) ; A267 (avec surveillance) : 0x856. Tant que ce n'est pas corrigé, les comparaisons ont un bruit de
+  quelques frames. A270 et A271 (même commande, jusqu'à 700, PCSX2 relève à chaque vsync le compteur de frames du jeu et
+  l'écran) : la première vsync où les deux runs se séparent.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
