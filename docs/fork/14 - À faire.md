@@ -2988,6 +2988,17 @@ Modèle de temps du moteur (préparation, 24/12) :
     576 000 × 1,0070 (le rapport des lignes PAL et NTSC : mesure faite en PAL 50 Hz au démarrage, formule NTSC) ;
     portage : 584 964, soit 0,85 % de plus que PCSX2. La ligne ou l'horloge de frame du portage, au démarrage en PAL,
     n'a pas la durée de PCSX2 (`sc3_clock.cpp` : `lines()`, `frameClock()`, et leur charge à chaque lecture répétée).
+  - A240/A241 : le mot haut de l'horloge 0x46ea48 n'est jamais incrémenté dans le portage (piste du compteur de tours
+    écartée) ; 0x47684c (la mesure, avant 0x473e30) est écrit par 0x12d774 : 0x11d208 puis 0x8e904.
+  - A243 (journal `SC3_CLOCK_LOG` dans `sc3_clock.cpp`, branche `bench` du jeu) : l'étalonnage du démarrage lit 9501
+    ticks d'horloge de frame pour 256 lignes, quand 256 lignes PAL en font 9437 (PCSX2 en mesure environ autant).
+    Cause : une lecture des lignes (ou de l'horloge) qui trouve le compte inchangé charge une ligne entière à partir
+    du moment de la lecture, au lieu d'aller au début de la ligne suivante ; chaque ligne attendue coûte alors en plus
+    les instructions de la boucle (environ 130 cycles), soit 0,7 % sur la mesure, d'où le budget 9742 au lieu de 9676.
+  - Correction (branche `bench` du jeu, 971c9c5, `sc3_clock.cpp`) : la lecture inchangée va au début de la ligne (ou
+    du tick) suivant. A244 compile ; A245 (portage normal) et A246 (avec le modèle de temps) vérifient : budget
+    0x473e06 = 9676 attendu, compteur de vsyncs de 1100 à 1340 (PCSX2 +286), et le nombre d'écarts. À proposer au
+    portage seulement après accord de Harry.
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
