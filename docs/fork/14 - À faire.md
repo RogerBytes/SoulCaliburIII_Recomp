@@ -3044,6 +3044,13 @@ Modèle de temps du moteur (préparation, 24/12) :
   donc même avec `PS2X_CD_TIMED=1` les deux côtés ne lisaient pas le disque au même rythme. Corrigé : avec
   `PS2X_CD_TIMED=1`, PCSX2 lit aussi le disque au rythme d'un lecteur. A259 (`partie4-cd`) et A260 (`partie3-cd2`,
   recalée par A255) comparent ainsi.
+- A259 (`partie4-cd`, disque au rythme d'un lecteur des deux côtés) : le premier écart recule de 1314 à 1358 (53 frames
+  après le début du combat, comme avant 1276 pour 1223) ; 67 écarts jusqu'à 1400. À 1358 : 0x4d7828 (personnage chargé)
+  vaut 0001ffff dans PCSX2 et 00010001 dans le portage, et des pointeurs vers le tas diffèrent : un chargement finit
+  plus tôt dans le portage. A262 compare les lectures du disque des deux côtés (`--events`).
+- A257/A258 (surveillance de PCSX2 sans effet sur son temps ?) : non concluant, les copies « à 1100 » n'ont pas été
+  prises à la même frame du jeu (0x473e08 7a6 et 7a9). A261 refait A257 à l'identique : deux runs de PCSX2 sans
+  surveillance donnent-ils la même copie ?
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
