@@ -3051,6 +3051,17 @@ Modèle de temps du moteur (préparation, 24/12) :
 - A257/A258 (surveillance de PCSX2 sans effet sur son temps ?) : non concluant, les copies « à 1100 » n'ont pas été
   prises à la même frame du jeu (0x473e08 7a6 et 7a9). A261 refait A257 à l'identique : deux runs de PCSX2 sans
   surveillance donnent-ils la même copie ?
+- A260 (`partie3-cd2`, disque au rythme d'un lecteur des deux côtés) : premier écart à 1251, 41 frames après le début du
+  combat (1210) ; même genre qu'A259 (pointeurs vers le tas du bloc 0x4b9fc8).
+- A262 (`--events`, lectures du disque des deux côtés) : le portage lit 512 secteurs en 12 frames (le pas du moteur,
+  114 400 cycles par secteur, environ 43 secteurs par trame) ; PCSX2 lit par blocs de 64 secteurs, environ 17 à 18
+  secteurs par trame au milieu du disque (sa vitesse CAV, plus ses délais) : la lecture du portage est 2,4 fois trop
+  rapide. L'ordre des requêtes diffère aussi (0x832722, 15 secteurs, lue plus tôt dans PCSX2).
+- Moteur (branche `bench`) : `PS2X_CD_SECTOR_CYCLES` (le temps d'un secteur, réglé sur la mesure de PCSX2 : 280 000) et
+  `PS2X_CD_PCSX2_SEEK` (les déplacements de tête de PCSX2 pour un DVD : 100 ms à partir de 14 764 secteurs, 30 ms à
+  partir de 16). A263 compile, A264 recale `partie4` en `partie4-cd3`, A265 compare jusqu'à 1500 avec `--events`.
+- A257/A261 non comparables (A261 avec le disque réel de PCSX2, après la correction de `fastCDVD`) : A266 refait A261
+  (deux runs identiques de PCSX2 donnent-ils la même copie ?) et A267 la même avec surveillance.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
