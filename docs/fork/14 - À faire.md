@@ -3061,6 +3061,11 @@ Modèle de temps du moteur (préparation, 24/12) :
     du modèle de temps quand il est désactivé.
   - Banc : `step_done` (une étape faite avec un code du banc plus ancien est refaite) et la limite d'étapes (désactivée
     depuis le 21/12) confirmés ; la surveillance des blocages (`bench_queue.py`, 25 min sans écrire) confirmée.
+  - PCSX2 du banc (14 commits relus) : journaux et surveillances sans effet sur le jeu quand ils sont éteints ;
+    corrigé : le relevé des cycles (24/12) tournait dans toutes les parties, il ne compte plus qu'avec
+    `BENCH_CYCLE_LOG`. À vérifier par un test : les surveillances d'écriture et de lecture (compilées dans les blocs
+    depuis d27bce9/ed85414) ne changent pas le temps du jeu dans PCSX2 (même partie avec et sans surveillance, mêmes
+    copies de mémoire).
   - Ancien point : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
