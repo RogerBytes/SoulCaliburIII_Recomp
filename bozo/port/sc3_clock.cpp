@@ -95,9 +95,11 @@ namespace sc3::clock
 
         void frameClock(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t count = (g_clockStart + static_cast<uint32_t>((clockNow(runtime) - g_clockBase) / kFrameClockTick)) & kCountMask;
+            const uint64_t since = clockNow(runtime) - g_clockBase;
+            const uint32_t count = (g_clockStart + static_cast<uint32_t>(since / kFrameClockTick)) & kCountMask;
+            // (24/12, bench) the next tick's start, as the lines above (not a whole tick from the poll)
             if (count == g_lastCount)
-                charge(runtime, ctx, kFrameClockTick);
+                charge(runtime, ctx, kFrameClockTick - since % kFrameClockTick);
             g_lastCount = count;
             clockLog("frameclock", ctx, runtime, word(rdram, addr::FrameClockHigh) | count);
             setReturnU32(ctx, word(rdram, addr::FrameClockHigh) | count);
@@ -133,9 +135,15 @@ namespace sc3::clock
     uint32_t lines(PS2Runtime *runtime, R5900Context *ctx)
     {
         const uint64_t line = bozo::port::kernel(runtime).hblank();
-        const uint32_t count = static_cast<uint32_t>(clockNow(runtime) / line) & kCountMask;
+        const uint64_t at = clockNow(runtime);
+        const uint32_t count = static_cast<uint32_t>(at / line) & kCountMask;
+        // (24/12, bench: A243) a poll that finds the count where it was goes on to the next line's start, where the
+        // console's loop sees it change. Charged a whole line from the poll, each line the loop waited took its own
+        // instructions more (about 130 cycles): the boot's calibration (0x12d6c0, 256 lines on the frame clock)
+        // measured 9501 ticks where PCSX2 measures about 9437, the frame's budget 0x473e06 9742 where PCSX2 has
+        // 9676, and the game's frames ended later in their fields than on the console.
         if (count == g_lastLines)
-            charge(runtime, ctx, line);
+            charge(runtime, ctx, line - at % line);
         g_lastLines = count;
         return count;
     }
