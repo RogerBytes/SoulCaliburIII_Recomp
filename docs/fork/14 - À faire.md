@@ -2939,9 +2939,15 @@ Modèle de temps du moteur (préparation, 24/12) :
   huitièmes, puis mis à l'échelle à la fin du bloc (`scaleblockcycles`, `EECycleRate`). Les blocs de PCSX2 sont plus
   lourds : d'où ses frames lentes (une sur cinq environ en combat) que le portage n'a pas.
 - Piste : le recompilateur additionne pour chaque bloc le coût de ses instructions selon la même table que PCSX2, et le
-  charge à la sortie du bloc, derrière une option (désactivée par défaut dans une PR). À vérifier ensuite : les autres
-  attentes que PCSX2 compte (accès mémoire, transferts DMA, VU0).
-- Avant la PR : mesurer le coût en performance (temps moyen par frame avec et sans l'option).
+  charge à la sortie du bloc, derrière une option. À vérifier ensuite : les autres attentes que PCSX2 compte (accès
+  mémoire, transferts DMA, VU0).
+- Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
+  comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
+- Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
+  PCSX2), désactivée par défaut aussi en netplay (les deux joueurs doivent avoir le même réglage).
+- PR de cette option : la proposer désactivée par défaut, avec les preuves : les écarts avec PCSX2 avant et après sur
+  le banc, le coût en performance mesuré (temps moyen par frame avec et sans l'option), et l'effet sur les
+  ralentissements expliqué.
 
 PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront faits :
 - Contenu : produits de la FPU et calculs de VU0 coupés vers zéro par défaut (commits du 21 et 22/12) ; `rsqrt.s` coupé
