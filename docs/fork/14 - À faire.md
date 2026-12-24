@@ -2975,7 +2975,12 @@ PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront 
 
 Avant de montrer le banc (aux développeurs du moteur et du portage), après le gros des écarts :
 - Découper `tools/bench/replay.py` (plus de 8 000 lignes) en plusieurs fichiers par rôle : rejeu, comparaison,
-  remontée, étapes de cause, journaux de PCSX2.
+  remontée, étapes de cause, journaux de PCSX2. Tout ce qui parle à PCSX2 (PINE : avancer d'une frame, lire la mémoire,
+  les manettes) dans un fichier à part : un rangement, sans interface abstraite (aucune autre référence prévue).
+- Référence : PCSX2 seul. Pas de PS2 de développement (petit projet de bénévoles, sans moyens pour ça), donc pas de
+  banc contre une vraie console. Le portage est fidèle à la PS2 pour les calculs (l'arrondi vers zéro vient de tests sur
+  de vraies consoles, ps2autotests ; PCSX2 est bâti sur de tels tests) et fidèle à PCSX2 pour le temps (sa table de
+  coûts des instructions est une approximation, de l'aveu de ses développeurs).
 - Retirer des commentaires les numéros de tests internes (« A219 », « 0-cause-… », dates) : garder la raison, en
   anglais, compréhensible sans l'historique.
 - Mettre à jour `tools/bench/README.md` (le guide d'installation existe déjà ; le banc a beaucoup changé) et y ajouter
