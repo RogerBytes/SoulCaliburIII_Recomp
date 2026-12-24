@@ -5240,3 +5240,13 @@ Bilan le 21/12 à 20h, avec le planning.
   - appui avec une partie de son effet : pris, mais son chargement n'est pas fini à l'appui suivant ; l'appui suivant attend, de la durée lue dans la passe (frame où l'effet est complet).
 - Corrections en route : fenêtre de lecture trop courte (A291 : 20 frames ; A297 : 120), attente mal placée (A293–A295).
 - A299 : premier passage à l'écran 0xb avec le modèle de lecture PCSX2 (CROIX sur 0x6 : l'appui suivant attend 91 frames). A301 : la première flèche sur 0xb n'est prise que 30 frames plus tard que dans l'enregistrement.
+
+### partie5 (25/12, nuit)
+
+- Nouvel enregistrement partie5, fait avec le disque réglé comme PCSX2 (`PS2X_CD_TIMED=1 PS2X_CD_PCSX2_MODEL=1 PS2X_CD_PCSX2_SEEK=1`) : les anciens (partie1 à partie4 et leurs recalages) ne servent plus. Le recalage appui par appui (A289–A301) est abandonné.
+- A303 : les deux passes du portage identiques ; tous les appuis des menus tenus jusqu'au combat. Premier écart dès la 2ᵉ frame du combat (1899) : 0x4ba7c0 / 0x4ba7c4 (compteurs) PCSX2 = portage − 1, 0x4ba0c8, 0x4f2eec, positions.
+- Défaut du banc corrigé : à 2072 (fin de round dans le portage), PCSX2 était joué seul jusqu'à 900 frames vers la phase du portage, puis 816 frames après un appui. L'attente s'arrête maintenant quand l'horloge du combat de PCSX2 avance 60 frames de suite (`PHASE_RUNNING`) : son combat continue, les deux parties se sont séparées avant. A307 : arrêtée après 61 frames.
+- Décision avec Harry (25/12) : l'état du hasard est donné à PCSX2 une seule fois (condition de départ, au premier appui), plus jamais ensuite (`--random-give-always` pour l'ancien comportement).
+- A307 : avec le hasard donné une fois à 784, il reste identique jusqu'à la sélection 0xb ; à l'appui de 1477, 32 mots du hasard diffèrent. A308 liste ces mots (jusqu'à 1480).
+- A306 (aucun hasard donné) : 663 mots diffèrent dès le premier appui (la graine du démarrage).
+- A309 : cycles de PCSX2 par vsync au début du combat (0x4ba7c0, 0x4ba0c8, 0x4f2eec) pour le décalage d'une frame.
