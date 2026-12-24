@@ -2999,6 +2999,17 @@ Modèle de temps du moteur (préparation, 24/12) :
     du tick) suivant. A244 compile ; A245 (portage normal) et A246 (avec le modèle de temps) vérifient : budget
     0x473e06 = 9676 attendu, compteur de vsyncs de 1100 à 1340 (PCSX2 +286), et le nombre d'écarts. À proposer au
     portage seulement après accord de Harry.
+  - A245 (correction de l'horloge, portage normal) : l'étalonnage est corrigé (budget 9675, PCSX2 9676 ; mesure
+    0x8d969, PCSX2 0x8d9a6), mais le compteur de vsyncs ne bouge pas : de 1100 à 1340, portage +244, PCSX2 +290 ;
+    les écarts commencent toujours à 1276. Le budget n'était donc pas la cause des vsyncs en moins.
+  - Nouvel indice (A236, relu) : sur ces 240 frames, le noyau du moteur a déclenché 311 vblanks, mais le gestionnaire
+    de vblank du jeu (0x12fbf8, qui incrémente 0x473e10) n'a compté que +242. Le portage passe donc plus de temps que
+    PCSX2 (311 trames contre 290) et en perd 69 en route. A247 compare, vblank par vblank, celles du noyau et les
+    incréments du jeu.
+  - Correction de l'horloge (lecture inchangée → début de la ligne suivante) : même défaut dans le moteur pour les
+    timers T0 à T3 (`runtime/libs/io.cpp`, une période entière chargée), décrit ainsi dans la spec du moteur
+    (`calllog.md` §2). PR possible plus tard, avec les trois mesures de performance et sans casser les journaux de
+    référence.
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
