@@ -3026,6 +3026,18 @@ Modèle de temps du moteur (préparation, 24/12) :
   - A250 (`PS2X_CD_TIMED=1`, sans recalage) : plus aucune frame du portage au-delà de 6 M de cycles (le chargement ne
     saute plus de trames), mais l'enregistrement ne suit plus : appuis non pris, 231 écarts dès 1219 (comme le 15/12).
     A251 recale `partie4` en `partie4-cd` (`--retime`), A252 compare avec l'option jusqu'à 1400.
+- Vérification complète du code (demandée par Harry le 24/12, en cours) :
+  - Confirmé : la date des écritures du scratchpad et `--cause-when` utilisent la vraie vsync de PCSX2
+    (`pine.frame_count()`), pas 0x473e10 : pas touchés par l'erreur sur ce compteur.
+  - Corrigé : `give_fields` donnait à PCSX2 les « vblanks » que le portage comptait en plus dans une frame (0x473e10,
+    0x473dbc), même sans tolérance : retiré sous `--no-tolerance` (n'avait pas joué dans A219-A250).
+  - Corrigé : sans tolérance, toute paire de valeurs alignées entre 1 et 32 Mo était laissée de côté comme « pointeurs
+    de tas » (des compteurs et des tailles avec) : plus rien n'est laissé de côté.
+  - À tester : le banc donne encore à PCSX2 l'état du hasard du portage à chaque appui et l'adversaire tiré au sort
+    (state.txt « random », « decided ») ; la fonction 0x153ef0 (brassage du hasard pendant les attentes) est neutralisée
+    des deux côtés. Un test sans ces dons dira si le hasard diverge de lui-même.
+  - À revoir : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
+    de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
