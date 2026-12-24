@@ -3092,6 +3092,11 @@ Modèle de temps du moteur (préparation, 24/12) :
 - PCSX2 du banc (9f10bf3) et moteur : la fin de chaque lecture est maintenant écrite des deux côtés (`cdreaddone`,
   `cdreadend`). A275 (`partie4-cd`, jusqu'à 1400, `--events`) les compare lecture par lecture, pour régler la durée des
   lectures du portage sur des fins mesurées, pas sur un débit moyen.
+- A275 figé de 16:57 à 17:26 UTC (PCSX2 et le banc immobiles, sans message), arrêté par `queue/stop`. La surveillance
+  des blocages de la file (25 min) ne joue qu'après un redémarrage de son icône par Harry. Ajouté au banc : un run qui
+  n'écrit rien pendant 10 min écrit dans sa sortie les piles de tous ses fils et son dernier appel PINE, pour savoir
+  où il attend. Soupçon : une attente du pas à pas (`tick()`) avec une capture d'écran ou une sauvegarde d'état. A277
+  refait A275.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
