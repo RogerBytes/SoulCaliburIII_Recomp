@@ -2973,6 +2973,15 @@ PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront 
 - Ne pas demander aux développeurs du moteur de ralentir leurs changements : le fork se met à jour aux moments choisis
   (avant une modification du moteur ou une PR), et un passage court du banc vérifie chaque mise à jour.
 
+Avant de montrer le banc (aux développeurs du moteur et du portage), après le gros des écarts :
+- Découper `tools/bench/replay.py` (plus de 8 000 lignes) en plusieurs fichiers par rôle : rejeu, comparaison,
+  remontée, étapes de cause, journaux de PCSX2.
+- Retirer des commentaires les numéros de tests internes (« A219 », « 0-cause-… », dates) : garder la raison, en
+  anglais, compréhensible sans l'historique.
+- Mettre à jour `tools/bench/README.md` (le guide d'installation existe déjà ; le banc a beaucoup changé) et y ajouter
+  un exemple de résultat (le cas `rsqrt.s` : 317 résultats à une unité de PCSX2, 0 après).
+- Simplifier l'installation (VM Windows, PCSX2 modifié, Lutris) : voir le tableau du setup.
+
 Netplay (pour plus tard) :
 - Le moteur a déjà un mode déterministe (`PS2X_DETERMINISTIC=1`, venu du projet d'origine) : tout ce que le jeu voit
   suit l'horloge interne. En jeu normal (temps réel), les minuteries du jeu et l'horloge du son de l'IOP suivent celle
