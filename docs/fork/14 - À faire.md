@@ -3082,6 +3082,16 @@ Modèle de temps du moteur (préparation, 24/12) :
 - A268 : recalage `partie4-cd3` réussi (disque au pas mesuré de PCSX2 ; appuis de la sélection des personnages retardés
   de 40 frames ; combat à 1652). A269 arrêté (son `--until 1500` finissait avant le combat), remplacé par A272
   (jusqu'à 1800, `--events`).
+- A272 (`partie4-cd3`, 280 000 cycles par secteur et les déplacements de tête de PCSX2) : moins bon. Le premier écart
+  arrive à 1648, avant même le combat, et dans la sélection des personnages la logique du menu de PCSX2 prend jusqu'à
+  25 frames d'avance sur celle du portage (A259, au pas de 114 400 : 0 à 2 frames). Le débit moyen mesuré dans PCSX2
+  (environ 1 050 secteurs par seconde, presque partout sur le disque) ne donne pas la fin de chaque lecture : réglage
+  abandonné, retour au réglage d'A259. Le relevé de A272 montre aussi que PCSX2 commence à lire les données du combat
+  bien plus tard que le portage (ses lectures 0x1038911 et suivantes ont lieu après le début du combat, celles du
+  portage juste avant).
+- PCSX2 du banc (9f10bf3) et moteur : la fin de chaque lecture est maintenant écrite des deux côtés (`cdreaddone`,
+  `cdreadend`). A275 (`partie4-cd`, jusqu'à 1400, `--events`) les compare lecture par lecture, pour régler la durée des
+  lectures du portage sur des fins mesurées, pas sur un débit moyen.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
