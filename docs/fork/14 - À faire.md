@@ -2920,7 +2920,11 @@ Suivi (nuit du 23 au 24/12) :
 Suivi (24/12, nuit) :
 - A224 (partie4 sans « une vsync par frame », `--field-per-frame`) : mêmes écarts avec les mêmes valeurs (0x4bc124,
   0x4d9940 à une unité près), environ 5 frames plus tôt dans la numérotation du portage, et un écart de plus à 1233
-  (124 mots) : ce réglage n'est pas la cause. A225 (sans ce réglage, PCSX2 sans accélération, `EECycleRate=0`) en cours.
+  (124 mots) : ce réglage n'est pas la cause. A225 (sans ce réglage, PCSX2 sans accélération, `EECycleRate=0`) :
+  exactement les mêmes écarts. Compteur de vsyncs 0x473e10 de 1100 à 1340 : PCSX2 +287 vsyncs (+289 avec
+  `EECycleRate=1`), le portage sans « une vsync par frame » +243 pour 240 frames. Le modèle de temps du moteur ne fait
+  presque aucune frame lente là où PCSX2 en fait une sur cinq : les réglages du banc ne sont pas en cause, c'est le
+  temps de calcul que le moteur prête à chaque frame qui diffère de celui de PCSX2.
 - A226 : remontée de l'écart d'une unité de 0x4d9940 à 1405, pour chercher une autre opération qui calcule autrement
   que PCSX2. Si A225 et A226 ne trouvent rien côté banc : le moteur comptera les vsyncs des chargements et des frames
   lentes comme PCSX2 (accord de Harry), derrière une option qui garde le mode actuel.
