@@ -3035,6 +3035,17 @@ Modèle de temps du moteur (préparation, 24/12) :
 - A256 : PCSX2 écrit, à chaque vsync, T0, T3 et le compteur de frames du jeu (0x473e08) : quelles frames du combat
   durent deux vsyncs dans PCSX2 et une dans le portage. A253 a échoué (`partie3-cd` existait déjà) : A255 recale
   `partie3` en `partie3-cd2`.
+- Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
+  compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
+  et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
+  - « PCSX2 compte des vsyncs en plus pendant les chargements » (suivis du 23/12) : ce sont des tours de la boucle de
+    chargement, que le portage ne fait pas parce que sa lecture du disque est instantanée (`PS2X_CD_TIMED`) ;
+  - « un frame sur cinq dure deux vsyncs dans PCSX2 en combat » : non mesuré par vsync à ce moment-là ; A256 le mesure ;
+  - le plan « modèle de temps du moteur » (coût par instruction, attentes du processeur graphique) : bâti sur cet
+    écart, suspendu ; la liste à cocher des causes du temps manquant est sans objet sous cette forme ;
+  - les chaînes de décalage d'une frame mises de côté « en attendant la correction du moteur » : à reprendre une fois
+    le décalage du combat (A252) compris ;
+  - A223 (le compteur donné à PCSX2) : sans conclusion valable.
 - Vérification complète du code (demandée par Harry le 24/12, en cours) :
   - Confirmé : la date des écritures du scratchpad et `--cause-when` utilisent la vraie vsync de PCSX2
     (`pine.frame_count()`), pas 0x473e10 : pas touchés par l'erreur sur ce compteur.
