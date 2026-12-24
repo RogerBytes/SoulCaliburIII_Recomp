@@ -2981,7 +2981,20 @@ Modèle de temps du moteur (préparation, 24/12) :
     vaut 0x8d9a6 dans PCSX2 et 0x8e904 dans le portage. L'étalonnage de démarrage du jeu ne donne pas le même résultat :
     les lectures de T0 et T3 sont remplacées dans le portage par `sc3_clock.cpp` (port), le moteur n'y est pour rien.
     Liste : les attentes du processeur graphique et les autres points ne sont plus la première piste.
-  - A239 : `--cause-history 473e30@120`, la remontée automatique sur cette mesure de démarrage.
+  - A239 : `--cause-history 473e30@120` : 0x473e30 diffère dès la première copie (frame 60 ; PCSX2 0x8d9a6, portage
+    0x8e904), étape suivante mise en file seule (`0-cause-first-473e30-60`).
+  - Lecture du code : le budget 0x473e06 vaut 0x473e30 × (1/59,94) (0x13c990, 0x12d7c0) ; 0x473e30 est la mesure de
+    l'horloge T0 (BUSCLK/256, 576 000 Hz en théorie) sur 256 lignes, ramenée à la seconde. PCSX2 : 580 006, soit
+    576 000 × 1,0070 (le rapport des lignes PAL et NTSC : mesure faite en PAL 50 Hz au démarrage, formule NTSC) ;
+    portage : 584 964, soit 0,85 % de plus que PCSX2. La ligne ou l'horloge de frame du portage, au démarrage en PAL,
+    n'a pas la durée de PCSX2 (`sc3_clock.cpp` : `lines()`, `frameClock()`, et leur charge à chaque lecture répétée).
+- Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
+  d'autres jeux) :
+  - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
+    du jeu (relevé par endroit de PCSX2, `BENCH_CYCLE_LOG`) : travail en trop ou attente réglée autrement ;
+  - les « constantes de démarrage » : les mots qui diffèrent dès le début et ne bougent plus (comme 0x473e06 et
+    0x473e30), listés, et la remontée lancée seule sur le premier ;
+  - limite : la correction reste propre au jeu quand le portage remplace ses horloges par son propre code.
 - Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
