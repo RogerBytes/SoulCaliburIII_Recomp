@@ -6,6 +6,8 @@
 #include "bozo/app/precise_sleep.h"
 #include "bozo/ee/kernel.h"
 
+#include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -70,9 +72,24 @@ namespace sc3::clock
             return count < from ? count + 0x10000u - from : count - from;
         }
 
+        // (24/12, bench: SC3_CLOCK_LOG) the first clock reads, their caller, value and EE cycle: the boot's calibration
+        // of the frame clock against the lines (0x12d6c0-0x12d7c0) set beside PCSX2's
+        void clockLog(const char *what, R5900Context *ctx, PS2Runtime *runtime, uint32_t value)
+        {
+            static const bool on = std::getenv("SC3_CLOCK_LOG") != nullptr;
+            static uint32_t n = 0;
+            if (!on || n >= 3000)
+                return;
+            ++n;
+            std::fprintf(stderr, "[sc3:clock] %s ra 0x%x value 0x%x cycle %llu\n", what, getRegU32(ctx, 31), value,
+                         static_cast<unsigned long long>(bozo::port::now(runtime)));
+        }
+
         void linesCall(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
-            setReturnU32(ctx, lines(runtime, ctx));
+            const uint32_t v = lines(runtime, ctx);
+            clockLog("lines", ctx, runtime, v);
+            setReturnU32(ctx, v);
             ctx->pc = getRegU32(ctx, 31);
         }
 
@@ -82,6 +99,7 @@ namespace sc3::clock
             if (count == g_lastCount)
                 charge(runtime, ctx, kFrameClockTick);
             g_lastCount = count;
+            clockLog("frameclock", ctx, runtime, word(rdram, addr::FrameClockHigh) | count);
             setReturnU32(ctx, word(rdram, addr::FrameClockHigh) | count);
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -94,6 +112,7 @@ namespace sc3::clock
 
         void frameClockRestart(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
+            clockLog("restart", ctx, runtime, 0);
             restart(runtime, 0u);
             ctx->pc = getRegU32(ctx, 31);
         }
