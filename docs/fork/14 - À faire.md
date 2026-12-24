@@ -3111,6 +3111,15 @@ Modèle de temps du moteur (préparation, 24/12) :
   lecture de 512 secteurs en 11,9 trames, contre 27 à 35 dans PCSX2 ; 70 secteurs en 1,6 contre 6. Le moteur
   (`PS2X_CD_PCSX2_MODEL`, branche `bench`) reprend ces mesures. A280 compile, A281 recale `partie4` en `partie4-cd4`,
   A282 compare jusqu'à 1900.
+- A281/A282 (modèle de lecture de PCSX2) : les durées des lectures communes collent maintenant (512 secteurs : portage
+  32,4 / 26,4 trames, PCSX2 34 / 27 ; 288 : 16,7 / 18 ; 411 : 21,2 / 22 ; une lecture lointaine de 8 secteurs : 6,4 / 6),
+  et l'écran du démarrage arrive à la frame 240 du portage (PCSX2 : 235). Mais le recalage a dû retarder de 40 frames
+  les appuis de la sélection (écran 0x7), où la logique de PCSX2 prend alors 29 frames d'avance, et le portage y lit
+  d'autres secteurs que PCSX2 (847167… : sans doute d'autres personnages survolés). Le combat est aligné, mais la logique
+  du combat démarre 33 frames après son écran dans PCSX2 et 91 dans le portage ; 173 écarts dès 1708. Limite : un
+  enregistrement fait sans ces options ne se laisse pas recaler à la sélection par des retards fixes. Pistes : un
+  recalage par « menu prêt » (chaque appui placé après que le curseur est immobile dans le portage), ou un nouvel
+  enregistrement fait par Harry avec les options. A283/A284 essaient `partie3`.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
