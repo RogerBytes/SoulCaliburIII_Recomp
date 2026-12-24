@@ -3102,6 +3102,15 @@ Modèle de temps du moteur (préparation, 24/12) :
   sans fin. Corrigé (il avance d'une vsync à la fois). Aussi : après une vsync tenue, le compteur du jeu est lu une
   fois (3 s perdues à chaque vsync de chargement sinon) ; une capture d'écran demandée sous le pas à pas fait passer
   sa vsync. A278 et A279 refont A275 et A276.
+- A278/A279 (après la correction des blocages) : finis en 347 et 283 s (A259 : 1681 s), sans blocage. A278 redonne
+  exactement A259 (premier écart à 1358, 67 écarts) : le banc est reproductible.
+- Mesure du lecteur de PCSX2 (A278, 709 lectures par blocs de 64 secteurs) : un bloc de 64 secteurs à la suite du
+  précédent prend 3,3 trames (environ 19 secteurs par trame) ; une petite lecture (16 secteurs ou moins) à la suite de
+  la précédente vient de sa lecture d'avance, en 0,2 trame ; un déplacement de tête lointain (14 764 secteurs ou plus)
+  coûte environ 6 trames (100 ms), un proche environ 1,7 trame (30 ms). Côté portage (114 400 cycles par secteur) : une
+  lecture de 512 secteurs en 11,9 trames, contre 27 à 35 dans PCSX2 ; 70 secteurs en 1,6 contre 6. Le moteur
+  (`PS2X_CD_PCSX2_MODEL`, branche `bench`) reprend ces mesures. A280 compile, A281 recale `partie4` en `partie4-cd4`,
+  A282 compare jusqu'à 1900.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
