@@ -3097,6 +3097,11 @@ Modèle de temps du moteur (préparation, 24/12) :
   n'écrit rien pendant 10 min écrit dans sa sortie les piles de tous ses fils et son dernier appel PINE, pour savoir
   où il attend. Soupçon : une attente du pas à pas (`tick()`) avec une capture d'écran ou une sauvegarde d'état. A277
   refait A275.
+- Cause des blocages d'A275/A276/A277 (piles écrites par la surveillance d'A277) : `press_again` (l'appui répété quand
+  un écran n'arrive pas) attendait que PCSX2 avance sans le faire avancer, PCSX2 étant tenu par le pas à pas : attente
+  sans fin. Corrigé (il avance d'une vsync à la fois). Aussi : après une vsync tenue, le compteur du jeu est lu une
+  fois (3 s perdues à chaque vsync de chargement sinon) ; une capture d'écran demandée sous le pas à pas fait passer
+  sa vsync. A278 et A279 refont A275 et A276.
 - Correction de lecture (24/12, A249) à appliquer à toute la doc : 0x473e10 n'est pas un compteur de vsyncs mais le
   compteur de tours de la boucle principale du jeu (incrémenté par 0x12fbd0 ; déjà décrit ainsi le 16/12, tests 633-636
   et 733, puis mal nommé à partir du 21/12). Conclusions annulées ou à revoir :
