@@ -3070,6 +3070,10 @@ Modèle de temps du moteur (préparation, 24/12) :
     `PS2X_CLOCK_DRIFT`, `PS2X_NUSOUND_DELAY`, `PS2X_RANDOM_LOG`, `PS2X_SKIP`, `SC3_CLOCK_LOG`), sauf 971c9c5 (la lecture
     d'horloge inchangée va au début de la ligne suivante) : une correction, prouvée par A245 (budget 9675, PCSX2 9676 ;
     9742 avant), à proposer au portage avec l'accord de Harry.
+  - `compare.py`, `port.py`, `pine.py`, `retime.py`, `clean_disk.py` relus : rien n'y est laissé de côté ni donné (les
+    écrans du portage absents de PCSX2 sont signalés comme un problème, la fonction 0x153ef0 est neutralisée des deux
+    côtés aussi pendant l'enregistrement). `fetch_pcsx2.py` prend la dernière publication du PCSX2 du banc (« latest »
+    de GitHub) : confirmé par les versions affichées en tête des tests.
   - Ancien point : les options du moteur `PS2X_SYNCV_WAIT` (inutile, A237) et `PS2X_CONSOLE_TIMING` (faite pour un écart
     de vsyncs qui venait en fait du disque).
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
