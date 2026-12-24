@@ -2950,6 +2950,17 @@ Modèle de temps du moteur (préparation, 24/12) :
   transferts vers VU1 et le GS, que le moteur fait instantanément ; fonctions de bibliothèque exécutées en natif, sans
   coût). A232 (variante DIE=1, coût moitié moindre) arrêté : il ne pouvait pas en montrer plus.
 - Suite : mesurer dans PCSX2 ce qui remplit ses frames (cycles de l'EE exécutés, attentes) avant d'aller plus loin.
+- Liste des causes possibles du temps qui manque au portage (PCSX2 : +285 vsyncs de 1100 à 1340, le portage +242
+  avec l'option) :
+  - [x] le coût de chaque instruction de l'EE (table de PCSX2) : fait (A231), +2 vsyncs seulement ;
+  - [x] les réglages du banc : « une vsync par frame » (A224) et l'accélération de PCSX2 (A225) : pas en cause ;
+  - [ ] les attentes de l'EE pendant les envois au processeur graphique (DMA vers VIF1/GIF, VU1, GS), instantanés dans
+    le moteur ;
+  - [ ] les fonctions de bibliothèque exécutées en natif par le moteur, sans coût ;
+  - [ ] le temps des accès mémoire (PCSX2 ne le compte que par sa table : à vérifier) ;
+  - [ ] les lectures du disque (le moteur charge 114 400 cycles par secteur ; PCSX2 avec `fastCDVD`) ;
+  - [ ] l'IOP (son, manettes) et ses échanges avec l'EE (SIF).
+  A234 (temps de travail et d'attente de l'EE à chaque vsync, des deux côtés) dit lesquelles regarder d'abord.
 - Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
