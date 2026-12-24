@@ -2960,6 +2960,10 @@ Modèle de temps du moteur (préparation, 24/12) :
 PR des arrondis (projet d'origine), à proposer quand A225, A226 et A228 seront faits :
 - Contenu : produits de la FPU et calculs de VU0 coupés vers zéro par défaut (commits du 21 et 22/12) ; `rsqrt.s` coupé
   vers zéro (commits du 23/12, regroupés en un seul). Les outils du banc (`PS2X_*` de mesure) restent sur le fork.
+- Réglage (Harry, 24/12) : arrondi vers zéro activé par défaut, partout (une correction de calcul, sans effet visible
+  pour le joueur), désactivable seulement par les options d'environnement (`PS2X_FPU_MUL=nearest`, `PS2X_VU0_MATH=nearest`,
+  `PS2X_FPU_RSQRT=nearest`), pas dans le menu en jeu, même pas l'onglet Debug. Si la mesure montre un coût notable :
+  désactivé par défaut, activé pour le banc.
 - Avant l'envoi : mesurer le coût en performance (temps moyen par frame sur une même partie, arrondi vers zéro contre
   `PS2X_FPU_MUL=nearest` / `PS2X_VU0_MATH=nearest` / `PS2X_FPU_RSQRT=nearest`). Si le coût est notable : le réduire, ou
   proposer l'arrondi en option plutôt que par défaut.
