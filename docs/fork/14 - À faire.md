@@ -2971,8 +2971,17 @@ Modèle de temps du moteur (préparation, 24/12) :
     (PCSX2 +286). Le jeu n'appelle `sceGsSyncV` que 3 fois, au démarrage : il se cale sur ses propres boucles, que le
     portage remplace par `sc3_clock.cpp` (lignes, horloge de frame) et dont il retire les attentes du GS
     (`sc3_patches.txt`, « Main loop: FINISH timeout, budget wait »). Piste écartée.
-  - A238 : le temps de PCSX2 par endroit du programme (pc par 256 octets, à chaque vsync) en combat : quelle boucle
-    d'attente s'allonge dans les frames à deux vsyncs (attente du FINISH du GS ou des transferts, ou budget de frame).
+  - A238 (temps de PCSX2 par endroit du programme, combat) : l'EE de PCSX2 passe environ 80 % de chaque vsync dans la
+    boucle de budget de frame du jeu (0x12e6c0-0x12e810, qui lit l'horloge de frame T0 et les lignes T3 par 0x148180) ;
+    le travail du jeu tient en environ 1 M de cycles par vsync. Les frames à deux vsyncs ne viennent donc pas d'un
+    travail trop long mais du réglage du jeu sur ses propres horloges : il attend que l'horloge de frame atteigne 94 %
+    de son budget (0x473e06), puis un nombre de lignes depuis la vblank.
+  - Écart trouvé dans les copies de mémoire (1100 et 1340, constants) : le budget de frame 0x473e06 vaut 9676 dans PCSX2
+    et 9742 dans le portage ; la mesure de démarrage 0x473e30 (horloge de frame sur 256 lignes, 0x12d6c0-0x12d7c0)
+    vaut 0x8d9a6 dans PCSX2 et 0x8e904 dans le portage. L'étalonnage de démarrage du jeu ne donne pas le même résultat :
+    les lectures de T0 et T3 sont remplacées dans le portage par `sc3_clock.cpp` (port), le moteur n'y est pour rien.
+    Liste : les attentes du processeur graphique et les autres points ne sont plus la première piste.
+  - A239 : `--cause-history 473e30@120`, la remontée automatique sur cette mesure de démarrage.
 - Effet de l'option : le portage reproduit les ralentissements de la console (une frame trop chargée dure deux vsyncs,
   comme sur PS2), même sur un PC puissant ; le joueur voit des saccades aux moments chargés.
 - Réglage décidé (Harry, 24/12) : désactivée par défaut (partie normale), activée pour le banc (comparaison avec
