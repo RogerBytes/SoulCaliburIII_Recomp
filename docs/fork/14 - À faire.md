@@ -2909,6 +2909,13 @@ Suivi (nuit du 23 au 24/12) :
 - Décision à prendre (Harry) : faire compter au portage les vsyncs des chargements et des frames lentes comme la PS2
   (PCSX2), ou admettre ces écarts de temps. En attendant, les étapes de remontée qui en découlent sont suspendues ;
   A219 et A220 (partie4 et partie3 complètes) tournent.
+- A219 (partie4, `rsqrt.s` corrigé, sans aucune recopie) : premiers écarts inchangés (1276 0x4ba418, 1393 0x4bc124,
+  1405 0x4d9940 à une unité près) ; 3 272 écarts en tout (31 avant : les compteurs et `phasestate` ne sont plus
+  recopiés). A220 (partie3) : premier écart à 1060, début du combat, 464 mots de l'état des combattants (ce que
+  `phasestate` recopiait).
+- A223 (test : compteur de vsyncs recopié du portage) : non concluant, le banc ne le recopie qu'à partir du premier
+  écart (1276), longtemps après les chargements qui l'ont fait diverger. La seule vérification valable est dans le
+  moteur : faire compter au portage les vsyncs des chargements. Décision de Harry attendue.
 
 Ordre (19/12, 5h50, Harry) : la remontée automatique de la cause d'abord (urgent), puis C6, E16, A1, A2, puis A3.
 Ordre précédent (18/12, 23h40) : C6, puis E16, puis A1 (avec la remontée automatique de la cause), puis A2, tous à
