@@ -3026,6 +3026,15 @@ Modèle de temps du moteur (préparation, 24/12) :
   - A250 (`PS2X_CD_TIMED=1`, sans recalage) : plus aucune frame du portage au-delà de 6 M de cycles (le chargement ne
     saute plus de trames), mais l'enregistrement ne suit plus : appuis non pris, 231 écarts dès 1219 (comme le 15/12).
     A251 recale `partie4` en `partie4-cd` (`--retime`), A252 compare avec l'option jusqu'à 1400.
+- A252 (`partie4-cd` recalée, `PS2X_CD_TIMED=1`) : les écrans et les appuis suivent (2 appuis du combat à l'heure) ;
+  111 écarts dès 1314, 9 frames après le début du combat (1305) : les compteurs des deux combattants ont une unité de
+  moins dans PCSX2 (7 contre 8), PCSX2 a une frame de jeu de retard. A254 (même chose sans donner le hasard) : les mêmes
+  111 écarts ; le hasard diffère de 663 mots dès le premier appui (frame 466) et ne se rejoint jamais : sa graine vient
+  du compteur de lignes lu au démarrage (0x12d5e4, `Lines` dans le portage), une valeur de temps ; le banc le donne donc
+  à PCSX2 comme une condition de départ (comme les appuis), pas comme une tolérance.
+- A256 : PCSX2 écrit, à chaque vsync, T0, T3 et le compteur de frames du jeu (0x473e08) : quelles frames du combat
+  durent deux vsyncs dans PCSX2 et une dans le portage. A253 a échoué (`partie3-cd` existait déjà) : A255 recale
+  `partie3` en `partie3-cd2`.
 - Vérification complète du code (demandée par Harry le 24/12, en cours) :
   - Confirmé : la date des écritures du scratchpad et `--cause-when` utilisent la vraie vsync de PCSX2
     (`pine.frame_count()`), pas 0x473e10 : pas touchés par l'erreur sur ce compteur.
