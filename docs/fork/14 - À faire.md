@@ -5221,3 +5221,12 @@ Le banc tourne en continu, avec des tests toujours en file et des réveils progr
 9. C8 (catalogue des corrections).
 
 Bilan le 21/12 à 20h, avec le planning.
+
+### A285–A290 (24/12 au soir)
+
+- A285 (partie4-cd) et A286 (partie3-cd2) entiers, au réglage d'A259 (disque à 114 400 cycles par secteur, PCSX2 sans fastCDVD) : **inutilisables**. Sans le modèle de lecture de PCSX2 dans le portage, PCSX2 arrive à l'écran 0x8 environ 700 frames après le portage et dépasse un appui de 840 à 870 frames ; ce qui est comparé ensuite n'est pas un résultat. Erreur de choix de test.
+- A284 (partie3-cd4 jusqu'à 1900) : pas un résultat non plus (PCSX2 51 frames après un appui à 1593). Les menus restent décalés surtout à la sélection (0xb : 328 frames où les mots de curseur diffèrent).
+- Conclusion : les retards fixes du recalage (`retime.py`) changent les choix à la sélection.
+- Nouveau recalage `--retime-menu-ready` (replay.py) / `--menu-ready` (retime.py) : chaque appui est placé sur la logique de son menu (les pas du compteur de menu le plus actif de l'écran, `MENU_COUNTERS` sans le mot de frame), à la même valeur que dans l'enregistrement, puis le même nombre de frames après. Un appui déplacé change les chargements qui suivent : un appui au plus est réglé par essai, les suivants suivent du même décalage. Compteur forçable par `RETIME_COUNTER`.
+- A287 : l'enregistrement partie3 rejoué tel quel ne donne plus ses écrans avec le portage d'aujourd'hui (0x1e à 481 au lieu de 423). Le recalage « menu prêt » part donc d'abord de l'enregistrement recalé par écrans à l'allure d'origine (`partie3-base`, gardé).
+- A289 (recalage) et A290 (comparaison jusqu'à 1900) en file.
