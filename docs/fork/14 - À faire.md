@@ -3010,6 +3010,12 @@ Modèle de temps du moteur (préparation, 24/12) :
     timers T0 à T3 (`runtime/libs/io.cpp`, une période entière chargée), décrit ainsi dans la spec du moteur
     (`calllog.md` §2). PR possible plus tard, avec les trois mesures de performance et sans casser les journaux de
     référence.
+  - A246 (correction de l'horloge et modèle de temps) : mêmes 17 écarts qu'A245, premier à 1276.
+  - A247 (vblanks du noyau et incréments de 0x473e10, frame par frame) : en combat, 1 vblank donne 1 incrément, comme
+    dans PCSX2. Les 64 vblanks perdues sont toutes dans le chargement de 1224 à 1231 : des frames de 59, 105 et
+    118 M de cycles, 12 à 24 vblanks du noyau chacune, 1 ou 2 incréments seulement. Le décalage du compteur vient donc
+    de ce chargement, pas du rythme du combat. A249 : l'interruption vblank (cause 2) est-elle masquée par le jeu
+    pendant ce chargement (vblanks fusionnées dans `Kernel::irq`) ?
 - Banc, à faire une fois la cause confirmée (idée de Harry, 24/12 : que le banc retrouve seul ce genre de cause sur
   d'autres jeux) :
   - un rapport de rythme : vsyncs par frame des deux côtés, et part de chaque vsync passée dans les boucles d'attente
