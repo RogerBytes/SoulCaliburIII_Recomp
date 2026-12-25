@@ -5310,3 +5310,4 @@ Bilan le 21/12 à 20h, avec le planning.
 - Si un résultat ne colle pas, on cherche la cause ; on ne la compense pas par une constante (les délais de fin de lecture de 1,15 puis 1,40 trame ont été retirés pour cette raison).
 - Pendant les chargements, situer chaque mesure par rapport aux vsyncs de PCSX2 (événement `vsync` du journal) et non par la trame du banc : le compteur du jeu n'aligne pas les deux côtés à la vsync près.
 - Avant de conclure sur un test, vérifier qu'il a tourné avec le bon code : moteur poussé sur `github/bench` et rebâti, aucun `queue/stop` en attente, sc3.exe bien arrêté entre deux tests.
+- Une explication non confirmée par une mesure est écrite « hypothèse » dans la doc, jusqu'à la mesure qui la confirme ou l'écarte (la piste sceCdSync(0) de la latence de fin de lecture, écrite comme probable, était fausse).
