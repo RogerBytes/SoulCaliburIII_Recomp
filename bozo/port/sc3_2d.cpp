@@ -2331,7 +2331,8 @@ namespace sc3
         };
 
         // The packets 0x1134A0 builds for `item` (false: it returns before any), on a copy of VU0 that ends as the game's.
-        bool stripBuild(uint32_t item, Vu0 &vu, StripCall &call)
+        // `clippedVertices`: the ones behind the view or off the GS's range, by their place in the item.
+        bool worldStripBuild(uint32_t item, Vu0 &vu, StripCall &call, uint32_t packetVertices, std::vector<uint32_t> *clippedVertices)
         {
             if (peek8(item + 0x1Eu) == 0u)
                 return false;
@@ -2381,13 +2382,14 @@ namespace sc3
             else
                 fixedDepth = FPU_C_OLT_S(peekFloat(item + 0x28u), 0.0f);
             int32_t restart = 0;
+            uint32_t vertex = 0;
             int32_t left = static_cast<int32_t>(count);
             const std::vector<Qword> *previous = nullptr;
             while (left > 0)
             {
                 const int32_t total = left;
-                left -= static_cast<int32_t>(kStripPacketVertices);
-                const uint32_t n = left < 0 ? static_cast<uint32_t>(total) : kStripPacketVertices;
+                left -= static_cast<int32_t>(packetVertices);
+                const uint32_t n = left < 0 ? static_cast<uint32_t>(total) : packetVertices;
                 StripPacket &packet = call.packets.emplace_back();
                 if (call.packets.size() > 1u)
                     previous = &call.packets[call.packets.size() - 2u].words;
@@ -2408,7 +2410,7 @@ namespace sc3
                 const uint64_t gifTag = vertices | tag;
                 w[tagAt] = {static_cast<uint32_t>(gifTag), static_cast<uint32_t>(gifTag >> 32), 0x412u, 0u};
                 vf[20] = ps2_vsub(vf[0], one);
-                for (uint32_t i = 0; i < n; ++i, p += 0x40u)
+                for (uint32_t i = 0; i < n; ++i, ++vertex, p += 0x40u)
                 {
                     vf[3] = loadVec(p + 0x10u);
                     vu.acc = ps2_vmul(vf[31], one);
@@ -2468,6 +2470,8 @@ namespace sc3
                     }
                     if (clipped)
                     {
+                        if (clippedVertices)
+                            clippedVertices->push_back(vertex);
                         vf[5] = put(vf[5], vf[24], 8u);
                         restart = 2;
                     }
@@ -2496,6 +2500,8 @@ namespace sc3
             }
             return true;
         }
+
+        bool stripBuild(uint32_t item, Vu0 &vu, StripCall &call) { return worldStripBuild(item, vu, call, kStripPacketVertices, nullptr); }
 
         // ---- 0x114B50 (a0 -> item): 0x1134A0's item and packets in screen space (the fight's health gauges): the view's 2D
         // matrix (+0x460, times +0x10 when +0x1D is 1 or 2), X / Y as it gives them, Z times the Z scale (+0x28, 1 when
