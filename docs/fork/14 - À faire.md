@@ -5280,3 +5280,11 @@ Bilan le 21/12 à 20h, avec le planning.
 - A345 (lecteur exact + libc du jeu) : le hasard identique pendant toute la sélection (plus aucun mot à part à 1477, 1491, 1502…).
 - A346 : au début du combat (1890) restent des pointeurs du tas (0x4ba010 : 0x8b7890 / 0x8b5950) et 0x4d77e0 (0x000d000d contre 0x000c000c). A347 : l'arène 0x4767e0 identique jusqu'à 1889. A348 : 0x4d77e0 à part à partir de 1650 (identique à 1620) ; remontée automatique en cours.
 - À proposer à Harry : `PS2X_NO_NATIVE=libc,libm` et `PS2X_CD_PCSX2_EXACT=1` par défaut au banc ; un nouvel enregistrement avec ces réglages.
+
+### Fin de nuit (25/12, matin)
+
+- Réglages à garder pour la suite (partie5) : `PS2X_CD_TIMED=1 PS2X_CD_PCSX2_EXACT=1 PS2X_NO_NATIVE=libc,libm`. Avec eux : lectures du disque à moins d'un dixième de trame de PCSX2, tas identique, hasard identique pendant toute la sélection.
+- Remontées en cours :
+  - 0x509f98 / 0x509f9c (liste remplie par 0x152938 depuis 0x2062a4) : écritures décalées de −2 à +1 frame, à part depuis au moins 975 ; remontée automatique en cours (fenêtres de 120 frames).
+  - 0x46dd70 (zone de calcul, écrite par 0x120e4c / 0x102e54 / 0x11e6dc, valeurs voisines de 32 000) : dernier bit différent (PCSX2 46faeeef, portage 46faeef0) entre 1380 et 1470, puis de nouveau à 1516. `PS2X_VU0_ADD=truncate` n'y change rien (A351). Famille connue des flottants à quelques bits (F1, la caméra) : à reprendre avec la trace des opérations flottantes (--pcsx2-trace des écrivains à 1380).
+  - Au début du combat (1890) : pointeurs du tas (0x4ba010) et 0x4d77e0 : conséquences des deux pistes ci-dessus (allocations faites dans un autre ordre).
