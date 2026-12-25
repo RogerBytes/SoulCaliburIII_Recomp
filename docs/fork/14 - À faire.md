@@ -5288,3 +5288,10 @@ Bilan le 21/12 à 20h, avec le planning.
   - 0x509f98 / 0x509f9c (liste remplie par 0x152938 depuis 0x2062a4) : écritures décalées de −2 à +1 frame, à part depuis au moins 975 ; remontée automatique en cours (fenêtres de 120 frames).
   - 0x46dd70 (zone de calcul, écrite par 0x120e4c / 0x102e54 / 0x11e6dc, valeurs voisines de 32 000) : dernier bit différent (PCSX2 46faeeef, portage 46faeef0) entre 1380 et 1470, puis de nouveau à 1516. `PS2X_VU0_ADD=truncate` n'y change rien (A351). Famille connue des flottants à quelques bits (F1, la caméra) : à reprendre avec la trace des opérations flottantes (--pcsx2-trace des écrivains à 1380).
   - Au début du combat (1890) : pointeurs du tas (0x4ba010) et 0x4d77e0 : conséquences des deux pistes ci-dessus (allocations faites dans un autre ordre).
+
+### Latence de fin de lecture (25/12, matin)
+
+- Mesure (A330 contre A323, partie5) : d'une lecture à la suivante (début à début), PCSX2 met 1,15 frame de plus que le portage, lecture après lecture (0,9 plus tard dans la partie) : le temps que la fin de lecture remonte au jeu (pilote de l'IOP, SIF, scrutation par le jeu).
+- Moteur (63ec56d) : avec `PS2X_CD_PCSX2_EXACT=1`, la fin de lecture que voit le jeu arrive 5 658 000 cycles EE (1,15 frame) après celle du lecteur (`PS2X_CD_DONE_LATENCY` pour la changer).
+- A355 : les intervalles début à début tombent à 0,00 frame près sur la plupart des lectures du démarrage. Reste un cas : la lecture de N secteurs qui suit une lecture d'1 secteur au même endroit (579935, 741524, 778744, 894860…) : 9,23 frames dans le portage contre 10,39 chez PCSX2 (+1,16). Piste : l'attente bloquante sceCdSync(0) du portage reprend à la synchronisation verticale suivant la fin (cd.cpp, sync), celle de PCSX2 dès la réponse de l'IOP.
+- A356 (partie5 jusqu'à 1480 avec cette latence) : le hasard diffère de nouveau à 1477. partie5 a été enregistré avec l'ancien modèle du disque : ses appuis ne tombent plus au même moment des menus. Un nouvel enregistrement avec `PS2X_CD_TIMED=1 PS2X_CD_PCSX2_EXACT=1 PS2X_NO_NATIVE=libc,libm` est nécessaire pour la suite.
