@@ -9,6 +9,7 @@
 #include "sc3_recolour.h"
 #include "sc3_plugins.h"
 #include "sc3_live_picture.h"
+#include "sc3_strip_clip.h"
 
 #include "bozo/render/mesh_pack.h"
 #include "bozo/render/renderer.h"
@@ -137,10 +138,10 @@ namespace sc3
             packs::TexturePack textures;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::shared_ptr<bozo::render::Texture>> decoded; // (pack file, page block offset, CBP)
             uint32_t nextKey = 1;
-            BuilderStats labels, triangles, text, quads, lines, shadedLines, icons, effects, strips, objects, screenObjects, screenSprites, billboards, screenStrips;
+            BuilderStats labels, triangles, text, quads, lines, shadedLines, icons, effects, strips, objects, screenObjects, screenSprites, billboards, screenStrips, clippedStrips;
             std::map<uint32_t, uint64_t> objectForms; // 0x110E50 by +0x1A << 24 | +0x1C << 16 | +0x1D << 8 | +0x1F
             std::map<uint32_t, uint64_t> screenObjectForms, screenSpriteForms, billboardForms; // 0x1107E0 / 0x110258 / 0x112148, as objectForms
-            std::map<uint32_t, uint64_t> stripForms, screenStripForms; // 0x1134A0 / 0x114B50 by +0x1A << 24 | +0x1C << 16 | +0x1D << 8 | +0x1F << 4 | insertion
+            std::map<uint32_t, uint64_t> stripForms, screenStripForms, clippedStripForms; // 0x1134A0 / 0x114B50 / 0x114018 by +0x1A << 24 | +0x1C << 16 | +0x1D << 8 | +0x1F << 4 | insertion
             struct PageCopy
             {
                 uint32_t file = 0, page = 0, clut = 0;
@@ -2226,6 +2227,7 @@ namespace sc3
         // after it carry ADC.
 
         constexpr uint32_t kStripPacketVertices = 0x9Cu;
+        constexpr size_t kStripPacketHeader = 6; // words before the first vertex
         constexpr uint32_t kUnknownWord = 0xFFFFFFFFu;
 
         using Vec = __m128;
@@ -2319,6 +2321,7 @@ namespace sc3
             std::vector<Qword> words; // from the packet's first CNT: A+D tag, ALPHA_2, a stale A+D, the DMA tag, GIF tag, vertices
             uint32_t qwc = 0;
             bool inserted = false;
+            bool fan = false;
             float depth = 0;
         };
 
@@ -2327,7 +2330,7 @@ namespace sc3
             uint32_t mode = 0, insertion = 0, file = 0, page = 0, prim = 0;
             uint64_t alpha = 0;
             std::vector<StripPacket> packets;
-            std::vector<float> meanW; // +0x2C after each packet
+            std::vector<float> meanW; // +0x2C after each strip packet
         };
 
         // The packets 0x1134A0 builds for `item` (false: it returns before any), on a copy of VU0 that ends as the game's.
@@ -2503,6 +2506,71 @@ namespace sc3
 
         bool stripBuild(uint32_t item, Vu0 &vu, StripCall &call) { return worldStripBuild(item, vu, call, kStripPacketVertices, nullptr); }
 
+        // ---- 0x114018 (a0 -> item): 0x1134A0's item and packets of 0x8C vertices (Night Terror's beams and Soul Wave),
+        // nothing for +0x1D 2 or with +0x1F. The triangles its strips leave out for a vertex behind the view or off the
+        // GS's range follow, cut to it, a fan each: depth the mean 1 / w, or 12.5 times -(+0x28) when that is negative.
+
+        constexpr uint32_t kClippedStripPacketVertices = 0x8Cu;
+
+        void clippedFans(uint32_t item, const Vu0 &vu, const std::vector<uint32_t> &clipped, StripCall &call)
+        {
+            const uint32_t vertices = peek32(item + 0xCu);
+            const float fixed = peekFloat(item + 0x28u);
+            const Vec *vf = vu.vf;
+            for (const uint32_t first : clippedStripTriangles(clipped, peek16(item + 8u)))
+            {
+                std::array<StripClipVertex, 3> triangle;
+                for (uint32_t k = 0; k < 3u; ++k)
+                {
+                    const uint32_t p = vertices + (first + k) * 0x40u;
+                    const Vec position = loadVec(p + 0x10u);
+                    Vec out = ps2_vadd(ps2_vmul(vf[31], lane(vf[0], 3)), ps2_vmul(vf[28], lane(position, 0)));
+                    out = ps2_vadd(out, ps2_vmul(vf[29], lane(position, 1)));
+                    out = ps2_vadd(out, ps2_vmul(vf[30], lane(position, 2)));
+                    out = put(out, ps2_vmul(out, lane(vf[24], 2)), 4u);
+                    const Vec st = ps2_vadd(loadVec(p), vf[24]);
+                    const Vec colour = ps2_vmul(loadVec(p + 0x20u), lane(vf[27], 1));
+                    StripClipVertex &v = triangle[k];
+                    std::memcpy(v.st.data(), &st, 8);
+                    std::memcpy(v.colour.data(), &colour, 16);
+                    std::memcpy(v.position.data(), &out, 16);
+                }
+                const std::vector<StripClipVertex> fan = clipStripTriangle(triangle);
+                if (fan.empty())
+                    continue;
+                StripPacket &packet = call.packets.emplace_back();
+                packet.fan = true;
+                packet.inserted = true;
+                packet.words.resize(kStripPacketHeader);
+                float sum = 0.0f;
+                for (const StripClipVertex &v : fan)
+                {
+                    const float q = 1.0f / v.position[3];
+                    sum += q;
+                    const float x = std::clamp(v.position[0] * q, 0.0f, kStripRange), y = std::clamp(v.position[1] * q, 0.0f, kStripRange);
+                    const Vec colour = _mm_min_ps(_mm_max_ps(_mm_loadu_ps(v.colour.data()), vf[25]), vf[26]);
+                    packet.words.push_back(vecWords(_mm_set_ps(0.0f, q, v.st[1] * q, v.st[0] * q)));
+                    packet.words.push_back(vecWords(ftoiVec(colour, 1.0f)));
+                    packet.words.push_back(vecWords(ftoiVec(_mm_set_ps(0.0f, v.position[2] * q, y, x), 16.0f)));
+                }
+                packet.depth = FPU_C_OLT_S(fixed, 0.0f) ? ps2_fmul(-fixed, 12.5f) : sum / static_cast<float>(fan.size());
+            }
+        }
+
+        bool clippedStripBuild(uint32_t item, Vu0 &vu, StripCall &call)
+        {
+            if (peek8(item + 0x1Eu) == 0u)
+                return false;
+            call.mode = peek8(item + 0xAu) & 3u;
+            call.insertion = peek32(addr::StripTable + call.mode * 4u);
+            std::vector<uint32_t> clipped;
+            if (peek8(item + 0x1Du) == 2u || peek8(item + 0x1Fu) != 0u ||
+                !worldStripBuild(item, vu, call, kClippedStripPacketVertices, &clipped))
+                return false;
+            clippedFans(item, vu, clipped, call);
+            return true;
+        }
+
         // ---- 0x114B50 (a0 -> item): 0x1134A0's item and packets in screen space (the fight's health gauges): the view's 2D
         // matrix (+0x460, times +0x10 when +0x1D is 1 or 2), X / Y as it gives them, Z times the Z scale (+0x28, 1 when
         // negative) over the position's z, ST with Q 1; a vertex whose position z is under 0.08 or off the GS's range and
@@ -2662,18 +2730,20 @@ namespace sc3
             return v;
         }
 
-        // A strip's triangles as the GS draws them: each vertex without ADC from the third on closes one with the two before.
-        std::vector<GsVertex> stripTriangles(const StripPacket &packet)
+        // A strip's triangles as the GS draws them: each vertex without ADC from the third on closes one with the two before
+        // (in a fan with the first and the one before: the item's PRIM bits make some 5).
+        std::vector<GsVertex> stripTriangles(const StripPacket &packet, uint32_t prim)
         {
             std::vector<GsVertex> out;
-            const size_t first = 6u;
+            const size_t first = kStripPacketHeader;
+            const bool fan = packet.fan || (prim & 7u) == GS_PRIM_TRIFAN;
             const size_t count = (packet.words.size() - first) / 3u;
             for (size_t i = 2; i < count; ++i)
             {
                 const Qword &xyz = packet.words[first + i * 3u + 2u];
                 if ((xyz[3] & 0x8000u) != 0u)
                     continue;
-                for (size_t k = i - 2u; k <= i; ++k)
+                for (const size_t k : {fan ? size_t(0) : i - 2u, i - 1u, i})
                     out.push_back(stripVertex(packet.words[first + k * 3u], packet.words[first + k * 3u + 1u], packet.words[first + k * 3u + 2u]));
             }
             return out;
@@ -2843,12 +2913,13 @@ namespace sc3
             }
             for (size_t i = 0; i < call.packets.size(); ++i)
             {
-                pokeFloat(item + 0x2Cu, call.meanW[i]);
+                if (i < call.meanW.size())
+                    pokeFloat(item + 0x2Cu, call.meanW[i]);
                 const StripPacket &packet = call.packets[i];
                 if (!packet.inserted)
                     continue;
                 const uint64_t key = newKey();
-                const std::vector<GsVertex> triangles = stripTriangles(packet);
+                const std::vector<GsVertex> triangles = stripTriangles(packet, call.prim);
                 if (!triangles.empty())
                     drawKeyed(key, m, triangles.data(), static_cast<uint32_t>(triangles.size()));
                 const Linked linked = insert2d(key, call.mode, packet.depth);
@@ -2873,6 +2944,16 @@ namespace sc3
         void screenStripsDraw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             stripItemDraw(addr::ScreenStrips, screenStripBuild, g_state.screenStrips, g_state.screenStripForms, rdram, ctx, runtime);
+        }
+
+        void clippedStripsDraw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            stripItemDraw(addr::ClippedStrips, clippedStripBuild, g_state.clippedStrips, g_state.clippedStripForms, rdram, ctx, runtime);
+        }
+
+        void clippedStrips(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            trackItem(clippedStripsDraw, g_state.clippedStrips, rdram, ctx, runtime);
         }
 
         void screenStrips(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -4505,6 +4586,7 @@ namespace sc3
             builder("screen effects 0x12C690 / 0x12C7E0", s.effects);
             builder("strips 0x1134A0", s.strips);
             builder("screen strips 0x114B50", s.screenStrips);
+            builder("clipped strips 0x114018", s.clippedStrips);
             builder("objects 0x110E50", s.objects);
             builder("screen objects 0x1107E0", s.screenObjects);
             builder("screen sprites 0x110258", s.screenSprites);
@@ -4646,6 +4728,7 @@ namespace sc3
         runtime.registerFunction(addr::DepthBuffer, &hooked<depthBuffer>);
         runtime.registerFunction(addr::Strips, &hooked<strips>);
         runtime.registerFunction(addr::ScreenStrips, &hooked<screenStrips>);
+        runtime.registerFunction(addr::ClippedStrips, &hooked<clippedStrips>);
         runtime.registerFunction(addr::PageCopy, &hooked<pageCopy>);
         runtime.registerFunction(addr::PageCopyClut, &hooked<pageCopy>);
         runtime.registerFunction(addr::PageCopyCbp, &hooked<pageCopy>);
