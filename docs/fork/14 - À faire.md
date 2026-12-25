@@ -5250,3 +5250,12 @@ Bilan le 21/12 à 20h, avec le planning.
 - A307 : avec le hasard donné une fois à 784, il reste identique jusqu'à la sélection 0xb ; à l'appui de 1477, 32 mots du hasard diffèrent. A308 liste ces mots (jusqu'à 1480).
 - A306 (aucun hasard donné) : 663 mots diffèrent dès le premier appui (la graine du démarrage).
 - A309 : cycles de PCSX2 par vsync au début du combat (0x4ba7c0, 0x4ba0c8, 0x4f2eec) pour le décalage d'une frame.
+
+### Hasard et début du combat : le disque encore (25/12, nuit)
+
+- A310 → remontée automatique : le hasard (0x4b5c40…) n'est séparé que par le temps. Ses tirages (0x153c70, appelée chaque frame depuis 0x1ebb2c à la sélection 0xb) arrivent 3 frames plus tôt dans le portage à partir de 1442 : la logique du menu y est décalée par les chargements des aperçus de personnages (mots de chargement 0x47689c / 0x5760e0 décalés de 2 frames vers 1438-1448).
+- A311 → remontée : 0x4f2eec au début du combat, écrit par 0x1a6360 ; les changements de PCSX2 arrivent +12 frames plus tard au début, puis +6 : des chargements qui finissent plus tard chez PCSX2.
+- Les deux écarts viennent donc des temps de lecture du disque, que le modèle mesuré (`PS2X_CD_PCSX2_MODEL`) ne suit qu'à peu près.
+- PCSX2 du banc (bench-pine 8249a20) : chaque recherche dans le journal d'événements (`cdseek` : secteur, distance, tampon d'avance, ReadTime, rotation, vitesse, SpindlCtrl ; `cdseektime`). A312 : le jeu lit au démarrage en CAV x4 (SpindlCtrl 0x83, ReadTime 34 132 cycles IOP par secteur au centre, 16 758 vers 1 588 648), puis en CLV x2 (0x02, 34 133 cycles par secteur partout) ; recherches de 100 ms (≥ 14 764 secteurs) et 30 ms (≥ 16) ; lectures servies par le tampon d'avance (jusqu'à 16 secteurs).
+- Moteur, branche `bench` (dcbfe31) : `PS2X_CD_PCSX2_EXACT=1` suit le lecteur de PCSX2 événement par événement (cdvdStartSeek, cdvdSectorReady, cdvdReadInterrupt), en cycles IOP (un cycle EE = 1/8), avec la vitesse lue dans le sceCdRMode du jeu (spindlctrl 0 → 0x83, 1 → 0x02, réglable par `PS2X_CD_SPINDL_MAP`). Les événements du portage donnent aussi ce spindlctrl.
+- A313 compile, A314 (lecteur exact) et A315 (modèle mesuré) rejouent partie5 dans le portage seul jusqu'à 1910 : durées des lectures à comparer à celles de PCSX2 (A312).
