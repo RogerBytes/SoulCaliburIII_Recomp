@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <cstring>
 #include <vector>
 
@@ -376,6 +377,18 @@ namespace sc3::frame
             applyAspect(runtime);
             put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
             fn::InitSysRest(rdram, ctx, runtime);
+            {
+                // (25/12, bench: PS2X_GAME_KERNEL with InitThread, A385-A393) the rest of _InitSys's own calls left out
+                // here include libkernel's InitThread: on the PS2 (PCSX2's syscall 0x20 from 0x43D2B8) it makes and
+                // starts the library's topThread, thread 2, at priority 0, and puts the main thread at priority 1; left
+                // out, the game's own threads were numbered from 2, not 3 (0x558538, 0x55FDD4 apart from the boot)
+                static const bool initThread = [] {
+                    const char *e = std::getenv("PS2X_GAME_KERNEL");
+                    return e && std::string(",") .append(e).append(",").find(",InitThread,") != std::string::npos;
+                }();
+                if (initThread)
+                    fn::InitThread(rdram, ctx, runtime);
+            }
             setReturnS32(ctx, 0);
             ctx->pc = returnTo;
         }
