@@ -5270,3 +5270,13 @@ Bilan le 21/12 à 20h, avec le planning.
 - Avec le lecteur exact (A331, A333) : à la sélection 0xb, l'appui de 1477 tombe à +144 des deux côtés et les mots de chargement 0x47689c / 0x5760e0 ne sont plus décalés. Le hasard est identique jusqu'à 1440 (historique d'A334) mais diffère à 1470. A335 (--cause-when) : les tirages de PCSX2 viennent maintenant 1 frame plus tôt que ceux du portage à partir de 1446 (sous le modèle mesuré : 3 frames plus tard). Remontée automatique en cours (écrivain 0x153c70 à 1446).
 - Défaut du banc corrigé : une étape automatique déjà faite sous d'autres réglages (--port-env, --pcsx2-set) était sautée sans rien dire (A334). Elle est maintenant refaite (fichier .sig de ses réglages).
 - Au début du combat avec le lecteur exact (A333) : le premier écart à 1895 est fait de pointeurs du tas (0x4b9fc8, 0x4ba010…) et de flottants.
+
+### Le tas et malloc natif (25/12, nuit)
+
+- A338-A339 : à la sélection, PCSX2 crée pendant la frame 1444 deux objets (vtables 0x57d7f8 / 0x57d7c0, leur fonction 0x1eba30 tire le hasard depuis 0x1ebb2c) à 0x8b648c ; le portage les crée pendant 1446, à 0x8b640c.
+- A341 (historique de 0x47328c) : le tas est disposé autrement dès le démarrage (0x888a80 chez PCSX2, 0x888a00 dans le portage), écrit par 0x12d270 avec le résultat de malloc (0x147f20 → allocateur du jeu 0x14f388, arène 0x4767e0). Base de l'arène : 0x65e010 chez PCSX2, 0x65e000 dans le portage ; sbrk du jeu (0x57a260) : 0x8e4000 chez PCSX2, resté à 0x65e000 dans le portage.
+- Cause : le moteur répond lui-même à malloc / free / _malloc_r… (libc.cpp, gameHeap) au lieu du newlib du jeu. L'option du banc `PS2X_NO_NATIVE=libc,libm` (déjà dans le moteur) laisse le jeu utiliser les siens.
+- A343 : avec `PS2X_NO_NATIVE=libc,libm`, l'arène du portage = celle de PCSX2 (0x65e010, 0x197fc00) et 0x47328c = 0x888a80. Mais le banc passait encore `--native-rand` (le rand du moteur) : l'état du rand du jeu (0x579b98) restait à 1 / 0. Corrigé au banc : avec la libc du jeu, pas de `--native-rand`, l'état du hasard est lu dans la mémoire du jeu.
+- A345 (lecteur exact + libc du jeu) : le hasard identique pendant toute la sélection (plus aucun mot à part à 1477, 1491, 1502…).
+- A346 : au début du combat (1890) restent des pointeurs du tas (0x4ba010 : 0x8b7890 / 0x8b5950) et 0x4d77e0 (0x000d000d contre 0x000c000c). A347 : l'arène 0x4767e0 identique jusqu'à 1889. A348 : 0x4d77e0 à part à partir de 1650 (identique à 1620) ; remontée automatique en cours.
+- À proposer à Harry : `PS2X_NO_NATIVE=libc,libm` et `PS2X_CD_PCSX2_EXACT=1` par défaut au banc ; un nouvel enregistrement avec ces réglages.
