@@ -5311,3 +5311,10 @@ Bilan le 21/12 à 20h, avec le planning.
 - Pendant les chargements, situer chaque mesure par rapport aux vsyncs de PCSX2 (événement `vsync` du journal) et non par la trame du banc : le compteur du jeu n'aligne pas les deux côtés à la vsync près.
 - Avant de conclure sur un test, vérifier qu'il a tourné avec le bon code : moteur poussé sur `github/bench` et rebâti, aucun `queue/stop` en attente, sc3.exe bien arrêté entre deux tests.
 - Une explication non confirmée par une mesure est écrite « hypothèse » dans la doc, jusqu'à la mesure qui la confirme ou l'écarte (la piste sceCdSync(0) de la latence de fin de lecture, écrite comme probable, était fausse).
+
+### Threads du jeu (25/12)
+
+- A375 : avec le départ des lectures à +54 000 cycles IOP et sans latence de fin, 23 des 26 intervalles du démarrage tombent sur PCSX2 ; trois (594093, 595101, 595325) restent une trame trop courts dans le portage.
+- Remontée de 0x55fdd4 (A378 et suite) : ce sont des numéros de thread, différents dès le démarrage. 0x558538 reçoit l'id du thread créé en 0x3f5694 (CreateThread, syscall 0x20) : 3 chez PCSX2, 2 dans le portage. 0x55fdd4 reçoit GetThreadId dans 0x3f4dcc : 1 puis 5 chez PCSX2, 4 dans le portage. La fonction 0x3f4dcc lit 276 fois chez PCSX2 contre 26 dans le portage avant son écriture.
+- Hypothèse (à mesurer) : PCSX2 a un thread de plus, créé par une bibliothèque que le portage remplace par du code natif, et le chargement ne tourne pas dans le même thread ni au même moment : ce serait la trame en trop.
+- Mesure en cours : PCSX2 (fork, f0291ab) note les appels de threads et de sémaphores (syscalls 0x20-0x4f) ; le moteur note les siens (`kcall`, `createthread`).
