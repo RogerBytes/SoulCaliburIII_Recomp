@@ -59,10 +59,16 @@ disc, never read from packets at run time.
 ## Drawing
 
 - **2D** (`sc3_2d.cpp`, `scripts/sc3_2d_pack.py`). The builders 0x1388E8, 0x124C80, 0x11EA80, 0x123340, 0x1223D0,
-  0x1220C0, 0x1280F8, 0x12C690/0x12C7E0, 0x1134A0, 0x110E50, 0x1107E0/0x110258, 0x112148, 0x114B50 and the preview
+  0x1220C0, 0x1280F8, 0x12C690/0x12C7E0, 0x1134A0, 0x110E50, 0x1107E0/0x110258, 0x112148, 0x114B50, 0x114018 and the preview
   picture copies 0x217E28/0x118B68 are C++, emitting `Material` draws in screen space. Their logic comes from the
   PS2Recomp build, where a check mode compared them word for word with the game's own packets. 0x118020 takes a page's size and ST rows from the file in RAM. Screen objects with no file and no ST
   table (0x1107E0, Tales of Souls) are skipped as the game skips them.
+- **Strips** (0x1134A0, 0x114018 and, in screen space, 0x114B50). One item layout for the three; its PRIM bits (+0xB)
+  make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
+  triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
+  polygon clipper (0x113F50, 0x108170, 0x107F50, 0x108518); the port does it in `sc3_strip_clip.h`, at w 0.08 and the
+  GS's range. 0x114018 was not hooked before 0.9.1 and nothing counted its calls (#151): a builder with no hook leaves
+  no trace in the statistics, only a picture that differs from the console's.
 - **Meshes** (`sc3_meshes.cpp`, `scripts/sc3_mesh_pack.py`). Model parts are drawn at the game's hooks 0x10A178,
   0x109990, 0x10A4E8, 0x10B970, 0x10B7E0, 0x14A7D8, 0x12FE98 from the mesh pack, with the vertex programs' routines in
   C++ (skinning, lights, fog, culling). Written: A 0xD8, 0x2B0, 0x450, 0x768, 0xA48, 0xC18, 0xF68, 0x1268, 0x1558,

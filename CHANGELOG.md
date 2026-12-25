@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Fixed
+- Night Terror's lasers and Soul Wave are drawn. The attacks hit, but their beams and bursts were missing. Seen with the
+  *Arcade Edition* / *Definitive Edition* mod, where he can be played (#151).
+
 ## [0.9.0] - 2026-12-23
 
 ### Added
