@@ -5303,3 +5303,10 @@ Bilan le 21/12 à 20h, avec le planning.
 - A366 (PCSX2 avec les vsyncs et les paquets SIF) : le jeu tourne en 50 Hz (737 280 cycles IOP par trame). Le jeu appelle sceCdRead juste après une vsync ; le lecteur de PCSX2 démarre 0,078 trame plus tard (environ 54 000 cycles IOP, l'aller de la RPC). La réponse de l'IOP arrive juste après le dernier secteur : pas de latence à la fin.
 - La « latence » de 1,15 / 1,40 trame cachait autre chose : après une lecture attendue à la trame, le jeu de PCSX2 appelle la lecture suivante 3 trames après l'avoir vue, celui du portage 2. C'est le travail du jeu lui-même, pas le lecteur. Moteur : départ 54 000 cycles IOP après l'appel, plus de latence de fin (la première lecture, attendue en boucle serrée, tombe alors juste). A370-A371 (départ à la vsync suivante) cachaient cette trame et décalaient la première lecture : abandonné (option `PS2X_CD_START_AT_VSYNC=1`).
 - Suite : trouver la machine d'états du chargement qui compte ces trames (comparaison mémoire de partie5 jusqu'à 400, A376).
+
+### Méthode (25/12)
+
+- Aucune valeur ajustée pour faire coller les résultats : chaque élément d'un modèle (lecteur, délais, coûts) repose sur un événement mesuré dans PCSX2, avec son cycle exact.
+- Si un résultat ne colle pas, on cherche la cause ; on ne la compense pas par une constante (les délais de fin de lecture de 1,15 puis 1,40 trame ont été retirés pour cette raison).
+- Pendant les chargements, situer chaque mesure par rapport aux vsyncs de PCSX2 (événement `vsync` du journal) et non par la trame du banc : le compteur du jeu n'aligne pas les deux côtés à la vsync près.
+- Avant de conclure sur un test, vérifier qu'il a tourné avec le bon code : moteur poussé sur `github/bench` et rebâti, aucun `queue/stop` en attente, sc3.exe bien arrêté entre deux tests.
