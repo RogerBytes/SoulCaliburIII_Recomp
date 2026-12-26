@@ -117,9 +117,52 @@ namespace sc3::bench
         }
     }
 
+    namespace
+    {
+        // The bench (tools/bench, PS2X_SEED_LOG=<address>, "seed" lines of its state.txt): the first argument of the
+        // game's seeding function at its first call, in the log ("[bench] seed <address> a0 <value>"). 26/12: the game
+        // seeds its random state once at the boot from the CPU's performance counters and timer 3 (0x12d5dc-0x12d604,
+        // then 0x154208), a time the port cannot share with PCSX2 (no BIOS before the game); the bench gives PCSX2 the
+        // port's value there (a patch of the instruction making it), the recording's own seed on both sides.
+        RecompiledFunction g_seedInner = nullptr;
+        uint32_t g_seedAddress = 0;
+        bool g_seedLogged = false;
+
+        void loggedSeed(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (!g_seedLogged)
+            {
+                g_seedLogged = true;
+                std::fprintf(stderr, "[bench] seed %#x a0 %#x\n", g_seedAddress, getRegU32(ctx, 4));
+            }
+            g_seedInner(rdram, ctx, runtime);
+        }
+    }
+
+    void installSeedLog(Registry &runtime)
+    {
+        const char *text = std::getenv("PS2X_SEED_LOG");
+        if (!text)
+            return;
+        g_seedAddress = static_cast<uint32_t>(std::strtoul(text, nullptr, 16));
+        RecompiledFunction inner = runtime.find(g_seedAddress);
+        if (!inner)
+            for (size_t k = 0; k < sc3_function_count; ++k)
+                if (sc3_function_table[k].address == g_seedAddress)
+                    inner = sc3_function_table[k].function;
+        if (!inner)
+        {
+            std::fprintf(stderr, "[bench] seed %#x: no such function\n", g_seedAddress);
+            return;
+        }
+        g_seedInner = inner;
+        runtime.registerFunction(g_seedAddress, &loggedSeed);
+    }
+
     void install(Registry &runtime)
     {
         installRandomLog(runtime);
         installSkip(runtime);
+        installSeedLog(runtime);
     }
 }
