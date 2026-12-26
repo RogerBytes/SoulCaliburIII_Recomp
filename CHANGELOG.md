@@ -5,6 +5,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-25
+
+### Fixed
+- Night Terror's lasers and Soul Wave are drawn. The attacks hit, but their beams and bursts were missing. Seen with the
+  *Arcade Edition* / *Definitive Edition* mod, where he can be played (#151).
+
+## [0.9.0] - 2026-12-23
+
+### Added
+- Holding **Select + R3** on the controller for a second opens or closes the settings window, where **Quit game** is.
+  It is meant for Steam, which keeps the controller's middle button for itself. It can be turned off in the
+  Controls tab (#145).
+
+### Changed
+- BozoEngine 0.7.99 (was 0.7.88). After a long frame, the sound catches up over the next few frames instead of
+  skipping. With frames drawn between the game's own, the scenery stays in step while the camera turns.
+
+### Fixed
+- Character Creation in 4:3: eyebrows, painted beards, scars, tattoos and blush are back on the face instead of drawn
+  faintly behind the menu (#144).
+- Standard Character Color Edit: Zasalamel's second costume now takes the colours you choose (#146).
+- Character Creation: Nobleman Moustache, Baron's Beard and Warrior's Beard are drawn again, and so are a few other
+  items made only of fine hair strands. Run **Prepare the game** after updating (#144).
+
 ## [0.8.0] - 2026-12-20
 
 ### Added

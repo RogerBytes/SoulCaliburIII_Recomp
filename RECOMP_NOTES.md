@@ -59,10 +59,16 @@ disc, never read from packets at run time.
 ## Drawing
 
 - **2D** (`sc3_2d.cpp`, `scripts/sc3_2d_pack.py`). The builders 0x1388E8, 0x124C80, 0x11EA80, 0x123340, 0x1223D0,
-  0x1220C0, 0x1280F8, 0x12C690/0x12C7E0, 0x1134A0, 0x110E50, 0x1107E0/0x110258, 0x112148, 0x114B50 and the preview
+  0x1220C0, 0x1280F8, 0x12C690/0x12C7E0, 0x1134A0, 0x110E50, 0x1107E0/0x110258, 0x112148, 0x114B50, 0x114018 and the preview
   picture copies 0x217E28/0x118B68 are C++, emitting `Material` draws in screen space. Their logic comes from the
   PS2Recomp build, where a check mode compared them word for word with the game's own packets. 0x118020 takes a page's size and ST rows from the file in RAM. Screen objects with no file and no ST
   table (0x1107E0, Tales of Souls) are skipped as the game skips them.
+- **Strips** (0x1134A0, 0x114018 and, in screen space, 0x114B50). One item layout for the three; its PRIM bits (+0xB)
+  make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
+  triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
+  polygon clipper (0x113F50, 0x108170, 0x107F50, 0x108518); the port does it in `sc3_strip_clip.h`, at w 0.08 and the
+  GS's range. 0x114018 was not hooked before 0.9.1 and nothing counted its calls (#151): a builder with no hook leaves
+  no trace in the statistics, only a picture that differs from the console's.
 - **Meshes** (`sc3_meshes.cpp`, `scripts/sc3_mesh_pack.py`). Model parts are drawn at the game's hooks 0x10A178,
   0x109990, 0x10A4E8, 0x10B970, 0x10B7E0, 0x14A7D8, 0x12FE98 from the mesh pack, with the vertex programs' routines in
   C++ (skinning, lights, fog, culling). Written: A 0xD8, 0x2B0, 0x450, 0x768, 0xA48, 0xC18, 0xF68, 0x1268, 0x1558,
@@ -79,6 +85,11 @@ disc, never read from packets at run time.
   depth. The bones come from 0x10B330's VIF0 transfer to VU0 memory (bone k at quadwords 4k to 4k + 3), which the
   hook does natively; each triangle linked from 0x10B4D8 becomes a draw of the part's material in the game's bucket.
   LOST counts the table's parts that do not reach 0x10B3F0 ("routine table").
+  A model of strand parts only has no object in the mesh pack, only its materials: 58 files of `/5`, among them Nobleman
+  Moustache (`/5/308`-`322`), Baron's Beard (`/5/278`-`292`) and Warrior's Beard (`/5/293`-`307`). Left out of the pack,
+  their triangles were refused for want of a material (#144).
+- **What the game lists as unlocked.** 2,404 items (creation parts, characters and more), four bits each, in the array
+  0x5045D0 points to; 0x1FF320 reads one, 0x1FF048 writes it. Creation shows an item at 5 or 6; 7 is no item.
 - **Textures** (`sc3_textures.cpp`, `sc3_texture_pack.cpp`, `scripts/sc3_texture_pack.py`). Each upload list of a
   model is played offline into a picture of GS memory and every texture a material selects becomes a record, keyed by
   the list's place in `ROOT.OLK` and the material's TEX0 (`.keys`). Stage materials carry the game's own mip levels
@@ -92,6 +103,10 @@ disc, never read from packets at run time.
   second list's texels and kept the eye colour's CLUT out (#33). `/5/736`'s two lists are two colours of one 0x2C44
   texture; the vest took the sash's. On the route no part changes texture; on the CCC route only those three models'
   parts do.
+- **Palettes the game rewrites** (`sc3_loaded_reads.h`). A palette is read again from the game's memory where the file it
+  came from is still known to be there. A later read or copy over part of a file takes only that part off the map:
+  Zasalamel's second costume (`/6/287`, read in two chunks) has the end of its second chunk reused, and losing the whole
+  chunk kept Color Edit's colours off it (#146).
 - **Pack misses.** A 2D page or mesh part the packs lack is built natively and its draw dropped (`[sc3:2d] ... pages
   dropped`, `[sc3:mesh] ... dropped for the packs`); the game's builders run only for structural refusals. So the game
   state does not depend on the packs: a headless route with older packs (7,397 2D pages dropped) and with the current
@@ -106,12 +121,15 @@ disc, never read from packets at run time.
   0x172E90; the port reads the grid from the buffer and draws it straight onto the frame (`Material::sampleTarget`).
 - **View state** (the views' own packets, which no builder makes). 0x12CB40 writes a view's XYOFFSET (its +0x3F0 /
   +0x3F4, (2048 - centre) * 16); for mode > 0 with bit 0, XYOFFSET_1 goes to the VIF1 list (and to the GIF list with
-  bit 0x4000), and the context 1 parts after it are drawn with that move of the origin (Custom Character Creation's
-  model in the arch at (0x7840, 0x71D0), the character select's weapon). 0x13AB70 writes ZBUF (0x13AA98: flag >= 0
+  bit 0x4000), and the context 1 parts made after it are drawn with that move of the origin (Custom Character Creation's
+  model in the arch at (0x7840, 0x71D0), the character select's weapon). A part keeps the origin it was made with: the
+  second VIF1 list, the faces' see-through layers (brows, painted beards, scars), plays after the first has put the
+  origin back, and read there, in 4:3, it drew them 196 px to the right, behind the menu (#144). 0x13AB70 writes ZBUF (0x13AA98: flag >= 0
   ZBUF_2, ZMSK when it is 0) to the GIF list, the VIF1 list or the layer's first bucket: the views mask ZBUF_2 for
   their layer and unmask it after, so the menus' 2D writes depth and, testing GEQUAL, a dialog hides the text under it
-  (seen in a PCSX2 GS dump of the SAVE dialog). Both become state entries of the ordering table where the game linked
-  the packet; a frame starts at (0x6C00, 0x7200) with ZBUF_2 unmasked (0x12DB20's set-up packet). Not followed:
+  (seen in a PCSX2 GS dump of the SAVE dialog). ZBUF_2, and XYOFFSET_1 for the GIF list's 2D, become state entries of
+  the ordering table where the game linked the packet; XYOFFSET_1 in the VIF1 list leaves an empty one, which keeps the
+  second list's place after it. A frame starts at (0x6C00, 0x7200) with ZBUF_2 unmasked (0x12DB20's set-up packet). Not followed:
   XYOFFSET_2 (context 2 parts and 2D keep the default origin; 0x13CDC0 reads its shadow itself), the XYOFFSET_1 and
   ZBUF_2 the off-screen passes' set-ups write (0x13AC88, 0x13B3F0), ZBUF_1 from 0x13AB70. The route's stills with and
   without the ZBUF_2 depth writes differ only by animation phase.

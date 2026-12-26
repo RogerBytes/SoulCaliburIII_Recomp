@@ -4,6 +4,7 @@
 #include "bozo/render/mesh_pack.h"
 #include "bozo/state.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace sc3
@@ -35,9 +36,17 @@ namespace sc3
     template <class Leaf>
     void leavesState(bozo::state::Archive &a, std::vector<Leaf> &leaves)
     {
-        if (bozo::state::count(a, leaves.size()) != leaves.size())
+        // Packs made before the strand-only models were kept do not have them: a state of theirs still loads.
+        const uint64_t n = bozo::state::count(a, leaves.size());
+        const bool older = n != leaves.size();
+        if (older && n != static_cast<uint64_t>(std::count_if(leaves.begin(), leaves.end(), [](const Leaf &l) { return !l.strandsOnly; })))
             throw bozo::state::Error("save state: another ROOT.OLK leaf list");
         for (Leaf &leaf : leaves)
-            bozo::state::fields(a, leaf.base, leaf.covered, leaf.bound);
+        {
+            if (older && leaf.strandsOnly)
+                leaf.base = 0, leaf.covered = 0, leaf.bound = false;
+            else
+                bozo::state::fields(a, leaf.base, leaf.covered, leaf.bound);
+        }
     }
 }

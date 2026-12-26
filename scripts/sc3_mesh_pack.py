@@ -26,6 +26,10 @@ game REFs to VU TOP + 0x19F), at the tag's offset, with its writes (the register
 keeps other bits above it) and, as register 0x100 (no GS register), the tag's
 REGS word: the game keeps a texture's used size there (bits 32-47 width, 48-63 height).
 
+A character model of strand parts only (Nobleman Moustache, Baron's Beard, Warrior's Beard, some hair: the game builds
+their triangles itself) has no object, and is kept for its register blocks. These files come last, marked 'strands' in
+.leaves: a save state names a loaded file by its place in the pack, and older packs do not have them.
+
 Beside it, <out>.leaves: one line per pack file, its name, the leaf's byte offset in ROOT.OLK and its size (hex).
 
 The output lives in the build tree and is never committed: it is the user's game data.
@@ -153,8 +157,16 @@ def vu_block(d, q):
     return vu_block_codes(d, q) is not None
 
 
+def is_character_word(word):
+    return word & CHARACTER_MAGIC_MASK == CHARACTER_MAGIC
+
+
+def is_character(d):
+    return len(d) >= 4 and is_character_word(struct.unpack_from('<I', d, 0)[0])
+
+
 def is_model_start(word):
-    return word == MODEL_MAGIC or word & CHARACTER_MAGIC_MASK == CHARACTER_MAGIC
+    return word == MODEL_MAGIC or is_character_word(word)
 
 
 def model_starts(d):
@@ -263,8 +275,10 @@ def convert_leaf(job):
         else:
             q += 16
     chains = chain_parts(d)
-    if not parts and not chains:
-        return path, offset, size, None
+    materials = register_blocks(d)
+    strands = not parts and not chains
+    if strands and not (materials and is_character(d)):
+        return path, offset, size, None, False
     f = mesh.MeshFile(path, d)
     for q, n in parts:
         add_raw_part(f, d, q, n)
@@ -281,9 +295,9 @@ def convert_leaf(job):
     for at, qwc in sorted(blocks.items()):
         if at not in chained:
             add_vu_block(f, d, at, qwc)
-    for q, writes in register_blocks(d):
+    for q, writes in materials:
         f.add_register_block(q, writes)
-    return path, offset, size, f.encode()
+    return path, offset, size, f.encode(), strands
 
 
 def main():
@@ -298,22 +312,22 @@ def main():
     with open(olk, 'rb') as f:
         listed = olk_leaves(f)
     jobs = [(olk, path, offset, size) for path, offset, size in listed if size and (not only or path in only)]
-    files, leaves = [], []
+    files = []
     with multiprocessing.Pool(max(1, args.jobs)) as pool:
-        for n, (path, offset, size, encoded) in enumerate(pool.imap(convert_leaf, jobs, chunksize=4)):
+        for n, (path, offset, size, encoded, strands) in enumerate(pool.imap(convert_leaf, jobs, chunksize=4)):
             if encoded is not None:
-                files.append(encoded)
-                leaves.append('%s %x %x' % (path, offset, size))
+                files.append((strands, encoded, '%s %x %x%s' % (path, offset, size, ' strands' if strands else '')))
             if n % 500 == 0:
                 print('%d/%d leaves, %d with parts' % (n, len(jobs), len(files)), file=sys.stderr)
+    files.sort(key=lambda f: f[0])
     with open(args.out + '.tmp', 'wb') as out:
         out.write(mesh.MAGIC + struct.pack('<I', len(files)))
-        for encoded in files:
+        for _, encoded, _ in files:
             out.write(encoded)
     os.replace(args.out + '.tmp', args.out)
     index = os.path.splitext(args.out)[0] + '.leaves'
     with open(index + '.tmp', 'w') as out:
-        out.write('\n'.join(leaves) + '\n')
+        out.write('\n'.join(line for _, _, line in files) + '\n')
     os.replace(index + '.tmp', index)
     print('%s: %d leaves with parts' % (args.out, len(files)))
 
