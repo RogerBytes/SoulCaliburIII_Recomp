@@ -137,6 +137,12 @@ namespace sc3::frame
 
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
+            // (26/12, bench) SC3_NO_LOGO_SKIP: the start-up logos as on the PS2, no press cuts them short (the port's
+            // own feature: it writes the scene task's count and the fade's step, the game's state then not PCSX2's;
+            // partie5's CROSS at 784 ended the Sofdec/ADX logos 126 frames before PCSX2, which plays them out)
+            static const bool noSkip = std::getenv("SC3_NO_LOGO_SKIP") != nullptr;
+            if (noSkip)
+                return;
             static bool before = true, skipping = false; // a button already down when the logos come does not count
             const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
             const LogoScene *logo = nullptr;
