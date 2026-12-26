@@ -861,9 +861,11 @@ namespace sc3::movies
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
+            // (26/12, bench) SC3_THX_FILM=1: the THX film played as on the PS2 (the port leaves it out by default)
+            static const bool benchThx = std::getenv("SC3_THX_FILM") != nullptr;
             // File 4 in scene 0x1E: the THX film at start-up.
             const bool thx = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
-            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm()))
+            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm() || benchThx))
             {
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
