@@ -3357,3 +3357,10 @@ Bilan le 21/12 à 20h, avec le planning.
 - Correction (moteur, branche bench, commits 8f2cf72, 958f1a4, 93beaf1, b53549d) : l'attente ne porte que sur la première image publiée de chaque image du jeu, et seulement sur les images du jeu ; la fenêtre n'attend plus la fin d'une image pendant que le jeu attend l'affichage. Aucun effet sur la mémoire comparée.
 - Vérification A525 : film affiché (captures 900, 1000, 1100), jeu à 58,5 images/s pendant le film, démarrage jusqu'à 1250 en 19 s (au lieu de 3 à 8 min). Les captures tombent sur les mêmes images qu'en A523.
 - Effet secondaire : les passages du banc qui traversent le film sont plus rapides de plusieurs minutes.
+
+## 26/12 — partie8 : premier BAS refusé par PCSX2 (cause : enregistrement sans les réglages du rejeu)
+
+- A526 : appuis au même compte de logique jusqu'au menu des modes, puis le premier BAS pris par le portage, pas par PCSX2 ; PCSX2 sort de l'enregistrement (écran 0xb jamais atteint).
+- Chaîne (A527, A528, 0x419444) : 0x614e68 est le numéro rendu par la fonction 0x418c60 (table 0x642308, 32 places de 0x6c octets, bitmap gp-0x7f90), pas le curseur ; pas de cause trouvée par là.
+- Cause réelle : l'enregistrement (`port.py --record`) tournait sans les réglages du rejeu (PS2X_CD_TIMED, PS2X_CD_PCSX2_EXACT, PS2X_CD_RPC_S, PS2X_NO_NATIVE, PS2X_PAD_PCSX2, PS2X_PS2_IDS, SC3_NO_LOGO_SKIP). Écran 0x1e à l'image 732 à l'enregistrement, 943 dans le rejeu du portage : la CROIX faite sur l'écran titre (1076) tombait dans le film au rejeu et le coupait (35 images au lieu de 229), et les appuis suivants n'étaient plus au même endroit par rapport au menu de PCSX2.
+- Correction (moteur, branche bench, 02596c2) : `port.py --record` met d'office les réglages du rejeu (RECORD_BENCH_ENV), `--env` les remplace au besoin. partie8 est à refaire (partie9).
