@@ -5311,6 +5311,7 @@ Bilan le 21/12 à 20h, avec le planning.
 - Pendant les chargements, situer chaque mesure par rapport aux vsyncs de PCSX2 (événement `vsync` du journal) et non par la trame du banc : le compteur du jeu n'aligne pas les deux côtés à la vsync près.
 - Avant de conclure sur un test, vérifier qu'il a tourné avec le bon code : moteur poussé sur `github/bench` et rebâti, aucun `queue/stop` en attente, sc3.exe bien arrêté entre deux tests.
 - Une explication non confirmée par une mesure est écrite « hypothèse » dans la doc, jusqu'à la mesure qui la confirme ou l'écarte (la piste sceCdSync(0) de la latence de fin de lecture, écrite comme probable, était fausse).
+- (26/12) Pour un écart d'un domaine que PCSX2 imite (lecteur CD, manette, vsync, DMA, SIF), lire d'abord son code dans le fork (`pcsx2/CDVD/CDVD.cpp` pour le lecteur, etc.), reproduire ses règles dans le moteur (branche bench), puis vérifier par un seul test court. La mesure à l'aveugle (bissection d'un mot sur plusieurs tests) ne sert que là où le code ne répond pas, par exemple les modules de Sony qui tournent tels quels sur l'IOP (la nuit du 25 au 26 : une dizaine de tests de 20 minutes pour situer un seul écart).
 
 ### Threads du jeu (25/12)
 
