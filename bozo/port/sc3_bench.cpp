@@ -156,7 +156,11 @@ namespace sc3::bench
             return;
         }
         g_seedInner = inner;
-        runtime.registerFunction(g_seedAddress, &loggedSeed);
+        // a plain address for the build's list of overrides (sc3_overrides_list.py): the game's one seeding function
+        if (g_seedAddress == 0x154208u)
+            runtime.registerFunction(0x154208u, &loggedSeed);
+        else
+            std::fprintf(stderr, "[bench] seed %#x: not the game's seeding function (0x154208)\n", g_seedAddress);
     }
 
     void install(Registry &runtime)
