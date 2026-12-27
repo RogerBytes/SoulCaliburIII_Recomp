@@ -13,6 +13,7 @@
 
 
 #include "bozo/audio/port_stream.h"
+#include "bozo/ee/dispatcher.h"
 #include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
 #include "bozo/render/renderer.h"
@@ -89,6 +90,7 @@ namespace sc3::movies
 #ifdef SC3_HAVE_FFMPEG
         PS2Runtime *g_runtime = nullptr;
 
+        constexpr int32_t kMwPlyStatPrep = 1; // (27/12, bench) Sofdec's MWE_PLY_STAT_PREP
         constexpr int32_t kMwPlyStatPlaying = 2;
         constexpr uint32_t kMovieAfsPartition = 1u;
         constexpr uint32_t kMwPlyCompoMode = 0x08u;
@@ -379,8 +381,10 @@ namespace sc3::movies
             // full-screen film, wait for the decoder to be ahead; in real time a preview (a movie in a texture) does not: the
             // mode menu starts one at each move of the cursor, and the game waited for 8 pictures and half a second of sound
             // each time (frames of 20 to 30 ms, the game's sound starved: it crackled while the cursor was held).
-            void update(double field, bool realTime)
+            void update(double field, bool realTime, uint64_t nowEe)
             {
+                if (preparing(nowEe))
+                    return; // (27/12, bench) Sofdec still filling its buffer: no picture, the film's clock not started
                 const double now = static_cast<double>(++m_ticks) * field;
                 std::unique_lock<std::mutex> lock(m_mutex);
                 if (!m_active)
@@ -417,6 +421,11 @@ namespace sc3::movies
                 updateEndLocked();
                 return m_active;
             }
+
+            // (27/12, bench) Sofdec's preparation: the film's clock still until `until` (EE cycles), its state 1 meanwhile
+            void prepareUntil(uint64_t until) { m_prepUntil = until; }
+            bool preparing(uint64_t nowEe) const { return m_prepUntil != 0 && nowEe < m_prepUntil; }
+            uint64_t base() const { return m_base; }
 
             bool frameInfo(bool alphaMovie, uint32_t &width, uint32_t &height, uint32_t &number)
             {
@@ -790,6 +799,9 @@ namespace sc3::movies
             std::mutex m_mutex;
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
+            // (27/12, bench: SC3_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
+            // the disc, then its first pictures decoded); 0: playing from the start
+            uint64_t m_prepUntil = 0;
             uint32_t m_skipPictures = 0; // pictures left out at its start
             uint64_t m_skipSamples = 0;  // and its sound's stereo samples
             double m_now = 0.0;
@@ -812,6 +824,66 @@ namespace sc3::movies
         {
             const auto it = g_players.find(handle);
             return it != g_players.end() ? it->second : nullptr;
+        }
+
+        // (27/12, bench: SC3_SOFDEC_PREP=1) Sofdec's preparation as PCSX2 shows it (A577-A580): mwPlyStartAfs puts the
+        // player in state 1 (preparing); Sofdec's file server asks the drive for its input buffer, 512 sectors from the
+        // film's start, about 3 fields later (its pieces as the game's driver cuts any read: 4 or 15 to a multiple of 16,
+        // then 64 at a time, a piece each 3 to 4 fields); its decoder is ready, the player in state 2 (playing), some fields
+        // after the last piece (THX: pieces 1202-1233, ready 1242; intro: 3635-3666, ready 3675). Here the read goes through
+        // the engine's copy of PCSX2's drive (PS2X_CD_PCSX2_EXACT): its end, then kSofdecReadyFields. The rule is the same
+        // for every film the player starts (its start and size from the AFS entry).
+        constexpr uint32_t kSofdecBufferSectors = 512u;
+        constexpr uint64_t kSofdecStartFields = 3u;  // the start's vsync to the field its first piece is asked in
+        constexpr uint64_t kSofdecReadyFields = 6u;  // the read's end to the decoder's readiness (first pictures decoded)
+        constexpr uint64_t kSofdecStartOffset = 54000u * 8u; // in that field, as the game's own reads start (cd.cpp)
+
+        bool sofdecPrep()
+        {
+            static const bool on = [] { const char *e = std::getenv("SC3_SOFDEC_PREP"); return e && *e == '1'; }();
+            return on;
+        }
+
+        uint64_t eeNow(PS2Runtime *runtime)
+        {
+            auto *d = bozo::port::libraries(runtime).dispatcher();
+            return d ? d->now() : 0u;
+        }
+
+        // The player's state word (handle +4) as Sofdec keeps it: 1 preparing, 2 playing, 3 at its end.
+        void writeSofdecState(PS2Runtime *runtime, uint32_t handle, SfdPlayer &player, uint64_t nowEe)
+        {
+            if (!sofdecPrep())
+                return;
+            const uint32_t state = player.preparing(nowEe) ? 1u : player.active() ? 2u : 3u;
+            if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
+                std::memcpy(word, &state, 4);
+        }
+
+        void startPreparation(PS2Runtime *runtime, uint32_t handle, SfdPlayer &player)
+        {
+            if (!sofdecPrep())
+                return;
+            bozo::libs::Libraries &l = bozo::port::libraries(runtime);
+            auto *d = l.dispatcher();
+            if (!d)
+                return;
+            const bozo::ee::Kernel &k = d->kernel();
+            const uint64_t now = d->now(), field = k.field();
+            uint64_t vsync = k.nextVblankStart();
+            while (vsync <= now && field)
+                vsync += field;
+            // the field the start was called in began a field before `vsync`; the first piece kSofdecStartFields later
+            const uint64_t startEe = vsync + (kSofdecStartFields - 1u) * field + kSofdecStartOffset;
+            const uint32_t lbn = static_cast<uint32_t>(player.base() / kSector);
+            const uint64_t end = bozo::libs::pcsx2DriveRead(l.cd, startEe, lbn, kSofdecBufferSectors);
+            player.prepareUntil(end + kSofdecReadyFields * field);
+            const uint32_t state = 1u;
+            if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
+                std::memcpy(word, &state, 4);
+            std::fprintf(stderr, "[sc3:movies] handle 0x%x: Sofdec's preparation, lbn %u, the read %.2f fields, ready in %.2f fields\n",
+                         handle, lbn, field ? static_cast<double>(end - startEe) / static_cast<double>(field) : 0.0,
+                         field ? static_cast<double>(end + kSofdecReadyFields * field - now) / static_cast<double>(field) : 0.0);
         }
 
         // What the soundtracks owe the stream by the clock, plus a lead that outlasts a slow frame on the host's clock and the
@@ -870,6 +942,7 @@ namespace sc3::movies
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
                 {
+                    startPreparation(runtime, handle, *player);
                     g_players[handle] = std::move(player);
                     std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
@@ -880,16 +953,28 @@ namespace sc3::movies
         void startAfs(uint8_t *, R5900Context *ctx, PS2Runtime *runtime) { startFromAfs(ctx, runtime, false); }
         void startAfsLp(uint8_t *, R5900Context *ctx, PS2Runtime *runtime) { startFromAfs(ctx, runtime, true); }
 
-        void getStat(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        void getStat(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto player = find(getRegU32(ctx, 4));
+            if (player && sofdecPrep() && player->preparing(eeNow(runtime)))
+            {
+                setReturnS32(ctx, kMwPlyStatPrep);
+                ctx->pc = getRegU32(ctx, 31);
+                return;
+            }
             setReturnS32(ctx, player && player->active() ? kMwPlyStatPlaying : kMwPlyStatPlayEnd);
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void playStat(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        void playStat(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
             const auto player = find(getRegU32(ctx, 4));
+            if (player && sofdecPrep() && player->preparing(eeNow(runtime)))
+            {
+                setReturnS32(ctx, kMwPlyStatPrep);
+                ctx->pc = getRegU32(ctx, 31);
+                return;
+            }
             setReturnS32(ctx, !player ? kMoviePlayStatFinished : player->active() ? kMwPlyStatPlaying : kMwPlyStatPlayEnd);
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -921,9 +1006,12 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void stopCall(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        void stopCall(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
             stopPlayer(getRegU32(ctx, 4));
+            if (sofdecPrep()) // (27/12, bench) Sofdec's state word back to 0 (stopped)
+                if (uint8_t *word = runtime->memory.hostPointer(getRegU32(ctx, 4) + 4u, 4u))
+                    std::memset(word, 0, 4);
             ctx->pc = getRegU32(ctx, 31);
         }
 #else
@@ -1053,8 +1141,12 @@ namespace sc3::movies
         g_runtime = runtime;
         const bool realTime = bozo::port::host(runtime).realTime();
         const double field = clock::fieldSeconds(runtime);
+        const uint64_t nowEe = eeNow(runtime);
         for (const auto &entry : g_players)
-            entry.second->update(field, realTime);
+        {
+            entry.second->update(field, realTime, nowEe);
+            writeSofdecState(runtime, entry.first, *entry.second, nowEe);
+        }
         pushAudio(runtime, realTime, field);
 #else
         (void)runtime;
