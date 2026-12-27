@@ -826,23 +826,11 @@ namespace sc3::movies
             return it != g_players.end() ? it->second : nullptr;
         }
 
-        // (27/12, bench: SC3_SOFDEC_PREP=1) Sofdec's preparation as PCSX2 shows it (A577-A580): mwPlyStartAfs puts the
-        // player in state 1 (preparing); Sofdec's file server asks the drive for its input buffer, 512 sectors from the
-        // film's start, about 3 fields later (its pieces as the game's driver cuts any read: 4 or 15 to a multiple of 16,
-        // then 64 at a time, a piece each 3 to 4 fields); its decoder is ready, the player in state 2 (playing), some fields
-        // after the last piece (THX: pieces 1202-1233, ready 1242; intro: 3635-3666, ready 3675). Here the read goes through
-        // the engine's copy of PCSX2's drive (PS2X_CD_PCSX2_EXACT): its end, then kSofdecReadyFields. The rule is the same
-        // for every film the player starts (its start and size from the AFS entry).
-        constexpr uint32_t kSofdecBufferSectors = 512u;
-        constexpr uint64_t kSofdecStartFields = 3u;  // the start's vsync to the field its first piece is asked in
-        constexpr uint64_t kSofdecReadyFields = 6u;  // the read's end to the decoder's readiness (first pictures decoded)
-        constexpr uint64_t kSofdecStartOffset = 54000u * 8u; // in that field, as the game's own reads start (cd.cpp)
-
-        bool sofdecPrep()
-        {
-            static const bool on = [] { const char *e = std::getenv("SC3_SOFDEC_PREP"); return e && *e == '1'; }();
-            return on;
-        }
+        // (27/12, bench: PS2X_SOFDEC_PREP=1) Sofdec's preparation as PCSX2 shows it: the rule is the engine's
+        // (bozo::libs::sofdecReadyAt, cd.cpp: the input buffer read through PCSX2's drive, then the decoder); here the
+        // player holds its film's clock until then and keeps Sofdec's state word (handle +4: 1 preparing, 2 playing, 3 at
+        // its end, 0 stopped) as Sofdec does.
+        bool sofdecPrep() { return bozo::libs::sofdecPreparation(); }
 
         uint64_t eeNow(PS2Runtime *runtime)
         {
@@ -865,25 +853,18 @@ namespace sc3::movies
             if (!sofdecPrep())
                 return;
             bozo::libs::Libraries &l = bozo::port::libraries(runtime);
-            auto *d = l.dispatcher();
-            if (!d)
-                return;
-            const bozo::ee::Kernel &k = d->kernel();
-            const uint64_t now = d->now(), field = k.field();
-            uint64_t vsync = k.nextVblankStart();
-            while (vsync <= now && field)
-                vsync += field;
-            // the field the start was called in began a field before `vsync`; the first piece kSofdecStartFields later
-            const uint64_t startEe = vsync + (kSofdecStartFields - 1u) * field + kSofdecStartOffset;
+            const uint64_t now = eeNow(runtime);
             const uint32_t lbn = static_cast<uint32_t>(player.base() / kSector);
-            const uint64_t end = bozo::libs::pcsx2DriveRead(l.cd, startEe, lbn, kSofdecBufferSectors);
-            player.prepareUntil(end + kSofdecReadyFields * field);
+            const uint64_t ready = bozo::libs::sofdecReadyAt(l, lbn);
+            if (!ready)
+                return;
+            player.prepareUntil(ready);
             const uint32_t state = 1u;
             if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
                 std::memcpy(word, &state, 4);
-            std::fprintf(stderr, "[sc3:movies] handle 0x%x: Sofdec's preparation, lbn %u, the read %.2f fields, ready in %.2f fields\n",
-                         handle, lbn, field ? static_cast<double>(end - startEe) / static_cast<double>(field) : 0.0,
-                         field ? static_cast<double>(end + kSofdecReadyFields * field - now) / static_cast<double>(field) : 0.0);
+            const uint64_t field = l.dispatcher() ? l.dispatcher()->kernel().field() : 0u;
+            std::fprintf(stderr, "[sc3:movies] handle 0x%x: Sofdec's preparation, lbn %u, ready in %.2f fields\n", handle, lbn,
+                         field ? static_cast<double>(ready - now) / static_cast<double>(field) : 0.0);
         }
 
         // What the soundtracks owe the stream by the clock, plus a lead that outlasts a slow frame on the host's clock and the
