@@ -799,7 +799,7 @@ namespace sc3::movies
             std::mutex m_mutex;
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
-            // (27/12, bench: SC3_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
+            // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
             // the disc, then its first pictures decoded); 0: playing from the start
             uint64_t m_prepUntil = 0;
             uint32_t m_skipPictures = 0; // pictures left out at its start
