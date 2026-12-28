@@ -784,7 +784,17 @@ namespace sc3::movies
                     if (packet->stream_index == videoIndex && avcodec_send_packet(video, packet) >= 0)
                         drainVideo();
                     else if (resampler && packet->stream_index == audioIndex && avcodec_send_packet(audio, packet) >= 0)
+                    {
+                        // (28/12, bench) the ADX header at the sound's start (0x8000, its length in samples at 0x0C)
+                        if (!m_adxSeen && bozo::libs::sofdecPreparation() && packet->size >= 16)
+                        {
+                            const uint8_t *h = packet->data;
+                            std::fprintf(stderr, "[sc3:movies] file %u first sound packet: %02x%02x, samples %u\n", m_file, h[0], h[1],
+                                         (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15]);
+                        }
+                        m_adxSeen = true;
                         drainAudio();
+                    }
                     av_packet_unref(packet);
                 }
                 if (video && !m_quit)
@@ -853,6 +863,7 @@ namespace sc3::movies
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
             uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
+            bool m_adxSeen = false;
             uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
             // the disc, then its first pictures decoded); 0: playing from the start
