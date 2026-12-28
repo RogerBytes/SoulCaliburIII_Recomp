@@ -59,22 +59,27 @@ int main()
                 item.leaf(memory, probe);
                 if (!memory.valid)
                     continue;
-                uint8_t before[16];
-                if (memory.destination)
-                    std::memcpy(before, memory.destination, memory.size);
+                uint8_t before[std::size(memory.stores)][16];
+                for (size_t j = 0; j < memory.count; ++j)
+                {
+                    const auto &store = memory.stores[j];
+                    std::memcpy(before[j], memory.destination(store), store.size);
+                }
                 item.original(ram.data(), &input, nullptr, 0);
                 item.replacement(actual.data(), &copy, nullptr, 0);
-                if (std::memcmp(&copy, &input, sizeof(input)) ||
-                    (memory.destination && std::memcmp(memory.destination, ram.data() + (memory.destination - actual.data()), memory.size)))
+                bool mismatch = std::memcmp(&copy, &input, sizeof(input)) != 0;
+                for (size_t j = 0; j < memory.count; ++j)
+                {
+                    const auto &store = memory.stores[j];
+                    auto *expected = ram.data() + (memory.destination(store) - actual.data());
+                    mismatch |= std::memcmp(memory.destination(store), expected, store.size) != 0;
+                    std::memcpy(memory.destination(store), before[j], store.size);
+                    std::memcpy(expected, before[j], store.size);
+                }
+                if (mismatch)
                 {
                     std::fprintf(stderr, "mismatch at 0x%x round %d\n", item.address, i);
                     return 1;
-                }
-                if (memory.destination)
-                {
-                    const auto offset = memory.destination - actual.data();
-                    std::memcpy(memory.destination, before, memory.size);
-                    std::memcpy(ram.data() + offset, before, memory.size);
                 }
                 ++checked[n];
                 ++total;

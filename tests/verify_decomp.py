@@ -13,7 +13,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'colour-lerp'):
+        if kind in ('leaf', 'heap-header', 'colour-lerp'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):

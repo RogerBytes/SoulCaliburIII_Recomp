@@ -17,6 +17,11 @@ ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
 VALUE = re.compile(r'(?:BZ_[DWF]\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
+HEAP_HEADERS = {
+    '14f0a0': ('0d90c1bcbe42b2bcdbd66d45910cdef6e593ad71a77ffe83acd3eead06d47466', 0x4e4d3250),
+    '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
+    '14f110': ('67873e95c2ae8544b0eaa13bdff6efdd95d8bc1de719a921406afc646294f794', 0x444d3250),
+}
 
 
 def register(kind, index):
@@ -31,7 +36,7 @@ class Leaf:
     def __init__(self):
         self.lines = []
         self.values = {}
-        self.stored = False
+        self.stores = 0
 
     def operand(self, match):
         kind, index = match.groups()
@@ -47,13 +52,13 @@ class Leaf:
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
-        if self.stored:
-            raise Unsupported
         store = STORE.fullmatch(text)
         if store:
+            if self.stores == 8:
+                raise Unsupported
             kind, address, value = store.groups()
             self.lines.append(f'memory.write<{kind}>({self.value(address)}, {self.value(value)});')
-            self.stored = True
+            self.stores += 1
             return
         assign = ASSIGN.fullmatch(text)
         if not assign:
@@ -63,6 +68,8 @@ class Leaf:
             raise Unsupported
         load = LOAD.search(expr)
         if load:
+            if self.stores:
+                raise Unsupported
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
             read = f'memory.read<{width}>({self.value(address)})'
@@ -81,6 +88,10 @@ class Leaf:
 
 
 def lift(address, body):
+    if address in HEAP_HEADERS:
+        expected, tag = HEAP_HEADERS[address]
+        if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
+            return 'heap-header', f'    sc3::decomp::heapHeader(memory, cpu, 0x{tag:x}u);'
     prologue = f"""
     ctx->pc = entry ? entry : 0x{address}u;
     if (BOZO_UNLIKELY(entry != 0))
@@ -137,7 +148,7 @@ def convert(source, ranges, externals, report):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind == 'leaf':
+        if kind in ('leaf', 'heap-header'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
