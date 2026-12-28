@@ -523,8 +523,10 @@ namespace sc3::movies
             {
                 // (28/12, bench) with Sofdec's preparation, its end: the film's clock past its sound's length (Sofdec's clock
                 // is the sound's), not the mixer's last sample taken
+                // Sofdec's length: its ADX header's samples (else those decoded), past by a margin (engine cd.cpp)
                 const bool soundDone = bozo::libs::sofdecPreparation() && m_hasAudio
-                                           ? m_now * kRate >= static_cast<double>(m_audioTotal)
+                                           ? m_now * kRate >= static_cast<double>(m_adxLength ? m_adxLength : m_audioTotal) +
+                                                                  bozo::libs::sofdecEndMarginSamples()
                                            : m_audio.empty();
                 if (m_active && m_decoderDone && m_frames.empty() && soundDone)
                 {
@@ -789,6 +791,11 @@ namespace sc3::movies
                         if (!m_adxSeen && bozo::libs::sofdecPreparation() && packet->size >= 16)
                         {
                             const uint8_t *h = packet->data;
+                            if (h[0] == 0x80 && h[1] == 0x00)
+                            {
+                                std::lock_guard<std::mutex> lock(m_mutex);
+                                m_adxLength = (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15];
+                            }
                             std::fprintf(stderr, "[sc3:movies] file %u first sound packet: %02x%02x, samples %u\n", m_file, h[0], h[1],
                                          (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15]);
                         }
@@ -864,6 +871,7 @@ namespace sc3::movies
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
             uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
             bool m_adxSeen = false;
+            uint64_t m_adxLength = 0; // (28/12) the sound's length in its ADX header (samples), 0 if not read
             uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
             // the disc, then its first pictures decoded); 0: playing from the start
