@@ -382,12 +382,16 @@ namespace sc3::movies
             // full-screen film, wait for the decoder to be ahead; in real time a preview (a movie in a texture) does not: the
             // mode menu starts one at each move of the cursor, and the game waited for 8 pictures and half a second of sound
             // each time (frames of 20 to 30 ms, the game's sound starved: it crackled while the cursor was held).
-            void update(double field, bool realTime, uint64_t nowEe)
+            void setField(uint64_t fieldEe) { m_fieldEe = fieldEe; }
+            void update(double field, bool realTime, uint64_t nowEe, uint64_t playVblankEe = 0, uint64_t fieldEe = 0)
             {
                 if (preparing(nowEe))
                     return; // (27/12, bench) Sofdec still filling its buffer: no picture, the film's clock not started
                 // (28/12, bench) Sofdec's clock is its sound's, started a little after the playing state (engine cd.cpp)
                 const double now = (static_cast<double>(++m_ticks) - bozo::libs::sofdecClockDelayFields()) * field;
+                // (28/12, bench) the playing state's vblank: the first tick's vblank a field back (cd.cpp sofdecEndTicks)
+                if (m_ticks == 1 && playVblankEe)
+                    m_playVblank = playVblankEe - fieldEe;
                 std::unique_lock<std::mutex> lock(m_mutex);
                 if (!m_active)
                     return;
@@ -524,10 +528,23 @@ namespace sc3::movies
                 // (28/12, bench) with Sofdec's preparation, its end: the film's clock past its sound's length (Sofdec's clock
                 // is the sound's), not the mixer's last sample taken
                 // Sofdec's length: its ADX header's samples (else those decoded), past by a margin (engine cd.cpp)
-                const bool soundDone = bozo::libs::sofdecPreparation() && m_hasAudio
-                                           ? m_now * kRate >= static_cast<double>(m_adxLength ? m_adxLength : m_audioTotal) +
-                                                                  bozo::libs::sofdecEndMarginSamples()
-                                           : m_audio.empty();
+                // (28/12, A684-A690) the IOP driver's last block seen: the field Sofdec ends at (engine cd.cpp), the
+                // blocks' grid set from the driver's start; without it (no grid yet) the clock past the length by its
+                // margin as before
+                bool soundDone = m_audio.empty();
+                if (bozo::libs::sofdecPreparation() && m_hasAudio)
+                {
+                    const uint64_t length = m_adxLength ? m_adxLength : m_audioTotal;
+                    if (!m_endTicks && m_playVblank)
+                    {
+                        m_endTicks = bozo::libs::sofdecEndTicks(m_playVblank, m_fieldEe, length);
+                        if (m_endTicks)
+                            std::fprintf(stderr, "[sc3:movies] file %u: the sound's last block seen %llu fields after the playing state\n",
+                                         m_file, static_cast<unsigned long long>(m_endTicks));
+                    }
+                    soundDone = m_endTicks ? m_ticks >= m_endTicks
+                                           : m_now * kRate >= static_cast<double>(length) + bozo::libs::sofdecEndMarginSamples();
+                }
                 if (m_active && m_decoderDone && m_frames.empty() && soundDone)
                 {
                     m_active = false;
@@ -871,6 +888,7 @@ namespace sc3::movies
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
             uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
             bool m_adxSeen = false;
+            uint64_t m_playVblank = 0, m_fieldEe = 0, m_endTicks = 0; // (28/12) the playing state's vblank, a field, the end
             uint64_t m_adxLength = 0; // (28/12) the sound's length in its ADX header (samples), 0 if not read
             uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
@@ -1199,7 +1217,13 @@ namespace sc3::movies
         const uint64_t nowEe = eeNow(runtime);
         for (const auto &entry : g_players)
         {
-            entry.second->update(field, realTime, nowEe);
+            {
+                // (28/12, bench) the vblank start of this field and a field's length, for Sofdec's end (cd.cpp)
+                auto *d = bozo::port::libraries(runtime).dispatcher();
+                const uint64_t f = d ? d->kernel().field() : 0u, next = d ? d->kernel().nextVblankStart() : 0u;
+                entry.second->setField(f);
+                entry.second->update(field, realTime, nowEe, next > f ? next - f : 0, f);
+            }
             writeSofdecState(runtime, entry.first, *entry.second, nowEe);
         }
         pushAudio(runtime, realTime, field);
