@@ -53,7 +53,7 @@ namespace sc3::textures
         uint32_t peek32(uint32_t address)
         {
             uint32_t value = 0;
-            std::memcpy(&value, sc3::memory::at(g_rdram, address & 0x01FFFFFFu & ~3u, 4), 4);
+            std::memcpy(&value, sc3::memory::at(g_rdram, address & kRamMask & ~3u, 4), 4);
             return value;
         }
 
@@ -188,7 +188,7 @@ namespace sc3::textures
     {
         g_rdram = rdram;
         const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
-        if (size >= kModelCopyMin && size < 0x2000000u)
+        if (size >= kModelCopyMin && size < kRamBytes)
         {
             auto read = g_reads.upper_bound(from);
             if (read != g_reads.begin() && from + size <= (--read)->second.end)

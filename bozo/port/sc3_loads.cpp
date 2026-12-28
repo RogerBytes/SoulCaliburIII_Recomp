@@ -39,7 +39,7 @@ namespace sc3::loads
         {
             bozo::libs::Libraries &l = bozo::port::libraries(runtime);
             bozo::libs::CdState &cd = l.cd;
-            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6) & 0x01FFFFFFu;
+            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6) & kRamMask;
             bool ok = true;
             if (!cd.disc.isOpen())
             {
@@ -48,7 +48,7 @@ namespace sc3::loads
             }
             const size_t bytes = static_cast<size_t>(n) * bozo::libs::kSectorBytes;
             std::vector<uint8_t> data(bytes);
-            ok = ok && to + bytes <= 0x02000000u && cd.disc.read(lbn, n, data.data());
+            ok = ok && to + bytes <= kRamBytes && cd.disc.read(lbn, n, data.data());
             if (ok)
                 sc3::memory::write(rdram, to, data.data(), static_cast<uint32_t>(bytes));
             cd.error = ok ? 0 : -1;

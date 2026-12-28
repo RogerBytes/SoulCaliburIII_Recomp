@@ -182,6 +182,7 @@ if(SC3_DECOMP AND sc3_elf_sha1 STREQUAL "9bbb67a70137052931bc245855eedeee6bbe5b4
     sc3_runtime_overlay(include/bozo/runtime.h)
     sc3_runtime_overlay(include/bozo/ops_mem.h)
     sc3_runtime_overlay(include/bozo/libs/guest.h)
+    sc3_runtime_overlay(include/bozo/libs/libraries.h)
     sc3_runtime_overlay(include/bozo/libs/sif.h)
     sc3_runtime_overlay(include/bozo/decomp/call.h)
     sc3_runtime_source(bozo_runtime_core core/runtime_core.cpp)

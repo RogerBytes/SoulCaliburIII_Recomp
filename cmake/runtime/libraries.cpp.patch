@@ -63,7 +63,7 @@
 +        });
      }
 
-@@ -95,4 +122,10 @@
+@@ -95,5 +122,11 @@
              return;
          const uint8_t *src = in(from, bytes);
 -        std::memmove(out(to, bytes), src, bytes);
@@ -74,4 +74,24 @@
 +            return write(to, src, bytes);
 +        std::vector<uint8_t> copy(src, src + bytes);
 +        write(to, copy.data(), bytes);
+     }
+
+@@ -107,4 +140,12 @@
+         if (end > start)
+             free_[start] = end - start;
++    }
++
++    void Heap::includeExtendedRam()
++    {
++        if (!sc3::memory::enabled || !ready() || end_ > kConsoleRamSize || kRamSize == kConsoleRamSize)
++            return;
++        free_.emplace(kConsoleRamSize, kRamSize - kConsoleRamSize);
++        end_ = kRamSize;
+     }
+
+@@ -353,4 +394,5 @@
+             heap.reset(start, end > start && end <= 0x2000000u ? end : 0x2000000u);
+         }
++        heap.includeExtendedRam();
+         return heap;
      }

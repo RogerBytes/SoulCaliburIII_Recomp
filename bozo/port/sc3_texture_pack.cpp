@@ -1,3 +1,4 @@
+#include "sc3_ram.h"
 #include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
 #include "sc3_texture_pack.h"
@@ -194,7 +195,7 @@ namespace sc3
             const uint32_t address = game.leaf + offset;
             if (offset == texture_keys::kNoSource || address < game.lo || address > game.hi || game.hi - address < bytes)
                 return nullptr;
-            return sc3::memory::buffer(game.rdram, address & 0x01FFFFFFu, bytes, scratch);
+            return sc3::memory::buffer(game.rdram, address & kRamMask, bytes, scratch);
         };
         uint32_t palette[256];
         texture_keys::packPalette(*list.records, key.palette, palette);

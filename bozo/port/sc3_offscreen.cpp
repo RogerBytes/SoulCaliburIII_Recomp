@@ -31,7 +31,7 @@ namespace sc3::offscreen
         uint32_t load32(const uint8_t *rdram, uint32_t address)
         {
             uint32_t value = 0;
-            std::memcpy(&value, sc3::memory::at(rdram, address & 0x01FFFFFFu, 4u), 4u);
+            std::memcpy(&value, sc3::memory::at(rdram, address & kRamMask, 4u), 4u);
             return value;
         }
 

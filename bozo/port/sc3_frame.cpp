@@ -113,7 +113,7 @@ namespace sc3::frame
                 lastSearch = frame;
                 task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
                 if (task == ~0u)
-                    task = findTask(rdram, 0u, 0x2000000u, calls);
+                    task = findTask(rdram, 0u, kRamBytes, calls);
                 if (task == ~0u)
                     return ~0u;
             }
@@ -180,7 +180,7 @@ namespace sc3::frame
             {
                 task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
                 if (task == ~0u)
-                    task = findTask(rdram, 0u, 0x2000000u, calls);
+                    task = findTask(rdram, 0u, kRamBytes, calls);
                 if (task != ~0u)
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
                                  task < bozo::kRamSize ? "ram" : "scratchpad",
@@ -203,7 +203,7 @@ namespace sc3::frame
         void fileUpload(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t file = getRegU32(ctx, 5);
-            if (file >= 0x100000u && file <= 0x2000000u - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
+            if (file >= 0x100000u && file <= kRamBytes - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
                 std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
                              getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), get<uint32_t>(rdram, addr::FrameNumber), get<uint32_t>(rdram, file),
                              get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
@@ -278,7 +278,7 @@ namespace sc3::frame
             if (language >= 8u)
                 return;
             const uint32_t block = get<uint32_t>(rdram, 0x004B7CC0u + (language * 16u + 3u) * 4u);
-            if (block < 0x00100000u || block + 0x2000u > 0x02000000u || get<uint32_t>(rdram, block + 4u) != 252u)
+            if (block < 0x00100000u || block > kRamBytes - 0x2000u || get<uint32_t>(rdram, block + 4u) != 252u)
                 return;
             // The block's own language (1 English, 3 German, 4 French, 5 Spanish, 6 Italian); Latin-1, as the game's texts.
             const uint32_t words = get<uint32_t>(rdram, block);
@@ -294,7 +294,7 @@ namespace sc3::frame
             {
                 const uint32_t line = strings + get<uint32_t>(rdram, block + 8u + index * 4u);
                 const uint32_t next = strings + get<uint32_t>(rdram, block + 8u + (index + 1u) * 4u);
-                if (line >= next || next - line > 128u || next + 4u > 0x02000000u)
+                if (line >= next || next - line > 128u || next > kRamBytes - 4u)
                     continue;
                 const size_t room = next - line - 1u; // its letters, its 0 after
                 const char *text = std::strlen(full) <= room ? full : std::strlen(brief) <= room ? brief : nullptr;
@@ -378,7 +378,7 @@ namespace sc3::frame
 
         void adxmVsyncSleep(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t caller = sc3::memory::load<uint32_t>(rdram, getRegU32(ctx, 29) & 0x1FFFFFFu);
+            const uint32_t caller = sc3::memory::load<uint32_t>(rdram, getRegU32(ctx, 29) & kRamMask);
             if (getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
             {
                 ot::presentAlone();

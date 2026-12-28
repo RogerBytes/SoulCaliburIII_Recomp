@@ -54,13 +54,13 @@ namespace sc3::cheats
         T get(const uint8_t *rdram, uint32_t address)
         {
             T v;
-            sc3::memory::read(rdram, address & 0x1FFFFFFu, &v, sizeof(T));
+            sc3::memory::read(rdram, address & kRamMask, &v, sizeof(T));
             return v;
         }
         template <typename T>
         void put(uint8_t *rdram, uint32_t address, T v)
         {
-            sc3::memory::write(rdram, address & 0x1FFFFFFu, &v, sizeof(T));
+            sc3::memory::write(rdram, address & kRamMask, &v, sizeof(T));
         }
 
         bool computer(const uint8_t *rdram, uint32_t fighter)
@@ -145,7 +145,7 @@ namespace sc3::cheats
         {
             const uint32_t fighter = getRegU32(ctx, 4);
             if (g_noAi.load(std::memory_order_relaxed) && computer(rdram, fighter))
-                std::memset(sc3::memory::at(rdram, (fighter + kInput) & 0x1FFFFFFu, kInputBytes), 0, kInputBytes);
+                std::memset(sc3::memory::at(rdram, (fighter + kInput) & kRamMask, kInputBytes), 0, kInputBytes);
             fn::FighterInput(rdram, ctx, runtime);
         }
     }

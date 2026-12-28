@@ -1,0 +1,8 @@
+--- a/include/bozo/libs/libraries.h
++++ b/include/bozo/libs/libraries.h
+@@ -149,4 +149,5 @@
+         void reset(uint32_t start, uint32_t end);
+         bool ready() const { return end_ != 0; }
++        void includeExtendedRam();
+         uint32_t allocate(uint32_t bytes); // 0 when no free block is large enough
+         bool release(uint32_t address);    // false when `address` is not a block in use
