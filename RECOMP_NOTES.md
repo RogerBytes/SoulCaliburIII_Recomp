@@ -37,18 +37,22 @@ variable `SC3_DECOMP` selects which implementation runs.
 | Value | Behavior |
 |---|---|
 | `off` (default) | Run the generated originals. |
-| `check` | Evaluate each candidate on a copy of the CPU context, defer its write, then run the original. Abort if the context or the proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
-| `on` | Commit the candidate's context and write when all accesses are supported. |
+| `check` | Evaluate each candidate on a copy of the CPU context, defer its writes, then run the original. Abort if the context or any proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
+| `on` | Commit the candidate's context and writes when all accesses are supported. |
 
 `scripts/sc3_decomp.py` indexes the generated bodies against the resume table. It emits a second set of sources in
 `sc3_decomp/` under the build directory, preserving the original entry points. The `coverage.txt` there lists each
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
-The first pass handles straight-line integer and float-bit operations, reads and a single final store, including
-the return delay slot. Each register definition becomes a local value. The bridge preserves the registers the
-original leaves for its caller. The hand-written colour interpolation at 0x102FA0 uses BozoEngine's vector
-arithmetic and requires an exact match of the generated body after whitespace normalization.
+The generator handles straight-line integer and float-bit operations and up to eight stores, including the
+return delay slot. All loads must precede the first store. Each register definition becomes a local value.
+Repeated writes to the same address and width keep the last value. A partial overlap discards the trial.
+
+The hand-written replacements require the generated body to match after whitespace normalization.
+Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
+0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
+word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
