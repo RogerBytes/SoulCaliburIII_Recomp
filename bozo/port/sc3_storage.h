@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdlib>
 #include <type_traits>
+#include <utility>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -83,7 +84,7 @@ namespace sc3::memory
             if (offset > end || count > end - offset)
                 throw std::out_of_range("SC3 memory range");
             if (!count)
-                return void(fn(offset == end ? self.span(end - 1, 1) + 1 : self.span(offset, 1), 0));
+                return void(fn(offset == end ? self.span(end - 1, 1) + 1 : self.span(offset, 0), 0));
             while (count)
             {
                 const uint32_t n = std::min(self.available(offset), count);
@@ -160,20 +161,19 @@ namespace sc3::memory
                 if (count > available(offset))
                     return nullptr;
                 Block &p = pages_[offset / pageSize - firstPage];
+                if (!p && !count)
+                    return nullptr;
                 if (!p)
                     p = allocate(pageSize);
                 return p.get() + offset % pageSize;
             }
-            return const_cast<uint8_t *>(static_cast<const Storage &>(*this).span(offset, count));
+            return const_cast<uint8_t *>(std::as_const(*this).span(offset, count));
         }
 
         template <class F>
         void visit(uint32_t offset, uint32_t count, F &&fn)
         {
-            if constexpr (std::is_invocable_v<F, const uint8_t *, uint32_t>)
-                walk(static_cast<const Storage &>(*this), offset, count, fn);
-            else
-                walk(*this, offset, count, fn);
+            walk(*this, offset, count, fn);
         }
 
         template <class F>
@@ -205,7 +205,7 @@ namespace sc3::memory
                         std::memcpy(span(offset, n), temp.get(), n);
                 }
                 else
-                    a.raw(const_cast<uint8_t *>(static_cast<const Storage &>(*this).span(offset, n)), n);
+                    a.raw(const_cast<uint8_t *>(std::as_const(*this).span(offset, n)), n);
                 offset += n;
                 count -= n;
             }

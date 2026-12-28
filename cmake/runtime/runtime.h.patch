@@ -9,7 +9,7 @@
 +#include <algorithm>
  #include <cstddef>
  #include <cstdint>
-@@ -40,9 +42,23 @@
+@@ -40,9 +42,30 @@
      public:
          GuestMemory();
 -        uint8_t *flat() { return flat_.get(); }
@@ -26,6 +26,13 @@
 +                return p;
 +            return storage_.span(offset, size);
 +        }
++        template <class F>
++        void visitRead(uint32_t offset, uint32_t count, F &&fn)
++        {
++            if (resolver_)
++                return visit(offset, count, fn);
++            std::as_const(storage_).visit(offset, count, fn);
++        }
 +        void discardExtended() { storage_.discardExtended(); }
 +        template <class Archive>
 +        void archive(Archive &a)
@@ -38,14 +45,14 @@
 +        uint8_t *vu0Data() { return storage_.span(kFlatVu0Offset, kVu0DataBytes); }
 
          // The flat offset of a guest address with `size` bytes of memory behind it, or -1 (I/O, nothing there).
-@@ -57,5 +73,5 @@
+@@ -57,5 +80,5 @@
              if (uint8_t *p = resolve(static_cast<uint32_t>(o), size ? size : 1))
                  return p;
 -            return flat_.get() + o;
 +            return storage_.span(static_cast<uint32_t>(o), size ? size : 1);
          }
 
-@@ -81,11 +97,14 @@
+@@ -81,11 +104,14 @@
          void visit(uint32_t flatOffset, uint32_t size, F &&fn)
          {
 +            if (flatOffset > kFlatBytes || size > kFlatBytes - flatOffset)
@@ -63,7 +70,7 @@
 +                const uint32_t n = std::min({part, size, page});
                  uint8_t *const native = resolve(flatOffset, n);
                  fn(native ? native : p, n);
-@@ -95,5 +114,5 @@
+@@ -95,5 +121,5 @@
 
      private:
 -        std::unique_ptr<uint8_t[]> flat_;

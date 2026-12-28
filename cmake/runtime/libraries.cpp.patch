@@ -9,7 +9,7 @@
 -        return rt_.memory.flat() + o;
 +        auto &copy = splitReads_.emplace_back(bytes);
 +        auto *dest = copy.data();
-+        rt_.memory.visit(static_cast<uint32_t>(o), bytes, [&](const uint8_t *p, uint32_t n) {
++        rt_.memory.visitRead(static_cast<uint32_t>(o), bytes, [&](const uint8_t *p, uint32_t n) {
 +            std::memcpy(dest, p, n);
 +            dest += n;
 +        });

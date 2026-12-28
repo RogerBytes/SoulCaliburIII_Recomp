@@ -146,7 +146,12 @@ int main(int argc, char **argv)
                 const std::string path = dumpDir + "/ram_" + std::to_string(dumpAt[nextDump]) + ".bin";
                 if (std::FILE *f = std::fopen(path.c_str(), "wb"))
                 {
-                    d.runtime().memory.visit(0, bozo::kConsoleRamSize, [&](const uint8_t *p, uint32_t n) { std::fwrite(p, 1, n, f); });
+                    const auto dump = [&](const uint8_t *p, uint32_t n) { std::fwrite(p, 1, n, f); };
+#ifdef SC3_NATIVE_MEMORY
+                    d.runtime().memory.visitRead(0, bozo::kConsoleRamSize, dump);
+#else
+                    d.runtime().memory.visit(0, bozo::kConsoleRamSize, dump);
+#endif
                     std::fclose(f);
                 }
                 std::printf("RAM dump %s: frame %llu, counter %u, rand state %llx\n", path.c_str(), static_cast<unsigned long long>(frame), counter,
