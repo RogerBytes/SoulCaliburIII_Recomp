@@ -6,7 +6,7 @@
 +#include "sc3_buffer.h"
 
  #include <algorithm>
-@@ -217,4 +218,7 @@
+@@ -222,4 +223,7 @@
      {
          return bind(pack, name, base, size, replace,
 -                    [&] { return uint64_t(base & kRamMask) + size <= kRamSize ? crc32(rdram + (base & kRamMask), size) : 0u; });

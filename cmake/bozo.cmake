@@ -166,6 +166,7 @@ endif()
 set(SC3_EFFECTIVE_RAM_MB "${BOZO_EE_RAM_MB}" CACHE INTERNAL "EE memory used by the decomp verifier")
 set(BOZO_TMB_ELF "" CACHE FILEPATH "" FORCE)
 set(BOZO_APP ${SC3_WINDOW} CACHE BOOL "" FORCE)
+set(BOZO_COMPILED OFF)
 add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 set_property(CACHE BOZO_EE_RAM_MB PROPERTY STRINGS AUTO 32 64 128)
 

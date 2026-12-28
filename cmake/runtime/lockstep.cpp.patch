@@ -6,7 +6,7 @@
 +#include "sc3_memory.h"
  #include "bozo/net/rules.h"
 
-@@ -639,5 +640,5 @@
+@@ -647,5 +648,5 @@
          if (testCorruptAt_ && frames >= testCorruptAt_)
          {
 -            host_.eeRam()[0x00100000u] ^= 0x5Au;
