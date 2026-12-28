@@ -42,6 +42,38 @@ namespace sc3::decomp
         };
     }
 
+    bool Memory::matches() const
+    {
+        for (size_t i = 0; i < count; ++i)
+            if (std::memcmp(destination(stores[i]), stores[i].bytes, stores[i].size))
+                return false;
+        return true;
+    }
+
+    void Memory::commit() const
+    {
+        for (size_t i = 0; i < count; ++i)
+            std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
+    }
+
+    void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag)
+    {
+        const uint32_t block = getRegU32(&cpu, 4);
+        const uint32_t payload = block + 32u;
+        const uint32_t previous = getRegU32(&cpu, 8);
+        setReturnU64(&cpu, tag);
+        cpu.r[3].ud[0] = bozo::sx32(payload);
+        memory.write(block, tag);
+        memory.write(block + 4u, payload);
+        memory.write(block + 8u, getRegU32(&cpu, 6));
+        memory.write(block + 12u, getRegU32(&cpu, 7));
+        memory.write(block + 16u, getRegU32(&cpu, 5));
+        memory.write(block + 20u, previous);
+        memory.write(block + 24u, 0u);
+        if (getRegU64(&cpu, 8))
+            memory.write(previous + 24u, block);
+    }
+
     void colourLerp(Memory &memory, R5900Context &cpu)
     {
         const auto first = memory.read<Vu0Vector>(getRegU32(&cpu, 5) & ~15u);
@@ -77,7 +109,7 @@ namespace sc3::decomp
                 ++coverage.fallback;
                 return;
             }
-            const bool mismatch = memory.destination && std::memcmp(memory.destination, memory.bytes, memory.size);
+            const bool mismatch = !memory.matches();
             if (mismatch || std::memcmp(&result, ctx, sizeof(result)))
             {
                 std::fprintf(stderr, "[sc3:decomp] 0x%08x %s mismatch returning to 0x%08x\n",
@@ -89,8 +121,7 @@ namespace sc3::decomp
         }
         if (!memory.valid)
             return original(ram, ctx, rt, entry);
-        if (memory.destination)
-            std::memcpy(memory.destination, memory.bytes, memory.size);
+        memory.commit();
         std::memcpy(ctx, &result, sizeof(result));
     }
 }

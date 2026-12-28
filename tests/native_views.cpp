@@ -1,7 +1,50 @@
 #include "sc3_scratchpad.h"
+#include "sc3_decomp.h"
 #include "bozo/decomp/call.h"
 
 #include <cassert>
+
+static void checkStores(uint8_t *ram)
+{
+    constexpr uint32_t block = bozo::kRamSize - 0x40;
+    constexpr uint32_t previous = 0x100000;
+    constexpr uint32_t tag = 0x4e4d3250;
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = block;
+    cpu.r[5].ud[0] = 77;
+    cpu.r[6].ud[0] = 11;
+    cpu.r[7].ud[0] = 22;
+    cpu.r[8].ud[0] = previous;
+    bozo::decomp::store<uint32_t>(ram, block + 28, 99);
+    sc3::decomp::Memory header{ram};
+    sc3::decomp::heapHeader(header, cpu, tag);
+    assert(header.valid && header.count == 8 && !header.matches());
+    assert(bozo::decomp::load<uint32_t>(ram, block) == 0);
+    assert(bozo::decomp::load<uint32_t>(ram, previous + 24) == 0);
+    header.commit();
+    assert(header.matches());
+    const uint32_t expected[] = {tag, block + 32, 11, 22, 77, previous, 0, 99};
+    assert(!std::memcmp(bozo::decomp::at(ram, block, sizeof(expected)), expected, sizeof(expected)));
+    assert(bozo::decomp::load<uint32_t>(ram, previous + 24) == block);
+    assert(cpu.r[2].ud[0] == tag && cpu.r[3].ud[0] == block + 32);
+    bozo::decomp::store<uint32_t>(ram, previous + 24, 0);
+    assert(!header.matches());
+
+    sc3::decomp::Memory writes{ram};
+    writes.write(block, 12u);
+    writes.write(block, 23u);
+    assert(writes.valid && writes.count == 1);
+    writes.commit();
+    assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
+    writes.write<uint16_t>(block + 3, 0);
+    assert(!writes.valid);
+
+    sc3::decomp::Memory invalid{ram};
+    cpu.r[8].ud[0] = bozo::kRamSize;
+    sc3::decomp::heapHeader(invalid, cpu, tag);
+    assert(!invalid.valid);
+    assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
+}
 
 static void check(bool native)
 {
@@ -9,6 +52,7 @@ static void check(bool native)
     Runtime runtime;
     auto &memory = runtime.memory;
     auto *ram = memory.ram();
+    checkStores(ram);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);
     if (!native)
