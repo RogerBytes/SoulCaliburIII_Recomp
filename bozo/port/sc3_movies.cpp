@@ -386,7 +386,8 @@ namespace sc3::movies
             {
                 if (preparing(nowEe))
                     return; // (27/12, bench) Sofdec still filling its buffer: no picture, the film's clock not started
-                const double now = static_cast<double>(++m_ticks) * field;
+                // (28/12, bench) Sofdec's clock is its sound's, started a little after the playing state (engine cd.cpp)
+                const double now = (static_cast<double>(++m_ticks) - bozo::libs::sofdecClockDelayFields()) * field;
                 std::unique_lock<std::mutex> lock(m_mutex);
                 if (!m_active)
                     return;
@@ -488,9 +489,10 @@ namespace sc3::movies
                 if (m_reported)
                     return;
                 m_reported = true;
-                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s)\n", m_file, m_width, m_height,
-                             m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
-                             m_now > 0.0 ? m_number / m_now : 0.0);
+                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s), %llu fields, sound %llu frames\n", m_file, m_width,
+                             m_height, m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
+                             m_now > 0.0 ? m_number / m_now : 0.0, static_cast<unsigned long long>(m_ticks),
+                             static_cast<unsigned long long>(m_audioTotal));
             }
 
             bool fullLocked() const
@@ -519,7 +521,12 @@ namespace sc3::movies
 
             void updateEndLocked()
             {
-                if (m_active && m_decoderDone && m_frames.empty() && m_audio.empty())
+                // (28/12, bench) with Sofdec's preparation, its end: the film's clock past its sound's length (Sofdec's clock
+                // is the sound's), not the mixer's last sample taken
+                const bool soundDone = bozo::libs::sofdecPreparation() && m_hasAudio
+                                           ? m_now * kRate >= static_cast<double>(m_audioTotal)
+                                           : m_audio.empty();
+                if (m_active && m_decoderDone && m_frames.empty() && soundDone)
                 {
                     m_active = false;
                     clearBackdropLocked();
@@ -745,6 +752,7 @@ namespace sc3::movies
                             continue;
                         std::lock_guard<std::mutex> lock(m_mutex);
                         m_audio.insert(m_audio.end(), pcm.begin() + from * 2, pcm.begin() + produced * 2);
+                        m_audioTotal += static_cast<uint64_t>(produced - from);
                     }
                 };
                 while (video && waitForRoom() && av_read_frame(format, packet) >= 0)
@@ -800,6 +808,7 @@ namespace sc3::movies
             std::mutex m_mutex;
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
+            uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
             // the disc, then its first pictures decoded); 0: playing from the start
             uint64_t m_prepUntil = 0;
