@@ -40,7 +40,8 @@ int main()
                 R5900Context input;
                 for (int j = 1; j < 32; ++j)
                 {
-                    input.r[j].ud[0] = rng() % 0x1000000 + 0x100000;
+                    const uint32_t base = i % 2 ? bozo::kRamSize - bozo::kConsoleRamSize : 0;
+                    input.r[j].ud[0] = base + rng() % 0x1000000 + 0x100000;
                     input.r[j].ud[1] = rng();
                     input.fu[j] = rng();
                 }
