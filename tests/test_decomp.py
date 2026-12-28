@@ -99,7 +99,7 @@ class LiftTests(unittest.TestCase):
 
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
-                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 9), WRITE + '\n' + READ,
+                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 17),
                           'BZ_D(3) = 0x10000000ull;', 'if (bozo::checkpoint(rdram, ctx, rt, 8, 0x100008u)) return;'):
             with self.subTest(statement=statement):
                 self.assertIsNone(lift.lift('100008', body(statement + '\n'))[1])

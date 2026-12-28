@@ -54,7 +54,7 @@ class Leaf:
     def statement(self, text):
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 8:
+            if self.stores == 16:
                 raise Unsupported
             kind, address, value = store.groups()
             self.lines.append(f'memory.write<{kind}>({self.value(address)}, {self.value(value)});')
@@ -68,8 +68,6 @@ class Leaf:
             raise Unsupported
         load = LOAD.search(expr)
         if load:
-            if self.stores:
-                raise Unsupported
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
             read = f'memory.read<{width}>({self.value(address)})'

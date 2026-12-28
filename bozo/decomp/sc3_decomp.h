@@ -18,7 +18,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
-        Store stores[8];
+        Store stores[16];
         size_t count = 0;
 
         explicit Memory(uint8_t *data) : ram(data) {}
@@ -30,6 +30,7 @@ namespace sc3::decomp
 
         bool matches() const;
         void commit() const;
+        void forwardStores(uint32_t address, void *value, uint32_t size) const;
 
         template <typename T>
         bool mapped(uint32_t address) const
@@ -45,10 +46,21 @@ namespace sc3::decomp
         template <typename T>
         T read(uint32_t address)
         {
-            if (valid && !count && mapped<T>(address))
-                return bozo::decomp::load<T>(ram, address);
-            valid = false;
-            return {};
+            if (!valid || !mapped<T>(address) || (count && bozo::decomp::g_nativeAt))
+            {
+                valid = false;
+                return {};
+            }
+            T value;
+#ifdef SC3_NATIVE_MEMORY
+            if (sc3::memory::enabled && address < bozo::kRamSize && !bozo::decomp::g_nativeAt)
+                value = sc3::memory::load<T>(ram, address);
+            else
+#endif
+                value = bozo::decomp::load<T>(ram, address);
+            if (count)
+                forwardStores(address, &value, sizeof(T));
+            return value;
         }
 
         template <typename T>

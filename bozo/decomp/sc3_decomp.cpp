@@ -1,5 +1,6 @@
 #include "sc3_decomp.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -40,6 +41,19 @@ namespace sc3::decomp
                              checked.size(), static_cast<unsigned long long>(total), static_cast<unsigned long long>(fallback));
             }
         };
+    }
+
+    void Memory::forwardStores(uint32_t address, void *value, uint32_t size) const
+    {
+        auto *bytes = static_cast<uint8_t *>(value);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const Store &store = stores[i];
+            const uint32_t first = std::max(address, store.address);
+            const uint32_t end = std::min(address + size, store.address + store.size);
+            if (first < end)
+                std::memcpy(bytes + (first - address), store.bytes + (first - store.address), end - first);
+        }
     }
 
     bool Memory::matches() const
