@@ -96,6 +96,9 @@ namespace sc3::decomp
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag);
+    void unlinkHeapBlock(Memory &memory, R5900Context &cpu);
+    void advanceHeapCursor(Memory &memory, R5900Context &cpu);
+    void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf);
 }
