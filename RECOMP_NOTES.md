@@ -45,14 +45,19 @@ variable `SC3_DECOMP` selects which implementation runs.
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
-The generator handles straight-line integer and float-bit operations and up to eight stores, including the
-return delay slot. All loads must precede the first store. Each register definition becomes a local value.
-Repeated writes to the same address and width keep the last value. A partial overlap discards the trial.
+The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
+return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
+the same trial, including reads spanning several writes. A later write inside a pending write replaces just
+those bytes. An overlapping write that extends beyond the earlier one discards the trial. A read after a
+write also falls back when BozoEngine redirects addresses through a custom resolver.
 
 The hand-written replacements require the generated body to match after whitespace normalization.
 Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
 0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
 word untouched and link the previous block when present. The payload starts 32 bytes after the header.
+At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
+current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
+heap fields when called with 1 and 0xFFFF.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their

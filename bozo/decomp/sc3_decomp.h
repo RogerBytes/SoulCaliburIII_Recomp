@@ -18,7 +18,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
-        Store stores[8];
+        Store stores[16];
         size_t count = 0;
 
         explicit Memory(uint8_t *data) : ram(data) {}
@@ -30,6 +30,7 @@ namespace sc3::decomp
 
         bool matches() const;
         void commit() const;
+        void forwardStores(uint32_t address, void *value, uint32_t size) const;
 
         template <typename T>
         bool mapped(uint32_t address) const
@@ -45,17 +46,28 @@ namespace sc3::decomp
         template <typename T>
         T read(uint32_t address)
         {
-            if (valid && !count && mapped<T>(address))
-                return bozo::decomp::load<T>(ram, address);
-            valid = false;
-            return {};
+            if (!valid || !mapped<T>(address) || (count && bozo::decomp::g_nativeAt))
+            {
+                valid = false;
+                return {};
+            }
+            T value;
+#ifdef SC3_NATIVE_MEMORY
+            if (sc3::memory::enabled && address < bozo::kRamSize && !bozo::decomp::g_nativeAt)
+                value = sc3::memory::load<T>(ram, address);
+            else
+#endif
+                value = bozo::decomp::load<T>(ram, address);
+            if (count)
+                forwardStores(address, &value, sizeof(T));
+            return value;
         }
 
         template <typename T>
         void write(uint32_t address, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            if (!valid || count == std::size(stores) || !mapped<T>(address))
+            if (!valid || !mapped<T>(address))
             {
                 valid = false;
                 return;
@@ -63,9 +75,9 @@ namespace sc3::decomp
             for (size_t i = 0; i < count; ++i)
             {
                 Store &prior = stores[i];
-                if (prior.address == address && prior.size == sizeof(T))
+                if (address >= prior.address && address + sizeof(T) <= prior.address + prior.size)
                 {
-                    std::memcpy(prior.bytes, &value, prior.size);
+                    std::memcpy(prior.bytes + (address - prior.address), &value, sizeof(T));
                     return;
                 }
                 if (address < prior.address + prior.size && prior.address < address + sizeof(T))
@@ -73,6 +85,11 @@ namespace sc3::decomp
                     valid = false;
                     return;
                 }
+            }
+            if (count == std::size(stores))
+            {
+                valid = false;
+                return;
             }
             Store &store = stores[count++];
             store.address = address;
@@ -84,6 +101,9 @@ namespace sc3::decomp
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag);
+    void unlinkHeapBlock(Memory &memory, R5900Context &cpu);
+    void advanceHeapCursor(Memory &memory, R5900Context &cpu);
+    void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf);
 }

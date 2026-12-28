@@ -1,5 +1,6 @@
 #include "sc3_decomp.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -42,6 +43,19 @@ namespace sc3::decomp
         };
     }
 
+    void Memory::forwardStores(uint32_t address, void *value, uint32_t size) const
+    {
+        auto *bytes = static_cast<uint8_t *>(value);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const Store &store = stores[i];
+            const uint32_t first = std::max(address, store.address);
+            const uint32_t end = std::min(address + size, store.address + store.size);
+            if (first < end)
+                std::memcpy(bytes + (first - address), store.bytes + (first - store.address), end - first);
+        }
+    }
+
     bool Memory::matches() const
     {
         for (size_t i = 0; i < count; ++i)
@@ -72,6 +86,62 @@ namespace sc3::decomp
         memory.write(block + 24u, 0u);
         if (getRegU64(&cpu, 8))
             memory.write(previous + 24u, block);
+    }
+
+    void unlinkHeapBlock(Memory &memory, R5900Context &cpu)
+    {
+        const uint32_t block = getRegU32(&cpu, 4);
+        const auto previous = memory.read<uint32_t>(block + 20u);
+        if (previous)
+        {
+            const auto next = memory.read<uint32_t>(block + 24u);
+            setReturnU32(&cpu, next);
+            memory.write(previous + 24u, next);
+        }
+        const auto next = memory.read<uint32_t>(block + 24u);
+        setRegU32(&cpu, 3, next);
+        if (next)
+        {
+            const auto link = memory.read<uint32_t>(block + 20u);
+            setReturnU32(&cpu, link);
+            memory.write(next + 20u, link);
+        }
+    }
+
+    void advanceHeapCursor(Memory &memory, R5900Context &cpu)
+    {
+        constexpr uint32_t cursor = 0x471080;
+        const uint32_t heap = getRegU32(&cpu, 4);
+        const uint32_t start = memory.read<uint32_t>(heap + 4u) ? memory.read<uint32_t>(cursor)
+                                                               : memory.read<uint32_t>(heap + 24u);
+        const uint32_t end = start + getRegU32(&cpu, 5);
+        setReturnU32(&cpu, start);
+        setRegU32(&cpu, 3, cursor);
+        setRegU32(&cpu, 4, end);
+        memory.write(cursor, end);
+    }
+
+    void resetHeap(Memory &memory, R5900Context &cpu)
+    {
+        setReturnU32(&cpu, 1);
+        if (getRegU64(&cpu, 5) != 0xffffu)
+            return;
+        setReturnU32(&cpu, 0x470000);
+        if (getRegU64(&cpu, 4) != 1)
+            return;
+
+        constexpr uint32_t heap = 0x470fe0, state = heap - 0x60;
+        setReturnU32(&cpu, heap);
+        setRegU32(&cpu, 3, state);
+        for (auto offset : {0u, 4u, 8u, 12u, 24u, 36u})
+            memory.write(heap + offset, 0u);
+        for (auto offset : {0x8cu, 0xa4u, 0xa8u, 0xb0u})
+            memory.write(state + offset, 0u);
+        memory.write<uint16_t>(state + 0xa0u, 0);
+        memory.write<uint16_t>(state + 0xa2u, 0);
+        memory.write(state + 0xacu, 1u);
+        memory.write(state + 0xc0u, 1u);
+        memory.write<uint16_t>(state + 0xc4u, 0);
     }
 
     void colourLerp(Memory &memory, R5900Context &cpu)

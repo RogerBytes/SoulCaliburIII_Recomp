@@ -22,6 +22,11 @@ HEAP_HEADERS = {
     '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
     '14f110': ('67873e95c2ae8544b0eaa13bdff6efdd95d8bc1de719a921406afc646294f794', 0x444d3250),
 }
+HEAP_OPERATIONS = {
+    '14f148': ('45c9281a979039f52a7cee32f15efd23b46648e97c1ba85835be3dd48dbde19e', 'unlinkHeapBlock'),
+    '14f318': ('c9b2d98244a414de662c1367e7e3cff4d2c0ecd3aa674b4626af271c95f0050c', 'advanceHeapCursor'),
+    '14f5d0': ('1b97b8184a17440f58e9de330479e5e0a055b6d5517bc5d95d41da25ed54bc40', 'resetHeap'),
+}
 
 
 def register(kind, index):
@@ -54,7 +59,7 @@ class Leaf:
     def statement(self, text):
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 8:
+            if self.stores == 16:
                 raise Unsupported
             kind, address, value = store.groups()
             self.lines.append(f'memory.write<{kind}>({self.value(address)}, {self.value(value)});')
@@ -68,8 +73,6 @@ class Leaf:
             raise Unsupported
         load = LOAD.search(expr)
         if load:
-            if self.stores:
-                raise Unsupported
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
             read = f'memory.read<{width}>({self.value(address)})'
@@ -88,6 +91,10 @@ class Leaf:
 
 
 def lift(address, body):
+    if address in HEAP_OPERATIONS:
+        expected, function = HEAP_OPERATIONS[address]
+        if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
+            return 'heap-operation', f'    sc3::decomp::{function}(memory, cpu);'
     if address in HEAP_HEADERS:
         expected, tag = HEAP_HEADERS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -148,7 +155,7 @@ def convert(source, ranges, externals, report):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header'):
+        if kind in ('leaf', 'heap-header', 'heap-operation'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
