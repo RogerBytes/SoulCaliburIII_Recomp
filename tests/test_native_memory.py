@@ -32,7 +32,9 @@ class NativeMemory(unittest.TestCase):
                          'include/bozo/decomp/call.h', 'core/runtime_core.cpp'):
                 subprocess.run([sys.executable, '-I', root / 'scripts/sc3_engine_overlay.py',
                                 engine / name, out / name], check=True)
-            subprocess.run([compiler, '-std=c++20', '-DSC3_NATIVE_MEMORY', '-I', root / 'bozo/port',
-                            '-I', out / 'include', '-I', engine / 'include', root / 'tests/native_views.cpp',
-                            out / 'core/runtime_core.cpp', '-o', exe], check=True)
-            subprocess.run([exe], cwd=out, check=True, timeout=30)
+            for size in (32, 64, 128):
+                with self.subTest(megabytes=size):
+                    subprocess.run([compiler, '-std=c++20', '-DSC3_NATIVE_MEMORY', f'-DBOZO_EE_RAM_MB={size}',
+                                    '-I', root / 'bozo/port', '-I', out / 'include', '-I', engine / 'include',
+                                    root / 'tests/native_views.cpp', out / 'core/runtime_core.cpp', '-o', exe], check=True)
+                    subprocess.run([exe], cwd=out, check=True, timeout=30)

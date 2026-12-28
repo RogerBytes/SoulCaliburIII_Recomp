@@ -66,8 +66,60 @@ static void split()
         assert(load<uint64_t>(second.handle(), cut - 3) == 0x123456789abcdef0ull + cut);
 }
 
+struct Archive
+{
+    std::vector<uint8_t> bytes;
+    size_t cursor = 0;
+    bool restoring = false;
+    bool loading() const { return restoring; }
+
+    void raw(void *p, size_t n)
+    {
+        if (restoring)
+            std::memcpy(p, bytes.data() + cursor, n);
+        else
+            bytes.insert(bytes.end(), static_cast<uint8_t *>(p), static_cast<uint8_t *>(p) + n);
+        cursor += n;
+    }
+};
+
+static void sparse()
+{
+    enabled = true;
+    Storage storage;
+    auto *ram = storage.handle();
+    constexpr uint32_t base = 0x6556c0, size = 0x2000000 - base;
+    constexpr uint32_t page = 256 * 1024;
+    assert(storage.heapBytes() == 0);
+    uint32_t visited = 0;
+    storage.visit(base, size, [&](const uint8_t *p, uint32_t n) {
+        visited += n;
+        assert(std::all_of(p, p + n, [](uint8_t b) { return b == 0; }));
+    });
+    assert(visited == size && storage.heapBytes() == 0);
+    assert(load<uint64_t>(ram, 0x800000 - 3) == 0 && storage.heapBytes() == 0);
+    constexpr uint64_t pattern = 0x123456789abcdef0ull;
+    write(ram, 0x800000 - 3, &pattern, sizeof(pattern));
+    assert(storage.heapBytes() == 2 * page);
+    assert(load<uint64_t>(ram, 0x800000 - 3) == pattern);
+    Archive archive;
+    archive.bytes.reserve(size);
+    storage.archive(archive, base, size);
+    assert(archive.cursor == size && storage.heapBytes() == 2 * page);
+    write(ram, 0x1000000, &pattern, sizeof(pattern));
+    assert(storage.heapBytes() == 3 * page);
+    *at(ram, 0x800000) = 0;
+    archive.restoring = true;
+    archive.cursor = 0;
+    storage.archive(archive, base, size);
+    assert(archive.cursor == size && storage.heapBytes() == 2 * page);
+    assert(load<uint64_t>(ram, 0x800000 - 3) == pattern);
+    assert(load<uint64_t>(ram, 0x1000000) == 0);
+}
+
 int main()
 {
+    sparse();
     split();
     enabled = false;
     Storage legacy;
