@@ -52,7 +52,7 @@
 +            return storage_.span(static_cast<uint32_t>(o), size ? size : 1);
          }
 
-@@ -81,11 +104,14 @@
+@@ -82,11 +105,14 @@
          void visit(uint32_t flatOffset, uint32_t size, F &&fn)
          {
 +            if (flatOffset > kFlatBytes || size > kFlatBytes - flatOffset)
@@ -70,7 +70,7 @@
 +                const uint32_t n = std::min({part, size, page});
                  uint8_t *const native = resolve(flatOffset, n);
                  fn(native ? native : p, n);
-@@ -95,5 +121,5 @@
+@@ -96,5 +122,5 @@
 
      private:
 -        std::unique_ptr<uint8_t[]> flat_;
