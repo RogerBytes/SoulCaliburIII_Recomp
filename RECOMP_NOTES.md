@@ -56,22 +56,29 @@ original paths.
 
 ### Native storage
 
-With the US 1.01 ELF (SHA-1 `9bbb67a70137052931bc245855eedeee6bbe5b49`), a standard 32 MiB engine configuration
-and `-DSC3_DECOMP=ON`, the game and headless runner use seven independent allocations. These hold low memory,
-the program, the globals before the frame record, the frame record itself, the remaining globals, the game heap
-and the scratchpad with VU0 data. The split applies in all three runtime modes. The static layout follows this
-ELF's two load segments and the end of BSS rounded up to 16 bytes.
+With the US 1.01 ELF (SHA-1 `9bbb67a70137052931bc245855eedeee6bbe5b49`) and `-DSC3_DECOMP=ON`, the game
+and headless runner own separate blocks for low memory, the program, globals, the frame record and the
+scratchpad with VU0 data. The layout follows the ELF's two load segments and the end of BSS rounded up
+to 16 bytes. All three runtime modes use the same storage.
 
-`sc3_memory.h` owns the frame state at 0x46E5C0. Frame submission uses the C++ fields directly. Generated
-loads, stores, engine libraries and decompiled functions see those same bytes. In this mode the pointer passed
-to a generated function is a storage handle. Use `sc3::memory::at(handle, offset, size)` for a contiguous view
-and `GuestMemory::visit` for a range that can cross regions. Memory dumps, saves and hashes still use guest
-address order. No second copy of RAM is kept in sync.
+At 0x6556C0 the heap starts. It has no backing allocations at startup. A writable view allocates a 256 KiB
+page on demand. A read-only view of an untouched page sees zeros. Hashing and saving can read missing
+pages without allocating them. Loading a state discards heap pages that contain only zeros. The headless
+runner reports allocated heap capacity at exit in KiB. That figure excludes the other blocks and host assets.
 
-The logical EE address space still covers 32 MiB and the allocations together back all of it. The game allocator
-and remaining generated code still use PS2 addresses. Other executables, extended-memory configurations,
-`sc3-check`, and games with a loaded v1 plugin keep the contiguous layout. Plugins can use their raw RAM
-pointers as before.
+`sc3_storage.h` owns the frame state at 0x46E5C0. Frame submission uses the C++ fields directly. Generated
+loads, stores, engine libraries and decompiled functions see those same bytes. The pointer passed to a generated
+function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
+range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
+address to recognize announcer clips even when the data spans several pages.
+
+The console layout remains the default. To give BozoEngine's native library heap room beyond the console's
+32 MiB, configure with `-DBOZO_EE_RAM_MB=64` or `128`. The allocator tries its original range first and
+can allocate above 0x02000000 without using the main thread's stack. The extension also uses demand paging.
+BozoEngine stores its nonzero 4 KiB pages in the optional extended-memory section of a save. Use the same
+size or a larger one when loading extended saves. The game still uses EE addresses and its original stack,
+and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
+plugin retain the contiguous ABI.
 
 ### Verification
 
