@@ -489,10 +489,10 @@ namespace sc3::movies
                 if (m_reported)
                     return;
                 m_reported = true;
-                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s), %llu fields, sound %llu frames\n", m_file, m_width,
+                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s), %llu fields, sound %llu frames (%llu decoded)\n", m_file, m_width,
                              m_height, m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
                              m_now > 0.0 ? m_number / m_now : 0.0, static_cast<unsigned long long>(m_ticks),
-                             static_cast<unsigned long long>(m_audioTotal));
+                             static_cast<unsigned long long>(m_audioTotal), static_cast<unsigned long long>(m_audioRaw));
             }
 
             bool fullLocked() const
@@ -661,6 +661,17 @@ namespace sc3::movies
                             swr_init(resampler) < 0)
                             swr_free(&resampler);
                     }
+                    if (audio && bozo::libs::sofdecPreparation())
+                    {
+                        const AVStream *as = format->streams[audioIndex];
+                        const AVStream *vs = videoIndex >= 0 ? format->streams[videoIndex] : nullptr;
+                        std::fprintf(stderr, "[sc3:movies] file %u sound: %d Hz, %d channel(s), start %lld duration %lld (%d/%d), "
+                                             "pictures start %lld duration %lld (%d/%d)\n", m_file, audio->sample_rate,
+                                     audio->ch_layout.nb_channels, static_cast<long long>(as->start_time),
+                                     static_cast<long long>(as->duration), as->time_base.num, as->time_base.den,
+                                     vs ? static_cast<long long>(vs->start_time) : -1LL, vs ? static_cast<long long>(vs->duration) : -1LL,
+                                     vs ? vs->time_base.num : 0, vs ? vs->time_base.den : 0);
+                    }
                     std::lock_guard<std::mutex> lock(m_mutex);
                     m_hasAudio = resampler != nullptr;
                     m_opened = true;
@@ -735,6 +746,7 @@ namespace sc3::movies
                 {
                     while (avcodec_receive_frame(audio, frame) == 0)
                     {
+                        m_audioRaw += static_cast<uint64_t>(frame->nb_samples);
                         const int capacity = swr_get_out_samples(resampler, frame->nb_samples);
                         std::vector<int16_t> pcm(static_cast<size_t>(std::max(capacity, 0)) * 2u);
                         uint8_t *planes[1] = {reinterpret_cast<uint8_t *>(pcm.data())};
@@ -829,6 +841,7 @@ namespace sc3::movies
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
             uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
+            uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
             // the disc, then its first pictures decoded); 0: playing from the start
             uint64_t m_prepUntil = 0;
