@@ -1,8 +1,10 @@
 """The release tools (scripts/sc3_build.py, make_release.py, apply_update.py) without game data."""
+import hashlib
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -19,6 +21,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import apply_update
 import make_release
 import sc3_build
+import sc3_engine_overlay
 
 REQUIRED = (
     'SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', 'recomplauncher.json', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
@@ -38,6 +41,34 @@ def release_zip(path, extra=()):
 
 
 class BuildTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cmake'), 'requires CMake')
+    def test_engine_fetch_keeps_sources_without_compiled_objects(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cmake = root / 'cmake'
+            cmake.mkdir()
+            script = cmake / 'bozo_engine_fetch.cmake'
+            shutil.copyfile(ROOT / 'cmake' / script.name, script)
+            archive = root / 'BozoEngine-0.0.1.tar.gz'
+            with tarfile.open(archive, 'w:gz') as tar:
+                for name in ('runtime/app/panel.cpp', 'compiled/linux-x64/bozo_app/panel.cpp.o'):
+                    tar.addfile(tarfile.TarInfo('BozoEngine-0.0.1/' + name))
+            pin = {'version': '0.0.1', 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}
+            (cmake / 'bozo_engine.json').write_text(json.dumps(pin), encoding='utf-8')
+            subprocess.run(['cmake', f'-DBOZO_ENGINE_DOWNLOADS={root.as_posix()}', '-P', script], check=True)
+            self.assertTrue((root / 'BozoEngine/runtime/app/panel.cpp').is_file())
+            self.assertFalse((root / 'BozoEngine/compiled').exists())
+
+    @unittest.skipUnless((ENGINE / 'runtime').is_dir(), 'no BozoEngine checkout')
+    def test_runtime_patches_match_engine_sources(self):
+        for patch in sorted((ROOT / 'cmake/runtime').glob('*.patch')):
+            with self.subTest(patch=patch.name):
+                diff = patch.read_text(encoding='utf-8')
+                relative = diff.splitlines()[0].removeprefix('--- a/')
+                source = ENGINE / 'runtime' / relative
+                self.assertEqual(source.name, patch.stem)
+                sc3_engine_overlay.apply(source.read_text(encoding='utf-8'), diff)
+
     def test_configure_starts_afresh_after_a_toolchain_change(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

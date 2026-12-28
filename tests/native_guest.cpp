@@ -53,6 +53,13 @@ int main()
     guest.fill(block, 0x55, bytes);
     assert(guest.read32(block + bytes - 4) == 0x55555555);
     assert(guest.read32(0xa0000000u + block) == 0x55555555);
+    constexpr char text[] = "crossing a page";
+    const uint32_t start = block + 4093;
+    guest.write(start, text, sizeof(text));
+    assert(guest.stringLength(start) == sizeof(text) - 1);
+    assert(guest.stringLength(start, 5) == 5);
+    assert(guest.stringLength(0xa0000000u + start) == sizeof(text) - 1);
+    assert(guest.string(start) == text);
     assert(heap.release(block));
     assert(heap.allocate(bytes) == block);
     try
