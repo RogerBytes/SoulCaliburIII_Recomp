@@ -136,8 +136,8 @@ signature matches outside existing externals for review. It does not install any
   make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
   triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
   polygon clipper (0x113F50, 0x108170, 0x107F50, 0x108518); the port does it in `sc3_strip_clip.h`, at w 0.08 and the
-  GS's range. 0x114018 was not hooked before 0.9.1 and nothing counted its calls (#151): a builder with no hook leaves
-  no trace in the statistics, only a picture that differs from the console's.
+  GS's range. Before #152 added the hook for 0x114018, the statistics missed every call to it. Only a comparison
+  with the console's picture showed the missing effects (#151).
 - **Meshes** (`sc3_meshes.cpp`, `scripts/sc3_mesh_pack.py`). Model parts are drawn at the game's hooks 0x10A178,
   0x109990, 0x10A4E8, 0x10B970, 0x10B7E0, 0x14A7D8, 0x12FE98 from the mesh pack, with the vertex programs' routines in
   C++ (skinning, lights, fog, culling). Written: A 0xD8, 0x2B0, 0x450, 0x768, 0xA48, 0xC18, 0xF68, 0x1268, 0x1558,
