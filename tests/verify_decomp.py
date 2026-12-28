@@ -13,7 +13,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'colour-lerp'):
+        if kind in ('leaf', 'heap-header', 'colour-lerp'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -41,6 +41,11 @@ def main():
     count = re.search(r'^SC3_GEN_FILES:STRING=(\d+)$', cache, re.M)
     if not count:
         parser.error('expected SC3_GEN_FILES in the SC3 build cache')
+    memory = re.search(r'^SC3_EFFECTIVE_RAM_MB:INTERNAL=(32|64|128)$', cache, re.M)
+    if not memory:
+        memory = re.search(r'^BOZO_EE_RAM_MB:STRING=(32|64|128)$', cache, re.M)
+    if not memory:
+        parser.error('expected an EE memory size in the SC3 build cache')
     if not args.engine:
         engine = re.search(r'^BOZO_ENGINE_DIR:PATH=(.+)$', cache, re.M)
         args.engine = Path(engine[1]) if engine else ROOT / 'BozoEngine'
@@ -49,7 +54,8 @@ def main():
         with (folder / 'leaf_cases.inc').open('w', encoding='utf-8') as out:
             write_cases(args.build / 'sc3_decomp', int(count[1]), out)
         exe = folder / 'verify.exe'
-        subprocess.run([args.cxx, '-std=c++20', '-O0', '-I', args.engine / 'tests/decomp',
+        subprocess.run([args.cxx, '-std=c++20', '-O0', f'-DBOZO_EE_RAM_MB={memory[1]}',
+                        '-I', args.engine / 'tests/decomp',
                         '-I', args.engine / 'runtime/include', '-I', args.build / 'sc3_gen',
                         '-I', ROOT / 'bozo/decomp', '-I', folder, ROOT / 'tests/decomp_verify.cpp',
                         ROOT / 'bozo/decomp/sc3_decomp.cpp', '-o', exe], check=True)

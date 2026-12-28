@@ -38,12 +38,14 @@ class NativeMemory(unittest.TestCase):
                 with self.subTest(megabytes=size):
                     subprocess.run([compiler, '-std=c++20', '-DSC3_NATIVE_MEMORY', f'-DBOZO_EE_RAM_MB={size}',
                                     '-I', root / 'bozo/port', '-I', out / 'include', '-I', engine / 'include',
+                                    '-I', root / 'bozo/decomp', root / 'bozo/decomp/sc3_decomp.cpp',
                                     root / 'tests/native_views.cpp', out / 'core/runtime_core.cpp', '-o', exe], check=True)
                     subprocess.run([exe], cwd=out, check=True, timeout=30)
 
             if sys.platform.startswith('linux'):
-                subprocess.run([compiler, '-std=c++20', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
-                                '-DSC3_NATIVE_MEMORY', '-DBOZO_EE_RAM_MB=64', '-I', root / 'bozo/port',
-                                '-I', out / 'include', '-I', engine / 'include', root / 'tests/native_guest.cpp',
-                                out / 'core/runtime_core.cpp', out / 'libs/libraries.cpp', '-o', exe], check=True)
-                subprocess.run([exe], cwd=out, check=True, timeout=30)
+                for size in (64, 128):
+                    subprocess.run([compiler, '-std=c++20', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
+                                    '-DSC3_NATIVE_MEMORY', f'-DBOZO_EE_RAM_MB={size}', '-I', root / 'bozo/port',
+                                    '-I', out / 'include', '-I', engine / 'include', root / 'tests/native_guest.cpp',
+                                    out / 'core/runtime_core.cpp', out / 'libs/libraries.cpp', '-o', exe], check=True)
+                    subprocess.run([exe], cwd=out, check=True, timeout=30)

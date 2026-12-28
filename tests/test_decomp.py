@@ -85,9 +85,21 @@ class LiftTests(unittest.TestCase):
         self.assertIn('const uint32_t value1 = value0 ^ 0x1u;', text)
         self.assertEqual(text.count('cpu.fu[0] ='), 1)
 
+    def test_multiple_stores_include_the_return_delay_slot(self):
+        statements = (WRITE + '\n') * 7 + 'BZ_D(2) = BZ_D(5);\n'
+        kind, text = lift.lift('100008', body(statements, WRITE + ' '))
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(text.count('memory.write<uint32_t>'), 8)
+        self.assertIn('uint32_t(value7)', text)
+
+    def test_header_address_alone_does_not_select_a_replacement(self):
+        for address in lift.HEAP_HEADERS:
+            changed = body(READ + '\n').replace('100008', address)
+            self.assertEqual(lift.lift(address, changed)[0], 'leaf')
+
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
-                          'BZ_D(2) = bozo::mystery(BZ_W(4));', WRITE + '\n' + WRITE, WRITE + '\n' + READ,
+                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 9), WRITE + '\n' + READ,
                           'BZ_D(3) = 0x10000000ull;', 'if (bozo::checkpoint(rdram, ctx, rt, 8, 0x100008u)) return;'):
             with self.subTest(statement=statement):
                 self.assertIsNone(lift.lift('100008', body(statement + '\n'))[1])

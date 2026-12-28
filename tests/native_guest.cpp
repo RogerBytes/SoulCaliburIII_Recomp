@@ -13,6 +13,18 @@ int main()
     bozo::libs::Guest guest(runtime, nullptr, &journal);
     bozo::libs::Heap heap;
     constexpr uint32_t base = bozo::kConsoleRamSize;
+    if constexpr (bozo::kRamSize == 128u * 1024 * 1024)
+    {
+        constexpr uint32_t oldEnd = 64u * 1024 * 1024;
+        heap.reset(base, oldEnd);
+        assert(heap.allocate(16) == base);
+        heap.includeExtendedRam();
+        heap.includeExtendedRam();
+        assert(heap.contains(base, 16));
+        assert(heap.totalFree() == bozo::kRamSize - base - 16);
+        assert(heap.allocate(bozo::kRamSize - base - 16) == base + 16);
+        assert(heap.allocate(16) == 0);
+    }
     heap.reset(0x6556c0, 0x1fdff00);
     heap.includeExtendedRam();
     heap.includeExtendedRam();

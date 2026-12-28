@@ -37,18 +37,22 @@ variable `SC3_DECOMP` selects which implementation runs.
 | Value | Behavior |
 |---|---|
 | `off` (default) | Run the generated originals. |
-| `check` | Evaluate each candidate on a copy of the CPU context, defer its write, then run the original. Abort if the context or the proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
-| `on` | Commit the candidate's context and write when all accesses are supported. |
+| `check` | Evaluate each candidate on a copy of the CPU context, defer its writes, then run the original. Abort if the context or any proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
+| `on` | Commit the candidate's context and writes when all accesses are supported. |
 
 `scripts/sc3_decomp.py` indexes the generated bodies against the resume table. It emits a second set of sources in
 `sc3_decomp/` under the build directory, preserving the original entry points. The `coverage.txt` there lists each
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
-The first pass handles straight-line integer and float-bit operations, reads and a single final store, including
-the return delay slot. Each register definition becomes a local value. The bridge preserves the registers the
-original leaves for its caller. The hand-written colour interpolation at 0x102FA0 uses BozoEngine's vector
-arithmetic and requires an exact match of the generated body after whitespace normalization.
+The generator handles straight-line integer and float-bit operations and up to eight stores, including the
+return delay slot. All loads must precede the first store. Each register definition becomes a local value.
+Repeated writes to the same address and width keep the last value. A partial overlap discards the trial.
+
+The hand-written replacements require the generated body to match after whitespace normalization.
+Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
+0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
+word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
@@ -72,13 +76,17 @@ function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary 
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
 address to recognize announcer clips even when the data spans several pages.
 
-The console layout remains the default. To give BozoEngine's native library heap room beyond the console's
-32 MiB, configure with `-DBOZO_EE_RAM_MB=64` or `128`. The allocator tries its original range first and
+New builds use `-DBOZO_EE_RAM_MB=AUTO`. This selects 64 MiB of address space for native storage and
+32 MiB for other configurations. An existing build directory keeps its cached size until configured with
+`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available.
+
+The allocator tries its original range first and
 can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
 the original arena with trial allocations in steps of 1 MiB, 128 KiB and 1 KiB. Only those three calls stay
 inside the console range so the reported base and capacity stay consistent. The extension also uses demand paging.
 BozoEngine stores its nonzero 4 KiB pages in the optional extended-memory section of a save. Use the same
-size or a larger one when loading extended saves. The game still uses EE addresses and its original stack,
+size or a larger one when loading extended saves. On a larger build, the heap can use the additional
+space after loading. The game still uses EE addresses and its original stack,
 and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
 plugin retain the contiguous ABI.
 
@@ -93,7 +101,8 @@ python3 scripts/sc3_decomp_libraries.py build/decomp
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
-chains and small indices. An address with no valid inputs fails the test. The second command uses the engine's
+chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
+An address with no valid inputs fails the test. The second command uses the engine's
 `decomp_sig.py` with the disc ELF, the existing symbol map and the generated function ranges. It lists name and
 signature matches outside existing externals for review. It does not install any bindings.
 
