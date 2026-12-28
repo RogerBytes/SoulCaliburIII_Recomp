@@ -365,12 +365,7 @@ namespace sc3::frame
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
             // is longer, and the rest is charged here.
             const uint64_t fieldCycles = clock::fieldCycles(runtime), elapsed = bozo::port::now(runtime) - g_lastFrameEnd;
-            // (28/12, bench: PS2X_FRAME_PAD_PCSX2=1) not after the game's own wait for a vblank (engine port.h)
-            static uint64_t lastVblanks = 0;
-            const uint64_t vblanks = bozo::port::vblankCount(runtime);
-            const bool waited = bozo::port::framePadOnlyWithoutVblank() && vblanks != lastVblanks;
-            lastVblanks = vblanks;
-            if (!waited && fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
+            if (fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
