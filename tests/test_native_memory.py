@@ -29,7 +29,9 @@ class NativeMemory(unittest.TestCase):
             out = Path(folder)
             exe = out / ('views.exe' if os.name == 'nt' else 'views')
             for name in ('include/bozo/runtime.h', 'include/bozo/ops_mem.h',
-                         'include/bozo/decomp/call.h', 'core/runtime_core.cpp'):
+                         'include/bozo/decomp/call.h', 'core/runtime_core.cpp',
+                         'include/bozo/libs/libraries.h', 'include/bozo/libs/guest.h',
+                         'include/bozo/libs/sif.h', 'libs/libraries.cpp'):
                 subprocess.run([sys.executable, '-I', root / 'scripts/sc3_engine_overlay.py',
                                 engine / name, out / name], check=True)
             for size in (32, 64, 128):
@@ -38,3 +40,10 @@ class NativeMemory(unittest.TestCase):
                                     '-I', root / 'bozo/port', '-I', out / 'include', '-I', engine / 'include',
                                     root / 'tests/native_views.cpp', out / 'core/runtime_core.cpp', '-o', exe], check=True)
                     subprocess.run([exe], cwd=out, check=True, timeout=30)
+
+            if sys.platform.startswith('linux'):
+                subprocess.run([compiler, '-std=c++20', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
+                                '-DSC3_NATIVE_MEMORY', '-DBOZO_EE_RAM_MB=64', '-I', root / 'bozo/port',
+                                '-I', out / 'include', '-I', engine / 'include', root / 'tests/native_guest.cpp',
+                                out / 'core/runtime_core.cpp', out / 'libs/libraries.cpp', '-o', exe], check=True)
+                subprocess.run([exe], cwd=out, check=True, timeout=30)
