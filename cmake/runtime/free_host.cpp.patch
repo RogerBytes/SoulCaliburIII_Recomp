@@ -22,10 +22,20 @@
 +        std::memcpy(sc3::memory::at(ram, 0x2F8), &bootWords[1], 4);
 
          for (const ElfSymbol &s : elf.symbols())
-@@ -882,5 +882,5 @@
-             memory.visit(0, kConsoleRamSize, [&](const uint8_t *p, uint32_t n) { ram.update(p, n); });
+@@ -880,7 +880,7 @@
+             fr.thread = d_->kernel().running();
+             hash::Xxh64 ram(0); // the console's RAM, as the reference's records take it
+-            memory.visit(0, kConsoleRamSize, [&](const uint8_t *p, uint32_t n) { ram.update(p, n); });
++            memory.visitRead(0, kConsoleRamSize, [&](const uint8_t *p, uint32_t n) { ram.update(p, n); });
              fr.ram = ram.digest();
 -            fr.scratchpad = hash::xxh64(memory.flat() + kFlatScratchpadOffset, 0x4000, 0);
 +            fr.scratchpad = hash::xxh64(memory.scratchpad(), 0x4000, 0);
              std::vector<int32_t> order;
              d_->kernel().runOrder(order);
+@@ -1169,5 +1169,5 @@
+         static_assert(kFlatScratchpadOffset == kRamSize);
+         hash::Xxh64 h(0);
+-        d_->runtime().memory.visit(0, kRamSize + 0x4000u, [&](const uint8_t *p, uint32_t n) { h.update(p, n); });
++        d_->runtime().memory.visitRead(0, kRamSize + 0x4000u, [&](const uint8_t *p, uint32_t n) { h.update(p, n); });
+         return h.digest();
+     }

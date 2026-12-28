@@ -146,7 +146,12 @@ int main(int argc, char **argv)
                 const std::string path = dumpDir + "/ram_" + std::to_string(dumpAt[nextDump]) + ".bin";
                 if (std::FILE *f = std::fopen(path.c_str(), "wb"))
                 {
-                    d.runtime().memory.visit(0, bozo::kConsoleRamSize, [&](const uint8_t *p, uint32_t n) { std::fwrite(p, 1, n, f); });
+                    const auto dump = [&](const uint8_t *p, uint32_t n) { std::fwrite(p, 1, n, f); };
+#ifdef SC3_NATIVE_MEMORY
+                    d.runtime().memory.visitRead(0, bozo::kConsoleRamSize, dump);
+#else
+                    d.runtime().memory.visit(0, bozo::kConsoleRamSize, dump);
+#endif
                     std::fclose(f);
                 }
                 std::printf("RAM dump %s: frame %llu, counter %u, rand state %llx\n", path.c_str(), static_cast<unsigned long long>(frame), counter,
@@ -176,6 +181,13 @@ int main(int argc, char **argv)
     if (wav.isOpen())
         wav.close();
     state(frames);
+#ifdef SC3_NATIVE_MEMORY
+    if (sc3::memory::enabled)
+    {
+        const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(d.runtime().memory.ram());
+        std::printf("SC3 native heap backed at exit: %zu KiB\n", storage->heapBytes() / 1024);
+    }
+#endif
     const bozo::host::FreeStats &s = host.stats();
     std::printf("end: %llu frames; %llu library calls, %llu kernel calls, %llu override calls, %llu VU0 programs, %llu hardware "
                 "accesses (%llu to registers the I/O model does not know)\n",

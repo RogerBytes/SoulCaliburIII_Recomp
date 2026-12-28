@@ -1,0 +1,215 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+#ifdef SC3_NATIVE_MEMORY
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <type_traits>
+#include <utility>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#endif
+
+namespace sc3::memory
+{
+#ifdef SC3_NATIVE_MEMORY
+    // Selected before the first GuestMemory. Call-log tools and v1 plugins need the flat ABI.
+    inline bool enabled = false;
+#endif
+
+    struct alignas(16) FrameState
+    {
+        uint8_t reserved[14];
+        uint8_t finished;
+        uint8_t unknown[12];
+        uint8_t noPackets;
+        uint8_t overBudget;
+        uint8_t skipped;
+        uint8_t remaining[42];
+        uint32_t number;
+        uint32_t finishCount;
+    };
+
+    constexpr uint32_t frameBase = 0x46e5c0;
+    static_assert(sizeof(FrameState) == 0x50);
+
+#ifdef SC3_NATIVE_MEMORY
+    class Storage
+    {
+        static constexpr uint32_t program = 0x100000, globals = 0x467100, heap = 0x6556c0;
+        static constexpr uint32_t afterFrame = frameBase + sizeof(FrameState);
+#ifdef BOZO_EE_RAM_MB
+        static constexpr uint32_t devices = BOZO_EE_RAM_MB * 0x100000u;
+#else
+        static constexpr uint32_t devices = 0x2000000;
+#endif
+        static constexpr uint32_t end = devices + 0x5000;
+        static constexpr uint32_t cuts[] = {0, program, globals, frameBase, afterFrame, heap};
+        static constexpr uint32_t pageSize = 256 * 1024;
+        static constexpr uint32_t firstPage = heap / pageSize;
+        static constexpr uint32_t pageCount = devices / pageSize - firstPage;
+        alignas(16) static inline constexpr uint8_t zeroPage[pageSize]{};
+
+        struct Free
+        {
+            void operator()(uint8_t *p) const { std::free(p); }
+        };
+        using Block = std::unique_ptr<uint8_t, Free>;
+        Block blocks_[5], scratch_;
+        std::array<Block, pageCount> pages_;
+
+        static Block allocate(uint32_t bytes)
+        {
+            Block block(static_cast<uint8_t *>(std::calloc(1, bytes)));
+            if (!block)
+                throw std::bad_alloc();
+            return block;
+        }
+
+        static unsigned region(uint32_t offset)
+        {
+            if (offset >= frameBase)
+                return offset < afterFrame ? 3 : 4;
+            return offset >= globals ? 2 : offset >= program ? 1 : 0;
+        }
+
+        template <class Self, class F>
+        static void walk(Self &self, uint32_t offset, uint32_t count, F &&fn)
+        {
+            if (offset > end || count > end - offset)
+                throw std::out_of_range("SC3 memory range");
+            if (!count)
+                return void(fn(offset == end ? self.span(end - 1, 1) + 1 : self.span(offset, 0), 0));
+            while (count)
+            {
+                const uint32_t n = std::min(self.available(offset), count);
+                fn(self.span(offset, n), n);
+                offset += n;
+                count -= n;
+            }
+        }
+
+    public:
+        Storage()
+        {
+            if (!enabled)
+            {
+                blocks_[0] = allocate(end);
+                return;
+            }
+            for (unsigned i = 0; i < 5; ++i)
+                blocks_[i] = allocate(cuts[i + 1] - cuts[i]);
+            ::new (blocks_[region(frameBase)].get()) FrameState{};
+            scratch_ = allocate(end - devices);
+        }
+
+        uint8_t *handle() { return enabled ? reinterpret_cast<uint8_t *>(this) : blocks_[0].get(); }
+        const uint8_t *handle() const { return enabled ? reinterpret_cast<const uint8_t *>(this) : blocks_[0].get(); }
+
+        void discardExtended()
+        {
+            constexpr uint32_t base = 0x2000000;
+            if (!enabled)
+                std::memset(blocks_[0].get() + base, 0, devices - base);
+            else
+                for (uint32_t i = base / pageSize - firstPage; i < pageCount; ++i)
+                    pages_[i].reset();
+        }
+
+        size_t heapBytes() const
+        {
+            return pageSize * std::count_if(pages_.begin(), pages_.end(), [](const Block &p) { return bool(p); });
+        }
+
+        uint32_t available(uint32_t offset) const
+        {
+            if (offset >= end)
+                return 0;
+            if (!enabled || offset >= devices)
+                return end - offset;
+            if (offset >= heap)
+                return pageSize - offset % pageSize;
+            return cuts[region(offset) + 1] - offset;
+        }
+
+        const uint8_t *span(uint32_t offset, uint32_t count) const
+        {
+            if (offset >= end || count > available(offset))
+                return nullptr;
+            if (!enabled)
+                return blocks_[0].get() + offset;
+            if (offset >= devices)
+                return scratch_.get() + (offset - devices);
+            if (offset >= heap)
+            {
+                const Block &p = pages_[offset / pageSize - firstPage];
+                return (p ? p.get() : zeroPage) + offset % pageSize;
+            }
+            const unsigned i = region(offset);
+            return blocks_[i].get() + (offset - cuts[i]);
+        }
+
+        uint8_t *span(uint32_t offset, uint32_t count)
+        {
+            if (enabled && offset >= heap && offset < devices)
+            {
+                if (count > available(offset))
+                    return nullptr;
+                Block &p = pages_[offset / pageSize - firstPage];
+                if (!p && !count)
+                    return nullptr;
+                if (!p)
+                    p = allocate(pageSize);
+                return p.get() + offset % pageSize;
+            }
+            return const_cast<uint8_t *>(std::as_const(*this).span(offset, count));
+        }
+
+        template <class F>
+        void visit(uint32_t offset, uint32_t count, F &&fn)
+        {
+            walk(*this, offset, count, fn);
+        }
+
+        template <class F>
+        void visit(uint32_t offset, uint32_t count, F &&fn) const
+        {
+            walk(*this, offset, count, fn);
+        }
+
+        template <class Archive>
+        void archive(Archive &a, uint32_t offset, uint32_t count)
+        {
+            Block temp;
+            while (count)
+            {
+                const uint32_t n = std::min(available(offset), count);
+                if (!n)
+                    throw std::out_of_range("SC3 archive range");
+                if (!enabled || offset < heap || offset >= devices)
+                    a.raw(span(offset, n), n);
+                else if (a.loading())
+                {
+                    if (!temp)
+                        temp = allocate(pageSize);
+                    a.raw(temp.get(), n);
+                    const bool whole = (offset == heap || offset % pageSize == 0) && n == available(offset);
+                    if (whole && std::all_of(temp.get(), temp.get() + n, [](uint8_t b) { return b == 0; }))
+                        pages_[offset / pageSize - firstPage].reset();
+                    else
+                        std::memcpy(span(offset, n), temp.get(), n);
+                }
+                else
+                    a.raw(const_cast<uint8_t *>(std::as_const(*this).span(offset, n)), n);
+                offset += n;
+                count -= n;
+            }
+        }
+    };
+#endif
+}

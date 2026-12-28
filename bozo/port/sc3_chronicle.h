@@ -2,6 +2,7 @@
 // `which`: bit 0 the player's side, bit 1 the enemy's.
 #pragma once
 
+#include "sc3_ram.h"
 #include <cstdint>
 #include <vector>
 
@@ -53,7 +54,7 @@ namespace sc3::chronicle
     inline bool validUnit(uint32_t address)
     {
         const uint32_t offset = address & 0x1FFFFFFFu;
-        return offset != 0 && offset <= 0x02000000u - 0x4Cu;
+        return offset != 0 && offset <= kRamBytes - 0x4Cu;
     }
 
     // A blow's loss on the map: none for the player's units, enough to end any of the enemy's.

@@ -14,6 +14,17 @@ static void check(bool native)
     if (!native)
         assert(memory.hostPointer(0, bozo::kRamSize) == ram);
 
+    if constexpr (bozo::kRamSize > bozo::kConsoleRamSize)
+    {
+        constexpr uint32_t high = bozo::kRamSize - 0x1000;
+        constexpr uint32_t low = high & (bozo::kConsoleRamSize - 1);
+        bozo::store<uint32_t>(ram, nullptr, &runtime, high, 0x12345678);
+        assert(bozo::load<uint32_t>(ram, nullptr, &runtime, 0x80000000u + high) == 0x12345678);
+        assert(bozo::decomp::load<uint32_t>(ram, high) == 0x12345678);
+        assert(bozo::decomp::load<uint32_t>(ram, low) == 0);
+        memory.discardExtended();
+        assert(bozo::load<uint32_t>(ram, nullptr, &runtime, high) == 0);
+    }
     constexpr uint32_t counter = 0x46e608;
     bozo::store<uint32_t>(ram, nullptr, &runtime, counter, 42);
     for (uint32_t mirror : {0u, 0x20000000u, 0x30000000u, 0x80000000u, 0xa0000000u})

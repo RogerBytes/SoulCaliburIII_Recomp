@@ -1,0 +1,14 @@
+--- a/libs/libc.cpp
++++ b/libs/libc.cpp
+@@ -105,5 +105,10 @@
+         // ---- the heap ----
+
+-        void malloc_(Libraries &l, Guest &g) { g.retU(l.gameHeap().allocate(g.arg(0))); }
++        void malloc_(Libraries &l, Guest &g)
++        {
++            const uint32_t ra = g.context()->r[31].uw[0];
++            const bool arenaProbe = ra == 0x14f1b0u || ra == 0x14f1d8u || ra == 0x14f200u;
++            g.retU(l.gameHeap().allocate(g.arg(0), arenaProbe));
++        }
+         // Newlib's reentrant entry points share the same native allocator as malloc/free.
+         void mallocR(Libraries &l, Guest &g) { g.retU(l.gameHeap().allocate(g.arg(1))); }
