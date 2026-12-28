@@ -671,6 +671,18 @@ namespace sc3::movies
                                      static_cast<long long>(as->duration), as->time_base.num, as->time_base.den,
                                      vs ? static_cast<long long>(vs->start_time) : -1LL, vs ? static_cast<long long>(vs->duration) : -1LL,
                                      vs ? vs->time_base.num : 0, vs ? vs->time_base.den : 0);
+                        // its ADX header (the codec's extradata): the sound's length in samples at 0x0C, big-endian
+                        const AVCodecParameters *ap = as->codecpar;
+                        if (ap->extradata && ap->extradata_size >= 16)
+                        {
+                            const uint8_t *h = ap->extradata;
+                            std::fprintf(stderr, "[sc3:movies] file %u ADX header: %d bytes, offset %u, samples %u\n", m_file,
+                                         ap->extradata_size, (h[2] << 8u) | h[3],
+                                         (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15]);
+                        }
+                        else
+                            std::fprintf(stderr, "[sc3:movies] file %u ADX header: none (%d bytes)\n", m_file,
+                                         ap->extradata_size);
                     }
                     std::lock_guard<std::mutex> lock(m_mutex);
                     m_hasAudio = resampler != nullptr;
