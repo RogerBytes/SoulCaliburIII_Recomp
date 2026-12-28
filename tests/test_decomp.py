@@ -93,9 +93,16 @@ class LiftTests(unittest.TestCase):
         self.assertIn('uint32_t(value7)', text)
 
     def test_header_address_alone_does_not_select_a_replacement(self):
-        for address in lift.HEAP_HEADERS:
+        for address in lift.HEAP_HEADERS.keys() | lift.HEAP_OPERATIONS.keys():
             changed = body(READ + '\n').replace('100008', address)
             self.assertEqual(lift.lift(address, changed)[0], 'leaf')
+
+    def test_load_after_store_preserves_order(self):
+        kind, text = lift.lift('100008', body(WRITE + '\n' + READ + '\n', WRITE + ' '))
+        self.assertEqual(kind, 'leaf')
+        self.assertLess(text.index('memory.write'), text.index('memory.read'))
+        self.assertLess(text.index('memory.read'), text.rindex('memory.write'))
+        self.assertIn('uint32_t(value1)', text)
 
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',

@@ -27,7 +27,17 @@ static void checkStores(uint8_t *ram)
     assert(!std::memcmp(bozo::decomp::at(ram, block, sizeof(expected)), expected, sizeof(expected)));
     assert(bozo::decomp::load<uint32_t>(ram, previous + 24) == block);
     assert(cpu.r[2].ud[0] == tag && cpu.r[3].ud[0] == block + 32);
-    bozo::decomp::store<uint32_t>(ram, previous + 24, 0);
+    constexpr uint32_t next = block - 64;
+    bozo::decomp::store<uint32_t>(ram, block + 24, next);
+    bozo::decomp::store<uint32_t>(ram, next + 20, block);
+    sc3::decomp::Memory unlink{ram};
+    sc3::decomp::unlinkHeapBlock(unlink, cpu);
+    assert(unlink.valid && unlink.count == 2);
+    assert(unlink.read<uint32_t>(previous + 24) == next);
+    assert(unlink.read<uint32_t>(next + 20) == previous);
+    assert(bozo::decomp::load<uint32_t>(ram, previous + 24) == block);
+    unlink.commit();
+    assert(unlink.matches());
     assert(!header.matches());
 
     sc3::decomp::Memory writes{ram};
@@ -46,13 +56,80 @@ static void checkStores(uint8_t *ram)
     assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
 }
 
+static void checkHeapCursor(uint8_t *ram)
+{
+    constexpr uint32_t heap = 0x470fe0, cursor = 0x471080;
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = 1;
+    cpu.r[5].ud[0] = 0xffff;
+    sc3::decomp::Memory reset{ram};
+    sc3::decomp::resetHeap(reset, cpu);
+    assert(reset.valid && reset.count == 15);
+    assert(cpu.r[2].ud[0] == heap);
+    reset.commit();
+
+    constexpr uint32_t start = bozo::kRamSize - 0x4000;
+    bozo::decomp::store<uint32_t>(ram, heap + 24, start);
+    for (uint32_t i = 0; i < 2; ++i)
+    {
+        bozo::decomp::store<uint32_t>(ram, heap + 4, i);
+        cpu.r[4].ud[0] = heap;
+        cpu.r[5].ud[0] = 64;
+        sc3::decomp::Memory step{ram};
+        sc3::decomp::advanceHeapCursor(step, cpu);
+        assert(step.valid && step.count == 1);
+        assert(cpu.r[2].ud[0] == start + 64 * i);
+        assert(cpu.r[3].ud[0] == cursor);
+        assert(cpu.r[4].ud[0] == start + 64 * (i + 1));
+        step.commit();
+        assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 64 * (i + 1));
+    }
+}
+
+static void checkForwarding(uint8_t *ram, uint32_t address)
+{
+    bozo::decomp::store<uint64_t>(ram, address, 0x1122334455667788ull);
+    sc3::decomp::Memory trial{ram};
+    trial.write<uint16_t>(address + 1, 0xaabb);
+    trial.write<uint32_t>(address + 4, 0xccddeeff);
+    assert(trial.read<uint64_t>(address) == 0xccddeeff55aabb88ull);
+    assert(trial.read<uint32_t>(address + 2) == 0xeeff55aau);
+    assert(trial.read<uint8_t>(address + 6) == 0xdd);
+    assert(trial.read<uint8_t>(address + 3) == 0x55);
+    assert(trial.valid && !trial.matches());
+    assert(bozo::decomp::load<uint64_t>(ram, address) == 0x1122334455667788ull);
+    trial.commit();
+    assert(trial.matches());
+    assert(bozo::decomp::load<uint64_t>(ram, address) == 0xccddeeff55aabb88ull);
+    sc3::decomp::Memory nested{ram};
+    nested.write<uint64_t>(address, 0x1122334455667788ull);
+    nested.write<uint32_t>(address + 4, 0x3f800000);
+    assert(nested.valid && nested.count == 1);
+    assert(nested.read<uint64_t>(address) == 0x3f80000055667788ull);
+    nested.commit();
+    assert(nested.matches());
+    assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055667788ull);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
     Runtime runtime;
     auto &memory = runtime.memory;
     auto *ram = memory.ram();
+    if (native)
+    {
+        const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(ram);
+        const auto before = storage->heapBytes();
+        sc3::decomp::Memory trial{ram};
+        trial.write<uint16_t>(bozo::kRamSize - 2, 0x1234);
+        assert(trial.read<uint32_t>(bozo::kRamSize - 4) == 0x12340000u);
+        assert(trial.valid && storage->heapBytes() == before);
+    }
+    checkForwarding(ram, bozo::kRamSize - 8);
+    checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
+    checkHeapCursor(ram);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);
     if (!native)

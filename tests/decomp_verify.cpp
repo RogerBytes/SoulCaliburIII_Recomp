@@ -52,6 +52,19 @@ int main()
                 if (pattern == 0)
                     for (int j = 1; j < 32; ++j)
                         input.r[j].ud[0] = i;
+                if (item.address == 0x14f5d0 && i < 3)
+                {
+                    input.r[4].ud[0] = i;
+                    input.r[5].ud[0] = 0xffff;
+                }
+                if (item.address == 0x14f148 && i < 4)
+                {
+                    constexpr uint32_t block = 0x800000;
+                    input.r[4].ud[0] = block;
+                    const uint32_t links[] = {i & 1 ? block - 64 : 0, i & 2 ? bozo::kRamSize - 64 : 0};
+                    std::memcpy(ram.data() + block + 20, links, sizeof(links));
+                    std::memcpy(actual.data() + block + 20, links, sizeof(links));
+                }
 
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
