@@ -768,6 +768,26 @@ namespace sc3::movies
                     avcodec_send_packet(video, nullptr);
                     drainVideo();
                 }
+                // (28/12) the sound's end too: what the decoder and the resampler still held (the film's last samples were
+                // left out: THX 1 683 232 frames here, more than 1 683 783 played by Sofdec in PCSX2)
+                if (resampler && !m_quit)
+                {
+                    avcodec_send_packet(audio, nullptr);
+                    drainAudio();
+                    const int capacity = swr_get_out_samples(resampler, 0);
+                    if (capacity > 0)
+                    {
+                        std::vector<int16_t> pcm(static_cast<size_t>(capacity) * 2u);
+                        uint8_t *planes[1] = {reinterpret_cast<uint8_t *>(pcm.data())};
+                        const int produced = swr_convert(resampler, planes, capacity, nullptr, 0);
+                        if (produced > 0)
+                        {
+                            std::lock_guard<std::mutex> lock(m_mutex);
+                            m_audio.insert(m_audio.end(), pcm.begin(), pcm.begin() + produced * 2);
+                            m_audioTotal += static_cast<uint64_t>(produced);
+                        }
+                    }
+                }
                 if (!video)
                     std::fprintf(stderr, "[sc3:movies] file %u: cannot decode the SFD\n", m_file);
                 av_frame_free(&frame);
