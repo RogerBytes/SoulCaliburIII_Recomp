@@ -76,19 +76,28 @@
 +        write(to, copy.data(), bytes);
      }
 
-@@ -107,4 +140,12 @@
-         if (end > start)
-             free_[start] = end - start;
-+    }
-+
+@@ -109,5 +142,13 @@
+     }
+
+-    uint32_t Heap::allocate(uint32_t bytes)
 +    void Heap::includeExtendedRam()
 +    {
 +        if (!sc3::memory::enabled || !ready() || end_ > kConsoleRamSize || kRamSize == kConsoleRamSize)
 +            return;
 +        free_.emplace(kConsoleRamSize, kRamSize - kConsoleRamSize);
 +        end_ = kRamSize;
-     }
-
++    }
++
++    uint32_t Heap::allocate(uint32_t bytes, bool consoleOnly)
+     {
+         if (bytes > UINT32_MAX - 15u) return 0;
+@@ -116,5 +157,5 @@
+             n = 16;
+         for (auto it = free_.begin(); it != free_.end(); ++it)
+-            if (it->second >= n)
++            if (it->second >= n && (!consoleOnly || uint64_t(it->first) + n <= kConsoleRamSize))
+             {
+                 const uint32_t a = it->first, left = it->second - n;
 @@ -353,4 +394,5 @@
              heap.reset(start, end > start && end <= 0x2000000u ? end : 0x2000000u);
          }

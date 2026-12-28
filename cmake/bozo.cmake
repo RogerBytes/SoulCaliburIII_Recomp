@@ -188,6 +188,7 @@ if(SC3_DECOMP AND sc3_elf_sha1 STREQUAL "9bbb67a70137052931bc245855eedeee6bbe5b4
     sc3_runtime_source(bozo_runtime_core core/runtime_core.cpp)
     sc3_runtime_source(bozo_runtime_core ee/dispatcher.cpp)
     sc3_runtime_source(bozo_libs libs/libraries.cpp)
+    sc3_runtime_source(bozo_libs libs/libc.cpp)
     sc3_runtime_source(bozo_libs libs/sif.cpp)
     sc3_runtime_source(bozo_host host/free_host.cpp)
     sc3_runtime_source(bozo_render render/mesh_pack.cpp)
