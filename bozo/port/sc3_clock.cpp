@@ -77,10 +77,25 @@ namespace sc3::clock
         // of the frame clock against the lines (0x12d6c0-0x12d7c0) set beside PCSX2's
         void clockLog(const char *what, R5900Context *ctx, PS2Runtime *runtime, uint32_t value)
         {
-            static const bool on = std::getenv("SC3_CLOCK_LOG") != nullptr;
+            // SC3_CLOCK_LOG=<lines> (3000 when empty): a wait loop's polls (0x12e804's) logged only as its first after
+            // the loop's start (0x12e6c8), the rest of a loop's thousands left out (28/12)
+            static const uint32_t limit = [] {
+                const char *e = std::getenv("SC3_CLOCK_LOG");
+                return !e ? 0u : (*e && std::atoi(e) > 1 ? static_cast<uint32_t>(std::atoi(e)) : 3000u);
+            }();
             static uint32_t n = 0;
-            if (!on || n >= 3000)
+            static bool polled = false;
+            if (n >= limit)
                 return;
+            const uint32_t ra = getRegU32(ctx, 31);
+            if (ra == 0x12e6c8u || ra == 0x12e6d0u)
+                polled = false;
+            else if (ra == 0x12e804u || ra == 0x12e80cu)
+            {
+                if (polled)
+                    return;
+                polled = true;
+            }
             ++n;
             std::fprintf(stderr, "[sc3:clock] %s ra 0x%x value 0x%x cycle %llu\n", what, getRegU32(ctx, 31), value,
                          static_cast<unsigned long long>(bozo::port::now(runtime)));
@@ -122,6 +137,7 @@ namespace sc3::clock
 
         void frameClockSet(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
+            clockLog("set", ctx, runtime, getRegU32(ctx, 5));
             restart(runtime, getRegU32(ctx, 5));
             ctx->pc = getRegU32(ctx, 31);
         }
