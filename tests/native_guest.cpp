@@ -17,6 +17,7 @@ int main()
     heap.includeExtendedRam();
     heap.includeExtendedRam();
     assert(heap.totalFree() == 0x1fdff00 - 0x6556c0 + bozo::kRamSize - base);
+    assert(heap.allocate(0x2000000, true) == 0);
     assert(heap.allocate(0x1fdff00 - 0x6556c0) == 0x6556c0);
     constexpr uint32_t bytes = 407584;
     const uint32_t block = heap.allocate(bytes);

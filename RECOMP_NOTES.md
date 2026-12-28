@@ -74,7 +74,9 @@ address to recognize announcer clips even when the data spans several pages.
 
 The console layout remains the default. To give BozoEngine's native library heap room beyond the console's
 32 MiB, configure with `-DBOZO_EE_RAM_MB=64` or `128`. The allocator tries its original range first and
-can allocate above 0x02000000 without using the main thread's stack. The extension also uses demand paging.
+can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
+the original arena with trial allocations in steps of 1 MiB, 128 KiB and 1 KiB. Only those three calls stay
+inside the console range so the reported base and capacity stay consistent. The extension also uses demand paging.
 BozoEngine stores its nonzero 4 KiB pages in the optional extended-memory section of a save. Use the same
 size or a larger one when loading extended saves. The game still uses EE addresses and its original stack,
 and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
