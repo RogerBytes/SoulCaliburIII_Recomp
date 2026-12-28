@@ -367,7 +367,10 @@ These transfers use in-game saves. Save states made with F5 are separate.
 
 The engine is a [BozoEngine release](https://github.com/TheBozos/BozoEngine/releases): `cmake/bozo_engine.json` pins its
 version and SHA-256, and configuring fetches it into `BozoEngine/` (or `cmake -P cmake/bozo_engine_fetch.cmake` alone).
-To move to another release, change both in that file. To build on a local engine checkout, pass
+SC3 builds the engine from source because it replaces parts of the runtime. The download step removes the
+precompiled objects before packaging. When updating the pin, check that the patches in `cmake/runtime/` still
+apply with `python -m unittest discover -s tests -p test_release_tools.py -k runtime_patches`.
+To build on a local engine checkout, pass
 `-DBOZO_ENGINE_DIR=<checkout>` (`scripts/bozo_build.sh --engine <checkout>`).
 
 ```bash
