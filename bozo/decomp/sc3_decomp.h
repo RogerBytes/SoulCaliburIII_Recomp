@@ -67,7 +67,7 @@ namespace sc3::decomp
         void write(uint32_t address, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            if (!valid || count == std::size(stores) || !mapped<T>(address))
+            if (!valid || !mapped<T>(address))
             {
                 valid = false;
                 return;
@@ -75,9 +75,9 @@ namespace sc3::decomp
             for (size_t i = 0; i < count; ++i)
             {
                 Store &prior = stores[i];
-                if (prior.address == address && prior.size == sizeof(T))
+                if (address >= prior.address && address + sizeof(T) <= prior.address + prior.size)
                 {
-                    std::memcpy(prior.bytes, &value, prior.size);
+                    std::memcpy(prior.bytes + (address - prior.address), &value, sizeof(T));
                     return;
                 }
                 if (address < prior.address + prior.size && prior.address < address + sizeof(T))
@@ -85,6 +85,11 @@ namespace sc3::decomp
                     valid = false;
                     return;
                 }
+            }
+            if (count == std::size(stores))
+            {
+                valid = false;
+                return;
             }
             Store &store = stores[count++];
             store.address = address;
