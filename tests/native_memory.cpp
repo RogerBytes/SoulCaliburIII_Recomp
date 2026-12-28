@@ -92,7 +92,14 @@ static void sparse()
     constexpr uint32_t page = 256 * 1024;
     assert(storage.heapBytes() == 0);
     uint32_t visited = 0;
-    storage.visit(base, size, [&](const uint8_t *p, uint32_t n) {
+    unsigned empty = 0;
+    storage.visit(base, 0, [&](auto *p, uint32_t n) {
+        ++empty;
+        if (n)
+            std::memset(p, 0, n);
+    });
+    assert(empty == 1 && storage.heapBytes() == 0);
+    std::as_const(storage).visit(base, size, [&](const uint8_t *p, uint32_t n) {
         visited += n;
         assert(std::all_of(p, p + n, [](uint8_t b) { return b == 0; }));
     });
