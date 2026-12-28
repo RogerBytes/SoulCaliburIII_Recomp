@@ -36,7 +36,7 @@
          if (BOZO_LIKELY(addr < kRamSize))
          {
 -            std::memcpy(out, rdram + addr, 16);
-+            std::memcpy(out, sc3::memory::at(rdram, addr, 16), 16);
++            sc3::memory::read(rdram, addr, out, 16);
              return;
          }
          if (BOZO_LIKELY(addr - kScratchpadAt < kScratchpadSize))

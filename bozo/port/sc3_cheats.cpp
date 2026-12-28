@@ -54,13 +54,13 @@ namespace sc3::cheats
         T get(const uint8_t *rdram, uint32_t address)
         {
             T v;
-            std::memcpy(&v, sc3::memory::at(rdram, address & 0x1FFFFFFu, sizeof(T)), sizeof(T));
+            sc3::memory::read(rdram, address & 0x1FFFFFFu, &v, sizeof(T));
             return v;
         }
         template <typename T>
         void put(uint8_t *rdram, uint32_t address, T v)
         {
-            std::memcpy(sc3::memory::at(rdram, address & 0x1FFFFFFu, sizeof(T)), &v, sizeof(T));
+            sc3::memory::write(rdram, address & 0x1FFFFFFu, &v, sizeof(T));
         }
 
         bool computer(const uint8_t *rdram, uint32_t fighter)

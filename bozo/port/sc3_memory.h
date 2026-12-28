@@ -9,7 +9,10 @@ namespace sc3::memory
     {
 #ifdef SC3_NATIVE_MEMORY
         if (enabled)
-            return reinterpret_cast<const Storage *>(ram)->span(offset, count);
+        {
+            using Owner = std::conditional_t<std::is_const_v<Byte>, const Storage, Storage>;
+            return reinterpret_cast<Owner *>(ram)->span(offset, count);
+        }
 #endif
         (void)count;
         return ram + offset;
@@ -36,7 +39,7 @@ namespace sc3::memory
         else
         {
             auto *out = static_cast<uint8_t *>(dest);
-            reinterpret_cast<const Storage *>(ram)->visit(offset, count, [&](uint8_t *p, uint32_t n) {
+            reinterpret_cast<const Storage *>(ram)->visit(offset, count, [&](const uint8_t *p, uint32_t n) {
                 std::memcpy(out, p, n);
                 out += n;
             });

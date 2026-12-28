@@ -1006,7 +1006,7 @@ namespace sc3::movies
                 if (used == 1u)
                     continue;
                 std::memset(sc3::memory::at(rdram, handle, kMwPlySlotSize), 0, kMwPlySlotSize);
-                std::memcpy(sc3::memory::at(rdram, handle + kMwPlyParameters, kMwPlyParametersSize), sc3::memory::at(rdram, parameters, kMwPlyParametersSize), kMwPlyParametersSize);
+                sc3::memory::read(rdram, parameters, sc3::memory::at(rdram, handle + kMwPlyParameters, kMwPlyParametersSize), kMwPlyParametersSize);
                 const uint32_t usedNow = 1u, noEntry = ~0u;
                 std::memcpy(sc3::memory::at(rdram, handle, 4), &usedNow, 4);
                 std::memcpy(sc3::memory::at(rdram, handle + kMwPlyLastEntry, 4), &noEntry, 4);

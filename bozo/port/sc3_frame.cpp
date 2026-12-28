@@ -39,13 +39,11 @@ namespace sc3::frame
         template <typename T>
         T get(const uint8_t *rdram, uint32_t address)
         {
-            T v;
-            std::memcpy(&v, sc3::memory::at(rdram, address, sizeof(T)), sizeof(T));
-            return v;
+            return sc3::memory::load<T>(rdram, address);
         }
 
         template <typename T>
-        void put(uint8_t *rdram, uint32_t address, T v) { std::memcpy(sc3::memory::at(rdram, address, sizeof(T)), &v, sizeof(T)); }
+        void put(uint8_t *rdram, uint32_t address, T v) { sc3::memory::write(rdram, address, &v, sizeof(T)); }
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
@@ -300,8 +298,8 @@ namespace sc3::frame
                     continue;
                 const size_t room = next - line - 1u; // its letters, its 0 after
                 const char *text = std::strlen(full) <= room ? full : std::strlen(brief) <= room ? brief : nullptr;
-                if (text != nullptr && std::memcmp(sc3::memory::at(rdram, line, std::strlen(text) + 1u), text, std::strlen(text) + 1u) != 0)
-                    std::memcpy(sc3::memory::at(rdram, line, std::strlen(text) + 1u), text, std::strlen(text) + 1u);
+                if (text != nullptr)
+                    sc3::memory::write(rdram, line, text, static_cast<uint32_t>(std::strlen(text) + 1u));
             }
         }
 

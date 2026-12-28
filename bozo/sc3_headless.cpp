@@ -176,6 +176,13 @@ int main(int argc, char **argv)
     if (wav.isOpen())
         wav.close();
     state(frames);
+#ifdef SC3_NATIVE_MEMORY
+    if (sc3::memory::enabled)
+    {
+        const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(d.runtime().memory.ram());
+        std::printf("SC3 native heap backed at exit: %zu KiB\n", storage->heapBytes() / 1024);
+    }
+#endif
     const bozo::host::FreeStats &s = host.stats();
     std::printf("end: %llu frames; %llu library calls, %llu kernel calls, %llu override calls, %llu VU0 programs, %llu hardware "
                 "accesses (%llu to registers the I/O model does not know)\n",

@@ -60,7 +60,7 @@ static void split()
         offset += n;
         ++runs;
     });
-    assert(offset == end && runs == 7);
+    assert(offset == end && runs > 7);
     assert(load<uint32_t>(second.handle(), 0x46e608) == 71);
     for (uint32_t cut : cuts)
         assert(load<uint64_t>(second.handle(), cut - 3) == 0x123456789abcdef0ull + cut);

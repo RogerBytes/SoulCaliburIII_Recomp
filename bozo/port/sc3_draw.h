@@ -6,6 +6,9 @@
 #include "sc3_port.h"
 
 #include "bozo/ops_fpu.h"
+#ifdef SC3_NATIVE_MEMORY
+#include "bozo/ram_size.h"
+#endif
 #include "bozo/ops_vu0.h"
 #include "bozo/render/renderer.h"
 
@@ -20,7 +23,11 @@
 
 namespace sc3
 {
+#ifdef SC3_NATIVE_MEMORY
+    constexpr uint32_t kRamMask = bozo::kRamMask;
+#else
     constexpr uint32_t kRamMask = 0x01FFFFFFu;
+#endif
 
     // A draw of the frame being built. Run at the kick, in the game's draw order.
     namespace ot
