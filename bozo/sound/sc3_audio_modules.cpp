@@ -1,3 +1,7 @@
+#include "../port/sc3_memory.h"
+#ifdef SC3_NATIVE_MEMORY
+#include "bozo/ops_mem.h"
+#endif
 #include "sc3_audio.h"
 #include "sc3_announcer.h"
 
@@ -22,31 +26,37 @@ namespace sc3::audio
         // and sends to the IOP each time one is said). Character select can overwrite them with victory text
         // or binary data. Keep the end of RAM as it was when the boot finished for those transfers.
         constexpr uint32_t kKeptFrom = 0x01800000u, kKeptTo = 0x02000000u;
-        const uint8_t *g_rdram = nullptr;
+#ifndef SC3_NATIVE_MEMORY
+        const uint8_t *g_keptBase = nullptr;
+#endif
         std::vector<uint8_t> g_kept;
 
-        const uint8_t *sound(const uint8_t *data, uint32_t bytes)
+        const uint8_t *sound(const uint8_t *data, uint32_t bytes, uintptr_t offset)
         {
-            const auto address = reinterpret_cast<uintptr_t>(data) - reinterpret_cast<uintptr_t>(g_rdram);
-            if (!g_rdram || g_kept.empty() || address < kKeptFrom || address >= kKeptTo || bytes > kKeptTo - address)
+            if (g_kept.empty() || offset >= g_kept.size() || bytes > g_kept.size() - offset)
                 return data;
-            const uint8_t *kept = g_kept.data() + (address - kKeptFrom);
+            const uint8_t *kept = g_kept.data() + offset;
             if (!announcer::restore(data, kept, bytes))
                 return data;
             static uint32_t told = 0;
             if (told++ < 32u)
                 std::fprintf(stderr, "[sc3-audio] the clip at %#x (%u bytes) is no longer sound (%s): sent as it was after the boot\n",
-                             static_cast<unsigned>(address), bytes, announcer::isText(data, bytes) ? "text" : "other data");
+                             static_cast<unsigned>(kKeptFrom + offset), bytes, announcer::isText(data, bytes) ? "text" : "other data");
             return kept;
         }
     }
 
     void noteFrame(const uint8_t *rdram, uint32_t scene)
     {
-        g_rdram = rdram;
+#ifndef SC3_NATIVE_MEMORY
+        g_keptBase = sc3::memory::at(rdram, kKeptFrom, kKeptTo - kKeptFrom);
+#endif
         static uint32_t before = 0u;
         if (g_kept.empty() && before == 0x1u && scene != 0x1u)
-            g_kept.assign(rdram + kKeptFrom, rdram + kKeptTo);
+        {
+            g_kept.resize(kKeptTo - kKeptFrom);
+            sc3::memory::read(rdram, kKeptFrom, g_kept.data(), kKeptTo - kKeptFrom);
+        }
         before = scene;
     }
 
@@ -92,7 +102,17 @@ namespace sc3::audio
             }
             return 0x1000 + ++g_otherModules;
         };
-        libraries.sif.transfer = [h](uint32_t address, const uint8_t *data, uint32_t bytes) { h->writeBuffer(address, sound(data, bytes), bytes); };
+#ifdef SC3_NATIVE_MEMORY
+        libraries.sif.guestTransfer = [h](uint32_t dest, uint32_t source, const uint8_t *data, uint32_t bytes) {
+            h->writeBuffer(dest, sound(data, bytes, bozo::physicalAddress(source) - kKeptFrom), bytes);
+        };
+        libraries.sif.transfer = [h](uint32_t address, const uint8_t *data, uint32_t bytes) { h->writeBuffer(address, data, bytes); };
+#else
+        libraries.sif.transfer = [h](uint32_t address, const uint8_t *data, uint32_t bytes) {
+            const auto offset = reinterpret_cast<uintptr_t>(data) - reinterpret_cast<uintptr_t>(g_keptBase);
+            h->writeBuffer(address, g_keptBase ? sound(data, bytes, offset) : data, bytes);
+        };
+#endif
         libraries.sif.allocateBuffer = [h](uint32_t bytes) { return h->allocateBuffer(bytes); };
         libraries.sif.freeBuffer = [h](uint32_t address) { return h->freeBuffer(address); };
         libraries.sif.resetProvider = [h] { h->reset(); };

@@ -3,6 +3,7 @@
 // the table entered from inside the list. The VIF1 channel plays the VIF1 list. The two lists stop at each other's sync
 // points (0x10F9D0), so a segment of the GIF list and its VIF1 counterpart are drawn together, the uploads and 2D of the
 // GIF side first. No chain is built or read: the rewritten builders and hooks append here what the game would have linked.
+#include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_wide.h"
 
@@ -26,7 +27,7 @@ namespace sc3::ot
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {
             uint32_t v;
-            std::memcpy(&v, rdram + address, 4);
+            std::memcpy(&v, sc3::memory::at(rdram, address, 4), 4);
             return v;
         }
 
@@ -236,13 +237,13 @@ namespace sc3::ot
     {
         static uint32_t dark = 0;
         const uint32_t display = word(rdram, addr::Display);
-        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= 0x2000000u)
+        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= kRamBytes)
         {
             dark = 0;
             return;
         }
         float brightness = 1.0f;
-        std::memcpy(&brightness, rdram + display + 0x54u, 4u);
+        std::memcpy(&brightness, sc3::memory::at(rdram, display + 0x54u, 4u), 4u);
         const bool fading = word(rdram, addr::Scene + 0x30u) != 0u, dimming = word(rdram, addr::Scene + 0xCB8u) != 0u;
         if (brightness != 0.0f || fading || dimming)
         {
@@ -254,11 +255,11 @@ namespace sc3::ot
         dark = 0;
         const float one = 1.0f, step = -1.0f / 30.0f;
         const uint32_t kind = 2u, zero = 0u;
-        std::memcpy(rdram + addr::Scene + 0x34u, &zero, 4u);
-        std::memcpy(rdram + addr::Scene + 0x38u, &zero, 4u);
-        std::memcpy(rdram + addr::Scene + 0x40u, &step, 4u);
-        std::memcpy(rdram + addr::Scene + 0x44u, &one, 4u);
-        std::memcpy(rdram + addr::Scene + 0x30u, &kind, 4u);
+        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x34u, 4u), &zero, 4u);
+        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x38u, 4u), &zero, 4u);
+        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x40u, 4u), &step, 4u);
+        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x44u, 4u), &one, 4u);
+        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x30u, 4u), &kind, 4u);
     }
 
     static void drawPicture(bozo::render::Renderer &renderer, const float rect[4], const float view[4],
@@ -389,7 +390,7 @@ namespace sc3::ot
         draw::setFilm(film != nullptr);
         // The Modern interface's title band follows the screen's fade: the display's fade to black, and how much of the
         // picture shows (its brightness, the scene's own fade).
-        if (const uint32_t display = word(rdram, addr::Display); twoD::modernUi() && display != 0u && display < 0x2000000u - 0xE4u)
+        if (const uint32_t display = word(rdram, addr::Display); twoD::modernUi() && display != 0u && display < kRamBytes - 0xE4u)
         {
             float fade = 0.0f, bright = 0.0f, sceneFade = 0.0f;
             const uint32_t bits = word(rdram, display + 0xE0u), brightBits = word(rdram, display + 0x54u),

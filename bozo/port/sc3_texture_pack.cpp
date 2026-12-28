@@ -1,3 +1,5 @@
+#include "sc3_ram.h"
+#include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
 #include "sc3_texture_pack.h"
 #include "sc3_crc32.h"
@@ -7,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -174,23 +177,25 @@ namespace sc3
         return decoded->second->rgba.empty() ? nullptr : decoded->second;
     }
 
-    // The game's palette words where its upload data has them, and the CRC-32 of its texels' upload data (one frame in
-    // eight), against the disc's (palette record, key CRC). Changed palette: the pack's texels under the game's colours.
-    // Changed texels are counted and keep the pack's.
     TexturePtr TextureKeys::live(const List &list, const Key &key, const GameData &game)
     {
         Live &live = m_live[{&key, game.leaf}];
         if (live.upload == game.upload)
             return live.texture;
-        const bool texelsDue = live.upload == ~0ull || ((game.frame + texture_keys::stableId(list, key)) & 7u) == 0u;
+        static const bool checkTexels = [] {
+            const char *v = std::getenv("SC3_STATS");
+            return v && *v && *v != '0';
+        }();
+        const bool texelsDue = checkTexels && (live.upload == ~0ull || ((game.frame + texture_keys::stableId(list, key)) & 7u) == 0u);
         live.upload = game.upload;
         ++m_liveStats.checked;
+        std::vector<uint8_t> scratch;
         const auto at = [&](uint32_t offset, uint32_t bytes) -> const uint8_t *
         {
             const uint32_t address = game.leaf + offset;
             if (offset == texture_keys::kNoSource || address < game.lo || address > game.hi || game.hi - address < bytes)
                 return nullptr;
-            return game.rdram + (address & 0x01FFFFFFu);
+            return sc3::memory::buffer(game.rdram, address & kRamMask, bytes, scratch);
         };
         uint32_t palette[256];
         texture_keys::packPalette(*list.records, key.palette, palette);

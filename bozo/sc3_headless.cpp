@@ -5,6 +5,7 @@
 //                [--out run.ref] [--report n] [--print] [--quiet] [--profile-io] [--wav file] [--no-sound]
 //                [--dump-ram dir n,n,...]  RAM at the frame ends where the game's frame counter 0x46E608 reaches each n
 //                [--save-state file --save-state-at n] [--load-state file [--load-state-at n]]
+#include "port/sc3_memory.h"
 #include "sc3_main.h"
 
 #include "bozo/app/determinism.h"
@@ -97,6 +98,9 @@ int main(int argc, char **argv)
     bozo::det::setEnabled(true);
 
     sc3::useDefaultPacks(argv[0]);
+#ifdef SC3_NATIVE_MEMORY
+    sc3::memory::enabled = true;
+#endif
     bozo::port::Registry registry;
     if (!sc3::installPort("sc3-headless", registry))
         return 2;
@@ -136,13 +140,18 @@ int main(int argc, char **argv)
         {
             const uint8_t *ram = d.runtime().memory.ram();
             uint32_t counter;
-            std::memcpy(&counter, ram + sc3::addr::FrameNumber, 4);
+            std::memcpy(&counter, sc3::memory::at(ram, sc3::addr::FrameNumber, 4), 4);
             if (counter >= dumpAt[nextDump])
             {
                 const std::string path = dumpDir + "/ram_" + std::to_string(dumpAt[nextDump]) + ".bin";
                 if (std::FILE *f = std::fopen(path.c_str(), "wb"))
                 {
-                    std::fwrite(ram, 1, 0x2000000u, f);
+                    const auto dump = [&](const uint8_t *p, uint32_t n) { std::fwrite(p, 1, n, f); };
+#ifdef SC3_NATIVE_MEMORY
+                    d.runtime().memory.visitRead(0, bozo::kConsoleRamSize, dump);
+#else
+                    d.runtime().memory.visit(0, bozo::kConsoleRamSize, dump);
+#endif
                     std::fclose(f);
                 }
                 std::printf("RAM dump %s: frame %llu, counter %u, rand state %llx\n", path.c_str(), static_cast<unsigned long long>(frame), counter,
@@ -172,6 +181,13 @@ int main(int argc, char **argv)
     if (wav.isOpen())
         wav.close();
     state(frames);
+#ifdef SC3_NATIVE_MEMORY
+    if (sc3::memory::enabled)
+    {
+        const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(d.runtime().memory.ram());
+        std::printf("SC3 native heap backed at exit: %zu KiB\n", storage->heapBytes() / 1024);
+    }
+#endif
     const bozo::host::FreeStats &s = host.stats();
     std::printf("end: %llu frames; %llu library calls, %llu kernel calls, %llu override calls, %llu VU0 programs, %llu hardware "
                 "accesses (%llu to registers the I/O model does not know)\n",

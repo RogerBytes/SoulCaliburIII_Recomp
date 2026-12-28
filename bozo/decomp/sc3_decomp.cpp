@@ -1,0 +1,197 @@
+#include "sc3_decomp.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+
+namespace sc3::decomp
+{
+    namespace
+    {
+        enum class Mode { Original, Check, Native };
+
+        Mode mode()
+        {
+            const char *s = std::getenv("SC3_DECOMP");
+            if (!s || !std::strcmp(s, "off"))
+                return Mode::Original;
+            if (!std::strcmp(s, "on"))
+                return Mode::Native;
+            if (!std::strcmp(s, "check"))
+                return Mode::Check;
+            std::fprintf(stderr, "SC3_DECOMP must be off, check or on\n");
+            std::abort();
+        }
+
+        struct Coverage
+        {
+            std::map<uint32_t, uint64_t> checked;
+            uint64_t fallback = 0;
+
+            ~Coverage()
+            {
+                uint64_t total = 0;
+                for (auto [address, count] : checked)
+                {
+                    std::fprintf(stderr, "[sc3:decomp] 0x%08x %llu checks\n", address, static_cast<unsigned long long>(count));
+                    total += count;
+                }
+                std::fprintf(stderr, "[sc3:decomp] %zu routines, %llu checks, %llu fallbacks\n",
+                             checked.size(), static_cast<unsigned long long>(total), static_cast<unsigned long long>(fallback));
+            }
+        };
+    }
+
+    void Memory::forwardStores(uint32_t address, void *value, uint32_t size) const
+    {
+        auto *bytes = static_cast<uint8_t *>(value);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const Store &store = stores[i];
+            const uint32_t first = std::max(address, store.address);
+            const uint32_t end = std::min(address + size, store.address + store.size);
+            if (first < end)
+                std::memcpy(bytes + (first - address), store.bytes + (first - store.address), end - first);
+        }
+    }
+
+    bool Memory::matches() const
+    {
+        for (size_t i = 0; i < count; ++i)
+            if (std::memcmp(destination(stores[i]), stores[i].bytes, stores[i].size))
+                return false;
+        return true;
+    }
+
+    void Memory::commit() const
+    {
+        for (size_t i = 0; i < count; ++i)
+            std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
+    }
+
+    void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag)
+    {
+        const uint32_t block = getRegU32(&cpu, 4);
+        const uint32_t payload = block + 32u;
+        const uint32_t previous = getRegU32(&cpu, 8);
+        setReturnU64(&cpu, tag);
+        cpu.r[3].ud[0] = bozo::sx32(payload);
+        memory.write(block, tag);
+        memory.write(block + 4u, payload);
+        memory.write(block + 8u, getRegU32(&cpu, 6));
+        memory.write(block + 12u, getRegU32(&cpu, 7));
+        memory.write(block + 16u, getRegU32(&cpu, 5));
+        memory.write(block + 20u, previous);
+        memory.write(block + 24u, 0u);
+        if (getRegU64(&cpu, 8))
+            memory.write(previous + 24u, block);
+    }
+
+    void unlinkHeapBlock(Memory &memory, R5900Context &cpu)
+    {
+        const uint32_t block = getRegU32(&cpu, 4);
+        const auto previous = memory.read<uint32_t>(block + 20u);
+        if (previous)
+        {
+            const auto next = memory.read<uint32_t>(block + 24u);
+            setReturnU32(&cpu, next);
+            memory.write(previous + 24u, next);
+        }
+        const auto next = memory.read<uint32_t>(block + 24u);
+        setRegU32(&cpu, 3, next);
+        if (next)
+        {
+            const auto link = memory.read<uint32_t>(block + 20u);
+            setReturnU32(&cpu, link);
+            memory.write(next + 20u, link);
+        }
+    }
+
+    void advanceHeapCursor(Memory &memory, R5900Context &cpu)
+    {
+        constexpr uint32_t cursor = 0x471080;
+        const uint32_t heap = getRegU32(&cpu, 4);
+        const uint32_t start = memory.read<uint32_t>(heap + 4u) ? memory.read<uint32_t>(cursor)
+                                                               : memory.read<uint32_t>(heap + 24u);
+        const uint32_t end = start + getRegU32(&cpu, 5);
+        setReturnU32(&cpu, start);
+        setRegU32(&cpu, 3, cursor);
+        setRegU32(&cpu, 4, end);
+        memory.write(cursor, end);
+    }
+
+    void resetHeap(Memory &memory, R5900Context &cpu)
+    {
+        setReturnU32(&cpu, 1);
+        if (getRegU64(&cpu, 5) != 0xffffu)
+            return;
+        setReturnU32(&cpu, 0x470000);
+        if (getRegU64(&cpu, 4) != 1)
+            return;
+
+        constexpr uint32_t heap = 0x470fe0, state = heap - 0x60;
+        setReturnU32(&cpu, heap);
+        setRegU32(&cpu, 3, state);
+        for (auto offset : {0u, 4u, 8u, 12u, 24u, 36u})
+            memory.write(heap + offset, 0u);
+        for (auto offset : {0x8cu, 0xa4u, 0xa8u, 0xb0u})
+            memory.write(state + offset, 0u);
+        memory.write<uint16_t>(state + 0xa0u, 0);
+        memory.write<uint16_t>(state + 0xa2u, 0);
+        memory.write(state + 0xacu, 1u);
+        memory.write(state + 0xc0u, 1u);
+        memory.write<uint16_t>(state + 0xc4u, 0);
+    }
+
+    void colourLerp(Memory &memory, R5900Context &cpu)
+    {
+        const auto first = memory.read<Vu0Vector>(getRegU32(&cpu, 5) & ~15u);
+        const auto second = memory.read<Vu0Vector>(getRegU32(&cpu, 6) & ~15u);
+        const auto weight = bozo::vu0::broadcast(cpu.fu[12]);
+        setReturnU64(&cpu, getRegU64(&cpu, 4));
+        setRegU32(&cpu, 3, cpu.fu[12]);
+        std::memcpy(&cpu.vu0_vf[3], &cpu.r[3], 16);
+        cpu.vu0_vf[2] = second;
+        bozo::vu0::mul(&cpu, cpu.vu0_acc, first, bozo::vu0::bc(cpu.vu0_vf[0], 3), 15);
+        bozo::vu0::msub(&cpu, cpu.vu0_acc, cpu.vu0_acc, first, weight, 15);
+        bozo::vu0::madd(&cpu, cpu.vu0_vf[1], cpu.vu0_acc, second, weight, 15);
+        memory.write(getRegU32(&cpu, 4) & ~15u, cpu.vu0_vf[1]);
+    }
+
+    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf)
+    {
+        static const Mode selected = mode();
+        if (selected == Mode::Original || entry)
+            return original(ram, ctx, rt, entry);
+
+        R5900Context result;
+        std::memcpy(&result, ctx, sizeof(result));
+        Memory memory{ram};
+        leaf(memory, result);
+        result.pc = getRegU32(ctx, 31);
+        if (selected == Mode::Check)
+        {
+            static thread_local Coverage coverage;
+            original(ram, ctx, rt, entry);
+            if (!memory.valid)
+            {
+                ++coverage.fallback;
+                return;
+            }
+            const bool mismatch = !memory.matches();
+            if (mismatch || std::memcmp(&result, ctx, sizeof(result)))
+            {
+                std::fprintf(stderr, "[sc3:decomp] 0x%08x %s mismatch returning to 0x%08x\n",
+                             address, mismatch ? "memory" : "context", ctx->pc);
+                std::abort();
+            }
+            ++coverage.checked[address];
+            return;
+        }
+        if (!memory.valid)
+            return original(ram, ctx, rt, entry);
+        memory.commit();
+        std::memcpy(ctx, &result, sizeof(result));
+    }
+}

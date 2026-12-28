@@ -1,5 +1,6 @@
 // What the game loads, told to the subsystems that find their data by where it was read from (ROOT.OLK's leaves): its first
 // index request (0x150418: ROOT.OLK's sector), each sceCdRead, each memcpy of a model.
+#include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_textures.h"
@@ -38,7 +39,7 @@ namespace sc3::loads
         {
             bozo::libs::Libraries &l = bozo::port::libraries(runtime);
             bozo::libs::CdState &cd = l.cd;
-            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6) & 0x01FFFFFFu;
+            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6) & kRamMask;
             bool ok = true;
             if (!cd.disc.isOpen())
             {
@@ -47,9 +48,9 @@ namespace sc3::loads
             }
             const size_t bytes = static_cast<size_t>(n) * bozo::libs::kSectorBytes;
             std::vector<uint8_t> data(bytes);
-            ok = ok && to + bytes <= 0x02000000u && cd.disc.read(lbn, n, data.data());
+            ok = ok && to + bytes <= kRamBytes && cd.disc.read(lbn, n, data.data());
             if (ok)
-                std::memcpy(rdram + to, data.data(), bytes);
+                sc3::memory::write(rdram, to, data.data(), static_cast<uint32_t>(bytes));
             cd.error = ok ? 0 : -1;
             cd.readBytes = ok ? static_cast<uint32_t>(bytes) : 0u;
             cd.readEnd = bozo::port::now(runtime);
@@ -71,7 +72,7 @@ namespace sc3::loads
         {
             static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
             if (trace)
-                std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(rdram + addr::FrameNumber), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
+                std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(sc3::memory::at(rdram, addr::FrameNumber)), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
             const R5900Context arguments = *ctx;
             textures::noteReadBefore(rdram, ctx);
             meshes::noteReadBefore(rdram, ctx);

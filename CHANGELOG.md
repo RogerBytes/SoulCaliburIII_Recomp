@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-28
+
+### Fixed
+- Above the game's frame rate, fighters and scenery now move between game frames. Previously the window
+  could show 100 frames per second while repeating the same 60 poses. Fight and input timing stay the same (#159).
+
+### Changed
+- The game spends less CPU time copying graphics data, checking textures and drawing the round timer
+  (#154, #155, #156).
+
 ## [0.9.1] - 2026-12-25
 
 ### Fixed

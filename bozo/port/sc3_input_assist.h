@@ -4,6 +4,8 @@
 // and other input data. A/B/K/G use bits 0..3. +0x2880 indexes this frame.
 #pragma once
 
+#include "sc3_ram.h"
+#include "sc3_memory.h"
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -17,9 +19,7 @@ namespace sc3::assist
 
     template <class T> T read(const uint8_t *ram, uint32_t at)
     {
-        T x;
-        std::memcpy(&x, ram + at, sizeof x);
-        return x;
+        return sc3::memory::load<T>(ram, at);
     }
 
     constexpr uint32_t player1 = 0x4b2740, player2 = player1 + 0x1d780;
@@ -220,7 +220,7 @@ namespace sc3::assist
     inline int adjust(const uint8_t *ram, uint32_t p, uint32_t n, uint32_t args)
     {
         if (!enabled.load(std::memory_order_relaxed) || (p != player1 && p != player2) || (n != 2 && n != 3) ||
-            args > 0x2000000u - 2 * n || read<uint32_t>(ram, p + 0x4014) != p + 0x310)
+            args > kRamBytes - 2 * n || read<uint32_t>(ram, p + 0x4014) != p + 0x310)
             return -1;
         const auto style = read<uint16_t>(ram, p + 0x2120);
         if (!human(ram, p, style))

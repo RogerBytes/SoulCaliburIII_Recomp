@@ -1,0 +1,8 @@
+--- a/include/bozo/libs/guest.h
++++ b/include/bozo/libs/guest.h
+@@ -86,4 +86,5 @@
+         R5900Context *ctx_;
+         Journal *journal_;
++        mutable std::vector<std::vector<uint8_t>> splitReads_;
+     };
+ }

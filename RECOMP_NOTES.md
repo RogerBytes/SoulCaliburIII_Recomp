@@ -28,6 +28,89 @@ disc, never read from packets at run time.
   caller).
 - `recomp/sc3_entries.txt` is empty: since BozoEngine #60 the analysis finds every entry the old hint lists named.
 
+## Decompilation
+
+Configure a separate build directory with `-DSC3_DECOMP=ON` and build `sc3-headless`. The usual disc, pack and
+controller inputs apply. The normal build leaves this option disabled. In the experimental build, the environment
+variable `SC3_DECOMP` selects which implementation runs.
+
+| Value | Behavior |
+|---|---|
+| `off` (default) | Run the generated originals. |
+| `check` | Evaluate each candidate on a copy of the CPU context, defer its writes, then run the original. Abort if the context or any proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
+| `on` | Commit the candidate's context and writes when all accesses are supported. |
+
+`scripts/sc3_decomp.py` indexes the generated bodies against the resume table. It emits a second set of sources in
+`sc3_decomp/` under the build directory, preserving the original entry points. The `coverage.txt` there lists each
+start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
+calls actually exercised. Generated files stay local.
+
+The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
+return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
+the same trial, including reads spanning several writes. A later write inside a pending write replaces just
+those bytes. An overlapping write that extends beyond the earlier one discards the trial. A read after a
+write also falls back when BozoEngine redirects addresses through a custom resolver.
+
+The hand-written replacements require the generated body to match after whitespace normalization.
+Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
+0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
+word untouched and link the previous block when present. The payload starts 32 bytes after the header.
+At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
+current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
+heap fields when called with 1 and 0xFFFF.
+
+The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
+the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
+original paths.
+
+### Native storage
+
+With the US 1.01 ELF (SHA-1 `9bbb67a70137052931bc245855eedeee6bbe5b49`) and `-DSC3_DECOMP=ON`, the game
+and headless runner own separate blocks for low memory, the program, globals, the frame record and the
+scratchpad with VU0 data. The layout follows the ELF's two load segments and the end of BSS rounded up
+to 16 bytes. All three runtime modes use the same storage.
+
+At 0x6556C0 the heap starts. It has no backing allocations at startup. A writable view allocates a 256 KiB
+page on demand. A read-only view of an untouched page sees zeros. Hashing and saving can read missing
+pages without allocating them. Loading a state discards heap pages that contain only zeros. The headless
+runner reports allocated heap capacity at exit in KiB. That figure excludes the other blocks and host assets.
+
+`sc3_storage.h` owns the frame state at 0x46E5C0. Frame submission uses the C++ fields directly. Generated
+loads, stores, engine libraries and decompiled functions see those same bytes. The pointer passed to a generated
+function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
+range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
+address to recognize announcer clips even when the data spans several pages.
+
+New builds use `-DBOZO_EE_RAM_MB=AUTO`. This selects 64 MiB of address space for native storage and
+32 MiB for other configurations. An existing build directory keeps its cached size until configured with
+`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available.
+
+The allocator tries its original range first and
+can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
+the original arena with trial allocations in steps of 1 MiB, 128 KiB and 1 KiB. Only those three calls stay
+inside the console range so the reported base and capacity stay consistent. The extension also uses demand paging.
+BozoEngine stores its nonzero 4 KiB pages in the optional extended-memory section of a save. Use the same
+size or a larger one when loading extended saves. On a larger build, the heap can use the additional
+space after loading. The game still uses EE addresses and its original stack,
+and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
+plugin retain the contiguous ABI.
+
+### Verification
+
+From the source root, with `build/decomp` as the experimental build directory:
+
+```sh
+python3 tests/verify_decomp.py build/decomp
+python3 scripts/sc3_decomp_libraries.py build/decomp
+```
+
+The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
+pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
+chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
+An address with no valid inputs fails the test. The second command uses the engine's
+`decomp_sig.py` with the disc ELF, the existing symbol map and the generated function ranges. It lists name and
+signature matches outside existing externals for review. It does not install any bindings.
+
 ## The frame
 
 - **Kick** (`sc3_frame.cpp`). 0x10F098 is C++: the kick's start state, the ordering-table walk, then the effects the
@@ -67,8 +150,8 @@ disc, never read from packets at run time.
   make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
   triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
   polygon clipper (0x113F50, 0x108170, 0x107F50, 0x108518); the port does it in `sc3_strip_clip.h`, at w 0.08 and the
-  GS's range. 0x114018 was not hooked before 0.9.1 and nothing counted its calls (#151): a builder with no hook leaves
-  no trace in the statistics, only a picture that differs from the console's.
+  GS's range. Before #152 added the hook for 0x114018, the statistics missed every call to it. Only a comparison
+  with the console's picture showed the missing effects (#151).
 - **Meshes** (`sc3_meshes.cpp`, `scripts/sc3_mesh_pack.py`). Model parts are drawn at the game's hooks 0x10A178,
   0x109990, 0x10A4E8, 0x10B970, 0x10B7E0, 0x14A7D8, 0x12FE98 from the mesh pack, with the vertex programs' routines in
   C++ (skinning, lights, fog, culling). Written: A 0xD8, 0x2B0, 0x450, 0x768, 0xA48, 0xC18, 0xF68, 0x1268, 0x1558,

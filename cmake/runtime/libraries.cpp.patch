@@ -1,0 +1,110 @@
+--- a/libs/libraries.cpp
++++ b/libs/libraries.cpp
+@@ -29,7 +29,13 @@
+         if (o < 0)
+             throw BadAccess{address, bytes};
+-        if (uint8_t *p = rt_.memory.resolve(static_cast<uint32_t>(o), bytes ? bytes : 1))
++        if (auto *p = rt_.memory.readSpan(static_cast<uint32_t>(o), bytes ? bytes : 1))
+             return p;
+-        return rt_.memory.flat() + o;
++        auto &copy = splitReads_.emplace_back(bytes);
++        auto *dest = copy.data();
++        rt_.memory.visitRead(static_cast<uint32_t>(o), bytes, [&](const uint8_t *p, uint32_t n) {
++            std::memcpy(dest, p, n);
++            dest += n;
++        });
++        return copy.data();
+     }
+
+@@ -67,7 +73,7 @@
+         if (o < 0)
+             throw BadAccess{address, bytes};
+-        uint8_t *p = rt_.memory.resolve(static_cast<uint32_t>(o), bytes ? bytes : 1);
++        uint8_t *p = rt_.memory.hostPointer(address, bytes ? bytes : 1);
+         if (!p)
+-            p = rt_.memory.flat() + o;
++            throw BadAccess{address, bytes};
+         if (journal_ && bytes)
+         {
+@@ -80,12 +86,33 @@
+     void Guest::write(uint32_t address, const void *data, uint32_t bytes)
+     {
+-        if (bytes)
++        if (!bytes)
++            return;
++        const int64_t offset = GuestMemory::flatOffset(address, bytes);
++        if (offset < 0)
++            throw BadAccess{address, bytes};
++        if (rt_.memory.readSpan(static_cast<uint32_t>(offset), bytes))
++        {
+             std::memmove(out(address, bytes), data, bytes);
++            return;
++        }
++        const auto *src = static_cast<const uint8_t *>(data);
++        rt_.memory.visit(static_cast<uint32_t>(offset), bytes, [&](uint8_t *, uint32_t n) {
++            std::memmove(out(address, n), src, n);
++            address += n;
++            src += n;
++        });
+     }
+
+     void Guest::fill(uint32_t address, uint8_t value, uint32_t bytes)
+     {
+-        if (bytes)
+-            std::memset(out(address, bytes), value, bytes);
++        if (!bytes)
++            return;
++        const int64_t offset = GuestMemory::flatOffset(address, bytes);
++        if (offset < 0)
++            throw BadAccess{address, bytes};
++        rt_.memory.visit(static_cast<uint32_t>(offset), bytes, [&](uint8_t *, uint32_t n) {
++            std::memset(out(address, n), value, n);
++            address += n;
++        });
+     }
+
+@@ -95,5 +122,11 @@
+             return;
+         const uint8_t *src = in(from, bytes);
+-        std::memmove(out(to, bytes), src, bytes);
++        const int64_t offset = GuestMemory::flatOffset(to, bytes);
++        if (offset < 0)
++            throw BadAccess{to, bytes};
++        if (rt_.memory.readSpan(static_cast<uint32_t>(offset), bytes))
++            return write(to, src, bytes);
++        std::vector<uint8_t> copy(src, src + bytes);
++        write(to, copy.data(), bytes);
+     }
+
+@@ -109,5 +142,17 @@
+     }
+
+-    uint32_t Heap::allocate(uint32_t bytes)
++    void Heap::includeExtendedRam()
++    {
++        const uint32_t start = std::max(end_, kConsoleRamSize);
++        if (!sc3::memory::enabled || !ready() || start >= kRamSize)
++            return;
++        if (!free_.empty() && free_.rbegin()->first + free_.rbegin()->second == start)
++            free_.rbegin()->second += kRamSize - start;
++        else
++            free_.emplace(start, kRamSize - start);
++        end_ = kRamSize;
++    }
++
++    uint32_t Heap::allocate(uint32_t bytes, bool consoleOnly)
+     {
+         if (bytes > UINT32_MAX - 15u) return 0;
+@@ -116,5 +161,5 @@
+             n = 16;
+         for (auto it = free_.begin(); it != free_.end(); ++it)
+-            if (it->second >= n)
++            if (it->second >= n && (!consoleOnly || uint64_t(it->first) + n <= kConsoleRamSize))
+             {
+                 const uint32_t a = it->first, left = it->second - n;
+@@ -353,4 +398,5 @@
+             heap.reset(start, end > start && end <= 0x2000000u ? end : 0x2000000u);
+         }
++        heap.includeExtendedRam();
+         return heap;
+     }

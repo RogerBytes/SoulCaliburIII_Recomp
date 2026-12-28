@@ -1,3 +1,5 @@
+#include "sc3_ram.h"
+#include "sc3_memory.h"
 #include "sc3_group_fade.h"
 #include "sc3_port.h"
 
@@ -16,13 +18,13 @@ namespace sc3::audio
         T get(const uint8_t *rdram, uint32_t address)
         {
             T v;
-            std::memcpy(&v, rdram + (address & 0x1FFFFFFu), sizeof(T));
+            sc3::memory::read(rdram, address & kRamMask, &v, sizeof(T));
             return v;
         }
         template <typename T>
         void put(uint8_t *rdram, uint32_t address, T v)
         {
-            std::memcpy(rdram + (address & 0x1FFFFFFu), &v, sizeof(T));
+            sc3::memory::write(rdram, address & kRamMask, &v, sizeof(T));
         }
 
         void groupFade(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)

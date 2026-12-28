@@ -1,0 +1,20 @@
+--- a/libs/sif.cpp
++++ b/libs/sif.cpp
+@@ -303,5 +303,5 @@
+         void setDma(Libraries &l, Guest &g)
+         {
+-            if (l.sif.transfer || l.sndNative)
++            if (l.sif.guestTransfer || l.sif.transfer || l.sndNative)
+             {
+                 const uint32_t transfers = g.arg(0), count = g.arg(1);
+@@ -311,6 +311,9 @@
+                     const uint32_t source = g.read32(t), dest = g.read32(t + 4), bytes = g.read32(t + 8);
+                     if (bytes && bytes <= 0x200000u)
+-                        if (l.sif.transfer) l.sif.transfer(dest,g.in(source,bytes),bytes);
++                    {
++                        if (l.sif.guestTransfer) l.sif.guestTransfer(dest, source, g.in(source, bytes), bytes);
++                        else if (l.sif.transfer) l.sif.transfer(dest,g.in(source,bytes),bytes);
+                         else l.snd.iopWrite(l,l.now(g),dest,g.in(source,bytes),bytes);
++                    }
+                 }
+             }
