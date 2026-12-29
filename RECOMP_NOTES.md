@@ -195,6 +195,9 @@ alternate after successful submissions. Their stored pointers and the packet lin
   picture copies 0x217E28/0x118B68 are C++, emitting `Material` draws in screen space. Their logic comes from the
   PS2Recomp build, where a check mode compared them word for word with the game's own packets. 0x118020 takes a page's size and ST rows from the file in RAM. Screen objects with no file and no ST
   table (0x1107E0, Tales of Souls) are skipped as the game skips them.
+- **Text** (0x11EA80). Each call binds the live 0x68-byte `TextState` once for measurement and drawing.
+  The formatter still receives the disc's state address in register 8. Its changes to the cursor, spacing,
+  colour and layer are visible to the next glyph through the same record.
 - **Strips** (0x1134A0, 0x114018 and, in screen space, 0x114B50). One item layout for the three; its PRIM bits (+0xB)
   make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
   triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
