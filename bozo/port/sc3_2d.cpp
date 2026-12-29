@@ -1217,6 +1217,17 @@ namespace sc3
             return static_cast<uint32_t>(ps2FpuCvtWS(z)) >> 4;
         }
 
+        void textCorners(uint32_t c, uint32_t t)
+        {
+            const float px = f(t + 0x30u), py = f(t + 0x34u);
+            setF(c + 0x0u, px);
+            setF(c + 0x4u, py);
+            poke32(c + 0x40u, zWord(f(t + 0x38u)));
+            setF(c + 0x8u, ps2_fadd(px, f(t + 0x48u)));
+            setF(c + 0xCu, ps2_fadd(py, f(t + 0x4Cu)));
+            poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(f(t + 0x60u))));
+        }
+
         // 0x11E068 (call, state): the state's cursor through the 2D view to the GS (times 16), the call's corners.
         void textPlace(uint32_t c)
         {
@@ -1239,13 +1250,7 @@ namespace sc3
             for (int i = 0; i < 3; ++i)
                 setF(t + 0x30u + static_cast<uint32_t>(i) * 4u, out[i] * 16.0f);
             poke32(t + 0x3Cu, 0u);
-            const float px = f(t + 0x30u), py = f(t + 0x34u);
-            setF(c + 0x0u, px);
-            setF(c + 0x4u, py);
-            poke32(c + 0x40u, zWord(f(t + 0x38u)));
-            setF(c + 0x8u, ps2_fadd(px, f(t + 0x48u)));
-            setF(c + 0xCu, ps2_fadd(py, f(t + 0x4Cu)));
-            poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(f(t + 0x60u))));
+            textCorners(c, t);
         }
 
         // 0x11DD68: the open REGLIST tag closed (0), or what is open: nothing (1), an empty REGLIST tag (2), an A+D tag (3).
@@ -1670,13 +1675,7 @@ namespace sc3
             }
             else
             {
-                const float px = f(t + 0x30u), py = f(t + 0x34u);
-                setF(c + 0x0u, px);
-                setF(c + 0x4u, py);
-                poke32(c + 0x40u, zWord(f(t + 0x38u)));
-                setF(c + 0x8u, ps2_fadd(px, f(t + 0x48u)));
-                setF(c + 0xCu, ps2_fadd(py, f(t + 0x4Cu)));
-                poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(f(t + 0x60u))));
+                textCorners(c, t);
             }
             poke32(c + 0x60u, call.buffer);
             poke64(call.buffer, 0u);
