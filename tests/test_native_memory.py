@@ -14,6 +14,9 @@ class NativeMemory(unittest.TestCase):
     def test_renderer_layout(self):
         self.check_region_layout('native_renderer.cpp')
 
+    def test_text_layout(self):
+        self.check_region_layout('native_text.cpp')
+
     def check_region_layout(self, source):
         root = Path(__file__).resolve().parents[1]
         compiler = shutil.which('g++') or shutil.which('clang++')
