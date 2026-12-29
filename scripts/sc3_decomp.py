@@ -55,15 +55,33 @@ ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
 OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
 
+DATA = 0x467100
+DATA_END = 0x6556c0
+FRAME = 0x46e5c0
+ALLOCATOR = 0x470fe0
 SCRATCHPAD = 0x70000000
 SCRATCHPAD_END = SCRATCHPAD + 0x4000
 
 GLOBAL_NAMES = {
     0x46e5ce: 'finished', 0x46e5d1: 'inlineByte', 0x46e5db: 'noPackets', 0x46e5dc: 'overBudget',
     0x46e5dd: 'skipped', 0x46e608: 'frameNumber', 0x46e60c: 'finishCount',
+    0x470ff0: 'heapCapacity', 0x470ff4: 'heapAllocated', 0x471000: 'heapUsed',
+    0x471030: 'heapStatus', 0x471080: 'heapCursor',
     SCRATCHPAD + 0x24: 'shadowTask', SCRATCHPAD + 0x30: 'movieState',
     SCRATCHPAD + 0x2b0: 'scrollU', SCRATCHPAD + 0x2b4: 'scrollV', SCRATCHPAD + 0x1bfc: 'partFlags',
 }
+
+
+def binding(address):
+    if SCRATCHPAD <= address < SCRATCHPAD_END:
+        return f'Scratchpad<0x{address - SCRATCHPAD:x}u>'
+    if FRAME <= address < FRAME + 0x50:
+        return f'FrameField<0x{address - FRAME:x}u>'
+    if ALLOCATOR <= address < ALLOCATOR + 0xb0:
+        return f'HeapField<0x{address - ALLOCATOR:x}u>'
+    if DATA <= address < DATA_END:
+        return f'DataField<0x{address - DATA:x}u>'
+    raise Unsupported
 
 
 class ObjectView:
@@ -123,7 +141,7 @@ class Leaf:
             value = self.constants.get(reg or base)
             if value is not None:
                 addr = (value + int(displacement or '0', 16)) & 0xffffffff
-                if 0x467100 <= addr < 0x6556c0 or SCRATCHPAD <= addr < SCRATCHPAD_END:
+                if DATA <= addr < DATA_END or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
@@ -377,9 +395,7 @@ def generate(folder, out, sources):
         raise ValueError(f'missing bodies: {len(ranges.keys() - report.keys())}')
     header = ['#pragma once', '#include "sc3_decomp.h"', '', 'namespace sc3::decomp::globals', '{']
     for address, name in symbols.items():
-        binding = (f'Scratchpad<0x{address - SCRATCHPAD:x}u>' if SCRATCHPAD <= address < SCRATCHPAD_END
-                   else f'Global<0x{address:x}u>')
-        header.append(f'    inline constexpr {binding} {name}{{}};')
+        header.append(f'    inline constexpr {binding(address)} {name}{{}};')
     header.append('}')
     (out / 'sc3_globals.h').write_text('\n'.join(header) + '\n', encoding='utf-8')
     lines = [f'0x{a:08x} 0x{ranges[a]:08x} {report[a]}\n' for a in sorted(report)]

@@ -27,7 +27,7 @@ namespace sc3::memory
 #ifdef SC3_NATIVE_MEMORY
     class Storage
     {
-        static constexpr uint32_t program = 0x100000, globals = 0x467100, heap = 0x6556c0;
+        static constexpr uint32_t program = 0x100000, heap = dataBase + dataSize;
         static constexpr uint32_t afterFrame = frameBase + sizeof(FrameState);
         static constexpr uint32_t afterHeapState = heapStateBase + sizeof(HeapState);
 #ifdef BOZO_EE_RAM_MB
@@ -36,7 +36,7 @@ namespace sc3::memory
         static constexpr uint32_t devices = 0x2000000;
 #endif
         static constexpr uint32_t end = devices + 0x5000;
-        static constexpr uint32_t cuts[] = {0, program, globals, frameBase, afterFrame, heapStateBase, afterHeapState, heap};
+        static constexpr uint32_t cuts[] = {0, program, dataBase, frameBase, afterFrame, heapStateBase, afterHeapState, heap};
         static constexpr uint32_t pageSize = 256 * 1024;
         static constexpr uint32_t firstPage = heap / pageSize;
         static constexpr uint32_t pageCount = devices / pageSize - firstPage;
@@ -64,7 +64,7 @@ namespace sc3::memory
                 return offset < afterHeapState ? 5 : 6;
             if (offset >= frameBase)
                 return offset < afterFrame ? 3 : 4;
-            return offset >= globals ? 2 : offset >= program ? 1 : 0;
+            return offset >= dataBase ? 2 : offset >= program ? 1 : 0;
         }
 
         template <class Self, class F>
@@ -110,13 +110,13 @@ namespace sc3::memory
             }
         };
 
-        template<uint32_t Address, uint32_t Size>
-        uint8_t *global()
+        template<uint32_t Offset, uint32_t Size>
+        uint8_t *dataField()
         {
-            static_assert(Address >= globals && Address < heap);
-            constexpr unsigned i = region(Address);
-            constexpr uint32_t offset = Address - cuts[i];
-            if constexpr (Size > cuts[i + 1] - Address)
+            static_assert(Offset < dataSize);
+            constexpr unsigned i = region(dataBase + Offset);
+            constexpr uint32_t offset = Offset - (cuts[i] - dataBase);
+            if constexpr (Size > cuts[i + 1] - cuts[i] - offset)
                 return nullptr;
             else if constexpr (i == 3)
                 return reinterpret_cast<uint8_t *>(&frame) + offset;
@@ -124,6 +124,13 @@ namespace sc3::memory
                 return reinterpret_cast<uint8_t *>(&allocator) + offset;
             else
                 return blocks_[i].get() + offset;
+        }
+
+        template<uint32_t Offset, uint32_t Size>
+        uint8_t *scratchField()
+        {
+            static_assert(Offset < 0x4000 && Size <= 0x4000 - Offset);
+            return scratch_.get() + Offset;
         }
 
         Binding bind(uint32_t offset, uint32_t count)
