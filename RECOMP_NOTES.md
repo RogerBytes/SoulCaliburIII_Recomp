@@ -170,7 +170,11 @@ checks that scheduler exits never dispatch a tail call.
 
 After binding memory, the generator drops unused constants and pointer calculations.
 Loads, stores, calculations with side effects and values visible at a block exit
-remain. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
+remain. When a register must retain a data or scratchpad pointer, the field supplies
+the address at register writeback. A base used with a signed 16-bit displacement
+rounds up when the low half begins at 0x8000. A bitwise OR uses an unadjusted base.
+These substitutions require a known word value and preserve the upper 64 bits of
+the register. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
 and cache synchronization markers. Unrecognized statements keep the original code.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
