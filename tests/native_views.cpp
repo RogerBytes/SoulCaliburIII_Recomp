@@ -287,6 +287,16 @@ static void checkGlobals(uint8_t *ram, bool native)
     assert(!beyond.valid && !beyond.count);
     constexpr FrameField<offsetof(sc3::memory::FrameState, number)> frameNumber;
     constexpr HeapField<offsetof(sc3::memory::HeapState, cursor)> cursor;
+    constexpr sc3::decomp::DataField<0> first;
+    constexpr sc3::decomp::DataField<sc3::memory::dataSize - 2> last;
+    sc3::decomp::Memory fields{ram};
+    fields.write<uint32_t>(first, 0x11223344);
+    fields.write<uint32_t>(last, 0xaabbccdd);
+    assert(fields.read<uint32_t>(sc3::memory::dataBase) == 0x11223344);
+    assert(fields.read<uint16_t>(0x6556c0) == 0xaabb);
+    assert(fields.valid && fields.count == (native ? 3 : 2));
+    fields.commit();
+    assert(fields.matches());
     sc3::decomp::Memory trial{ram};
     trial.write<uint32_t>(frameNumber, 72);
     trial.write<uint32_t>(cursor, 0x1234);
