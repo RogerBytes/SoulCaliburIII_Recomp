@@ -22,6 +22,9 @@ static void check(uint8_t *ram)
     set(task + 0x50, 0.25f);
     set(task + 0x54, 0.75f);
     assert(fades.target(ram, 31, level, 0.125f) == 0.125f);
+    set(slot, 0x80000000u);
+    set(us ? 0x50 : 0x54, 0.625f);
+    assert(fades.target(ram, 31, level, 0.125f) == 0.625f);
     set(slot, kRamBytes - 1);
     assert(fades.target(ram, 31, level, 0.125f) == 0.125f);
     set(slot, task | 0x80000000u);
