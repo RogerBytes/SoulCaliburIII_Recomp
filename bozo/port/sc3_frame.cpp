@@ -3,7 +3,7 @@
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
-#include "sc3_scene.h"
+#include "sc3_scene_task.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
 #include "sc3_plugins.h"
@@ -64,46 +64,31 @@ namespace sc3::frame
         // (a screen of text, 0xF0 frames).
         constexpr LogoScene kLogoScenes[] = {{0x2u, 0x78u}, {0x1Du, 0xB5u}, {0x32u, 0x10000u}, {0x31u, 0xF0u}};
 
-        // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
-        // the game's table of scenes, whose entry has the same three in a row: the count written there instead went into
-        // the table.
-        uint32_t findTask(uint8_t *memory, uint32_t base, uint32_t size, const memory::SceneEntry &calls)
-        {
-            for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
-                if (get<uint32_t>(memory, base + at + 0x14u) == calls.update && get<uint32_t>(memory, base + at + 0x10u) == calls.init &&
-                    get<uint32_t>(memory, base + at + 0x18u) == calls.end &&
-                    !(base + at + 0x60u > addr::SceneTable && base + at < addr::SceneTable + sizeof(memory::SceneState::entries)))
-                    return base + at;
-            return ~0u;
-        }
-
         // The Namco logo's loads (scene 0x2): its update steps its task's +0x5C through them, 0 to 8; at 8 they are done
         // and the logo can end (at its count's 0x78, or at a press). ~0: not in that scene, or its task not found (the
         // loading screen then goes by the disc's reads).
         uint32_t namcoStep(uint8_t *rdram)
         {
-            static uint32_t task = ~0u;
+            static memory::SceneTask task;
             static uint32_t lastSearch = 0;
             const auto &state = memory::sceneState(rdram);
             const auto *calls = state.id == 0x2u ? state.find(0x2u) : nullptr;
             if (!calls)
             {
-                task = ~0u;
+                task = {};
                 return ~0u;
             }
-            if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
+            if (!task.current(rdram, *calls))
             {
                 const uint32_t frame = memory::frameState(rdram).number;
-                if (task == ~0u && frame - lastSearch < 8u)
+                if (!task && frame - lastSearch < 8u)
                     return ~0u;
                 lastSearch = frame;
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, *calls);
-                if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, *calls);
-                if (task == ~0u)
+                task = memory::SceneTask::find(rdram, *calls);
+                if (!task)
                     return ~0u;
             }
-            return get<uint32_t>(rdram, task + 0x5Cu);
+            return task.step(rdram);
         }
 
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
@@ -147,27 +132,22 @@ namespace sc3::frame
             const auto *calls = memory::sceneState(rdram).find(scene);
             if (!calls)
                 return;
-            static uint32_t task = ~0u;
+            static memory::SceneTask task;
             static uint32_t taskScene = ~0u;
-            if (taskScene != scene || task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
+            if (taskScene != scene || !task.current(rdram, *calls))
             {
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, *calls);
-                if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, *calls);
-                if (task != ~0u)
+                task = memory::SceneTask::find(rdram, *calls);
+                if (task)
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
-                                 task < bozo::kRamSize ? "ram" : "scratchpad",
-                                 task & bozo::kRamMask,
-                                 get<uint32_t>(rdram, task + 0x40u));
+                                 task.inScratchpad() ? "scratchpad" : "ram", task.offset(), task.frames(rdram));
                 taskScene = scene;
-                if (task == ~0u)
+                if (!task)
                 {
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task not found\n", scene);
                     return;
                 }
             }
-            if (get<uint32_t>(rdram, task + 0x40u) < logo->last)
-                put<uint32_t>(rdram, task + 0x40u, logo->last);
+            task.advance(rdram, logo->last);
             if (loading::enabled())
                 memory::sceneState(rdram).finishTransition();
         }
