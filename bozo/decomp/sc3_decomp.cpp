@@ -157,39 +157,42 @@ namespace sc3::decomp
 
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag)
     {
+        using sc3::memory::HeapBlock;
         const uint32_t block = getRegU32(&cpu, 4);
-        const uint32_t payload = block + 32u;
+        const uint32_t payload = block + sizeof(HeapBlock);
         const uint32_t previous = getRegU32(&cpu, 8);
+        const auto header = memory.view(block, sizeof(HeapBlock));
         setReturnU64(&cpu, tag);
         cpu.r[3].ud[0] = bozo::sx32(payload);
-        memory.write(block, tag);
-        memory.write(block + 4u, payload);
-        memory.write(block + 8u, getRegU32(&cpu, 6));
-        memory.write(block + 12u, getRegU32(&cpu, 7));
-        memory.write(block + 16u, getRegU32(&cpu, 5));
-        memory.write(block + 20u, previous);
-        memory.write(block + 24u, 0u);
+        memory.write(header, offsetof(HeapBlock, tag), tag);
+        memory.write(header, offsetof(HeapBlock, payload), payload);
+        memory.write(header, offsetof(HeapBlock, arg2), getRegU32(&cpu, 6));
+        memory.write(header, offsetof(HeapBlock, arg3), getRegU32(&cpu, 7));
+        memory.write(header, offsetof(HeapBlock, arg1), getRegU32(&cpu, 5));
+        memory.write(header, offsetof(HeapBlock, previous), previous);
+        memory.write(header, offsetof(HeapBlock, next), 0u);
         if (getRegU64(&cpu, 8))
-            memory.write(previous + 24u, block);
+            memory.write(memory.view(previous, sizeof(HeapBlock)), offsetof(HeapBlock, next), block);
     }
 
     void unlinkHeapBlock(Memory &memory, R5900Context &cpu)
     {
-        const uint32_t block = getRegU32(&cpu, 4);
-        const auto previous = memory.read<uint32_t>(block + 20u);
+        using sc3::memory::HeapBlock;
+        const auto block = memory.view(getRegU32(&cpu, 4), sizeof(HeapBlock));
+        const auto previous = memory.read<uint32_t>(block, offsetof(HeapBlock, previous));
         if (previous)
         {
-            const auto next = memory.read<uint32_t>(block + 24u);
+            const auto next = memory.read<uint32_t>(block, offsetof(HeapBlock, next));
             setReturnU32(&cpu, next);
-            memory.write(previous + 24u, next);
+            memory.write(memory.view(previous, sizeof(HeapBlock)), offsetof(HeapBlock, next), next);
         }
-        const auto next = memory.read<uint32_t>(block + 24u);
+        const auto next = memory.read<uint32_t>(block, offsetof(HeapBlock, next));
         setRegU32(&cpu, 3, next);
         if (next)
         {
-            const auto link = memory.read<uint32_t>(block + 20u);
+            const auto link = memory.read<uint32_t>(block, offsetof(HeapBlock, previous));
             setReturnU32(&cpu, link);
-            memory.write(next + 20u, link);
+            memory.write(memory.view(next, sizeof(HeapBlock)), offsetof(HeapBlock, previous), link);
         }
     }
 
