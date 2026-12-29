@@ -55,10 +55,16 @@ namespace sc3::decomp
             ((address < bozo::kRamSize && size <= bozo::kRamSize - address) ||
              (size <= bozo::kScratchpadSize && address - bozo::kScratchpadAt <= bozo::kScratchpadSize - size)))
         {
-            uint32_t available = size;
-            Binding start = bind(address, available);
-            if (available == size && valid)
-                return {start, size, 0};
+            uint32_t first = size;
+            View result{bind(address, first), size, 0};
+            if (valid && first < size)
+            {
+                result.segments.push_back({result.start, first});
+                visit(address + first, size - first, [&](Binding start, uint32_t at, uint32_t n) {
+                    result.segments.push_back({start, first + at + n});
+                });
+            }
+            return result;
         }
         return {{}, size, address};
     }

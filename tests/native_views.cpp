@@ -242,7 +242,7 @@ static void checkViews(uint8_t *ram, bool native)
 
     Memory split{ram};
     auto across = split.view(address - 8, 16);
-    assert(across.bound() == !native);
+    assert(across.bound() && !across.fallback);
     split.write<uint32_t>(across, 7, 0xabcddcba);
     assert(split.read<uint16_t>(object, 0) == 0xcddc);
     assert(split.valid && split.count == (native ? 2 : 1));

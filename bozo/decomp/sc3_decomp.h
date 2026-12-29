@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <iterator>
 #include <memory>
+#include <vector>
 
 #include "bozo/recomp.h"
 #include "bozo/decomp/call.h"
@@ -88,9 +90,16 @@ namespace sc3::decomp
 
         struct View
         {
+            struct Segment
+            {
+                Binding start;
+                uint32_t end;
+            };
+
             Binding start;
             uint32_t size;
             uint32_t fallback;
+            std::vector<Segment> segments{};
 
             bool bound() const { return start.direct || start.owner(); }
 
@@ -123,7 +132,13 @@ namespace sc3::decomp
                 return {};
             if (!object.bound())
                 return read<T>(object.fallback + offset);
-            return sample<T>(View::shifted(object.start, offset));
+            if (object.segments.empty())
+                return sample<T>(View::shifted(object.start, offset));
+            T value{};
+            visit(object, offset, sizeof(T), [&](Binding source, uint32_t at, uint32_t n) {
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + at, n);
+            });
+            return value;
         }
 
         template <typename T>
@@ -134,7 +149,11 @@ namespace sc3::decomp
                 return;
             if (!object.bound())
                 return write<T>(object.fallback + offset, value);
-            stage(View::shifted(object.start, offset), &value, sizeof(T));
+            if (object.segments.empty())
+                return stage(View::shifted(object.start, offset), &value, sizeof(T));
+            visit(object, offset, sizeof(T), [&](Binding target, uint32_t at, uint32_t n) {
+                stage(target, reinterpret_cast<const uint8_t *>(&value) + at, n);
+            });
         }
 
         uint8_t *destination(const Store &store) const { return store.target.write(); }
@@ -200,6 +219,26 @@ namespace sc3::decomp
         {
             valid = valid && offset <= object.size && size <= object.size - offset;
             return valid;
+        }
+
+        template <typename F>
+        void visit(const View &object, uint32_t offset, uint32_t size, F fn)
+        {
+            uint32_t begin = 0, copied = 0;
+            for (const auto &part : object.segments)
+            {
+                if (offset < part.end)
+                {
+                    const uint32_t n = std::min(size - copied, part.end - offset);
+                    fn(View::shifted(part.start, offset - begin), copied, n);
+                    copied += n;
+                    if (!valid || copied == size)
+                        return;
+                    offset += n;
+                }
+                begin = part.end;
+            }
+            valid = false;
         }
 
         template <typename F>
