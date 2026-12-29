@@ -1,7 +1,6 @@
 #pragma once
 
-#include "sc3_global_record.h"
-#include "sc3_region.h"
+#include "sc3_fight_state.h"
 #include "sc3_ram.h"
 
 namespace sc3::memory
@@ -83,9 +82,7 @@ namespace sc3::memory
     inline FighterShadow fighterShadow(const uint8_t *ram)
     {
         static_assert(Player == 1 || Player == 2);
-        constexpr auto caster = Player == 1 ? addr::ShadowFighter1 : addr::ShadowFighter2;
-        constexpr auto light = Player == 1 ? addr::Fighter1Light : addr::Fighter2Light;
-        static_assert(caster + 0x20d8 == light);
-        return {globalRecord<uint32_t, caster>(ram), globalRecord<float, light>(ram)};
+        const auto &fighter = fightState(ram).fighters[Player - 1];
+        return {fighter.shadowCaster, fighter.shadowLight};
     }
 }

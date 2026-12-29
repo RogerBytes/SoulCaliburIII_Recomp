@@ -7,7 +7,7 @@ namespace sc3::assist
 {
     using FighterInput = memory::Fighter;
 
-    constexpr uint32_t player1 = 0x4b2740, player2 = player1 + 0x1d780;
+    constexpr uint32_t player1 = 0x4b2740, player2 = player1 + sizeof(FighterInput);
     constexpr uint32_t frameNumber = memory::frameBase + offsetof(memory::FrameState, number);
 
     inline const FighterInput &fighterInput(const uint8_t *ram, uint32_t player)
