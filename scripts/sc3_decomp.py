@@ -508,7 +508,7 @@ static void body_0x{address}({args})
 }}"""
 
 
-def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
+def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
     if len(positions) != len(targets):
@@ -600,7 +600,13 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
             code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
         return suffix(code, split, end, merge(joined, skipped))
 
-    code, _ = span(0, len(lines), None)
+    code, reached = span(0, len(lines), None)
+    if link:
+        if not reached or any('return;' in line for line in lines):
+            raise Unsupported
+        setup = block(reached)
+        prepare_link(setup, *link)
+        code += '\n    {\n' + indent(setup.emit(), '    ') + '\n    }'
     symbols.update(staged)
     return code
 
@@ -664,10 +670,11 @@ def block_name(address, index, *, original):
 
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
-    if not calls or targets[:len(calls)] != [call['resume'] for call in calls]:
+    resumes = [call['resume'] for call in calls]
+    if not calls or [target for target in targets if target in resumes] != resumes:
         return None
-    internal = targets[len(calls):]
     final = code[calls[-1].end():].strip()
+    internal = targets[targets.index(resumes[-1]) + 1:]
     head = code[:calls[0].start()]
     guard = internal[0] if len(internal) == 1 and f'goto L_{internal[0]};' in head else None
     tail = TAIL.search(final)
@@ -687,7 +694,7 @@ def lift_call(address, prologue, code, targets, symbols):
         return None
     staged = symbols.copy()
     blocks = []
-    start, pc = 0, int(address, 16)
+    start, pc, first = 0, int(address, 16), 0
     try:
         for call in calls:
             setup = code[start:call.start()].strip()
@@ -695,19 +702,34 @@ def lift_call(address, prologue, code, targets, symbols):
             offset = resume - pc
             if (not start and not setup) or offset <= 0 or offset % 4:
                 return None
-            before = Leaf(staged, allow_link=True)
+            stop = targets.index(call['resume'])
+            local = targets[first:stop]
+            first = stop + 1
             lines = setup.splitlines()
-            prefix = None
-            if guard and not start:
-                prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
-            before.statements(lines)
-            prepare_link(before, offset, call['delay'])
             raw = code[start:call.start('transfer')].strip()
-            lifted = before.emit()
-            if prefix:
-                raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
-                lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
-            blocks.append((raw, lifted, call['transfer']))
+            transfer = call['transfer']
+            if local:
+                lifted = conditional([line.strip() for line in lines], local, staged, allow_link=True,
+                                     link=(offset, call['delay']))
+                raw = original_entries(raw, local)
+                index = len(blocks)
+                helper = block_name(address, index, original=True)
+                for target in local:
+                    prologue = prologue.replace(f'goto L_{target};',
+                                                f'{helper}(rdram, ctx, rt, entry); goto checkpoint_{index};')
+                transfer = f'checkpoint_{index}:;\n    ' + transfer
+            else:
+                before = Leaf(staged, allow_link=True)
+                prefix = None
+                if guard and not start:
+                    prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
+                before.statements(lines)
+                prepare_link(before, offset, call['delay'])
+                lifted = before.emit()
+                if prefix:
+                    raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
+                    lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
+            blocks.append((raw, lifted, transfer))
             start, pc = call.end(), resume
         if guard:
             location = next((i for i, line in enumerate(finish) if line.strip() == f'L_{guard}:;'), None)
