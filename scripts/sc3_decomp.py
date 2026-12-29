@@ -576,7 +576,7 @@ class Crossing(Unsupported):
     pass
 
 
-def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None):
+def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None, follow=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
     if len(positions) != len(targets):
@@ -744,9 +744,13 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
     except Crossing:
         staged = symbols.copy()
         code, reached = forward()
-    if link:
+    if link or follow is not None:
         if not reached or any('return;' in line for line in lines):
             raise Unsupported
+    if follow is not None:
+        follow.stores = reached.stores
+        follow.constants = reached.constants.copy()
+    if link:
         setup = block(reached)
         prepare_link(setup, *link)
         code += '\n    {\n' + indent(setup.emit(), '    ') + '\n    }'
@@ -815,7 +819,7 @@ BACK_EDGE = re.compile(
     r'if \(bozo::checkpoint\(rdram, ctx, rt, ([1-9]\d*), 0x([0-9a-f]+)u\)\) return; goto L_\2;')
 
 
-def loop_step(lines, label, staged):
+def loop_step(lines, label, staged, internal):
     branch = lines[-1]
     edge = BACK_EDGE.search(branch)
     if not edge or edge[2] != label:
@@ -827,7 +831,10 @@ def loop_step(lines, label, staged):
     if delay and likely:
         raise Unsupported
     step = Leaf(staged, allow_link=True)
-    step.statements(lines[:-1])
+    if internal:
+        body = conditional(lines[:-1], internal, staged, allow_link=True, follow=step)
+    else:
+        step.statements(lines[:-1])
     test = REGISTER.sub(step.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
     step.lines.append(f'const bool repeat = {test};')
     if delay:
@@ -839,14 +846,16 @@ def loop_step(lines, label, staged):
         slot.statements([likely])
         emitted += '\n    if (repeat)\n    {\n' + indent(slot.emit(), '    ') + '\n    }'
     original = '\n    '.join(lines[:-1] + [branch.replace(edge[0], 'return 1u;'), 'return 0u;'])
+    if internal:
+        original = original_entries(original, internal).replace('return;', 'return 0u;')
+        emitted = '    {\n' + indent(body, '    ') + '\n    }\n' + emitted
     return original, emitted + '\n    memory.transfer = repeat;', edge[1]
 
 
 def lift_loop(address, prologue, code, targets, symbols):
-    if len(targets) not in (1, 2) or code.count('bozo::checkpoint(') != 1:
+    if not targets or code.count('bozo::checkpoint(') != 1:
         return None
     label = targets[0]
-    guard = targets[1] if len(targets) == 2 else None
     lines = [line.strip() for line in code.splitlines()]
     if re.fullmatch(DISPATCH, lines[-1]):
         lines.pop()
@@ -857,7 +866,11 @@ def lift_loop(address, prologue, code, targets, symbols):
     end = next(i for i, line in enumerate(lines) if 'bozo::checkpoint(' in line)
     if end <= start:
         return None
-    if guard and (end + 1 >= len(lines) or lines[end + 1] != f'L_{guard}:;'):
+    internal = [target for target in targets[1:] if f'L_{target}:;' in lines[start + 1:end]]
+    guard = targets[-1] if len(targets) > len(internal) + 1 else None
+    if targets != [label, *internal] + ([guard] if guard else []):
+        return None
+    if guard and lines[end + 1] != f'L_{guard}:;':
         return None
     staged = symbols.copy()
     try:
@@ -869,7 +882,7 @@ def lift_loop(address, prologue, code, targets, symbols):
         prefix = setup.emit()
         if guard:
             prefix = skip + '\n    {\n' + indent(prefix, '    ') + '\n    }'
-        raw, step, cycles = loop_step(lines[start + 1:end + 1], label, staged)
+        raw, step, cycles = loop_step(lines[start + 1:end + 1], label, staged, internal)
         if guard:
             end += 1
         finish = Leaf(staged, allow_link=True)
@@ -886,6 +899,14 @@ def lift_loop(address, prologue, code, targets, symbols):
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     native = 'sc3::decomp::Memory &memory, R5900Context &cpu'
     invoke = f'0x{address}u, rdram, ctx, rt, 0'
+    step_invoke = invoke
+    step_entry = reset = ''
+    if internal:
+        for target in internal:
+            prologue = prologue.replace(f'goto L_{target};', 'goto step_entry;')
+        step_invoke = f'0x{address}u, rdram, ctx, rt, entry'
+        step_entry = '    entry = 0;\nstep_entry:;\n'
+        reset = '        entry = 0;\n'
     setup_call = f'{invoke}, original_0x{address}, leaf_0x{address}, sc3::decomp::Exit::Continue, &bindings'
     if guard:
         before = before.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
@@ -929,8 +950,10 @@ static void body_0x{address}({args})
     sc3::decomp::Memory::Bindings bindings;{prologue}
     {enter}
 L_{label}:;
-    while (sc3::decomp::runGuarded({invoke}, originalStep_0x{address}, step_0x{address}, sc3::decomp::Exit::Continue, &bindings))
-        if (bozo::checkpoint(rdram, ctx, rt, {cycles}, 0x{label}u)) return;
+{step_entry}    while (sc3::decomp::runGuarded({step_invoke}, originalStep_0x{address}, step_0x{address}, sc3::decomp::Exit::Continue, &bindings))
+    {{
+{reset}        if (bozo::checkpoint(rdram, ctx, rt, {cycles}, 0x{label}u)) return;
+    }}
 {cleanup}    sc3::decomp::run({invoke}, finish_0x{address}, continuation_0x{address}, sc3::decomp::Exit::Return, &bindings);
 }}"""
 

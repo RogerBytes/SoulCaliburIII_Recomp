@@ -85,9 +85,12 @@ def loop_case(pair, source, address):
     original = source[:source.rindex(end) + len(end)]
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     entries = re.findall(r'case (0x[0-9a-f]+)u: goto L_', original)
-    if not entries or entries[0] != pc or len(entries) > 2:
+    if not entries or entries[0] != pc:
         raise ValueError('unexpected loop entries')
-    cleanup = entries[1] if len(entries) == 2 else '0'
+    labels = re.findall(r'L_([0-9a-f]+):;', original[checkpoint.search(original).end():])
+    if len(labels) > 1:
+        raise ValueError('unexpected loop cleanup')
+    cleanup = '0x' + labels[0] if labels else '0'
     loop = f'{{step_0x{address}, continuation_0x{address}, {pc}, {cycles}, {cleanup}}}'
     return reference + '{' + original + '\n}\n' + pair, loop
 
