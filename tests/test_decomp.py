@@ -104,6 +104,28 @@ class LiftTests(unittest.TestCase):
         self.assertLess(text.index('memory.read'), text.rindex('memory.write'))
         self.assertIn('uint32_t(value1)', text)
 
+    def test_constant_global_bases_are_folded_until_reassigned(self):
+        setup = 'BZ_D(4) = 0x470000ull;\n'
+        read_frame = READ.replace('0x20u', '0xffffe608u')
+        symbols = {}
+        kind, text = lift.lift('100008', body(setup + read_frame + '\nBZ_D(4) = BZ_D(6);\n', WRITE + ' '), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x46e608: 'frameNumber'})
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
+        self.assertIn('memory.write<uint32_t>(uint32_t(value2)', text)
+        kind, text = lift.lift('100008', body('BZ_D(4) = 0x46e608ull;\n', WRITE + ' '), symbols)
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
+        self.assertEqual(len(symbols), 1)
+
+    def test_dynamic_heap_and_rejected_bodies_do_not_create_global_symbols(self):
+        symbols = {}
+        kind, text = lift.lift('100008', body('BZ_D(4) = 0x6556c0ull;\n', WRITE + ' '), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertNotIn('globals::', text)
+        kind, _ = lift.lift('100008', body('BZ_D(4) = 0x480000ull;\n' + WRITE + '\ngoto L_bad;\n'), symbols)
+        self.assertEqual(kind, 'unsupported')
+        self.assertEqual(symbols, {})
+
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
                           'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 17),

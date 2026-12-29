@@ -339,7 +339,7 @@ if(SC3_DECOMP)
     set(lifted ${shards})
     list(TRANSFORM lifted REPLACE "^.*/" "${decomp_dir}/")
     add_custom_command(
-        OUTPUT ${lifted} "${decomp_dir}/coverage.txt"
+        OUTPUT ${lifted} "${decomp_dir}/coverage.txt" "${decomp_dir}/sc3_globals.h"
         COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/scripts/sc3_decomp.py" "${gen_dir}" "${decomp_dir}" ${shards}
         DEPENDS ${gen_files} "${CMAKE_SOURCE_DIR}/scripts/sc3_decomp.py"
         COMMENT "Lifting SC3 leaf functions"

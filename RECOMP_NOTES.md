@@ -45,10 +45,18 @@ variable `SC3_DECOMP` selects which implementation runs.
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
+The generator also writes `sc3_globals.h` for constant references into the US global data region.
+It tracks literal register definitions until reassignment and folds the low 32 bits of base plus displacement.
+Native builds select the owning record or global block and its field offset at compile time. Dynamic
+pointers still go through the runtime bridge. Flat builds and custom resolvers use the original address.
+The register values left for a generated caller keep their original bit patterns.
+
 The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
 return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
 the same trial, including reads spanning several writes. A later write inside a pending write replaces just
 those bytes. An overlapping write that extends beyond the earlier one discards the trial.
+An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
+piece occupies a store slot. If they exceed the sixteen slots, the original routine handles the entire call.
 
 The bridge resolves each access when the routine issues it. The trial keeps a host pointer for a direct
 destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
@@ -106,13 +114,16 @@ From the source root, with `build/decomp` as the experimental build directory:
 
 ```sh
 python3 tests/verify_decomp.py build/decomp
+python3 tests/verify_decomp.py build/decomp --native
 python3 scripts/sc3_decomp_libraries.py build/decomp
 ```
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
 chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
-An address with no valid inputs fails the test. The second command uses the engine's
+An address with no valid inputs fails the test. The second command repeats this check with separate
+native storage objects for the original and the replacement. It exercises the generated global bindings
+and checks the complete memory images after each input pattern. The third command uses the engine's
 `decomp_sig.py` with the disc ELF, the existing symbol map and the generated function ranges. It lists name and
 signature matches outside existing externals for review. It does not install any bindings.
 

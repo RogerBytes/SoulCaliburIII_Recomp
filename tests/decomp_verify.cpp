@@ -16,22 +16,77 @@ struct Case
 };
 #include "leaf_cases.inc"
 
+#ifdef SC3_NATIVE_MEMORY
+struct NativeImage
+{
+    sc3::memory::Storage storage;
+    struct Region
+    {
+        uint8_t *base;
+        uint32_t offset, size;
+    };
+    std::vector<Region> regions;
+
+    explicit NativeImage(const std::vector<uint8_t> &bytes)
+    {
+        uint32_t offset = 0;
+        storage.visit(0, bytes.size(), [&](uint8_t *p, uint32_t n) {
+            std::memcpy(p, bytes.data() + offset, n);
+            regions.push_back({p, offset, n});
+            offset += n;
+        });
+    }
+
+    uint8_t *data() { return storage.handle(); }
+    uint8_t *at(uint32_t offset, uint32_t size) { return storage.span(offset, size); }
+
+    uint32_t offsetOf(const uint8_t *p) const
+    {
+        for (auto region : regions)
+        {
+            const auto delta = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(region.base);
+            if (delta < region.size)
+                return region.offset + delta;
+        }
+        std::abort();
+    }
+
+    bool operator==(const NativeImage &other) const
+    {
+        for (auto region : regions)
+            if (std::memcmp(region.base, other.storage.span(region.offset, region.size), region.size))
+                return false;
+        return true;
+    }
+};
+#endif
+
 int main()
 {
+#ifdef SC3_NATIVE_MEMORY
+    sc3::memory::enabled = true;
+#endif
 #ifdef _WIN32
     _putenv_s("SC3_DECOMP", "on");
 #else
     setenv("SC3_DECOMP", "on", 1);
 #endif
     std::mt19937 rng(31);
-    std::vector<uint8_t> ram(bozo::kRamSize + 0x5000);
+    std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
     unsigned total = 0;
     for (int pattern : {-1, 1, 0})
     {
-        for (auto &byte : ram)
+        for (auto &byte : bytes)
             byte = pattern < 0 ? rng() : pattern;
+#ifdef SC3_NATIVE_MEMORY
+        NativeImage ram(bytes), actual(bytes);
+        auto expectedAt = [&](uint8_t *p, uint32_t size) { return ram.at(actual.offsetOf(p), size); };
+#else
+        auto &ram = bytes;
         auto actual = ram;
+        auto expectedAt = [&](uint8_t *p, uint32_t) { return ram.data() + (p - actual.data()); };
+#endif
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
@@ -62,8 +117,8 @@ int main()
                     constexpr uint32_t block = 0x800000;
                     input.r[4].ud[0] = block;
                     const uint32_t links[] = {i & 1 ? block - 64 : 0, i & 2 ? bozo::kRamSize - 64 : 0};
-                    std::memcpy(ram.data() + block + 20, links, sizeof(links));
-                    std::memcpy(actual.data() + block + 20, links, sizeof(links));
+                    std::memcpy(bozo::decomp::at(ram.data(), block + 20, sizeof(links)), links, sizeof(links));
+                    std::memcpy(bozo::decomp::at(actual.data(), block + 20, sizeof(links)), links, sizeof(links));
                 }
 
                 R5900Context probe, copy;
@@ -85,7 +140,7 @@ int main()
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
-                    auto *expected = ram.data() + (memory.destination(store) - actual.data());
+                    auto *expected = expectedAt(memory.destination(store), store.size);
                     mismatch |= std::memcmp(memory.destination(store), expected, store.size) != 0;
                     std::memcpy(memory.destination(store), before[j], store.size);
                     std::memcpy(expected, before[j], store.size);

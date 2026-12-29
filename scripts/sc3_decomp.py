@@ -37,11 +37,38 @@ class Unsupported(Exception):
     pass
 
 
+DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
+
+
+GLOBAL_NAMES = {
+    0x46e5ce: 'finished', 0x46e5d1: 'inlineByte', 0x46e5db: 'noPackets', 0x46e5dc: 'overBudget',
+    0x46e5dd: 'skipped', 0x46e608: 'frameNumber', 0x46e60c: 'finishCount',
+}
+
+
 class Leaf:
-    def __init__(self):
+    def __init__(self, symbols):
+        self.symbols = symbols
+        self.pending = {}
         self.lines = []
         self.values = {}
         self.stores = 0
+        self.constants = {}
+
+    def address(self, expr):
+        direct = DIRECT.fullmatch(expr)
+        if direct:
+            reg, base, displacement = direct.groups()
+            value = self.constants.get(reg or base)
+            if value is not None:
+                addr = (value + int(displacement or '0', 16)) & 0xffffffff
+                if 0x467100 <= addr < 0x6556c0:
+                    if addr not in self.symbols and addr not in self.pending:
+                        index = len(self.symbols) + len(self.pending)
+                        self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
+                    name = self.symbols.get(addr) or self.pending[addr]
+                    return f'sc3::decomp::globals::{name}'
+        return self.value(expr)
 
     def operand(self, match):
         kind, index = match.groups()
@@ -62,7 +89,7 @@ class Leaf:
             if self.stores == 16:
                 raise Unsupported
             kind, address, value = store.groups()
-            self.lines.append(f'memory.write<{kind}>({self.value(address)}, {self.value(value)});')
+            self.lines.append(f'memory.write<{kind}>({self.address(address)}, {self.value(value)});')
             self.stores += 1
             return
         assign = ASSIGN.fullmatch(text)
@@ -75,7 +102,7 @@ class Leaf:
         if load:
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
-            read = f'memory.read<{width}>({self.value(address)})'
+            read = f'memory.read<{width}>({self.address(address)})'
             expr = (self.value(before) if before else '') + read + (self.value(after) if after else '')
         else:
             expr = self.value(expr)
@@ -83,14 +110,19 @@ class Leaf:
         width = 'uint32_t' if kind == 'F' else 'uint64_t'
         self.lines.append(f'const {width} {name} = {expr};')
         self.values[kind, index] = name
+        if kind == 'D':
+            self.constants.pop(index, None)
+            if re.fullmatch(r'0x[0-9a-f]+ull', expr):
+                self.constants[index] = int(expr[:-3], 16)
 
     def emit(self):
+        self.symbols.update(self.pending)
         for key, name in self.values.items():
             self.lines.append(f'{register(*key)} = {name};')
         return '\n'.join('    ' + line for line in self.lines)
 
 
-def lift(address, body):
+def lift(address, body, symbols=None):
     if address in HEAP_OPERATIONS:
         expected, function = HEAP_OPERATIONS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -132,7 +164,7 @@ def lift(address, body):
         statements.append(ret[1].strip())
     if not statements:
         return 'empty', None
-    leaf = Leaf()
+    leaf = Leaf({} if symbols is None else symbols)
     try:
         for statement in statements:
             if not statement.endswith(';'):
@@ -143,13 +175,13 @@ def lift(address, body):
     return 'leaf', leaf.emit()
 
 
-def convert(source, ranges, externals, report):
+def convert(source, ranges, externals, report, symbols):
     def replace(match):
         address, body = match.groups()
         start = int(address, 16)
         if start not in ranges or start in report:
             raise ValueError(f'unexpected or duplicate body 0x{address}')
-        kind, code = ('external', None) if start in externals else lift(address, body)
+        kind, code = ('external', None) if start in externals else lift(address, body, symbols)
         report[start] = kind
         if not code:
             return match[0]
@@ -170,7 +202,7 @@ static void body_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uin
     sc3::decomp::run(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, {code});
 }}"""
 
-    return '#include "sc3_decomp.h"\n' + BODY.sub(replace, source)
+    return '#include "sc3_globals.h"\n' + BODY.sub(replace, source)
 
 
 def generate(folder, out, sources):
@@ -180,12 +212,18 @@ def generate(folder, out, sources):
         raise ValueError('incomplete BozoEngine resume table')
     externals = {int(x, 16) for x in re.findall(r'\{0x([0-9a-f]+)u, \d+u\}', table)}
     report = {}
+    symbols = {}
     out.mkdir(parents=True, exist_ok=True)
     for path in sources:
-        result = convert(path.read_text(encoding='utf-8'), ranges, externals, report)
+        result = convert(path.read_text(encoding='utf-8'), ranges, externals, report, symbols)
         (out / path.name).write_text(result, encoding='utf-8')
     if report.keys() != ranges.keys():
         raise ValueError(f'missing bodies: {len(ranges.keys() - report.keys())}')
+    header = ['#pragma once', '#include "sc3_decomp.h"', '', 'namespace sc3::decomp::globals', '{']
+    for address, name in symbols.items():
+        header.append(f'    inline constexpr Global<0x{address:x}u> {name}{{}};')
+    header.append('}')
+    (out / 'sc3_globals.h').write_text('\n'.join(header) + '\n', encoding='utf-8')
     lines = [f'0x{a:08x} 0x{ranges[a]:08x} {report[a]}\n' for a in sorted(report)]
     (out / 'coverage.txt').write_text(''.join(lines), encoding='utf-8')
     print(f'SC3 decomp: {len(report)} bodies, {dict(Counter(report.values()))}')

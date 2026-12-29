@@ -58,7 +58,7 @@ namespace sc3::memory
             return block;
         }
 
-        static unsigned region(uint32_t offset)
+        static constexpr unsigned region(uint32_t offset)
         {
             if (offset >= heapStateBase)
                 return offset < afterHeapState ? 5 : 6;
@@ -109,6 +109,22 @@ namespace sc3::memory
                 return page->get() + offset;
             }
         };
+
+        template<uint32_t Address, uint32_t Size>
+        uint8_t *global()
+        {
+            static_assert(Address >= globals && Address < heap);
+            constexpr unsigned i = region(Address);
+            constexpr uint32_t offset = Address - cuts[i];
+            if constexpr (Size > cuts[i + 1] - Address)
+                return nullptr;
+            else if constexpr (i == 3)
+                return reinterpret_cast<uint8_t *>(&frame) + offset;
+            else if constexpr (i == 5)
+                return reinterpret_cast<uint8_t *>(&allocator) + offset;
+            else
+                return blocks_[i].get() + offset;
+        }
 
         Binding bind(uint32_t offset, uint32_t count)
         {
