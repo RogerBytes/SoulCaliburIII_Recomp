@@ -14,10 +14,16 @@ namespace sc3::memory
         bool wide() const { return field<uint32_t>(0x50) != 0; }
     };
 
-    class EffectSettings : private DrawData<const uint8_t>
+    class DisplaySettings : private DrawData<const uint8_t>
     {
     public:
-        EffectSettings(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
+        DisplaySettings(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
+
+        explicit operator bool() const { return base != 0; }
+        float fade() const { return load<float>(ram, base + 0xe0); }
+        uint32_t fogColour() const { return load<uint32_t>(ram, (base + 0x60) & kRamMask); }
+        uint32_t rgba() const { return load<uint32_t>(ram, (base + 0x64) & kRamMask); }
+        uint8_t fog() const { return load<uint8_t>(ram, (base + 0x68) & kRamMask); }
 
         uint32_t horizon() const { return field<uint32_t>(0x70); }
         uint64_t testAfter() const
@@ -36,7 +42,6 @@ namespace sc3::memory
         uint32_t clockHigh;
 
         ScreenMode mode(const uint8_t *ram) const { return {ram, screenMode}; }
-        EffectSettings effects(const uint8_t *ram) const { return {ram, settings}; }
     };
 
     static_assert(addr::EffectSlot + offsetof(DisplayState, screenMode) == addr::ScreenMode);
@@ -48,6 +53,11 @@ namespace sc3::memory
     inline auto &displayState(Byte *ram)
     {
         return globalRecord<DisplayState, addr::EffectSlot>(ram);
+    }
+
+    inline DisplaySettings displaySettings(const uint8_t *ram)
+    {
+        return {ram, displayState(ram).settings};
     }
 
     struct IconState

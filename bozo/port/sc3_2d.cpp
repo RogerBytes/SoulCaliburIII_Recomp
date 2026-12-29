@@ -2864,7 +2864,7 @@ namespace sc3
         // +0x108 are set.
         uint64_t effectTestAfter()
         {
-            return memory::displayState(g_state.rdram).effects(g_state.rdram).testAfter();
+            return memory::displaySettings(g_state.rdram).testAfter();
         }
 
         // 0x13CDC0 (packet, mode, x0, y0, x1, y1 (12.4, XYOFFSET (0x6C00, 0x7200) frame), colour vec4, &count): one colour
@@ -3197,7 +3197,7 @@ namespace sc3
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
-            const uint32_t wanted = display.effects(rdram).horizon();
+            const uint32_t wanted = memory::displaySettings(rdram).horizon();
             if (frame.inlineEffects == 0u && wanted != 0u)
             {
                 display.effectSlot = memory::rendererState(s.rdram).gifListCursor + (cursor - packet::buffer(s.scratchpad).writeAt);

@@ -18,21 +18,6 @@ namespace sc3::memory
         }
     };
 
-    class DisplayCopy
-    {
-        const uint8_t *ram;
-        uint32_t base;
-
-    public:
-        DisplayCopy(const uint8_t *ram, uint32_t base) : ram(ram), base(base) {}
-
-        explicit operator bool() const { return base != 0; }
-        float fade() const { return load<float>(ram, base + 0xe0); }
-        uint32_t fogColour() const { return load<uint32_t>(ram, (base + 0x60) & kRamMask); }
-        uint32_t rgba() const { return load<uint32_t>(ram, (base + 0x64) & kRamMask); }
-        uint8_t fog() const { return load<uint8_t>(ram, (base + 0x68) & kRamMask); }
-    };
-
     class EffectObject : private DrawData<const uint8_t>
     {
     public:
