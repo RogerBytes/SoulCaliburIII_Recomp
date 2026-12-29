@@ -113,9 +113,9 @@ namespace sc3::decomp
     void Memory::stage(Binding target, const void *value, uint32_t size)
     {
         const auto start = target.position();
-        for (size_t i = 0; i < count; ++i)
+        for (size_t i = count; i != 0;)
         {
-            Store &store = stores[i];
+            Store &store = stores[--i];
             if (target.owner() != store.target.owner())
                 continue;
             const auto prior = store.target.position();
@@ -123,6 +123,13 @@ namespace sc3::decomp
             {
                 std::memcpy(store.bytes + (start - prior), value, size);
                 return;
+            }
+            if (prior >= start && prior + store.size <= start + size)
+            {
+                --count;
+                if (i != count)
+                    store = stores[count];
+                continue;
             }
             if (start < prior + store.size && prior < start + size)
             {
