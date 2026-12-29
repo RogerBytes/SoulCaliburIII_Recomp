@@ -31,12 +31,14 @@ disc, never read from packets at run time.
 ## Decompilation
 
 Configure a separate build directory with `-DSC3_DECOMP=ON` and build `sc3-headless`. The usual disc, pack and
-controller inputs apply. The normal build leaves this option disabled. In the experimental build, the environment
-variable `SC3_DECOMP` selects which implementation runs.
+controller inputs apply. The normal build leaves this option disabled. In the experimental build the US 1.01
+game and headless runner use the replacements automatically with native storage. Flat storage, including
+the compatibility path for v1 plugins, defaults to the generated originals. Set the environment variable
+`SC3_DECOMP` to override the choice before launch.
 
 | Value | Behavior |
 |---|---|
-| `off` (default) | Run the generated originals. |
+| `off` | Run the generated originals. |
 | `check` | Evaluate each candidate on a copy of the CPU context, defer its writes, then run the original. Abort if the context or any proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
 | `on` | Commit the candidate's context and writes when all accesses are supported. |
 

@@ -391,7 +391,7 @@ are read from `IRX/` beside the ELF (`SC3_IRX_DIR`), the packs' inputs from the 
 | `SC3_EXTERNALS` | An externals list to generate with (`bozo-calllog-tool externals`: what `sc3-check --pinned` needs) |
 | `SC3_WINDOW=OFF` | No `sc3` and no SDL3 |
 | `SC3_NATIVE_SOUND=OFF` | No sound modules |
-| `SC3_DECOMP=ON` | Build experimental C++ replacements and allocate heap pages on demand on US 1.01. [Decompilation and verification](RECOMP_NOTES.md#decompilation) |
+| `SC3_DECOMP=ON` | Build experimental C++ replacements. US 1.01 uses them automatically with native storage and allocates heap pages on demand. [Decompilation and verification](RECOMP_NOTES.md#decompilation) |
 | `BOZO_EE_RAM_MB=AUTO` | Select 64 MiB of address space for native US 1.01 decomp builds and 32 MiB otherwise. Set an explicit size of 32, 64 or 128 to override it. |
 | `SC3_GEN_FILES`, `SC3_GEN_OPT` | How many files the generated code is split into (32), its optimisation (`-O1`) |
 | `SC3_HOST_TOOLS`, `SC3_GUI_SUBSYSTEM` | Windows cross build: the native `bozo-externals` and `bozo-recomp`; `sc3.exe` without a console |

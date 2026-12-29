@@ -60,6 +60,16 @@ class NativeMemory(unittest.TestCase):
                                     '-I', root / 'bozo/decomp', root / 'bozo/decomp/sc3_decomp.cpp',
                                     root / 'tests/native_views.cpp', out / 'core/runtime_core.cpp', '-o', exe], check=True)
                     subprocess.run([exe], cwd=out, check=True, timeout=30)
+                    if size == 64:
+                        for storage, mode, expected in [('native', None, 'on'), ('flat', None, 'off'),
+                                                        ('native', 'off', 'off'), ('flat', 'on', 'on'),
+                                                        ('native', 'check', 'check')]:
+                            with self.subTest(storage=storage, mode=mode):
+                                env = os.environ.copy()
+                                env.pop('SC3_DECOMP', None)
+                                if mode:
+                                    env['SC3_DECOMP'] = mode
+                                subprocess.run([exe, storage, expected], cwd=out, env=env, check=True, timeout=30)
 
             if sys.platform.startswith('linux'):
                 for size in (64, 128):
