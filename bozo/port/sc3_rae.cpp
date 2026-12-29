@@ -12,12 +12,11 @@
 //
 // And the quick saves (options::quickSaves, off by default): the memory card's messages that only tell held a frame,
 // hidden (sc3_material.cpp) under a "Please wait" box (sc3_loading.cpp), their sounds not played.
-#include "sc3_memory.h"
+#include "sc3_rae_state.h"
 #include "sc3_draw.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 
 namespace sc3::rae
 {
@@ -40,27 +39,12 @@ namespace sc3::rae
             return number == 0x51u ? 16u : number;
         }
 
-        uint32_t load32(const uint8_t *rdram, uint32_t address)
-        {
-            uint32_t word = 0;
-            std::memcpy(&word, sc3::memory::at(rdram, address & kRamMask, 4), 4);
-            return word;
-        }
-
-        void store32(uint8_t *rdram, uint32_t address, uint32_t value) { std::memcpy(sc3::memory::at(rdram, address & kRamMask, 4), &value, 4); }
-
-        void store16(uint8_t *rdram, uint32_t address, uint32_t value)
-        {
-            const uint16_t half = static_cast<uint16_t>(value);
-            std::memcpy(sc3::memory::at(rdram, address & kRamMask, 2), &half, 2);
-        }
-
         // 0x5B2000: the slot from v1 at s0+0x1C8, then the call the patch replaced (0x1A5F98), returning to 0x191094.
         void fighterSlotA(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
             const uint32_t v1 = slot(ctx, getRegU32(ctx, 3));
             setRegU32(ctx, 3, v1);
-            store16(rdram, getRegU32(ctx, 16) + 0x1C8u, v1);
+            setFighterSlot(rdram, getRegU32(ctx, 16), v1);
             setRegU32(ctx, 31, 0x191094u);
             ctx->pc = 0x1A5F98u;
         }
@@ -70,7 +54,7 @@ namespace sc3::rae
         {
             const uint32_t v0 = slot(ctx, getRegU32(ctx, 2));
             setRegU32(ctx, 2, v0);
-            store16(rdram, getRegU32(ctx, 17) + 0x1C8u, v0);
+            setFighterSlot(rdram, getRegU32(ctx, 17), v0);
             ctx->pc = 0x2E35B0u;
         }
 
@@ -104,23 +88,12 @@ namespace sc3::rae
         // loading, saving, formatting (the table at 0x50AF08), 120 for their ends (0x20A89C, 0x20AB24); the card itself
         // answers at once. The timer cut to a frame when the message's text is asked for from there: through the text
         // wrapper 0x204B68, which keeps its own return address at [sp] and calls the texts from 0x204B80.
-        constexpr uint32_t kCardStates = 0x00209C20u, kCardStatesEnd = 0x0020ACC8u, kTextWrapperReturn = 0x00204B88u;
+        constexpr uint32_t kTextWrapperReturn = 0x00204B88u;
         void cardWait(uint8_t *rdram, R5900Context *ctx, uint32_t id)
         {
             if (!options::quickSaves() || !draw::cardTells(id) || getRegU32(ctx, 31) != kTextWrapperReturn)
                 return;
-            const uint32_t sp = getRegU32(ctx, 29) & kRamMask;
-            if (sp > kRamBytes - 4u)
-                return;
-            const uint32_t caller = load32(rdram, sp);
-            if (caller < kCardStates || caller >= kCardStatesEnd)
-                return;
-            const uint32_t object = getRegU32(ctx, 17);
-            if (object < 0x00100000u || object > kRamBytes - 0x68u)
-                return;
-            const int32_t timer = static_cast<int32_t>(load32(rdram, object + 0x64u));
-            if (timer > 1 && timer <= 120)
-                store32(rdram, object + 0x64u, 1u);
+            shortenCardMessage(rdram, getRegU32(ctx, 29), getRegU32(ctx, 17));
         }
 
         // The texts by id (0x18CD48, an id: the block in its top byte, the line + 1 in its low ones): a memory card message
