@@ -2,6 +2,7 @@
 #include "sc3_decomp.h"
 #include "engine_stubs.h"
 
+#include <bit>
 #include <cstdio>
 #include <random>
 #include <span>
@@ -136,6 +137,13 @@ int main()
                 input.lo1 = 0x8765432112345678ull;
                 input.facc = 0xbf800000;
                 input.fcr31 = i & 1 ? bozo::ps2f::kFlagC : 0;
+                input.vu0_clip_flags = 0xabcdef;
+                input.vu0_status = 0xabc;
+                input.vu0_mac = 0xabcd;
+                input.vu0_q_bits = i & 1 ? 0x3f800000 : 0x80000000;
+                input.vu0_i_bits = i & 1 ? 0x7fffffff : 0xbf800000;
+                for (unsigned lane = 0; lane < 4; ++lane)
+                    input.vu0_acc.u[lane] = 0x3f000000u + (lane << 23);
                 for (int j = 1; j < 32; ++j)
                 {
                     const uint32_t base = i % 2 ? bozo::kRamSize - bozo::kConsoleRamSize : 0;

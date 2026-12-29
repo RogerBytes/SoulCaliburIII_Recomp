@@ -32,6 +32,31 @@ PACKED = re.compile(r'BZ_Q\((\d+)\) = bozo::mmi::(p(?:add[su]?[bhw]|sub[su]?[bhw
                     r'ext[lu][bhw]|pac[bhw]|cpy[lu]d|and|or|nor|xor|ceq[bhw]|cgt[bhw]|s(?:ll|rl|ra)vw))'
                     r'\(BZ_Q\((\d+)\), BZ_Q\((\d+)\)\)')
 PACKED_SHIFT = re.compile(r'BZ_Q\((\d+)\) = bozo::mmi::(ps(?:ll|rl|ra)[hw])\(BZ_Q\((\d+)\), (\d+)\)')
+PACKED_UNARY = re.compile(r'BZ_Q\((\d+)\) = bozo::mmi::(pcpyh|pabsw|prot3w|pexcw|pexew)\(BZ_Q\((\d+)\)\)')
+VECTOR = r'BZ_VF\((?:[0-9]|[12][0-9]|3[01])\)'
+VECTOR_OUT = r'BZ_VF\((?:[1-9]|[12][0-9]|3[01])\)'
+VECTOR_MASK = r'(?:[0-9]|1[0-5])'
+VECTOR_LANE = VECTOR + r'\.u\[[0-3]\]'
+VECTOR_RHS = rf'(?:{VECTOR}|bozo::vu0::bc\({VECTOR}, [0-3]\)|bozo::vu0::broadcast\(ctx->vu0_[qi]_bits\))'
+VECTOR_OP = re.compile(
+    rf'bozo::vu0::(?:(?:add|sub|mul)\(ctx, (?:ctx->vu0_acc|{VECTOR_OUT}), {VECTOR}, {VECTOR_RHS}, {VECTOR_MASK}|'
+    rf'm(?:add|sub)\(ctx, (?:ctx->vu0_acc|{VECTOR_OUT}), ctx->vu0_acc, {VECTOR}, {VECTOR_RHS}, {VECTOR_MASK}|'
+    rf'(?:move|abs|mr32)\({VECTOR_OUT}, {VECTOR}, {VECTOR_MASK}|'
+    rf'(?:itof|ftoi)\({VECTOR_OUT}, {VECTOR}, {VECTOR_MASK}, (?:0|4|12|15)|'
+    rf'(?:max|mini)\({VECTOR_OUT}, {VECTOR}, {VECTOR_RHS}, {VECTOR_MASK}|'
+    rf'opmula\(ctx, ctx->vu0_acc, {VECTOR}, {VECTOR}|opmsub\(ctx, {VECTOR_OUT}, ctx->vu0_acc, {VECTOR}, {VECTOR})\)')
+VECTOR_DIV = re.compile(rf'ctx->vu0_q_bits = bozo::vu0::(?:(?:div|rsqrt)\(ctx, {VECTOR_LANE}, {VECTOR_LANE}|'
+                         rf'sqrt\(ctx, {VECTOR_LANE})\)')
+VECTOR_COPY = re.compile(r'std::memcpy\(&BZ_(VF|Q)\((\d+)\), &BZ_(VF|Q)\((\d+)\), 16\)')
+VECTOR_INT = re.compile(r'ctx->vi\[([1-9]|1[0-5])\] = BZ_W\(\d+\) & 0xFFFFu')
+VECTOR_READ = re.compile(r'bozo::sx32\(bozo::vu0::readControl\(ctx, rt, (18|22)\)\)')
+VECTOR_WRITE_I = re.compile(r'bozo::vu0::writeControl\(ctx, rt, 21, (BZ_W\(\d+\))\)')
+VECTOR_CLIP = re.compile(
+    rf'\{{ const uint32_t w = ({VECTOR})\.u\[3\] & 0x7FFFFFFFu; uint32_t c = 0; '
+    rf'for \(int k = 0; k < 3; \+\+k\) \{{ const uint32_t v = ({VECTOR})\.u\[k\]; '
+    r'if \(bozo::ps2f::lt\(w, v\)\) c \|= 1u << \(2 \* k\); '
+    r'if \(bozo::ps2f::lt\(v, w \^ 0x80000000u\)\) c \|= 2u << \(2 \* k\); \} '
+    r'ctx->vu0_clip_flags = \(\(ctx->vu0_clip_flags << 6\) \| c\) & 0xFFFFFFu; \}')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
 MOVE = re.compile(r'if \((BZ_D\(\d+\)) (==|!=) 0\) BZ_D\((\d+)\) = (BZ_D\(\d+\))')
 HILO = r'\(ctx->hi(1?), ctx->lo\1, BZ_W\(\d+\), BZ_W\(\d+\)\)'
@@ -255,7 +280,51 @@ class Leaf:
             return f'Gpr128{{{{{low}, {full}.ud[1]}}}}'
         return full
 
+    def vector_operation(self, text):
+        immediate = VECTOR_WRITE_I.fullmatch(text)
+        if immediate:
+            self.lines.append(f'cpu.vu0_i_bits = {self.value(immediate[1])};')
+            return True
+        copy = VECTOR_COPY.fullmatch(text)
+        if copy:
+            dest, index, source, reg = copy.groups()
+            if dest == source or int(index) > 31 or int(reg) > 31:
+                raise Unsupported
+            if source == 'Q':
+                value = self.quad(reg)
+                kind = 'Vu0Vector'
+            else:
+                value = self.values.get(('VF', reg), register('VF', reg))
+                kind = 'Gpr128'
+            self.define(dest, index, f'std::bit_cast<{kind}>({value})')
+            return True
+        if VECTOR_INT.fullmatch(text):
+            self.lines.append(self.operation(text) + ';')
+            return True
+        clip = VECTOR_CLIP.fullmatch(text)
+        if clip:
+            text = f'sc3::decomp::clipVector(cpu, {clip[2]}, {clip[1]})'
+        elif not VECTOR_OP.fullmatch(text) and not VECTOR_DIV.fullmatch(text):
+            return False
+
+        def vector(match):
+            index = match[1]
+            target = register('VF', index)
+            previous = self.values.pop(('VF', index), None)
+            if previous is not None:
+                self.lines.append(f'{target} = {previous};')
+            return target
+
+        operation = re.sub(r'BZ_VF\((\d+)\)', vector, text)
+        self.lines.append(self.operation(operation) + ';')
+        return True
+
     def wide_operation(self, text):
+        unary = PACKED_UNARY.fullmatch(text)
+        if unary:
+            dest, op, source = unary.groups()
+            self.define('Q', dest, f'bozo::mmi::{op}({self.quad(source)})')
+            return True
         transfer = QUAD.fullmatch(text)
         if transfer:
             op, address, bank, index = transfer.groups()
@@ -280,6 +349,9 @@ class Leaf:
         return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, ').replace('ctx->', 'cpu.'))
 
     def value(self, expr):
+        control = VECTOR_READ.fullmatch(expr)
+        if control:
+            return 'bozo::sx32(cpu.vu0_clip_flags)' if control[1] == '18' else 'bozo::sx32(cpu.vu0_q_bits)'
         if FLOAT_ARITHMETIC.fullmatch(expr) or PRODUCT.fullmatch(expr) or re.fullmatch(r'ctx->(?:hi|lo)1?', expr):
             return self.operation(expr)
         if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr) and not FLOAT_VALUE.fullmatch(expr):
@@ -287,7 +359,7 @@ class Leaf:
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
-        if self.wide_operation(text):
+        if self.wide_operation(text) or self.vector_operation(text):
             return
         partial = PARTIAL.fullmatch(text)
         if partial:
@@ -357,6 +429,11 @@ class Leaf:
     def statements(self, lines):
         for line in lines:
             statement = line.strip()
+            if statement == '/* vnop */':
+                continue
+            if VECTOR_CLIP.fullmatch(statement):
+                self.vector_operation(statement)
+                continue
             if not statement.endswith(';'):
                 raise Unsupported
             self.statement(statement[:-1])
@@ -624,7 +701,7 @@ static void body_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uin
     sc3::decomp::run(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, {code});{continuation}
 }}"""
 
-    return '#include "sc3_globals.h"\n' + BODY.sub(replace, source)
+    return '#include <bit>\n#include "sc3_globals.h"\n' + BODY.sub(replace, source)
 
 
 def generate(folder, out, sources):
