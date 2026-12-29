@@ -140,6 +140,14 @@ class LiftTests(unittest.TestCase):
             changed = body(READ + '\n').replace('100008', address)
             self.assertEqual(lift.lift(address, changed)[0], 'leaf')
 
+    def test_store_limit_includes_the_delay_slot(self):
+        steps = [WRITE.replace('BZ_W(4)', f'(BZ_W(4) + 0x{i * 4:x}u)') for i in range(1, 129)]
+        kind, text = lift.lift('100008', body('\n'.join(steps[:127]) + '\n', WRITE + ' '))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.view(uint32_t(cpu.r[4].ud[0]), 0x200u)', text)
+        self.assertEqual(text.count('memory.write<uint32_t>'), 128)
+        self.assertEqual(lift.lift('100008', body('\n'.join(steps) + '\n', WRITE + ' ')), ('unsupported', None))
+
     def test_load_after_store_preserves_order(self):
         kind, text = lift.lift('100008', body(WRITE + '\n' + READ + '\n', WRITE + ' '))
         self.assertEqual(kind, 'leaf')
@@ -205,7 +213,7 @@ class LiftTests(unittest.TestCase):
 
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
-                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 17),
+                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 129),
                           'BZ_D(3) = 0x10000000ull;', 'if (bozo::checkpoint(rdram, ctx, rt, 8, 0x100008u)) return;'):
             with self.subTest(statement=statement):
                 self.assertIsNone(lift.lift('100008', body(statement + '\n'))[1])
