@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstring>
 
 namespace sc3::clock
 {
@@ -53,10 +52,8 @@ namespace sc3::clock
             bozo::app::sleepUntil(std::min(due, limit));
         }
 
-        uint32_t since(const uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t mark)
+        uint32_t since(uint16_t from, R5900Context *ctx, PS2Runtime *runtime)
         {
-            uint16_t from;
-            std::memcpy(&from, sc3::memory::at(rdram, memory::displayState(rdram).settings + mark, 2), 2);
             const uint32_t count = lines(runtime, ctx);
             return count < from ? count + 0x10000u - from : count - from;
         }
@@ -97,7 +94,7 @@ namespace sc3::clock
 
         void linesSinceMark(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            setReturnU32(ctx, since(rdram, ctx, runtime, 0x104u));
+            setReturnU32(ctx, since(memory::displaySettings(rdram).markedLine(), ctx, runtime));
             ctx->pc = getRegU32(ctx, 31);
         }
     }
@@ -152,7 +149,7 @@ namespace sc3::clock
 
     uint32_t linesSinceVblank(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
-        return since(rdram, ctx, runtime, 0x100u);
+        return since(memory::displaySettings(rdram).vblankLine(), ctx, runtime);
     }
 
     void state(bozo::state::Archive &a) { bozo::state::fields(a, g_lastLines, g_lastCount, g_clockStart, g_clockBase); }

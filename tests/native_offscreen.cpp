@@ -1,3 +1,4 @@
+#include "sc3_display_state.h"
 #include "sc3_offscreen_data.h"
 #include "sc3_shadow_state.h"
 #include "sc3_view.h"
@@ -17,8 +18,8 @@ static void check(uint8_t *ram)
     assert(memory::load<uint32_t>(ram, page + 3) == 0xaabbccdd);
 
     constexpr uint32_t settings = 0x740000 - 0xe2;
-    const memory::DisplayCopy display(ram, settings);
-    assert(display && !memory::DisplayCopy(ram, 0));
+    const memory::DisplaySettings display(ram, settings);
+    assert(display && !memory::DisplaySettings(ram, 0));
     set(settings + 0xe0, 0.75f);
     set(settings + 0x60, 0x12345678u);
     set(settings + 0x64, 0xff804020u);

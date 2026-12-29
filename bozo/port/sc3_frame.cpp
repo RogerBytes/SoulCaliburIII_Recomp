@@ -2,6 +2,8 @@
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
 #include "sc3_frame_state.h"
+#include "sc3_pal_display.h"
+#include "sc3_texture_file.h"
 #include "sc3_renderer.h"
 #include "sc3_scene_task.h"
 #include "sc3_port.h"
@@ -16,36 +18,15 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <vector>
 
 namespace sc3::frame
 {
     namespace
     {
-        // Where recomp/sc3_patches.txt points the game's CSR FIELD reads: the kernel's unused pages, below the image.
-        constexpr uint32_t kFieldWord = 0x000FFFF0u;
-        // And the handler's read of the lines.
-        constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
-        // And the camera's zoom in 16:9 (recomp/sc3_patches.txt, carried to every release, scales the screen distance by it): 1 none.
-        constexpr uint32_t kCameraZoomWord = 0x000FFFE8u;
-        // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
-        // on (one load from $zero reaches it): its first page, or its PAL60 choice.
-        constexpr uint32_t kPalDialogEventWord = 0x00007FFCu;
-        constexpr uint32_t kPalDialogAsk = 0u, kPalDialogPal60 = 5u;
-
         bool g_frameOpen = false;
         bozo::app::FramePacer g_pacer;
         uint64_t g_lastFrameEnd = 0;
-
-        template <typename T>
-        T get(const uint8_t *rdram, uint32_t address)
-        {
-            return sc3::memory::load<T>(rdram, address);
-        }
-
-        template <typename T>
-        void put(uint8_t *rdram, uint32_t address, T v) { sc3::memory::write(rdram, address, &v, sizeof(T)); }
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
@@ -156,23 +137,24 @@ namespace sc3::frame
         void fileUpload(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t file = getRegU32(ctx, 5);
-            if (file >= 0x100000u && file <= kRamBytes - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
+            if (const auto header = memory::TextureFile(rdram, file).emptyUploadHeader())
                 std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
-                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), memory::frameState(rdram).number, get<uint32_t>(rdram, file),
-                             get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
+                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), memory::frameState(rdram).number,
+                             (*header)[0], (*header)[1], (*header)[2], (*header)[3]);
             fn::FileUpload(rdram, ctx, runtime);
         }
 
         void noteField(uint8_t *rdram, PS2Runtime *runtime)
         {
-            put<uint64_t>(rdram, kFieldWord, (bozo::port::vblankCount(runtime) & 1u) << 13);
+            memory::videoSignals(rdram).setField(bozo::port::vblankCount(runtime));
         }
 
         void vblankHandler(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             noteField(rdram, runtime);
-            put<uint32_t>(rdram, kVblankLinesWord, clock::lines(runtime, ctx));
-            put<float>(rdram, kCameraZoomWord, draw::cameraZoom());
+            auto &video = memory::videoSignals(rdram);
+            video.lines = clock::lines(runtime, ctx);
+            video.cameraZoom = draw::cameraZoom();
             fn::VblankHandler(rdram, ctx, runtime);
         }
 
@@ -202,7 +184,7 @@ namespace sc3::frame
             }
             for (size_t i = 0; i < clocks.size(); ++i)
             {
-                const uint32_t v = get<uint32_t>(rdram, clocks[i]);
+                const uint32_t v = memory::load<uint32_t>(rdram, clocks[i]);
                 if (v != 0u && (values[i] == 0u || v < values[i]))
                     std::fprintf(stderr, "[sc3:scene] frame %u clock 0x%x starts\n", frame, clocks[i]);
                 values[i] = v;
@@ -210,51 +192,6 @@ namespace sc3::frame
         }
 
         void (*g_frameSound)(const uint8_t *rdram, uint32_t scene) = nullptr;
-
-        // The screen position setting (Options, display settings; PAL and R-AE: SCES-53312's addresses): a CRT's, the PC's
-        // picture is never cut at its edges. Its values held at 0: the page's own (floats at 0x50D730, X and Y in half
-        // lines, shown halved; the next two pairs are the interfaces' (top, bottom), left alone) and the display's
-        // (0x46E8C8, twice). Its line of help in the game's own words saying so, in place of "Adjust screen position."
-        // (the display settings' texts, block 3 of the game's language's row, 16 blocks a row from 0x4B7CC0, only that
-        // row filled; its lines 62 and 179; written in their own room, a shorter line when the language's would not fit).
-        void screenPosition(uint8_t *rdram)
-        {
-            if (!kEuropeanDisc)
-                return;
-            for (const uint32_t at : {0x0050D730u, 0x0050D734u})
-                if (get<uint32_t>(rdram, at) != 0u)
-                    put<uint32_t>(rdram, at, 0u);
-            for (const uint32_t at : {0x0046E8C8u, 0x0046E8CCu, 0x0046E9D8u, 0x0046E9DCu})
-                if (get<int32_t>(rdram, at) != 0)
-                    put<int32_t>(rdram, at, 0);
-            const uint32_t language = get<uint32_t>(rdram, 0x004F2FFCu);
-            if (language >= 8u)
-                return;
-            const uint32_t block = get<uint32_t>(rdram, 0x004B7CC0u + (language * 16u + 3u) * 4u);
-            if (block < 0x00100000u || block > kRamBytes - 0x2000u || get<uint32_t>(rdram, block + 4u) != 252u)
-                return;
-            // The block's own language (1 English, 3 German, 4 French, 5 Spanish, 6 Italian); Latin-1, as the game's texts.
-            const uint32_t words = get<uint32_t>(rdram, block);
-            const char *full = words == 4u   ? "D\xe9sactiv\xe9 sur PC (TV \xe0 tube)."
-                               : words == 3u ? "Am PC deaktiviert (R\xf6hren-TV)."
-                               : words == 5u ? "Desactivado en PC (TV CRT)."
-                               : words == 6u ? "Disattivato su PC (TV CRT)."
-                                             : "Disabled on PC (CRT TVs).";
-            const char *brief = words == 4u ? "Inactif sur PC." : words == 3u ? "Am PC aus." : words == 5u ? "Inactivo en PC."
-                                : words == 6u ? "Inattivo su PC." : "Off on PC.";
-            const uint32_t strings = block + 8u + 252u * 4u;
-            for (const uint32_t index : {62u, 179u})
-            {
-                const uint32_t line = strings + get<uint32_t>(rdram, block + 8u + index * 4u);
-                const uint32_t next = strings + get<uint32_t>(rdram, block + 8u + (index + 1u) * 4u);
-                if (line >= next || next - line > 128u || next > kRamBytes - 4u)
-                    continue;
-                const size_t room = next - line - 1u; // its letters, its 0 after
-                const char *text = std::strlen(full) <= room ? full : std::strlen(brief) <= room ? brief : nullptr;
-                if (text != nullptr)
-                    sc3::memory::write(rdram, line, text, static_cast<uint32_t>(std::strlen(text) + 1u));
-            }
-        }
 
         // START pressed by player 1 or 2 (from up to down): told to the Modern interface (the band under APPUYEZ ... START,
         // cut at once).
@@ -277,7 +214,8 @@ namespace sc3::frame
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            screenPosition(rdram);
+            if (kEuropeanDisc)
+                memory::pal::resetScreenPosition(rdram);
             if (twoD::modernUi())
                 startPresses(runtime);
             if (g_frameSound != nullptr)
@@ -323,7 +261,7 @@ namespace sc3::frame
             const uint32_t returnTo = getRegU32(ctx, 31);
             applyLanguage(runtime);
             applyAspect(runtime);
-            put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
+            memory::setPalDialogEvent(rdram, options::palDialog());
             fn::InitSysRest(rdram, ctx, runtime);
             setReturnS32(ctx, 0);
             ctx->pc = returnTo;
@@ -331,7 +269,7 @@ namespace sc3::frame
 
         void adxmVsyncSleep(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t caller = sc3::memory::load<uint32_t>(rdram, getRegU32(ctx, 29) & kRamMask);
+            const uint32_t caller = memory::savedCaller(rdram, getRegU32(ctx, 29));
             if (getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
             {
                 ot::presentAlone();

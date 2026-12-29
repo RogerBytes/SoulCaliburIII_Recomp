@@ -561,8 +561,8 @@ namespace sc3::offscreen
     {
         if (ot::hidden(addr::DisplayCopy))
             return;
-        const memory::DisplayCopy display(rdram, memory::displayState(rdram).settings);
-        if (!display)
+        const auto display = memory::displaySettings(rdram);
+        if (!display.hasFade())
             return;
         bozo::render::Material copy = targetCopy(0u, 0u);
         copy.nearest = true;

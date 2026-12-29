@@ -14,13 +14,13 @@ static void check(uint8_t *ram)
     display.settings = base - 0x70;
     assert(!display.mode(ram).wide());
     set(base, 0x80000000u);
-    assert(display.mode(ram).wide() && display.effects(ram).horizon() == 0x80000000u);
-    assert(display.effects(ram).testAfter() == 0x30000);
+    assert(display.mode(ram).wide() && memory::displaySettings(ram).horizon() == 0x80000000u);
+    assert(memory::displaySettings(ram).testAfter() == 0x30000);
     set(base - 0x60, 1u);
     for (uint64_t flags = 0; flags < 16; ++flags)
     {
         set(base + 0x98, flags);
-        assert(display.effects(ram).testAfter() == ((flags & 12) ? 0x30000u : 0x5002du));
+        assert(memory::displaySettings(ram).testAfter() == ((flags & 12) ? 0x30000u : 0x5002du));
     }
     display.screenMode = 0x70003fb1;
     set(kRamBytes, 0u);

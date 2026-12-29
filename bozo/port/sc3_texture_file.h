@@ -3,6 +3,8 @@
 #include "sc3_draw_data.h"
 
 #include <algorithm>
+#include <array>
+#include <optional>
 
 namespace sc3::memory
 {
@@ -41,6 +43,13 @@ namespace sc3::memory
         TextureFile(const uint8_t *ram, uint32_t address) : DrawData(ram, address) {}
 
         bool valid() const { return base >= 0x100000u && base < 0x8000000u; }
+        std::optional<std::array<uint32_t, 4>> emptyUploadHeader() const
+        {
+            if (base < 0x100000 || base > kRamBytes - 16 || pageCount())
+                return std::nullopt;
+            return load<std::array<uint32_t, 4>>(ram, base);
+        }
+
         bool needsRelocation() const
         {
             const auto kind = field<uint8_t>(0);

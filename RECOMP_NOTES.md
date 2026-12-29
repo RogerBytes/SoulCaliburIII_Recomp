@@ -183,6 +183,11 @@ use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and s
 and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
 links and can observe those updates through their original data layout.
 
+`DisplaySettings` reads brightness, fade and scanline marks across heap page boundaries.
+`VideoSignals` shares field parity, camera zoom and the line count with the timing hooks.
+The PAL screen position override clears three coordinate pairs and checks both text offsets
+before writing a translated message, including its terminator, into the selected menu slot.
+
 `DrawView` in `sc3_view.h` follows the active camera for sprites, strips, labels and shadows.
 Each screen effect takes its colours, flags and dimensions from the view passed to the draw call.
 The horizon uses the active camera after the game updates its lighting. `ViewMatrix` reads each
