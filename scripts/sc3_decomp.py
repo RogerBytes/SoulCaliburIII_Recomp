@@ -23,7 +23,8 @@ BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD
                     r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
 REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
-LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
+POINTER = r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))'
+LOAD = re.compile(MEMORY.format('load') + POINTER + r'\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
 MOVE = re.compile(r'if \((BZ_D\(\d+\)) (==|!=) 0\) BZ_D\((\d+)\) = (BZ_D\(\d+\))')
@@ -108,11 +109,11 @@ class ObjectView:
         self.base = base
         self.fields = []
 
-    def use(self, line, displacement, width):
+    def use(self, line, displacement, size):
         offset = displacement
         if offset >= 0x80000000:
             offset -= 0x100000000
-        self.fields.append((line, offset, int(width[4:-2]) // 8))
+        self.fields.append((line, offset, size))
         return self.name + ', {offset}'
 
     def emit(self, lines):
@@ -124,7 +125,7 @@ class ObjectView:
         if start:
             base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
         for line, offset, _ in self.fields:
-            lines[line] = lines[line].format(offset=f'0x{offset - start:x}u')
+            lines[line] = lines[line].replace('{offset}', f'0x{offset - start:x}u')
         return self.fields[0][0], f'const auto {self.name} = memory.view({base}, 0x{end - start:x}u);'
 
 
@@ -170,6 +171,9 @@ class Leaf:
         return None
 
     def address(self, expr, width):
+        return self.location(expr, int(width[4:-2]) // 8)
+
+    def location(self, expr, size):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
@@ -190,7 +194,13 @@ class Leaf:
             source, displacement = self.value(expr), 0
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
-        return self.views[source].use(len(self.lines), displacement, width)
+        return self.views[source].use(len(self.lines), displacement, size)
+
+    def write(self, kind, address, value):
+        if self.stores == 128:
+            raise Unsupported
+        self.lines.append(f'memory.write<{kind}>({address}, {value});')
+        self.stores += 1
 
     def operand(self, match):
         kind, index = match.groups()
@@ -229,11 +239,8 @@ class Leaf:
             return
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 128:
-                raise Unsupported
             kind, address, value = store.groups()
-            self.lines.append(f'memory.write<{kind}>({self.address(address, kind)}, {self.value(value)});')
-            self.stores += 1
+            self.write(kind, self.address(address, kind), self.value(value))
             return
         assign = ASSIGN.fullmatch(text)
         if not assign:
