@@ -49,6 +49,25 @@ namespace sc3::decomp
         };
     }
 
+    Memory::View Memory::frame(const R5900Context &cpu, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = getRegU32(&cpu, 29) + displacement;
+#ifdef SC3_NATIVE_MEMORY
+        if (!memory::enabled)
+            return view(address, size);
+#endif
+        if (!stack || !valid || bozo::decomp::g_nativeAt)
+            return view(address, size);
+        const uint32_t offset = address - stack->base;
+        if (stack->ram == ram && size && size <= stack->size && offset <= stack->size - size)
+            return {View::shifted(stack->start, offset), size, 0};
+
+        auto bound = view(address, size);
+        if (bound.start.owner() && bound.segments.empty())
+            *stack = {ram, address, size, bound.start};
+        return bound;
+    }
+
     Memory::View Memory::view(uint32_t address, uint32_t size)
     {
         if (valid && !bozo::decomp::g_nativeAt && size &&
@@ -346,7 +365,7 @@ namespace sc3::decomp
     }
 
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit)
+             Leaf leaf, Exit exit, Memory::StackBinding *stack)
     {
         static const Mode selected = mode();
         if (selected == Mode::Original || entry)
@@ -355,6 +374,7 @@ namespace sc3::decomp
         R5900Context result;
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
+        memory.stack = stack;
         leaf(memory, result);
         if (exit == Exit::Return)
             result.pc = getRegU32(&result, 31);

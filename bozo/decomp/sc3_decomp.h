@@ -115,6 +115,16 @@ namespace sc3::decomp
             }
         };
 
+        struct StackBinding
+        {
+            uint8_t *ram = nullptr;
+            uint32_t base = 0;
+            uint32_t size = 0;
+            Binding start{};
+        };
+        StackBinding *stack = nullptr;
+
+        View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
 
         template<uint32_t Size, Section Area, uint32_t Offset>
@@ -313,5 +323,5 @@ namespace sc3::decomp
     void colourLerp(Memory &memory, R5900Context &cpu);
     enum class Exit { Return, Tail, Continue };
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit = Exit::Return);
+             Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
 }
