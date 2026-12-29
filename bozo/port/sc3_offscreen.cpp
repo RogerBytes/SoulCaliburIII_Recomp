@@ -8,6 +8,7 @@
 #include "sc3_display_state.h"
 #include "sc3_view.h"
 #include "sc3_draw_item.h"
+#include "sc3_offscreen_data.h"
 #include "sc3_shadow_state.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
@@ -244,7 +245,7 @@ namespace sc3::offscreen
                 returnFrom(ctx);
                 return;
             }
-            const auto it = g_glowBuffers.find(peek32(getRegU32(ctx, 4) + 0x50u));
+            const auto it = g_glowBuffers.find(memory::EffectObject(rdram, getRegU32(ctx, 4)).buffer());
             if (it == g_glowBuffers.end())
             {
                 fn::GlowBufferDraw(rdram, ctx, runtime);
@@ -268,56 +269,13 @@ namespace sc3::offscreen
             uint32_t alpha = 0x64u, fix = 0x80u;
         };
 
-        uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
-
-        // The GIF stream of a DMA packet's qwords: each register write handed to put (register, value), REGLIST and A+D unpacked.
-        template <typename Put>
-        bool walkGif(uint32_t at, uint32_t qwords, Put put)
+        bool readHaze(const memory::EffectPacket &packet, Haze &haze)
         {
-            const uint32_t end = at + qwords * 16u;
-            while (at < end)
-            {
-                const uint64_t tag = peek64(at), regs = peek64(at + 8u);
-                at += 16u;
-                const uint32_t nloop = static_cast<uint32_t>(tag & 0x7FFFu), flg = static_cast<uint32_t>(tag >> 58) & 3u;
-                const uint32_t nreg = ((static_cast<uint32_t>(tag >> 60) & 0xFu) + 15u) % 16u + 1u;
-                if ((tag >> 46) & 1u)
-                    put(0x00u, (tag >> 47) & 0x7FFu);
-                if (flg == 0u)
-                {
-                    for (uint32_t i = 0; i < nloop * nreg; ++i, at += 16u)
-                    {
-                        const uint32_t reg = static_cast<uint32_t>(regs >> ((i % nreg) * 4u)) & 0xFu;
-                        if (reg != 0xEu || at >= end)
-                            return false;
-                        put(peek<uint8_t>(at + 8u), peek64(at));
-                    }
-                }
-                else if (flg == 1u)
-                {
-                    const uint32_t bytes = (nloop * nreg + 1u) / 2u * 16u;
-                    if (bytes > end - at)
-                        return false;
-                    for (uint32_t i = 0; i < nloop * nreg; ++i)
-                        put(static_cast<uint32_t>(regs >> ((i % nreg) * 4u)) & 0xFu, peek64(at + i * 8u));
-                    at += bytes;
-                }
-                else
-                    return false;
-            }
-            return true;
-        }
-
-        bool readHaze(uint32_t buffer, Haze &haze)
-        {
-            const uint64_t dma = peek64(buffer);
-            const uint32_t qwords = static_cast<uint32_t>(dma & 0xFFFFu), id = static_cast<uint32_t>(dma >> 28) & 7u;
-            const uint32_t back = static_cast<uint32_t>(dma >> 32) & 0x7FFFFFF0u;
-            if (id != 5u || qwords == 0u || qwords > 0x1000u)
+            if (packet.id() != 5u || packet.qwords() == 0u || packet.qwords() > 0x1000u)
                 return false;
             uint32_t s = 0, t = 0, queued = 0;
             bozo::render::Vertex last[2];
-            const bool grid = walkGif(buffer + 16u, qwords, [&](uint32_t reg, uint64_t value) {
+            const bool grid = packet.walk([&](uint32_t reg, uint64_t value) {
                 if (reg == 0x00u)
                     queued = 0;
                 else if (reg == 0x02u)
@@ -349,9 +307,9 @@ namespace sc3::offscreen
             });
             if (!grid || haze.triangles.empty() || haze.triangles.size() > 0x4000u)
                 return false;
-            const uint64_t copy = peek64(back);
-            if ((static_cast<uint32_t>(copy >> 28) & 7u) == 6u && (copy & 0xFFFFu) <= 0x100u)
-                walkGif(back + 16u, static_cast<uint32_t>(copy & 0xFFFFu), [&](uint32_t reg, uint64_t value) {
+            const auto copy = packet.target();
+            if (copy.id() == 6u && copy.qwords() <= 0x100u)
+                copy.walk([&](uint32_t reg, uint64_t value) {
                     if (reg == 0x43u)
                     {
                         haze.alpha = static_cast<uint32_t>(value & 0xFFu);
@@ -391,7 +349,8 @@ namespace sc3::offscreen
                 return;
             }
             auto haze = std::make_shared<Haze>();
-            if (!readHaze(peek32(getRegU32(ctx, 4) + 0x50u), *haze))
+            const memory::EffectObject object(rdram, getRegU32(ctx, 4));
+            if (!readHaze({rdram, object.buffer()}, *haze))
             {
                 fn::HazeDraw(rdram, ctx, runtime);
                 return;
