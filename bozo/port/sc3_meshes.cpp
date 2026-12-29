@@ -7,6 +7,9 @@
 #include "sc3_pcsx2.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
+#include "sc3_mesh_header.h"
+#include "sc3_mesh_input.h"
+#include "sc3_packet_buffer.h"
 #include "sc3_mesh_tracking.h"
 #include "sc3_state.h"
 #include "sc3_textures.h"
@@ -37,9 +40,7 @@ namespace sc3
     {
         using namespace sc3::draw;
         using namespace sc3::fp;
-        constexpr uint32_t kClipVertexStride = 0x50u;
         constexpr uint32_t kModelCopyMin = 0x1000u;
-        constexpr uint32_t kScratchpad = 0x70000000u;
         constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kRawPartKind = 1u;
         constexpr uint32_t kChainPartKind = 2u;
@@ -47,45 +48,7 @@ namespace sc3
         constexpr uint32_t kTagRegs = 0x100u;
         constexpr uint32_t kSkipPartList = 0x0C290019u;
 
-        constexpr uint32_t kFlagProgramA = 0x40000u, kFlagRaw = 0x20000u, kFlagShineA = 0x1000000u, kFlagShineB = 0x2000000u;
-        constexpr uint32_t kFlagLights = 0x800000u, kFlagNoLights = 0x8000000u, kFlagLightRows = 0x20000000u, kFlagColourScale = 0x400000u;
-
         namespace packs = bozo::render::packs;
-
-        // What 0x10AD18 sends to VU TOP + 0x1AD for a part: 19 quadwords, the VU1 setups load them into vf14-vf31 and
-        // vi1 / vi3 / vi12 / vi15, which later parts without one keep using.
-        struct Header
-        {
-            uint32_t q[19][4] = {};
-            bool valid = false;
-            bool shine = false; // 0x10AFE8's layout, loaded by A:0x1C80
-            // As the VU reads a float: no infinity or NaN (exponent 255 is the largest magnitude), no denormals.
-            float f(int qword, int lane) const
-            {
-                uint32_t bits = q[qword][lane];
-                const uint32_t exponent = (bits >> 23) & 0xFFu;
-                if (exponent == 0xFFu)
-                    bits = (bits & 0x80000000u) | 0x7F7FFFFFu;
-                else if (exponent == 0u)
-                    bits &= 0x80000000u;
-                float v;
-                std::memcpy(&v, &bits, 4);
-                return v;
-            }
-            struct Floats
-            {
-                float v[19][4];
-                float f(int qword, int lane) const { return v[qword][lane]; }
-            };
-            Floats floats() const
-            {
-                Floats out;
-                for (int qword = 0; qword < 19; ++qword)
-                    for (int lane = 0; lane < 4; ++lane)
-                        out.v[qword][lane] = f(qword, lane);
-                return out;
-            }
-        };
 
         struct Material
         {
@@ -231,27 +194,6 @@ namespace sc3
 
         bool g_skinning = true; // SC3_NATIVE_SKINNING=0: program B's chain parts left to the lifted programs
 
-        uint32_t peek32(uint32_t address)
-        {
-            uint32_t value = 0;
-            if ((address & 0xF0000000u) == kScratchpad)
-                std::memcpy(&value, g_state.scratchpad + (address & 0x3FFCu), 4);
-            else
-                std::memcpy(&value, sc3::memory::at(g_state.rdram, address & kRamMask & ~3u, 4), 4);
-            return value;
-        }
-
-        void poke32(uint32_t address, uint32_t value)
-        {
-            if ((address & 0xF0000000u) == kScratchpad)
-                std::memcpy(g_state.scratchpad + (address & 0x3FFCu), &value, 4);
-            else
-                std::memcpy(sc3::memory::at(g_state.rdram, address & kRamMask & ~3u, 4), &value, 4);
-        }
-
-        uint32_t sp32(uint32_t offset) { return peek32(kScratchpad + offset); }
-        void spSet(uint32_t offset, uint32_t value) { poke32(kScratchpad + offset, value); }
-
         void setReg(R5900Context *ctx, int reg, uint32_t value)
         {
             setRegU32(ctx, reg, value);
@@ -360,131 +302,20 @@ namespace sc3
         void relocate(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            if (traceLists())
+            const bool trace = traceLists();
+            const bool clearFog = (getRegU32(ctx, 7) & 2u) == 0u && (getRegU32(ctx, 9) & 1u) != 0u;
+            if (trace || clearFog)
             {
+                const memory::MeshCommand commands(rdram, getRegU32(ctx, 4));
                 const uint32_t offset = getRegU32(ctx, 6);
-                for (uint32_t at = getRegU32(ctx, 4) & kRamMask, n = 0; n < 65536u; ++n)
-                {
-                    const uint32_t word = peek32(at);
-                    const uint32_t command = word & 0xFFu, size = (word >> 8) & 0xFFu;
-                    if (command == 0u || size == 0u)
-                        break;
-                    if (command == 5u)
-                        s.listBases[(peek32(at + 4u) + offset) & kRamMask] = offset & kRamMask;
-                    at += size;
-                }
-            }
-            if ((getRegU32(ctx, 7) & 2u) == 0u && (getRegU32(ctx, 9) & 1u) != 0u)
-            {
-                const uint32_t offset = getRegU32(ctx, 6);
-                for (uint32_t at = getRegU32(ctx, 4) & kRamMask, n = 0; n < 65536u; ++n)
-                {
-                    const uint32_t word = peek32(at);
-                    const uint32_t command = word & 0xFFu, size = (word >> 8) & 0xFFu;
-                    if (command == 0u || size == 0u)
-                        break;
-                    if (command == 2u)
-                        s.noFog.insert((peek32(at + 0x14u) + offset) & kRamMask);
-                    else if (command == 5u)
-                        s.noFog.insert((peek32(at + 4u) + offset) & kRamMask);
-                    at += size;
-                }
+                commands.relocatedParts(offset, [&](uint32_t part, bool chain) {
+                    if (trace && chain)
+                        s.listBases[part] = offset & kRamMask;
+                    if (clearFog)
+                        s.noFog.insert(part);
+                });
             }
             callOriginal(addr::Relocate, rdram, ctx, runtime);
-        }
-
-        // ---- 0x10AD18 in C++: the header a part's setup loads, from the renderer's state in the scratchpad
-
-        void copyQwords(Header &h, int qword, uint32_t scratch, int count)
-        {
-            for (int i = 0; i < count; ++i)
-                for (int l = 0; l < 4; ++l)
-                    h.q[qword + i][l] = sp32(scratch + 16u * static_cast<uint32_t>(i) + 4u * static_cast<uint32_t>(l));
-        }
-
-        void setFloat(Header &h, int qword, int lane, float v) { std::memcpy(&h.q[qword][lane], &v, 4); }
-        float spf(uint32_t offset)
-        {
-            const uint32_t bits = sp32(offset);
-            float v;
-            std::memcpy(&v, &bits, 4);
-            return v;
-        }
-
-        // The common setup (0x10ADF8, then 0x10B2F8, 0x10AF28, 0x10AFA8); false for the shine setups (0x10AFE8, 0x10B160).
-        bool buildHeader(uint32_t flags, uint32_t jump, Header &h)
-        {
-            if (flags & kFlagShineA)
-            {
-                Header out = h;
-                copyQwords(out, 0, (flags & kFlagProgramA) ? 0x100u : 0x140u, 4);
-                copyQwords(out, 4, 0x2C0u, 3);
-                copyQwords(out, 7, 0x180u, 3);
-                copyQwords(out, 10, 0x270u, 1);
-                copyQwords(out, 11, 0x2F0u, 1);
-                out.q[14][0] = 0x8000u;
-                out.q[14][1] = sp32(0x36Cu) != 0u ? 0x19Fu : 0u;
-                out.q[14][2] = jump;
-                out.q[14][3] = sp32(0x1ACu);
-                const float u = spf(0x2A0u), v = spf(0x2A4u);
-                setFloat(out, 12, 0, u * -0.5f);
-                setFloat(out, 12, 1, v * -0.5f);
-                out.q[12][2] = 0u;
-                setFloat(out, 13, 0, -(spf(0x300u) + 0.5f) * u);
-                setFloat(out, 13, 1, -(spf(0x304u) + 0.5f) * v);
-                setFloat(out, 13, 2, 1.0f);
-                out.valid = true;
-                out.shine = true;
-                h = out;
-                return true;
-            }
-            if (flags & (kFlagShineA | kFlagShineB))
-                return false;
-            Header out = h;
-            copyQwords(out, 0, (flags & kFlagProgramA) ? 0x100u : 0x140u, 4);
-            copyQwords(out, 12, 0x260u, 1);
-            copyQwords(out, 13, 0x180u, 1);
-            copyQwords(out, 14, 0x190u, 1);
-            copyQwords(out, 15, 0x1B0u, 1);
-            copyQwords(out, 16, 0x1C0u, 1);
-            out.q[17][0] = 0x8000u;
-            out.q[17][1] = sp32(0x36Cu) != 0u ? 0x19Fu : 0u;
-            out.q[17][2] = jump;
-            out.q[17][3] = sp32(0x1ACu);
-            copyQwords(out, 18, 0x2A0u, 1);
-            if (flags & kFlagColourScale)
-            {
-                const float scale = [] { const uint32_t b = 0x3B808080u; float v; std::memcpy(&v, &b, 4); return v; }();
-                setFloat(out, 14, 3, out.f(14, 3) * scale);
-                setFloat(out, 15, 0, out.f(15, 0) * scale);
-            }
-            const bool lights = (flags & kFlagLights) != 0u;
-            if (lights)
-            {
-                setFloat(out, 4, 0, 0.0f);
-                setFloat(out, 4, 1, 0.0f);
-                if (!(flags & kFlagNoLights))
-                {
-                    copyQwords(out, 4, 0x1E0u, 4);
-                    copyQwords(out, 8, 0x220u, 4);
-                    if (flags & kFlagLightRows)
-                    {
-                        const uint32_t row[4] = {sp32(0x290u), sp32(0x294u), sp32(0x298u), sp32(0x29Cu)};
-                        for (int i = 0; i < 4; ++i)
-                            out.q[4 + i][3] = row[i];
-                        copyQwords(out, 11, 0x280u, 1);
-                    }
-                }
-            }
-            else
-            {
-                setFloat(out, 4, 0, spf(0x2B0u) * spf(0x2A0u));
-                setFloat(out, 4, 1, spf(0x2B4u) * spf(0x2A4u));
-            }
-            out.valid = true;
-            out.shine = false;
-            h = out;
-            return true;
         }
 
         // ---- the A+D material block a part REFs to TOP + 0x19F, from the pack
@@ -834,9 +665,9 @@ namespace sc3
         void noteMaterial()
         {
             State &s = g_state;
-            if (const uint32_t block = sp32(0x36Cu))
+            if (const uint32_t block = transfer(s.scratchpad).material)
             {
-                s.material = materialAt(block, sp32(0x370u));
+                s.material = materialAt(block, transfer(s.scratchpad).materialQwords);
                 if (s.material.setsAlpha)
                     s.gameAlpha = s.material.alpha, s.gameAlphaKnown = true;
                 if (s.material.setsTest)
@@ -847,10 +678,10 @@ namespace sc3
         void noteState(uint32_t flags, uint32_t jump)
         {
             State &s = g_state;
-            if (sp32(0x368u) != 0u)
+            if (transfer(s.scratchpad).header != 0u)
             {
                 ++s.stats.headers;
-                if (!buildHeader(flags, jump, s.header))
+                if (!buildHeader(setup(s.scratchpad), transfer(s.scratchpad).material != 0, flags, jump, s.header))
                     s.header.valid = false;
             }
             noteMaterial();
@@ -872,7 +703,7 @@ namespace sc3
         {
             uint32_t rgb = 0;
             for (uint32_t i = 0; i < 3u; ++i)
-                rgb |= (static_cast<uint32_t>(ps2FpuCvtWS(ps2_fmul(fp::flt(sp32(0x1D0u + i * 4u)), 255.0f))) & 0xFFu) << (i * 8u);
+                rgb |= (static_cast<uint32_t>(ps2FpuCvtWS(ps2_fmul(setup(g_state.scratchpad).fogColour[i], 255.0f))) & 0xFFu) << (i * 8u);
             return rgb;
         }
 
@@ -1504,53 +1335,41 @@ namespace sc3
         void place(uint8_t *rdram, R5900Context *ctx, Runtime *runtime, std::vector<Sc3Draw> &&draws, bool part)
         {
             State &s = g_state;
+            auto &state = transfer(s.scratchpad);
             if (part)
-            {
-                spSet(0x384u, 0u);
-                spSet(0x368u, 0u);
-                spSet(0x350u, 0u);
-                spSet(0x36Cu, 0u);
-            }
+                state.consume();
             const uint32_t ra = getRegU32(ctx, 31);
             const uint32_t qwords = static_cast<uint32_t>(draws.size());
-            if (sp32(0x374u) + sp32(0x18u) - 0x10u < sp32(0x378u) + qwords * 16u)
+            if (state.needsFlush(packet::buffer(s.scratchpad).halfSize, qwords))
             {
-                setReg(ctx, 4, sp32(0x378u));
+                setReg(ctx, 4, state.cursor);
                 packetFlush(rdram, ctx, runtime);
-                const uint32_t start = sp32(0x0u);
-                spSet(0x374u, start);
-                spSet(0x378u, start);
+                state.start = state.cursor = packet::buffer(s.scratchpad).writeAt;
             }
-            uint32_t cursor = sp32(0x378u);
+            memory::MeshMarker marker(rdram, state.cursor);
             for (Sc3Draw &draw : draws)
             {
-                poke32(cursor, 0x10000000u);
-                poke32(cursor + 4u, 0u);
-                poke32(cursor + 8u, 0u);
-                poke32(cursor + 12u, 0u);
-                cursor += 16u;
+                marker.append();
                 queueDraw(std::move(draw));
             }
-            spSet(0x378u, cursor);
+            state.cursor = marker.cursor();
             ctx->pc = ra;
         }
 
         void noteBones()
         {
             State &s = g_state;
-            const uint32_t base = sp32(0x350u);
-            if (base == 0u)
+            const auto &state = transfer(s.scratchpad);
+            if (!state.matrices)
                 return;
-            const uint32_t count = sp32(0x358u), indices = sp32(0x354u);
-            s.boneBase = base, s.boneIndices = indices, s.boneCount = count;
-            for (uint32_t i = 0; i < count && i < 256u; ++i)
+            s.boneBase = state.matrices;
+            s.boneIndices = state.indices;
+            s.boneCount = state.boneCount;
+            const memory::BonePalette palette(s.rdram, state.matrices, state.indices);
+            for (uint32_t i = 0; i < s.boneCount && i < std::size(s.bones); ++i)
             {
-                const uint32_t index = (peek32(indices + i) >> (8u * ((indices + i) & 3u))) & 0xFFu;
-                for (uint32_t w = 0; w < 16u; ++w)
-                {
-                    const uint32_t bits = peek32(base + 64u * index + 4u * w);
-                    std::memcpy(&s.bones[i][w], &bits, 4);
-                }
+                const auto matrix = palette.matrix(i);
+                std::memcpy(s.bones[i], matrix.data(), sizeof(s.bones[i]));
             }
         }
 
@@ -1563,7 +1382,7 @@ namespace sc3
                 return "routine not written";
             if (header && setupOf(flags) != (mode.environment ? 0x1C80u : 0x10u))
                 return "setup";
-            if (sp32(0x350u) != 0u)
+            if (transfer(s.scratchpad).matrices != 0u)
                 return "bones sent";
             if (!s.header.valid)
                 return "no header";
@@ -1593,12 +1412,10 @@ namespace sc3
             const uint32_t routine = flags & 0xFFFFu;
             ++s.stats.parts;
             Shade mode;
-            const bool header = sp32(0x368u) != 0u, materialSent = sp32(0x36Cu) != 0u;
+            const auto &state = transfer(s.scratchpad);
+            const bool header = state.header != 0u, materialSent = state.material != 0u;
             noteState(flags, routine >> 3);
             noteBones();
-            if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace part %#x qwc %u flags %#x ra %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", address, qwc, flags,
-                             getRegU32(ctx, 31), sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
             if (const char *why = refusal(flags, mode, header))
             {
                 noteRefusal(flags, why);
@@ -1651,10 +1468,10 @@ namespace sc3
         void clipper(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t entry = getRegU32(ctx, 16) - 0x10u;
-            s.clip.flags = peek32(entry);
-            s.clip.address = peek32(entry + 4u) & kRamMask;
-            s.clip.qwc = peek32(entry + 8u);
+            const memory::ClipEntry entry(rdram, getRegU32(ctx, 16));
+            s.clip.flags = entry.flags();
+            s.clip.address = entry.part();
+            s.clip.qwc = entry.qwords();
             s.clip.valid = s.clip.flags == getRegU32(ctx, 4);
             callOriginal(addr::Clipper, rdram, ctx, runtime);
         }
@@ -1679,22 +1496,9 @@ namespace sc3
             tag[0] = (tag[0] & 0xFFFF8000u) | count;
             tag[1] = (tag[1] & 0xFFFC7FFFu) | 0x28000u;
             in.resize(count);
+            const memory::ClippedVertices clipped(rdram, vertices);
             for (uint32_t k = 0; k < count; ++k)
-            {
-                float w[16];
-                const uint32_t at = vertices + k * kClipVertexStride;
-                for (uint32_t i = 0; i < 16u; ++i)
-                {
-                    const uint32_t word = peek32(at + i * 4u);
-                    std::memcpy(&w[i], &word, 4);
-                }
-                In &v = in[k];
-                v.st[0] = w[0], v.st[1] = w[1];
-                std::memcpy(v.colour, w + 4, 16);
-                std::memcpy(v.position, w + 8, 12);
-                std::memcpy(&v.flags, w + 11, 4);
-                std::memcpy(v.normal, w + 12, 12);
-            }
+                clipped.read(k, in[k]);
             Sc3Draw draw;
             if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, s.clip.address - image.base, s.clip.address, fogCleared(s.clip.address)}, draw))
                 return false;
@@ -1721,7 +1525,7 @@ namespace sc3
         // 0x109990 ends in `j 0x10A178`, a direct call that bypasses the table: the same choice made here.
         void rawPartTail(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t flags = sp32(0x1BFCu);
+            const uint32_t flags = partFlags(g_state.scratchpad);
             if (flags == kSkipPartList || !(flags & kFlagRaw))
             {
                 if (flags != kSkipPartList)
@@ -1729,9 +1533,9 @@ namespace sc3
                 callOriginal(addr::RawPartTail, rdram, ctx, runtime);
                 return;
             }
-            const uint32_t command = getRegU32(ctx, 4);
-            setReg(ctx, 4, peek32(command + 0x14u));
-            setReg(ctx, 5, peek32(command) >> 16);
+            const memory::MeshCommand command(rdram, getRegU32(ctx, 4));
+            setReg(ctx, 4, command.rawPart());
+            setReg(ctx, 5, command.qwords());
             setReg(ctx, 6, flags);
             rawPart(rdram, ctx, runtime);
         }
@@ -1740,7 +1544,7 @@ namespace sc3
         bool drawSkinnedPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t list, uint32_t flags, bool header, bool materialSent)
         {
             State &s = g_state;
-            const bool bonesSent = sp32(0x350u) != 0u;
+            const bool bonesSent = transfer(s.scratchpad).matrices != 0u;
             const uint32_t routine = flags & 0xFFFFu;
             Skinning kind;
             const char *why = !skinRoutine(routine, kind) ? "routine not written" : (flags & kFlagShineB) || kind.environment != ((flags & kFlagShineA) != 0u) ? "shine flags"
@@ -1858,10 +1662,8 @@ namespace sc3
             State &s = g_state;
             const uint32_t list = getRegU32(ctx, 4) & kRamMask, flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
-            if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace chain %#x flags %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", list, flags,
-                             sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
-            const bool header = sp32(0x368u) != 0u, materialSent = sp32(0x36Cu) != 0u;
+            const auto &state = transfer(s.scratchpad);
+            const bool header = state.header != 0u, materialSent = state.material != 0u;
             noteState(flags, (flags & 0xFFFFu) >> 3);
             noteBones();
             if (drawChainPart(rdram, ctx, runtime, list, flags, header, materialSent))
@@ -1977,14 +1779,12 @@ namespace sc3
             const uint32_t matrices = getRegU32(ctx, 4), indices = getRegU32(ctx, 5);
             const int32_t count = static_cast<int32_t>(getRegU32(ctx, 6));
             callOriginal(addr::StrandBones, rdram, ctx, runtime);
+            const memory::BonePalette palette(rdram, matrices, indices);
             for (int32_t k = 0; k < count; ++k)
             {
-                const uint32_t index = (peek32(indices + k) >> (8u * ((indices + k) & 3u))) & 0xFFu;
-                for (uint32_t w = 0; w < 16u; ++w)
-                {
-                    const uint32_t word = peek32(matrices + 64u * index + 4u * w);
-                    std::memcpy(bozo::vu0::quad(runtime, 4u * static_cast<uint32_t>(k) + w / 4u) + 4u * (w % 4u), &word, 4);
-                }
+                const auto matrix = palette.matrix(k);
+                for (uint32_t row = 0; row < 4; ++row)
+                    std::memcpy(bozo::vu0::quad(runtime, 4u * static_cast<uint32_t>(k) + row), matrix.data() + row * 4, 16);
             }
         }
 
@@ -1998,23 +1798,20 @@ namespace sc3
         {
             State &s = g_state;
             // The material as 0x10B4D8 read it before the call's checkpoint: the REF it put before the CNT.
-            const uint32_t ref = peek32(cnt - 0x10u);
-            const Material material = (ref >> 28) == 3u ? materialAt(peek32(cnt - 0xCu), ref & 0xFFFFu) : Material{};
-            uint32_t tag[4];
-            for (uint32_t i = 0; i < 4u; ++i)
-                tag[i] = peek32(cnt + 0x10u + i * 4u);
+            const memory::StrandPacket packet(s.rdram, cnt);
+            const uint32_t ref = packet.reference();
+            const Material material = (ref >> 28) == 3u ? materialAt(packet.material(), ref & 0xFFFFu) : Material{};
+            const auto tag = packet.tag();
             const uint32_t loops = tag[0] & 0x7FFFu, nreg = (tag[1] >> 28) != 0u ? tag[1] >> 28 : 16u;
             const uint64_t regs = tag[2] | (static_cast<uint64_t>(tag[3]) << 32);
             std::vector<Out> out(loops);
-            uint32_t at = cnt + 0x20u;
+            uint32_t index = 0;
             for (Out &o : out)
             {
                 o = Out{};
-                for (uint32_t r = 0; r < nreg; ++r, at += 16u)
+                for (uint32_t r = 0; r < nreg; ++r)
                 {
-                    uint32_t w[4];
-                    for (uint32_t i = 0; i < 4u; ++i)
-                        w[i] = peek32(at + i * 4u);
+                    const auto w = packet.value(index++);
                     switch ((regs >> (4u * r)) & 0xFu)
                     {
                     case 1u:
@@ -2043,7 +1840,7 @@ namespace sc3
             if (findImage(source.object, image))
                 source.file = image.index, source.offset = source.object - image.base;
             Sc3Draw draw;
-            if (drawVertices(addr::StrandPart, material, Shade{}, tag, {}, source, draw, &out))
+            if (drawVertices(addr::StrandPart, material, Shade{}, tag.data(), {}, source, draw, &out))
                 queueDraw(std::move(draw));
             else
                 ++s.stats.strandRefused;

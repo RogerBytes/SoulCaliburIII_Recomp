@@ -34,6 +34,9 @@ class NativeMemory(unittest.TestCase):
     def test_shadow_layout(self):
         self.check_region_layout('native_shadows.cpp')
 
+    def test_mesh_inputs(self):
+        self.check_region_layout('native_mesh_input.cpp')
+
     def test_offscreen_layout(self):
         self.check_region_layout('native_offscreen.cpp')
 

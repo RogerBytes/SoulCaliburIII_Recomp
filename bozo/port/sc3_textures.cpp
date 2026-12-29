@@ -1,6 +1,6 @@
 // SC3's texture pack at the game's per-part hooks: which upload lists the frame being built has CALLed, from the game's own
 // command list, and where the game read them from ROOT.OLK. Nothing is uploaded: a part's draw takes its texture from here.
-#include "sc3_memory.h"
+#include "sc3_mesh_input.h"
 #include "sc3_draw.h"
 #include "sc3_loaded_reads.h"
 #include "sc3_meshes.h"
@@ -13,7 +13,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -49,13 +48,6 @@ namespace sc3::textures
         uint64_t g_frames = 0, g_upload = 0;
         uint64_t g_calls = 0, g_packed = 0, g_inModels = 0;
         std::map<uint32_t, uint64_t> g_unknownCalls;
-
-        uint32_t peek32(uint32_t address)
-        {
-            uint32_t value = 0;
-            std::memcpy(&value, sc3::memory::at(g_rdram, address & kRamMask & ~3u, 4), 4);
-            return value;
-        }
 
         // A target no read covers, in a model the mesh side found where the game put it (a copy of a loaded leaf's model,
         // made at character select and in creation: the mesh side binds those).
@@ -117,14 +109,12 @@ namespace sc3::textures
 
         uint32_t callTarget(R5900Context *ctx, uint32_t ra)
         {
-            const uint32_t command = getRegU32(ctx, 20);
+            const memory::MeshTextureCommand command(g_rdram, getRegU32(ctx, 20));
             if (ra == addr::TextureCall)
-                return peek32(command - 8u);
+                return command.gifTarget();
             if (ra == addr::TextureCallOt)
-                return peek32(command - 4u);
-            const uint32_t table = peek32(command + 4u);
-            const uint32_t frame = peek32(peek32(command + 8u));
-            return peek32(table + static_cast<uint32_t>(fp::ps2FpuCvtWS(fp::flt(frame))) * 4u);
+                return command.depthTarget();
+            return command.frameTarget(static_cast<uint32_t>(fp::ps2FpuCvtWS(fp::flt(command.frameBits()))));
         }
 
         void noteCall(R5900Context *ctx, uint32_t ra)

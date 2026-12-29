@@ -276,6 +276,10 @@ alternate after successful submissions. Their stored pointers and the packet lin
   B:0x21E0 (a setup) with B:0x2290, B:0x24F8 and B:0x2740. `[sc3:mesh] 250 frames: parts drawn by routine` gives the
   coverage of a run. A chain part's REFs are relative to the model it sits in, which the pack finds by its header
   (03 04 04 00, or 09 xx 1c 0b for characters, weapons and story props: the second byte differs between models).
+  `MeshSetup` and `MeshTransfer` read the live scratchpad state. The header builder keeps lanes
+  from the previous draw when the selected program leaves them untouched. The mesh and strand
+  paths use the same byte-indexed bone palette. Each matrix is sixteen words, and the index list
+  can wrap inside the scratchpad. Texture commands always read main RAM.
 - **Strand parts** (hair's see-through layer). 0x109990 leaves a part whose flags lack the raw bit to the handler the
   routine table at 0x467410 names; on every checked route that is 0x10B3F0. It skins and lights the vertices with VU0
   on the EE (microprogram 0x3E8, then 0x443ED0) and links each triangle as its own packet through 0x10DC90, sorted by
