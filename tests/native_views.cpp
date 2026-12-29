@@ -427,6 +427,55 @@ static void checkPacketBuffer(uint8_t *scratchpad)
     assert(packet.writeAt == 42 && packet.half == 2);
 }
 
+static void checkStack(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t edge = bozo::kRamSize - 0x180000;
+    constexpr uint32_t base = edge + 0x40;
+    R5900Context cpu{};
+    cpu.r[29].ud[0] = base + 64;
+    Memory::StackBinding stack;
+    Memory setup{ram};
+    setup.stack = &stack;
+    const auto frame = setup.frame(cpu, -64, 64);
+    setup.write<uint32_t>(frame, 16, 0x1234);
+    assert(setup.read<uint32_t>(base + 16) == 0x1234);
+    assert((stack.ram == ram) == native);
+    setup.commit();
+
+    bozo::decomp::store<uint32_t>(ram, base + 16, 0x5678);
+    cpu.r[29].ud[0] = base;
+    Memory after{ram};
+    after.stack = &stack;
+    const auto restored = after.frame(cpu, 16, 8);
+    assert(after.read<uint32_t>(restored, 0) == 0x5678);
+    if (native)
+        assert(stack.base == base && stack.size == 64 && restored.start.owner() == stack.start.owner());
+
+    static uint32_t redirected = 0x87654321;
+    bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
+        return at == base + 16 && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    const auto custom = after.frame(cpu, 16, 4);
+    assert(!custom.bound() && after.read<uint32_t>(custom, 0) == redirected);
+    bozo::decomp::g_nativeAt = nullptr;
+
+    cpu.r[29].ud[0] = edge;
+    const auto split = after.frame(cpu, -8, 16);
+    assert(split.segments.empty() != native);
+    after.write<uint64_t>(split, 4, 0x1122334455667788ull);
+    assert(after.read<uint64_t>(edge - 4) == 0x1122334455667788ull);
+    cpu.r[29].ud[0] = base + 0x40000;
+    const auto changed = after.frame(cpu, 16, 8);
+    assert(after.read<uint32_t>(changed, 0) == 0);
+    if (native)
+        assert(stack.base == base + 0x40010 && stack.size == 8);
+    cpu.r[29].ud[0] = bozo::kRamSize;
+    const auto outside = after.frame(cpu, 0, 4);
+    after.read<uint32_t>(outside, 0);
+    assert(!after.valid);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
@@ -451,6 +500,7 @@ static void check(bool native)
         assert(trial.matches());
     }
     checkRedirectedStores(ram);
+    checkStack(ram, native);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
     sc3::decomp::Memory split{ram};

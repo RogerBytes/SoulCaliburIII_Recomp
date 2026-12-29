@@ -64,6 +64,33 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_stack_frame_follows_adjusted_stack_and_copied_locals(self):
+        steps = ['BZ_D(29) = bozo::sx32(BZ_W(29) + 0xffffffe0u);',
+                 'BZ_D(4) = BZ_D(29) + BZ_D(0);',
+                 'bozo::store<uint64_t>(rdram, ctx, rt, (BZ_W(29) + 0x18u), BZ_D(31));',
+                 WRITE, 'BZ_D(29) = bozo::sx32(BZ_W(29) + 0x20u);']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(text.count('memory.frame('), 1)
+        self.assertIn('memory.frame(cpu, -32, 0x20u)', text)
+        self.assertIn('memory.write<uint64_t>(object0, 0x18u', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u', text)
+
+    def test_reloaded_stack_pointer_is_a_new_object_and_old_alias_stays_bound(self):
+        steps = ['BZ_D(4) = BZ_D(29);',
+                 'BZ_D(29) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(5));',
+                 WRITE.replace('BZ_W(4)', 'BZ_W(29)'), WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.view(uint32_t(value1), 0x4u)', text)
+        self.assertIn('memory.frame(cpu, 0, 0x4u)', text)
+
+    def test_stack_cache_lives_outside_resume_switch_and_is_shared_by_the_chain(self):
+        kind, text = lift.lift('100008', chain_body())
+        self.assertEqual(kind, 'call')
+        self.assertLess(text.index('StackBinding stack;'), text.index('switch (entry)'))
+        self.assertEqual(text.count(', &stack);'), 3)
+
     def test_partial_words_bind_aligned_fields_and_forward_merges(self):
         steps = ['BZ_D(4) = 0x470000ull;',
                  'BZ_D(2) = bozo::ldl(rdram, ctx, rt, (BZ_W(4) + 0xau), BZ_D(2));',
