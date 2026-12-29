@@ -71,6 +71,9 @@ static void check(uint8_t *ram)
     assert(memory::chronicleForts(ram).empty());
     set(page - 1, 1u);
     assert(memory::playerUnit(ram, 0x80000000u | (page - 1 - 0x48)));
+    assert(!memory::playerUnit(ram, kRamBytes - 0x49));
+    assert(!memory::LiveField<float>::bind(ram, 1, ~0u));
+    assert(!memory::LiveField<uint32_t>::scratchpad(ram, 0x3ffd));
 
     rae::setFighterSlot(ram, 0x80000000u | (page - 1 - 0x1c8), 0x10010);
     assert(memory::load<uint16_t>(ram, page - 1) == 16);
@@ -85,6 +88,9 @@ static void check(uint8_t *ram)
     rae::shortenCardMessage(ram, stack, object);
     assert(word(object + 0x64) == 120);
     set(stack, rae::kCardStates);
+    rae::shortenCardMessage(ram, kRamBytes - 3, object);
+    assert(word(object + 0x64) == 120);
+    rae::shortenCardMessage(ram, stack, kRamBytes - 0x67);
     rae::shortenCardMessage(ram, stack | 0x80000000u, object);
     assert(word(object + 0x64) == 1);
     set(object + 0x64, 121);
@@ -99,6 +105,19 @@ int main()
 #ifdef SC3_NATIVE_MEMORY
     sc3::memory::enabled = true;
     sc3::memory::Storage storage;
+    constexpr uint32_t level = sc3::kRamBytes - 0x40000 - 1;
+    const auto value = sc3::memory::LiveField<float>::bind(storage.handle(), level);
+    assert(value && value->read() == 0 && !storage.heapBytes());
+    value->write(0.75f);
+    assert(storage.heapBytes() == 0x80000);
+    assert(sc3::memory::load<float>(storage.handle(), level) == 0.75f);
+    if constexpr (sc3::kRamBytes > 0x2000000)
+    {
+        storage.discardExtended();
+        assert(!storage.heapBytes() && value->read() == 0);
+        value->write(1.0f);
+        assert(sc3::memory::load<float>(storage.handle(), level) == 1.0f);
+    }
     check(storage.handle());
 #endif
 }
