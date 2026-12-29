@@ -189,7 +189,10 @@ remain. When a register must retain a data or scratchpad pointer, the field supp
 the address at register writeback. A base used with a signed 16-bit displacement
 rounds up when the low half begins at 0x8000. A bitwise OR uses an unadjusted base.
 These substitutions require a known word value and preserve the upper 64 bits of
-the register. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
+the register. A 32-bit store of a reconstructed pointer passes the data or scratchpad
+field to the memory layer. Only the store encodes the address in the record. Copies
+retain this binding until reassignment. Other store widths keep the scalar value.
+The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
 and cache synchronization markers. Unrecognized statements keep the original code.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
