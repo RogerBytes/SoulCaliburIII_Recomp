@@ -122,6 +122,42 @@ static void checkHeapCursor(uint8_t *ram)
     assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 128);
 }
 
+static void checkStoreCapacity(uint8_t *ram, bool native)
+{
+    constexpr uint32_t edge = bozo::kRamSize - 0x80000;
+    constexpr uint32_t block = edge - 0x400;
+    sc3::decomp::Memory trial{ram};
+    for (uint32_t i = 0; i < 128; ++i)
+        trial.write<uint32_t>(block + 4 * i, 100 + i);
+    assert(trial.valid && trial.count == 128);
+    trial.write<uint16_t>(block + 510, 0x1234);
+    assert(trial.valid && trial.count == 128 && trial.read<uint32_t>(block + 508) == 0x123400e3);
+    trial.commit();
+    assert(trial.matches());
+
+    sc3::decomp::Memory merged{ram};
+    for (uint32_t i = 0; i < 17; ++i)
+        merged.write<uint32_t>(block + 4 * i, i);
+    merged.write<uint64_t>(block, 0x1122334455667788ull);
+    assert(merged.valid && merged.count == 16);
+    assert(merged.read<uint32_t>(block + 64) == 16);
+    merged.write<uint32_t>(block + 68, 17);
+    assert(merged.valid && merged.count == 17);
+    assert(merged.read<uint64_t>(block + 64) == 0x1100000010ull);
+
+    sc3::decomp::Memory split{ram};
+    for (uint32_t i = 0; i < 127; ++i)
+        split.write<uint32_t>(block + 4 * i, i);
+    split.write<uint32_t>(edge - 2, 0xabcdefab);
+    assert(split.count == 128 && split.valid == !native);
+    if (!native)
+    {
+        split.write<uint32_t>(block + 508, 9);
+        assert(!split.valid);
+    }
+    assert(trial.matches());
+}
+
 static void checkForwarding(uint8_t *ram, uint32_t address)
 {
     bozo::decomp::store<uint64_t>(ram, address, 0x1122334455667788ull);
@@ -375,6 +411,7 @@ static void check(bool native)
     assert(sc3::memory::load<uint32_t>(ram, pageEnd - 1) == 0x76543210);
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
+    checkStoreCapacity(ram, native);
     checkHeapCursor(ram);
     checkRing(ram);
     checkGlobals(ram, native);
