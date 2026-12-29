@@ -735,7 +735,7 @@ namespace sc3
         void movieCopy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t handle = getRegU32(ctx, 4), dest = memory::assetOffset(getRegU32(ctx, 6));
+            const uint32_t handle = getRegU32(ctx, 4), dest = memory::ramOffset(getRegU32(ctx, 6));
             if (!s.moviePictures)
             {
                 callOriginal(addr::MovieCopy, rdram, ctx, runtime);
@@ -750,7 +750,7 @@ namespace sc3
         void filePixels(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t pixels = memory::assetOffset(getRegU32(ctx, 4)), file = getRegU32(ctx, 5);
+            const uint32_t pixels = memory::ramOffset(getRegU32(ctx, 4)), file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
             if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !textureFile(file).valid())
