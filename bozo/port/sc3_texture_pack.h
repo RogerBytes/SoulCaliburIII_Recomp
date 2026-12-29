@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bozo/render/texture_pack.h"
+#include "sc3_asset_range.h"
 
 #include <cstdint>
 #include <deque>
@@ -35,12 +36,9 @@ namespace sc3
         size_t records() const { return m_pack.recordCount(); }
         // The CALL list entry starting `archiveOffset` bytes into ROOT.OLK, or null; `leafOffset` gets its leaf's.
         const Entry *entryAt(uint64_t archiveOffset, uint64_t *leafOffset = nullptr) const;
-        // Where the game holds the leaf of a texture's CALL list: RDRAM, the EE address leaf byte 0 is at, the EE bytes
-        // [lo, hi) that hold what the game read of it, and the frame and upload serials.
         struct GameData
         {
-            const uint8_t *rdram = nullptr;
-            uint32_t leaf = 0, lo = 0, hi = 0;
+            memory::LoadedAsset asset;
             uint64_t frame = 0, upload = 0;
         };
         struct LiveStats
@@ -100,7 +98,7 @@ namespace sc3
         std::deque<List> m_lists;
         size_t m_entries = 0;
         std::unordered_map<const Key *, TexturePtr> m_decoded;
-        std::map<std::pair<const Key *, uint32_t>, Live> m_live;
+        std::map<std::pair<const Key *, int64_t>, Live> m_live;
         std::unordered_map<uint64_t, TexturePtr> m_changed; // by content
         LiveStats m_liveStats;
         std::mutex m_mutex;

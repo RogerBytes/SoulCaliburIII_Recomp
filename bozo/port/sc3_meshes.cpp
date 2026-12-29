@@ -176,16 +176,25 @@ namespace sc3
             copies.erase(std::remove_if(copies.begin(), copies.end(), [&](const State::Copy &c) { return c.to < address + size && address < c.to + c.size; }), copies.end());
         }
 
-        bool findImage(uint32_t address, packs::LoadedImages::Image &image)
+        bool findImage(uint32_t address, packs::LoadedImages::Image &image, memory::AssetRange *loaded = nullptr)
         {
             const auto &copies = g_state.copies;
-            for (size_t i = copies.size(); i-- > 0;)
-                if (address >= copies[i].to && address - copies[i].to < copies[i].size)
+            for (auto it = copies.rbegin(); it != copies.rend(); ++it)
+            {
+                const auto range = memory::AssetRange::fromSize(it->to, it->size);
+                if (range.contains(address))
                 {
-                    image = copies[i].image;
+                    image = it->image;
+                    if (loaded)
+                        *loaded = range;
                     return true;
                 }
-            return g_state.loaded.find(address, image);
+            }
+            if (!g_state.loaded.find(address, image))
+                return false;
+            if (loaded)
+                *loaded = memory::AssetRange::fromSize(image.base, image.size);
+            return true;
         }
 
         bool g_skinning = true; // SC3_NATIVE_SKINNING=0: program B's chain parts left to the lifted programs
@@ -1919,39 +1928,22 @@ namespace sc3
 
     // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
     // (newest first), else a leaf loaded in place. lo/hi: the EE bytes that hold that copy or leaf.
-    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, uint32_t &lo, uint32_t &hi)
+    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, memory::AssetRange &loaded)
     {
-        if (!g_ready)
-            return false;
-        const State &s = g_state;
-        address &= kRamMask;
         packs::LoadedImages::Image image;
-        bool found = false;
-        for (size_t i = s.copies.size(); i-- > 0 && !found;)
-            if (address >= s.copies[i].to && address - s.copies[i].to < s.copies[i].size)
-            {
-                image = s.copies[i].image;
-                lo = s.copies[i].to;
-                hi = s.copies[i].to + s.copies[i].size;
-                found = true;
-            }
-        if (!found)
-        {
-            if (!g_state.loaded.find(address, image))
-                return false;
-            lo = image.base;
-            hi = image.base + image.size;
-        }
-        if (!image.file || address < image.base)
+        if (!g_ready || !findImage(address, image, &loaded) || !image.file || !loaded.contains(address))
+            return false;
+        const uint32_t offset = address - image.base;
+        if (offset >= image.size)
             return false;
         static std::unordered_map<std::string, uint64_t> offsets;
         if (offsets.empty())
-            for (const Leaf &leaf : s.leaves)
+            for (const Leaf &leaf : g_state.leaves)
                 offsets.emplace(leaf.name, leaf.offset);
         const auto leaf = offsets.find(image.file->name);
         if (leaf == offsets.end())
             return false;
-        olk = leaf->second + (address - image.base);
+        olk = leaf->second + offset;
         return true;
     }
 

@@ -448,7 +448,7 @@ int main(int argc, char **argv)
     list.byKey.emplace(key.tex0 ^ 2u ^ (1u << 17), 0);
     TextureKeys::Entry entry{&list};
     uint8_t ram[] = {1, 2, 3, 4, 1};
-    TextureKeys::GameData game{ram, 0, 0, sizeof(ram), 1, 1};
+    TextureKeys::GameData game{{ram, 0, {0, sizeof(ram)}}, 1, 1};
     auto lookup = [&] { return pack.texture(entry, key.tex0, 1, 1, &game, TextureKeys::Match::Inferred); };
     key.firstEntry = 1u << 30;
     assert(!lookup() && !pack.texture(entry, key.tex0, 1, 1));
