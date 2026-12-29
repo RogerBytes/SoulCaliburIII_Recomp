@@ -884,6 +884,15 @@ class Build:
                 pass
             text = 'version = dev\ncommit = %s\n' % commit
         body = '\n'.join(l for l in text.splitlines() if l and not l.startswith('#')) + '\n'
+        # (29/12, the bench) the engine's commit too: the bench refuses to test a game folder built from an older engine
+        engine_commit = ''
+        try:
+            engine_commit = subprocess.run(['git', '-C', ENGINE, 'rev-parse', 'HEAD'], stdout=subprocess.PIPE,
+                                           stderr=subprocess.DEVNULL, universal_newlines=True).stdout.strip()
+        except OSError:
+            pass
+        if engine_commit:
+            body += 'engine_commit = %s\n' % engine_commit
         with open(os.path.join(self.game, 'built_from.ini'), 'w', encoding='utf-8', newline='\n') as f:
             f.write('# The SoulCaliburIII_Recomp code this game folder was built from (scripts/sc3_build.py writes this file).\n')
             f.write(body)
