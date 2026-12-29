@@ -148,6 +148,12 @@ class Indexed(NamedTuple):
     index: str
 
 
+class Aligned(NamedTuple):
+    source: int | str
+    skew: int
+    width: int
+
+
 class ObjectView:
     def __init__(self, index, base):
         self.name = f'object{index}'
@@ -173,11 +179,12 @@ class ObjectView:
         elif isinstance(self.base, Indexed):
             field = binding((self.base.base + start) & 0xffffffff)
             expression = f'memory.indexed<0x{end - start:x}u>(sc3::decomp::{field}{{}}, {self.base.index})'
+        elif isinstance(self.base, Aligned):
+            source, skew, width = self.base
+            argument = f'cpu, {source}' if isinstance(source, int) else source
+            expression = f'memory.aligned<{width}>({argument}, {skew}u, {start}, 0x{end - start:x}u)'
         else:
-            base = self.base
-            if start:
-                base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
-            expression = f'memory.view({base}, 0x{end - start:x}u)'
+            expression = f'memory.record({self.base}, {start}, 0x{end - start:x}u)'
         for line, offset, _ in self.fields:
             lines[line] = lines[line].replace('{offset}', f'0x{offset - start:x}u')
         return self.fields[0][0], f'const auto {self.name} = {expression};'
@@ -260,19 +267,13 @@ class Leaf:
             displacement = (offset + displacement) & 0xffffffff
         else:
             source, displacement = self.value(expr), 0
-        lane = '0u'
         if mask:
-            if source is None or isinstance(source, int):
-                source = f'uint32_t({register("D", str(source or 29))})'
-            low = displacement & mask
+            source = Aligned(29 if source is None else source, displacement & mask, mask + 1)
             displacement &= ~mask
-            if low:
-                source = f'({source} + {low}u)'
-            lane = f'{source} & {mask}u'
-            source = f'({source} & ~{mask}u)'
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
-        return self.views[source].use(len(self.lines), displacement, size), lane
+        view = self.views[source]
+        return view.use(len(self.lines), displacement, size), f'{view.name}.lane' if mask else '0u'
 
     def write(self, kind, address, value):
         if self.stores == 128:

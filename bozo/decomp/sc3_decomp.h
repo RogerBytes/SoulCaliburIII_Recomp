@@ -131,7 +131,28 @@ namespace sc3::decomp
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
+        View record(uint32_t base, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
+
+        struct AlignedView : View
+        {
+            uint32_t lane;
+        };
+
+        template<uint32_t Width>
+        AlignedView aligned(uint32_t base, uint32_t skew, int32_t displacement, uint32_t size)
+        {
+            static_assert(Width == 4 || Width == 8 || Width == 16);
+            constexpr uint32_t mask = Width - 1;
+            const uint32_t address = base + skew;
+            return {record(address & ~mask, displacement, size), address & mask};
+        }
+
+        template<uint32_t Width>
+        AlignedView aligned(const R5900Context &cpu, unsigned reg, uint32_t skew, int32_t displacement, uint32_t size)
+        {
+            return aligned<Width>(getRegU32(&cpu, reg), skew, displacement, size);
+        }
 
         template<uint32_t Size, Section Area, uint32_t Offset>
         View view(Field<Area, Offset> field)

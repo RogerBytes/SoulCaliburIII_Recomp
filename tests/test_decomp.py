@@ -238,7 +238,7 @@ class LiftTests(unittest.TestCase):
                  'bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(5));']
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view((uint32_t(value1) & ~15u), 0x10u)', text)
+        self.assertIn('memory.aligned<16>(uint32_t(value1), 0u, 0, 0x10u)', text)
         self.assertNotIn('memory.indexed', text)
 
     def test_return_block_branch_preserves_internal_resume_entry(self):
@@ -364,7 +364,7 @@ class LiftTests(unittest.TestCase):
                  WRITE.replace('BZ_W(4)', 'BZ_W(29)'), WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view(uint32_t(value1), 0x4u)', text)
+        self.assertIn('memory.record(uint32_t(value1), 0, 0x4u)', text)
         self.assertIn('memory.frame(cpu, 0, 0x4u)', text)
 
     def test_stack_cache_lives_outside_resume_switch_and_is_shared_by_the_chain(self):
@@ -384,8 +384,8 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x470008: 'field0', 0x470000: 'field1'})
         self.assertIn('bozo::unaligned::ldl(memory.read<uint64_t>(sc3::decomp::globals::field0), 2u,', text)
         self.assertIn('bozo::unaligned::ldr(memory.read<uint64_t>(sc3::decomp::globals::field1), 3u, value1)', text)
-        self.assertIn('memory.view(((uint32_t(cpu.r[5].ud[0]) + 3u) & ~3u) - 0x4u, 0x4u)', text)
-        self.assertIn('bozo::unaligned::swr(memory.read<uint32_t>(object0, 0x0u)', text)
+        self.assertIn('memory.aligned<4>(cpu, 5, 3u, -4, 0x4u)', text)
+        self.assertIn('bozo::unaligned::swr(memory.read<uint32_t>(object0, 0x0u), object0.lane', text)
 
     def test_scalar_write_preserves_the_loaded_high_lane_for_packed_and_memory_uses(self):
         steps = ['bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(2));',
@@ -394,7 +394,7 @@ class LiftTests(unittest.TestCase):
                  'bozo::store128(rdram, ctx, rt, (BZ_W(4) + 0x10u), &BZ_Q(2));']
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view((uint32_t(cpu.r[4].ud[0]) & ~15u), 0x20u)', text)
+        self.assertIn('memory.aligned<16>(cpu, 4, 0u, 0, 0x20u)', text)
         self.assertIn('value1 = value0.ud[0] + cpu.r[5].ud[0];', text)
         self.assertEqual(text.count('Gpr128{{value1, value0.ud[1]}}'), 2)
         self.assertLess(text.index('cpu.r[2] = value0;'), text.index('cpu.r[2].ud[0] = value1;'))
@@ -407,7 +407,7 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {})
-        self.assertIn('uint32_t(value1.ud[0]) & ~15u', text)
+        self.assertIn('memory.aligned<16>(uint32_t(value1.ud[0]), 0u, 0, 0x10u)', text)
         self.assertIn('memory.write<Vu0Vector>(object1, 0x0u, value2);', text)
         self.assertNotIn('cpu.r[4].ud[0] =', text)
 
@@ -762,13 +762,13 @@ class LiftTests(unittest.TestCase):
                  'BZ_D(4) = BZ_D(2);', WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertEqual(text.count('memory.record('), 2)
-        self.assertEqual(text.count('memory.view('), 1)
+        self.assertEqual(text.count('memory.record(cpu,'), 2)
+        self.assertEqual(text.count('memory.record(uint32_t('), 1)
         self.assertIn('object0 = memory.record(cpu, 4, -4, 0x28u)', text)
         self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
         self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
         self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
-        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value2)'))
+        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.record(uint32_t(value2)'))
         self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
 
     def test_signed_shifts_and_comparisons_use_current_register_width(self):
@@ -811,7 +811,7 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
         self.assertEqual(kind, 'leaf')
         self.assertIn('value2 = value1 != 0 ? value1 : value0;', text)
-        self.assertIn('memory.view(uint32_t(value2)', text)
+        self.assertIn('memory.record(uint32_t(value2)', text)
         self.assertEqual(symbols, {})
 
     def test_scalar_accumulator_and_condition_are_read_at_instruction_time(self):
@@ -899,7 +899,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x70000024: 'shadowTask', 0x70000030: 'movieState', 0x70003fff: 'field2'})
         self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::shadowTask)', text)
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::movieState', text)
-        self.assertEqual(text.count('memory.view('), 2)
+        self.assertEqual(text.count('memory.record('), 2)
 
     def test_mesh_lighting_requires_the_matching_body(self):
         kind, text = lift.lift('10af28', body(READ + '\n').replace('0x100008u', '0x10af28u'))

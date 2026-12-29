@@ -57,7 +57,12 @@ namespace sc3::decomp
 
     Memory::View Memory::record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size)
     {
-        const uint32_t address = getRegU32(&cpu, reg) + displacement;
+        return record(getRegU32(&cpu, reg), displacement, size);
+    }
+
+    Memory::View Memory::record(uint32_t base, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = base + displacement;
         return bindings ? cached(bindings->record, address, size) : view(address, size);
     }
 
