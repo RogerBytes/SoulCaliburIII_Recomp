@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PAIR = re.compile(r'^static void original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
+PAIR = re.compile(r'^static (?:void|unsigned) original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
 ORIGINAL = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.M | re.S)
 
 
@@ -49,13 +49,29 @@ def call_case(pair, source, address, *, tail=False):
     return code, f'resumes_0x{address}'
 
 
+def guarded_case(pair, source, address):
+    end = 'ctx->pc = target; return; }'
+    original = source[:source.rindex(end) + len(end)]
+    transfer = re.compile(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;')
+    calls = transfer.findall(original)
+    if not calls or transfer.findall(pair) != calls:
+        raise ValueError('changed conditional destinations')
+
+    def replace(code):
+        numbers = iter(range(1, len(calls) + 1))
+        return transfer.sub(lambda _: f'tailCalls = {next(numbers)}; return;', code)
+
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    return reference + '{' + replace(original) + '\n}\n' + replace(pair)
+
+
 def write_cases(folder, count, out):
     if (folder / 'sc3_globals.h').exists():
         out.write('#include "sc3_globals.h"\n')
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -72,10 +88,15 @@ def write_cases(folder, count, out):
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
-            if tail or call:
+            guarded = expected.get(start) == 'guarded'
+            if tail or call or guarded:
                 if originals is None:
                     source = folder.parent / 'sc3_gen' / path.name
                     originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+            if guarded:
+                pair = guarded_case(pair, originals[address], address)
+                original = f'reference_0x{address}'
+                extra = ', {}, true'
             if tail and not call:
                 pair = tail_case(pair, originals[address])
             if call:

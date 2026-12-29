@@ -23,6 +23,7 @@ struct Case
     sc3::decomp::Leaf leaf;
     unsigned tails;
     std::span<const Resume> resumes{};
+    bool guarded = false;
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
@@ -379,7 +380,7 @@ int main()
                 tailCalls = calls = 0;
                 item.original(ram.data(), &input, nullptr, entry);
                 const auto expectedCalls = calls;
-                const auto expectedTails = item.resumes.empty() ? item.tails : tailCalls;
+                const auto expectedTails = item.resumes.empty() && !item.guarded ? item.tails : tailCalls;
                 if (!item.resumes.empty())
                 {
                     size_t count = item.resumes.size();

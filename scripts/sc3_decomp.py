@@ -448,7 +448,46 @@ class Leaf:
         return '\n'.join('    ' + line for line in self.lines)
 
 
-def conditional(lines, targets, symbols):
+TERMINAL = re.compile(r'(?P<call>' + DISPATCH + r') return;$')
+
+
+def guarded(address, prologue, lines, targets, symbols):
+    dispatch = {}
+    raw = []
+    for index, line in enumerate(lines):
+        match = TERMINAL.search(line)
+        if match:
+            route = len(dispatch) + 1
+            dispatch[index] = (route, match['call'])
+            raw.append(line[:match.start()] + f'return {route}u;')
+        else:
+            raw.append(line)
+    if not dispatch:
+        return None
+    lifted = conditional(lines, targets, symbols, dispatch)
+    reference = (prologue + indent('\n'.join(raw), '    ')).replace('return;', 'return 0u;')
+    cases = '\n'.join(f'    case {route}: {call} return;' for route, call in dispatch.values())
+    args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
+    return f"""static unsigned original_0x{address}({args})
+{{{reference}
+}}
+
+static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
+{{
+{lifted}
+}}
+
+static void body_0x{address}({args})
+{{
+    switch (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, leaf_0x{address}))
+    {{
+{cases}
+    default: return;
+    }}
+}}"""
+
+
+def conditional(lines, targets, symbols, dispatch=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
     if len(positions) != len(targets):
@@ -456,7 +495,7 @@ def conditional(lines, targets, symbols):
     staged = symbols.copy()
 
     def block(previous):
-        leaf = Leaf(staged)
+        leaf = Leaf(staged, allow_link=bool(dispatch))
         if previous is not None:
             leaf.constants = previous.constants.copy()
             leaf.stores = previous.stores
@@ -466,9 +505,17 @@ def conditional(lines, targets, symbols):
         prefix = block(previous)
         branch = next((i for i in range(start, end) if lines[i].startswith('{ const bool c = ')), None)
         if branch is None:
+            if dispatch and start < end and end - 1 in dispatch:
+                route, call = dispatch[end - 1]
+                prefix.statements(lines[start:end - 1])
+                delay = lines[end - 1][:-len(call + ' return;')].strip()
+                if delay:
+                    prefix.statements([delay])
+                return prefix.emit() + f'\n    memory.transfer = {route}u;\n    return;', None
             early = RETURN.fullmatch(lines[end - 1]) if start < end else None
             prefix.statements(lines[start:end - 1] if early else lines[start:end])
             if early:
+                prefix.allow_link = False
                 if early[1].strip():
                     prefix.statements([early[1]])
                 return prefix.emit() + '\n    return;', None
@@ -649,6 +696,13 @@ def lift(address, body, symbols=None):
     if not ret:
         return 'control-flow', None
     statements = [line.strip() for line in lines]
+    if targets:
+        try:
+            choice = guarded(address, prologue, statements + [ret[0]], targets, symbols)
+            if choice:
+                return 'guarded', choice
+        except Unsupported:
+            return 'unsupported', None
     if ret[1].strip():
         statements.append(ret[1].strip())
     if not statements:
@@ -673,7 +727,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind in ('call', 'call-tail'):
+        if kind in ('call', 'call-tail', 'guarded'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
