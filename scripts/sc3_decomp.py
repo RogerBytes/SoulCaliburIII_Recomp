@@ -131,12 +131,16 @@ class ObjectView:
         end = max(offset + size for _, offset, size in self.fields)
         if end - start > 0xffffffff:
             raise Unsupported
-        base = self.base
-        if start:
-            base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
+        if self.base is None:
+            binding = f'memory.frame(cpu, {start}, 0x{end - start:x}u)'
+        else:
+            base = self.base
+            if start:
+                base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
+            binding = f'memory.view({base}, 0x{end - start:x}u)'
         for line, offset, _ in self.fields:
             lines[line] = lines[line].replace('{offset}', f'0x{offset - start:x}u')
-        return self.fields[0][0], f'const auto {self.name} = memory.view({base}, 0x{end - start:x}u);'
+        return self.fields[0][0], f'const auto {self.name} = {binding};'
 
 
 class Leaf:
@@ -168,6 +172,8 @@ class Leaf:
     def origin(self, reg):
         if reg in self.origins:
             return self.origins[reg]
+        if reg == '29' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
+            return None, 0
         return self.value(f'BZ_W({reg})'), 0
 
     def derived_pointer(self, expr):
@@ -206,6 +212,8 @@ class Leaf:
             source, displacement = self.value(expr), 0
         lane = '0u'
         if mask:
+            if source is None:
+                source = f'uint32_t({register("D", "29")})'
             low = displacement & mask
             displacement &= ~mask
             if low:
@@ -473,7 +481,7 @@ def lift_call(address, prologue, code, targets, symbols):
     symbols.update(staged)
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     helpers = []
-    driver = [f'static void body_0x{address}({args})\n{{{prologue}']
+    driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::StackBinding stack;{prologue}']
     for i, (raw, lifted, transfer) in enumerate(blocks):
         suffix = '' if i < 2 else f'_{i}'
         original = ('original' if not i else 'finish') + f'_0x{address}{suffix}'
@@ -488,8 +496,9 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {lifted}
 }}
 """)
-        exit_kind = ', sc3::decomp::Exit::Continue' if transfer else ''
-        driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}{exit_kind});')
+        exit_kind = 'Continue' if transfer else 'Return'
+        driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}, '
+                      f'sc3::decomp::Exit::{exit_kind}, &stack);')
         if transfer:
             driver.append('    ' + transfer)
     return '\n'.join(helpers + driver + ['}'])
