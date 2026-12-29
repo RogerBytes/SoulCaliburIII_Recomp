@@ -625,7 +625,7 @@ namespace sc3::offscreen
             setRegU32(ctx, 29, sp);
             const float wa = peekFloat(a + 0xCu), wb = peekFloat(b + 0xCu);
             const auto lerp = [&](float t) { callGame(addr::ColourLerp, rdram, ctx, runtime, {mixed, a, b}, t); };
-            if (peek<uint8_t>(addr::Game + 0xAD0u) < 2u)
+            if (memory::frameState(g_rdram).shadowBlendMode < 2u)
                 lerp(wb < wa ? 0.75f : 0.25f);
             else if (wa < 1.0f / 128.0f)
                 copy16(b, mixed);

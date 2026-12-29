@@ -15,7 +15,9 @@ namespace sc3::memory
         uint8_t noPackets;
         uint8_t overBudget;
         uint8_t skipped;
-        uint8_t remaining[42];
+        uint8_t reserved3[2];
+        uint8_t shadowBlendMode;
+        uint8_t remaining[39];
         uint32_t number;
         uint32_t finishCount;
     };

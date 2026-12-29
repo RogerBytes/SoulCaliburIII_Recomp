@@ -14,6 +14,7 @@ namespace sc3::memory
     static_assert(addr::NoPacketsByte == addr::NoGsPackets);
     static_assert(frameAddress + offsetof(FrameState, overBudget) == addr::OverBudget);
     static_assert(frameAddress + offsetof(FrameState, skipped) == addr::FrameSkipped);
+    static_assert(frameAddress + offsetof(FrameState, shadowBlendMode) == addr::Game + 0xad0);
     static_assert(frameAddress + offsetof(FrameState, finishCount) == addr::FinishCount);
 #ifdef SC3_NATIVE_MEMORY
     static_assert(frameAddress == frameBase);
