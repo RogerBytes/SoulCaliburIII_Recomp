@@ -1387,7 +1387,7 @@ namespace sc3
                     continue;
                 }
                 if (kerned)
-                    x = ps2_fadd(x, ps2_fmul(static_cast<float>(peek8(c.kerning() + code * 2u + 1u)), kernScale));
+                    x = ps2_fadd(x, ps2_fmul(static_cast<float>(c.advance(code)), kernScale));
                 else
                     x = ps2_fadd(x, advance);
                 if (spaced)
@@ -1399,20 +1399,20 @@ namespace sc3
             t.cursor.x = x;
         }
 
-        void textGlyph(TextCall &call, uint32_t code, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+        void textGlyph(TextCall &call, uint8_t code, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
         {
             auto &c = call.frame;
             auto &t = call.state;
             ++c.glyphCount();
-            const uint32_t st = c.glyphSt() + code * 16u;
+            const auto st = c.coordinates(code);
             const uint64_t z = c.depth();
             TextWrite w;
             w.reg = kGlyph;
             w.w[0] = 0x256u;
-            w.w[1] = peek64(st);
+            w.w[1] = st[0];
             w.w[2] = t.glyphColour();
             w.w[3] = (static_cast<uint64_t>(x0) & 0xFFFFu) | ((static_cast<uint64_t>(y0) & 0xFFFFu) << 16) | (z << 32);
-            w.w[4] = peek64(st + 8u);
+            w.w[4] = st[1];
             w.w[5] = (static_cast<uint64_t>(x1) & 0xFFFFu) | ((static_cast<uint64_t>(y1) & 0xFFFFu) << 16) | (z << 32);
             call.run.writes.push_back(w);
             call.run.cursor += 0x30u;
@@ -1467,7 +1467,7 @@ namespace sc3
                     ++c.packetWords();
                 }
                 int32_t y0 = ps2FpuCvtWS(y0f), y1 = ps2FpuCvtWS(y1f);
-                const uint32_t accented = peek8(c.descriptor() + 0x19u);
+                const bool accented = c.accented();
                 const int32_t offset = c.offset();
                 const bool shifted = offset != 0;
                 int32_t raised0 = y0 - offset, raised1 = y1 - offset, lowered0 = y0 + offset, lowered1 = y1 + offset;
@@ -1492,7 +1492,7 @@ namespace sc3
                     if (code == 0x20u)
                     {
                         if (kerned)
-                            kernAdvance = ps2_fmul(static_cast<float>(peek8(c.kerning() + 0x41u)), kernScale);
+                            kernAdvance = ps2_fmul(static_cast<float>(c.advance(0x20)), kernScale);
                         drawn = true;
                     }
                     else if (code == 0x0Au)
@@ -1522,9 +1522,8 @@ namespace sc3
                         int32_t gx0 = ps2FpuCvtWS(x0), gx1 = ps2FpuCvtWS(x1);
                         if (kerned)
                         {
-                            const uint32_t k = c.kerning() + code * 2u;
-                            const float shift = ps2_fmul(static_cast<float>(static_cast<int32_t>(peek8(k)) << 4), kernScale);
-                            kernAdvance = ps2_fmul(static_cast<float>(peek8(k + 1u)), kernScale);
+                            const float shift = ps2_fmul(static_cast<float>(c.bearing(code) << 4), kernScale);
+                            kernAdvance = ps2_fmul(static_cast<float>(c.advance(code)), kernScale);
                             const int32_t dx = ps2FpuCvtWS(shift);
                             gx1 -= dx;
                             gx0 -= dx;
@@ -1537,11 +1536,11 @@ namespace sc3
                                 const int8_t how = drawTables().shift(code);
                                 if (how > 0)
                                     gy0 = raised0, gy1 = raised1;
-                                else if (how < 0 && accented != 0u)
+                                else if (how < 0 && accented)
                                     gy0 = lowered0, gy1 = lowered1;
                             }
                             textGlyph(call, code, gx0, gy0, gx1, gy1);
-                            if (code >= 0xC0u && accented != 0u)
+                            if (code >= 0xC0u && accented)
                                 if (const uint8_t accent = peek8(drawTables().accents() + (code - 0xC0u)); accent != 0u)
                                     textGlyph(call, accent, gx0, y0, gx1, y1);
                         }
@@ -1670,8 +1669,7 @@ namespace sc3
             {
                 textCorners(c, t);
             }
-            c.output() = c.buffer();
-            poke64(c.buffer(), 0u);
+            c.clearBuffer();
             if (call.mode != 0)
             {
                 textState(call, 1u);
@@ -1693,17 +1691,14 @@ namespace sc3
                     break;
                 if (code < 0x23u || code >= 0x26u)
                 {
-                    const uint32_t out = c.output();
-                    poke8(out, code);
-                    c.output() = out + 1u;
+                    c.append(code);
                     continue;
                 }
-                if (peek8(c.buffer()) != 0u)
+                if (c.hasText())
                 {
-                    poke8(c.output(), 0u);
+                    c.terminate();
                     textRunBuffer(call);
-                    c.output() = c.buffer();
-                    poke64(c.buffer(), 0u);
+                    c.clearBuffer();
                 }
                 --c.input();
                 const uint32_t savedSp = getRegU32(ctx, 29), savedRa = getRegU32(ctx, 31);
@@ -1724,8 +1719,8 @@ namespace sc3
                 if (what != 0u && call.mode != 0)
                     textState(call, what);
             }
-            poke8(c.output(), 0u);
-            if (peek8(c.buffer()) != 0u)
+            c.terminate();
+            if (c.hasText())
                 textRunBuffer(call);
             if (call.mode != 0)
                 textEnd(call);

@@ -3,6 +3,8 @@
 #include "sc3_ram.h"
 #include "sc3_text_state.h"
 
+#include <cstring>
+
 namespace sc3::memory
 {
     class TextFrame
@@ -49,6 +51,33 @@ namespace sc3::memory
         float &widest() { return word<float>(layout() + 0x58); }
         float &aspect() { return word<float>(layout() + 0x5c); }
         uint32_t &output() { return word<uint32_t>(outputSlot()); }
+
+        bool accented() { return word<uint8_t>(descriptor() + 0x19) != 0; }
+        uint8_t advance(uint8_t code) { return word<uint8_t>(kerning() + code * 2u + 1u); }
+        uint8_t bearing(uint8_t code) { return word<uint8_t>(kerning() + code * 2u); }
+
+        std::array<uint64_t, 2> coordinates(uint8_t code)
+        {
+            const uint32_t first = glyphSt() + code * 16u;
+            return {word<uint64_t>(first), word<uint64_t>(first + 8)};
+        }
+
+        void clearBuffer()
+        {
+            output() = buffer();
+            word<uint64_t>(buffer()) = 0;
+        }
+
+        bool hasText() { return word<uint8_t>(buffer()) != 0; }
+
+        void append(uint8_t code)
+        {
+            const uint32_t at = output();
+            word<uint8_t>(at) = code;
+            output() = at + 1;
+        }
+
+        void terminate() { word<uint8_t>(output()) = 0; }
 
         void resetLayout(const TextState &state)
         {
