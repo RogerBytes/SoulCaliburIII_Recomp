@@ -80,7 +80,10 @@ For a table base plus a variable index, the generator tracks the original index
 through register copies and constant adjustments. A lookup inside the same record
 uses the native field and a byte offset. An index that leaves the record or crosses
 its boundary uses the normal segmented view. Quadword and partial-word accesses
-apply alignment after the complete effective address is known.
+apply alignment after adding the low bits of the displacement to the base.
+The memory layer binds the aligned span and gives the merge helper its byte
+lane. This preserves carries across word boundaries and 32-bit wraparound.
+Bases loaded from memory also use the record binding with a signed displacement.
 
 Stack slots use signed offsets from the block's incoming stack pointer. A copied
 pointer to a local keeps its frame binding even if later code replaces the stack
