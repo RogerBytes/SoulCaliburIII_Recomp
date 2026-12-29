@@ -634,6 +634,34 @@ def guarded_prefix(setup, guard, staged):
     return '\n'.join(code), setup[branch + 1:], head.stores
 
 
+def prepare_link(leaf, offset, delay):
+    leaf.define('D', '31', f'cpu.pc + 0x{offset:x}u')
+    if delay.strip():
+        leaf.statements([delay])
+
+
+def original_entries(raw, targets):
+    labels = '\n'.join(f'        case 0x{target}u: goto L_{target};' for target in targets)
+    return f"""if (entry)
+    {{
+        switch (entry)
+        {{
+{labels}
+        default: bozo_resume_failed(rdram, ctx, rt, entry); return;
+        }}
+    }}
+    {raw}"""
+
+
+def block_name(address, index, *, original):
+    if original:
+        prefix = 'finish' if index else 'original'
+    else:
+        prefix = 'continuation' if index else 'leaf'
+    suffix = f'_{index}' if index > 1 else ''
+    return f'{prefix}_0x{address}{suffix}'
+
+
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
     if not calls or targets[:len(calls)] != [call['resume'] for call in calls]:
@@ -673,9 +701,7 @@ def lift_call(address, prologue, code, targets, symbols):
             if guard and not start:
                 prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
             before.statements(lines)
-            before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
-            if call['delay'].strip():
-                before.statements([call['delay']])
+            prepare_link(before, offset, call['delay'])
             raw = code[start:call.start('transfer')].strip()
             lifted = before.emit()
             if prefix:
@@ -694,22 +720,11 @@ def lift_call(address, prologue, code, targets, symbols):
         if internal and not guard:
             finish.append('    ' + ret[0])
             lifted = conditional([line.strip() for line in finish], internal, staged, allow_link=True)
-            helper = 'finish_0x' + address + (f'_{len(calls)}' if len(calls) > 1 else '')
-            cases = []
+            helper = block_name(address, len(calls), original=True)
             for target in internal:
                 jump = f'goto L_{target};'
                 prologue = prologue.replace(jump, f'return {helper}(rdram, ctx, rt, entry);')
-                cases.append(f'        case 0x{target}u: {jump}')
-            labels = '\n'.join(cases)
-            finish[0] = f"""if (entry)
-    {{
-        switch (entry)
-        {{
-{labels}
-        default: bozo_resume_failed(rdram, ctx, rt, entry); return;
-        }}
-    }}
-    {finish[0]}"""
+            finish[0] = original_entries(finish[0], internal)
         else:
             after = Leaf(staged, allow_link=True)
             after.statements(finish)
@@ -727,9 +742,8 @@ def lift_call(address, prologue, code, targets, symbols):
     helpers = []
     driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::StackBinding stack;{prologue}']
     for i, (raw, lifted, transfer) in enumerate(blocks):
-        suffix = '' if i < 2 else f'_{i}'
-        original = ('original' if not i else 'finish') + f'_0x{address}{suffix}'
-        replacement = ('leaf' if not i else 'continuation') + f'_0x{address}{suffix}'
+        original = block_name(address, i, original=True)
+        replacement = block_name(address, i, original=False)
         result = 'unsigned' if guard and not i else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
