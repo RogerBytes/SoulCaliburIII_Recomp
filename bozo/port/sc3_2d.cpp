@@ -1689,7 +1689,7 @@ namespace sc3
                     break;
                 if (code < 0x23u || code >= 0x26u)
                 {
-                    c.append(code);
+                    c.append(code, [&] { textRunBuffer(call); });
                     continue;
                 }
                 if (c.hasText())
@@ -1710,6 +1710,7 @@ namespace sc3
                 setRegU32(ctx, 31, addr::TextFormatReturn);
                 ctx->pc = addr::TextFormat;
                 runGuest(fn::TextFormat, rdram, ctx, runtime);
+                c.validateOutput();
                 const uint32_t what = getRegU32(ctx, 2);
                 setRegU32(ctx, 29, savedSp);
                 setRegU32(ctx, 31, savedRa);

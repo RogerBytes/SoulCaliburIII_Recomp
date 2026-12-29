@@ -40,11 +40,12 @@ static void checkFrame(uint8_t *ram, uint32_t sp)
 
     frame.clearBuffer();
     assert(!frame.hasText() && read(layout + 0x60) == sp + 0x10);
-    frame.append('A');
+    const auto unexpected = [] { assert(false); };
+    frame.append('A', unexpected);
     assert(frame.hasText() && frame.output() == sp + 0x11);
     set(layout + 0x60, sp + 0x12);
     set(sp + 0x11, uint8_t{'B'});
-    frame.append('C');
+    frame.append('C', unexpected);
     frame.terminate();
     assert(read(sp + 0x10) == 0x434241 && frame.output() == sp + 0x13);
     set(layout + 0x10, -0.5f);

@@ -70,14 +70,31 @@ namespace sc3::memory
 
         bool hasText() { return word<uint8_t>(buffer()) != 0; }
 
-        void append(uint8_t code)
+        void validateOutput()
         {
+            if (output() - buffer() >= layout() - buffer())
+                clearBuffer();
+        }
+
+        void terminate()
+        {
+            validateOutput();
+            word<uint8_t>(output()) = 0;
+        }
+
+        void append(uint8_t code, auto consume)
+        {
+            validateOutput();
+            if (output() == layout() - 1)
+            {
+                terminate();
+                consume();
+                clearBuffer();
+            }
             const uint32_t at = output();
             word<uint8_t>(at) = code;
             output() = at + 1;
         }
-
-        void terminate() { word<uint8_t>(output()) = 0; }
 
         void resetLayout(const TextState &state)
         {
