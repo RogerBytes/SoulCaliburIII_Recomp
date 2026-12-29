@@ -264,6 +264,12 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[4].ud[0] = 0;
             callResult = alternate ? base : 0;
             break;
+        case 0x3c96a0:
+            input.r[4].ud[0] = base;
+            input.r[5].ud[0] = input.r[6].ud[0] = 0;
+            store<uint32_t>(image, base + 0x1f3c, alternate ? 0 : 0x820000);
+            store<uint32_t>(image, 0x820000, 0x123450);
+            break;
         case 0x3c4290:
             input.r[4].ud[0] = base;
             store<uint32_t>(image, base + 0xa5c, alternate ? 0 : 0xfffffffcu);
@@ -668,6 +674,16 @@ int main()
                         entry = item.loop.pc;
                         if (i == 4 && item.address == 0x15e7f8)
                             input.r[8].ud[0] = input.r[7].ud[0] = 0;
+                        if (i == 4 && item.address == 0x244848)
+                        {
+                            constexpr uint32_t base = 0x810000;
+                            input.r[9].ud[0] = base;
+                            input.r[10].ud[0] = 126;
+                            input.r[11].ud[0] = base + 16;
+                            input.r[12].ud[0] = base + 12;
+                            input.r[13].ud[0] = base + 8;
+                            input.r[14].ud[0] = base + 4;
+                        }
                         if (i == 4 && item.address == 0x2f11c8)
                             input.r[9].ud[0] = 0;
                         if (i == 4 && item.address == 0x447880)
