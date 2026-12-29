@@ -135,6 +135,33 @@ static void prepareLoop(const Case &item, int i, R5900Context &input, uint8_t *r
         using bozo::decomp::store;
         switch (item.address)
         {
+        case 0x15e7f8:
+            store<uint32_t>(image, base + 0x5c, length);
+            store<uint32_t>(image, base + 0x60, 0);
+            store<uint32_t>(image, base + 0x68, 0);
+            break;
+        case 0x1dd280:
+            input.r[5].ud[0] = 0;
+            store<uint16_t>(image, base + 10, i == 2 ? 0xffff : 0);
+            break;
+        case 0x29e368:
+        case 0x29e3c8:
+            input.r[5].ud[0] = 0x830000;
+            store<uint32_t>(image, base + 0x54, 0x820000);
+            store<uint8_t>(image, 0x820001, length);
+            store<uint32_t>(image, 0x820010, 0x840000);
+            store<uint32_t>(image, 0x820014, 0x840010);
+            break;
+        case 0x3da150: store<uint32_t>(image, 0x63bafc, length); break;
+        case 0x3db4c0: store<uint32_t>(image, 0x63f390, length); break;
+        case 0x41bec8: store<uint32_t>(image, base + 0xa00, length); break;
+        case 0x42b5a8:
+            input.r[6].ud[0] = 0x820000;
+            input.r[7].ud[0] = 0x830000;
+            store<uint32_t>(image, base, length ? 12 : 0);
+            store<uint32_t>(image, base + 16, length == 2 ? 12 : 0);
+            store<uint32_t>(image, base + 32, 0);
+            break;
         case 0x1a02a0:
             store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
             store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
@@ -349,6 +376,25 @@ int main()
             const auto &item = cases[n];
             std::seed_seq seed{31u, item.address, static_cast<uint32_t>(pattern)};
             std::mt19937 rng(seed);
+            if (item.address == 0x1305f8)
+            {
+                constexpr uint32_t entry = 0x130620;
+                R5900Context expected{}, result{};
+                expected.r[3].ud[0] = 1;
+                expected.r[4].ud[0] = 3;
+                expected.r[5].ud[0] = 0x810000;
+                expected.cycleLimit = 64;
+                std::memcpy(&result, &expected, sizeof(result));
+                item.original(ram.data(), &expected, nullptr, entry);
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (std::memcmp(&result, &expected, sizeof(result)) || result.leaving ||
+                    result.r[4].ud[0] != 1 || result.r[5].ud[0] != 0x810004)
+                {
+                    std::fprintf(stderr, "loop resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
             if (item.address == 0x118b00)
             {
                 constexpr uint32_t entry = 0x118b50;
@@ -569,6 +615,12 @@ int main()
                     if (i % 5 == 4)
                     {
                         entry = item.loop.pc;
+                        if (i == 4 && item.address == 0x15e7f8)
+                            input.r[8].ud[0] = input.r[7].ud[0] = 0;
+                        if (i == 4 && item.address == 0x2f11c8)
+                            input.r[9].ud[0] = 0;
+                        if (i == 4 && item.address == 0x447880)
+                            input.r[8].ud[0] = 0;
                         if (i <= 14)
                             input.r[4 + i / 5].ud[0] = 0;
                         if (i == 19)

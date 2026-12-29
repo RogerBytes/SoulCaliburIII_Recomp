@@ -200,6 +200,27 @@ class LiftTests(unittest.TestCase):
         bad = source.replace('L_100030:;', WRITE + '\nL_100030:;')
         self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
 
+    def test_loop_resume_inside_forward_branch_runs_a_partial_iteration_once(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100030; } }'
+        branch = ('{ const bool c = BZ_D(2) != BZ_D(0); ' + WRITE + ' if (c) { '
+                  'if (bozo::checkpoint(rdram, ctx, rt, 32, 0x100020u)) return; goto L_100020; } }')
+        source = body('\n'.join([READ, 'L_100020:;', guard, WRITE, 'L_100030:;', branch, '']))
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100020u: goto L_100020;\n        case 0x100030u: goto L_100030;\n'
+                                '        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'loop')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100030u: goto step_entry;', driver)
+        self.assertIn('case 0x100030u: goto L_100030;', text)
+        self.assertIn('rt, entry, originalStep_', driver)
+        self.assertLess(driver.index('while ('), driver.rindex('entry = 0;'))
+        self.assertLess(driver.rindex('entry = 0;'), driver.index('bozo::checkpoint('))
+        _, steps = verify.loop_case(text, source, '100008')
+        self.assertIn('0x100020, 32, 0}', steps)
+        overflow = source.replace(WRITE, '\n'.join([WRITE] * 128), 1)
+        self.assertEqual(lift.lift('100008', overflow), ('checkpoint', None))
+
     def test_loop_iteration_samples_before_delay_and_checks_only_on_repeat(self):
         branch = ('{ const bool c = BZ_D(2) != BZ_D(0); BZ_D(2) = BZ_D(3); if (c) { '
                   'if (bozo::checkpoint(rdram, ctx, rt, 32, 0x100020u)) return; goto L_100020; } }')
