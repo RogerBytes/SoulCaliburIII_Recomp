@@ -192,6 +192,20 @@ namespace sc3::decomp
             std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
     }
 
+    void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference)
+    {
+        const uint32_t limit = reference.u[3] & 0x7fffffffu;
+        uint32_t flags = 0;
+        for (unsigned axis = 0; axis < 3; ++axis)
+        {
+            if (bozo::ps2f::lt(limit, point.u[axis]))
+                flags |= 1u << (2 * axis);
+            if (bozo::ps2f::lt(point.u[axis], limit | 0x80000000u))
+                flags |= 2u << (2 * axis);
+        }
+        cpu.vu0_clip_flags = ((cpu.vu0_clip_flags << 6) | flags) & 0xffffffu;
+    }
+
     void copyMeshLights(Memory &memory, R5900Context &cpu)
     {
         using meshes::MeshSetup;
