@@ -10,7 +10,7 @@ namespace sc3::audio
             const uint32_t group = getRegU32(ctx, 4) & 0xFFu;
             const uint32_t level = getRegU32(ctx, 6);
             const auto &fades = memory::groupFades(rdram);
-            if (group >= fades.tasks.size() || level == 0u)
+            if (!fades.accepts(group, level))
             {
                 fn::GroupFade(rdram, ctx, runtime);
                 return;

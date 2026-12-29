@@ -10,7 +10,9 @@ namespace sc3::rae
     inline void setFighterSlot(uint8_t *ram, uint32_t fighter, uint32_t slot)
     {
         const auto value = static_cast<uint16_t>(slot);
-        memory::write(ram, (fighter + 0x1c8) & kRamMask, &value, sizeof(value));
+        const auto base = fighter & kRamMask;
+        if (base <= kRamBytes - 0x1c8 - sizeof(value))
+            memory::write(ram, base + 0x1c8, &value, sizeof(value));
     }
 
     inline void shortenCardMessage(uint8_t *ram, uint32_t stack, uint32_t object)

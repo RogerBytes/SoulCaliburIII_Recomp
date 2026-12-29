@@ -14,13 +14,18 @@ namespace sc3::memory
     {
         std::array<uint32_t, 32> tasks;
 
+        bool accepts(uint32_t group, uint32_t level) const
+        {
+            return group < tasks.size() && level && (level & kRamMask) <= kRamBytes - sizeof(float);
+        }
+
         float target(const uint8_t *ram, uint32_t group, uint32_t level, float requested) const
         {
             constexpr uint32_t targetOffset = std::string_view(region::kBootElf) == "SLUS_212.16" ? 0x50u : 0x54u;
-            const auto task = tasks[group];
-            if (!task)
+            const auto task = tasks[group] & kRamMask;
+            if (!task || task > kRamBytes - targetOffset - sizeof(float))
                 return requested;
-            const auto running = load<float>(ram, (task + targetOffset) & kRamMask);
+            const auto running = load<float>(ram, task + targetOffset);
             return audio::fadeTarget(true, running, load<float>(ram, level & kRamMask), requested);
         }
 

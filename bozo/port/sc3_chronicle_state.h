@@ -18,7 +18,7 @@ namespace sc3::memory
 
         bool valid() const
         {
-            return id >= 0x1000000 && id < 0x2000000 && size && size <= 8 && most > 0 && most <= 5000 && now <= most;
+            return id >= 0x1000000 && id < kRamBytes && size && size <= 8 && most > 0 && most <= 5000 && now <= most;
         }
 
         void hold(uint32_t player, uint32_t which)
