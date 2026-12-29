@@ -25,8 +25,6 @@ namespace sc3::textures
 
     namespace
     {
-        constexpr uint32_t kModelCopyMin = 0x1000u;
-        constexpr uint32_t kSector = 2048u;
 
         struct Group
         {
@@ -40,9 +38,7 @@ namespace sc3::textures
         TextureKeys &g_pack = *g_packOwner;
         bool g_ready = false;
         uint8_t *g_rdram = nullptr;
-        int64_t g_olkLbn = -1;
-        uint32_t g_requestDest = 0, g_requestPos = 0;
-        bool g_requestPending = false;
+        loads::OlkIndex g_index;
         Reads g_reads;
         std::vector<Group> g_building;
         uint64_t g_frames = 0, g_upload = 0;
@@ -154,32 +150,25 @@ namespace sc3::textures
             noteCall(ctx, ra);
     }
 
-    void noteRequest(R5900Context *ctx)
+    void noteRequest(loads::FileRequest file)
     {
-        if (getRegU32(ctx, 5) == 1u && g_olkLbn < 0)
-        {
-            g_requestDest = getRegU32(ctx, 8);
-            g_requestPos = getRegU32(ctx, 6);
-            g_requestPending = true;
-        }
+        g_index.request(file);
     }
 
-    void noteReadBefore(uint8_t *rdram, R5900Context *ctx)
+    void noteReadBefore(uint8_t *rdram, loads::DiscRead read)
     {
         g_rdram = rdram;
-        const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-        if (g_olkLbn < 0 && g_requestPending && buffer == (g_requestDest & kRamMask) && (g_requestPos % kSector) == 0u)
-            g_olkLbn = static_cast<int64_t>(lbn) - g_requestPos / kSector;
-        if (g_olkLbn >= 0 && lbn >= g_olkLbn && sectors != 0u)
-            noteRead(g_reads, buffer, buffer + sectors * kSector, static_cast<uint64_t>(lbn - g_olkLbn) * kSector);
+        g_index.locate(read);
+        if (const auto offset = g_index.offset(read))
+            noteRead(g_reads, read.buffer, read.buffer + read.bytes(), *offset);
     }
 
-    void noteCopy(uint8_t *rdram, R5900Context *ctx)
+    void noteCopy(uint8_t *rdram, loads::ModelCopy model)
     {
         g_rdram = rdram;
-        const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
-        if (size >= kModelCopyMin && size < kRamBytes)
+        if (model.tracked())
         {
+            const auto [to, from, size] = model;
             auto read = g_reads.upper_bound(from);
             if (read != g_reads.begin() && from + size <= (--read)->second.end)
                 noteRead(g_reads, to, to + size, read->second.olk + (from - read->first));
@@ -249,7 +238,7 @@ namespace sc3::textures
 
     void state(bozo::state::Archive &a, uint8_t *rdram)
     {
-        bozo::state::fields(a, g_olkLbn, g_requestDest, g_requestPos, g_requestPending, g_reads, g_frames);
+        bozo::state::fields(a, g_index.firstSector, g_index.destination, g_index.position, g_index.pending, g_reads, g_frames);
         if (!a.loading())
             return;
         g_rdram = rdram;

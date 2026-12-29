@@ -3,6 +3,7 @@
 #pragma once
 
 #include "sc3_port.h"
+#include "sc3_load_request.h"
 #include "sc3_texture_pack.h"
 
 namespace sc3::textures
@@ -14,8 +15,8 @@ namespace sc3::textures
     // copy the part sits in first (Character Creation CALLs every item's before drawing any).
     TexturePtr atHook(uint64_t tex0, uint32_t width, uint32_t height, uint32_t part = 0);
     void noteDepthLink(R5900Context *ctx);
-    void noteRequest(R5900Context *ctx);
-    void noteReadBefore(uint8_t *rdram, R5900Context *ctx);
-    void noteCopy(uint8_t *rdram, R5900Context *ctx);
+    void noteRequest(loads::FileRequest file);
+    void noteReadBefore(uint8_t *rdram, loads::DiscRead read);
+    void noteCopy(uint8_t *rdram, loads::ModelCopy copy);
     void state(bozo::state::Archive &a, uint8_t *rdram);
 }
