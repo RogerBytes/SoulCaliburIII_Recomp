@@ -185,7 +185,7 @@ namespace sc3::frame
                     for (const char *p = text; *p;)
                     {
                         char *end = nullptr;
-                        list.push_back(static_cast<uint32_t>(std::strtoul(p, &end, 16)) & 0x1FFFFFCu);
+                        list.push_back(memory::traceClockOffset(static_cast<uint32_t>(std::strtoul(p, &end, 16))));
                         p = *end ? end + 1 : end;
                     }
                 return list;

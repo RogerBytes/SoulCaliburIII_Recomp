@@ -2,11 +2,17 @@
 
 #include "sc3_global_record.h"
 #include "sc3_region.h"
+#include "sc3_ram.h"
 
 #include <utility>
 
 namespace sc3::memory
 {
+    constexpr uint32_t traceClockOffset(uint32_t address)
+    {
+        return address & kRamMask & ~3u;
+    }
+
     constexpr uint32_t frameAddress = addr::FrameNumber - offsetof(FrameState, number);
     static_assert(frameAddress + offsetof(FrameState, finished) == addr::FinishFlag);
     static_assert(frameAddress + offsetof(FrameState, inlineEffects) == addr::InlineByte);
