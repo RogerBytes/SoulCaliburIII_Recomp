@@ -115,6 +115,154 @@ struct NativeImage
 };
 #endif
 
+static void prepareLoop(const Case &item, int i, R5900Context &input, uint8_t *ram, uint8_t *actual)
+{
+    constexpr uint32_t base = 0x810000;
+    const uint32_t length = 2 - i;
+    input.r[4].ud[0] = base;
+    if (item.address == 0x226488)
+    {
+        input.r[5].ud[0] = 0x820000;
+        input.r[6].ud[0] = 0;
+        input.r[7].ud[0] = length;
+        input.r[8].ud[0] = 4;
+    }
+    for (auto *image : {ram, actual})
+    {
+        using bozo::decomp::store;
+        switch (item.address)
+        {
+        case 0x1a02a0:
+            store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
+            store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
+            break;
+        case 0x2cd270: store<uint8_t>(image, 0x5a7c38, i == 2 ? 0xff : 0); break;
+        case 0x2e8810:
+        case 0x2e8930:
+            store<uint8_t>(image, base + 0x144, length);
+            store<uint32_t>(image, base + 0x50, 0x820000);
+            store<uint32_t>(image, base + 0x54, 0x830000);
+            break;
+        case 0x2e8f60:
+        case 0x44ad68:
+            store<uint8_t>(image, base + 0xa4, length);
+            store<uint32_t>(image, base + 0x5c, 0x820000);
+            store<uint32_t>(image, base + 0x60, 0x830000);
+            break;
+        case 0x39a1e0:
+        case 0x39a250:
+            store<uint32_t>(image, 0x62d7b4, length);
+            store<uint32_t>(image, 0x54d248, base);
+            break;
+        case 0x39fe48:
+            store<uint32_t>(image, 0x54d244, 0x820000);
+            store<uint32_t>(image, 0x821a48, length);
+            break;
+        case 0x44f108:
+            store<uint8_t>(image, base + 0x110, length);
+            store<uint32_t>(image, base + 0x108, 0x820000);
+            store<uint32_t>(image, base + 0x10c, 0x830000);
+            break;
+        }
+    }
+}
+
+static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *ram, uint8_t *actual)
+{
+    const bool alternate = i >= 6;
+    constexpr uint32_t base = 0x810000;
+    for (auto *image : {ram, actual})
+    {
+        using bozo::decomp::store;
+        switch (item.address)
+        {
+        case 0x14dc38:
+            store<uint32_t>(image, 0x469234, base);
+            store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
+            store<uint8_t>(image, base + 0xef, alternate ? 0 : 0xff);
+            break;
+        case 0x151220:
+            input.r[5].ud[0] = 0;
+            store<uint32_t>(image, 0x473928, base);
+            store<uint32_t>(image, base + 0x1c, alternate ? 0xffffffffu : 0);
+            break;
+        case 0x195478: input.r[5].ud[0] = alternate ? 0xff : 0; break;
+        case 0x1958c0: input.r[6].ud[0] = !alternate; break;
+        case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
+        case 0x19afd0:
+        case 0x1ad2f0: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 8); break;
+        case 0x1a3b30: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 21); break;
+        case 0x1a23b0:
+        case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
+        case 0x1b01d8:
+            store<uint16_t>(image, 0x4ed708, !alternate);
+            store<uint32_t>(image, 0x4ed7ec, 1);
+            store<uint32_t>(image, 0x4ed7dc, base);
+            break;
+        case 0x1e0750:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x496c, alternate ? 0 : 5);
+            break;
+        case 0x20d490:
+        case 0x20d4e0:
+        case 0x20d5c0:
+            input.r[4].ud[0] = item.address == 0x20d4e0 ? 0x507278 : 0;
+            input.r[5].ud[0] = item.address == 0x20d5c0 && alternate ? base : 0;
+            store<uint32_t>(image, 0x507280, base);
+            store<uint32_t>(image, 0x507284, alternate ? base : 0x820000);
+            break;
+        case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
+        case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
+        case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
+        case 0x26c898:
+            store<uint32_t>(image, 0x529e40, alternate ? base : 0);
+            store<uint32_t>(image, 0x529e44, base);
+            break;
+        case 0x290cb0:
+        case 0x30b240:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
+            break;
+        case 0x2a64f8: store<uint32_t>(image, 0x616b20, !alternate); break;
+        case 0x2ac960:
+        case 0x2ac990: store<uint32_t>(image, 0x507e4c, !alternate); break;
+        case 0x2b3578: store<uint16_t>(image, 0x4ed708, !alternate); break;
+        case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
+        case 0x2f2998:
+            input.r[5].ud[0] = base;
+            store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+            break;
+        case 0x2c2910:
+            input.r[4].ud[0] = 0;
+            store<uint32_t>(image, 0x5324d0, base);
+            store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+            break;
+        case 0x30fc20:
+        case 0x44f5b8:
+            input.r[4].ud[0] = base;
+            store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
+            break;
+        case 0x3c2b80:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x1fc0, 0x820000);
+            store<uint32_t>(image, 0x821144, alternate);
+            break;
+        case 0x3e9d08:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 4, alternate ? 0 : 3);
+            break;
+        case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
+        case 0x3f1598:
+        case 0x3f1690: store<uint32_t>(image, 0x55eda0, alternate ? 2 : 0); break;
+        case 0x3f1618: store<uint32_t>(image, 0x55eda0, alternate); break;
+        case 0x40b278: store<uint32_t>(image, 0x5741e0, !alternate); break;
+        case 0x447d50: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 11); break;
+        case 0x43b3e0: store<uint32_t>(image, 0x5792c8, alternate ? 0 : 0xffffffffu); break;
+        case 0x43ba70: store<uint32_t>(image, 0x5792c4, alternate ? 0 : 0xffffffffu); break;
+        }
+    }
+}
+
 int main()
 {
 #ifdef SC3_NATIVE_MEMORY
@@ -336,56 +484,7 @@ int main()
                 if (item.loop.step)
                 {
                     if (item.loop.cleanup && pattern == 0 && i < 3)
-                    {
-                        constexpr uint32_t base = 0x810000;
-                        const uint32_t length = 2 - i;
-                        input.r[4].ud[0] = base;
-                        if (item.address == 0x226488)
-                        {
-                            input.r[5].ud[0] = 0x820000;
-                            input.r[6].ud[0] = 0;
-                            input.r[7].ud[0] = length;
-                            input.r[8].ud[0] = 4;
-                        }
-                        for (auto *image : {ram.data(), actual.data()})
-                        {
-                            using bozo::decomp::store;
-                            switch (item.address)
-                            {
-                            case 0x1a02a0:
-                                store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
-                                store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
-                                break;
-                            case 0x2cd270: store<uint8_t>(image, 0x5a7c38, i == 2 ? 0xff : 0); break;
-                            case 0x2e8810:
-                            case 0x2e8930:
-                                store<uint8_t>(image, base + 0x144, length);
-                                store<uint32_t>(image, base + 0x50, 0x820000);
-                                store<uint32_t>(image, base + 0x54, 0x830000);
-                                break;
-                            case 0x2e8f60:
-                            case 0x44ad68:
-                                store<uint8_t>(image, base + 0xa4, length);
-                                store<uint32_t>(image, base + 0x5c, 0x820000);
-                                store<uint32_t>(image, base + 0x60, 0x830000);
-                                break;
-                            case 0x39a1e0:
-                            case 0x39a250:
-                                store<uint32_t>(image, 0x62d7b4, length);
-                                store<uint32_t>(image, 0x54d248, base);
-                                break;
-                            case 0x39fe48:
-                                store<uint32_t>(image, 0x54d244, 0x820000);
-                                store<uint32_t>(image, 0x821a48, length);
-                                break;
-                            case 0x44f108:
-                                store<uint8_t>(image, base + 0x110, length);
-                                store<uint32_t>(image, base + 0x108, 0x820000);
-                                store<uint32_t>(image, base + 0x10c, 0x830000);
-                                break;
-                            }
-                        }
-                    }
+                        prepareLoop(item, i, input, ram.data(), actual.data());
                     if (item.loop.cleanup && i % 10 == 7)
                         entry = item.loop.cleanup;
                     if (i % 5 == 4)
@@ -420,100 +519,7 @@ int main()
                         callResult = i / 6;
                     }
                     if (item.cleanup && pattern == 0 && i < 12)
-                    {
-                        const bool alternate = i >= 6;
-                        constexpr uint32_t base = 0x810000;
-                        for (auto *image : {ram.data(), actual.data()})
-                        {
-                            using bozo::decomp::store;
-                            switch (item.address)
-                            {
-                            case 0x14dc38:
-                                store<uint32_t>(image, 0x469234, base);
-                                store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
-                                store<uint8_t>(image, base + 0xef, alternate ? 0 : 0xff);
-                                break;
-                            case 0x151220:
-                                input.r[5].ud[0] = 0;
-                                store<uint32_t>(image, 0x473928, base);
-                                store<uint32_t>(image, base + 0x1c, alternate ? 0xffffffffu : 0);
-                                break;
-                            case 0x195478: input.r[5].ud[0] = alternate ? 0xff : 0; break;
-                            case 0x1958c0: input.r[6].ud[0] = !alternate; break;
-                            case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
-                            case 0x19afd0:
-                            case 0x1ad2f0: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 8); break;
-                            case 0x1a3b30: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 21); break;
-                            case 0x1a23b0:
-                            case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
-                            case 0x1b01d8:
-                                store<uint16_t>(image, 0x4ed708, !alternate);
-                                store<uint32_t>(image, 0x4ed7ec, 1);
-                                store<uint32_t>(image, 0x4ed7dc, base);
-                                break;
-                            case 0x1e0750:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 0x496c, alternate ? 0 : 5);
-                                break;
-                            case 0x20d490:
-                            case 0x20d4e0:
-                            case 0x20d5c0:
-                                input.r[4].ud[0] = item.address == 0x20d4e0 ? 0x507278 : 0;
-                                input.r[5].ud[0] = item.address == 0x20d5c0 && alternate ? base : 0;
-                                store<uint32_t>(image, 0x507280, base);
-                                store<uint32_t>(image, 0x507284, alternate ? base : 0x820000);
-                                break;
-                            case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
-                            case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
-                            case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
-                            case 0x26c898:
-                                store<uint32_t>(image, 0x529e40, alternate ? base : 0);
-                                store<uint32_t>(image, 0x529e44, base);
-                                break;
-                            case 0x290cb0:
-                            case 0x30b240:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
-                                break;
-                            case 0x2a64f8: store<uint32_t>(image, 0x616b20, !alternate); break;
-                            case 0x2ac960:
-                            case 0x2ac990: store<uint32_t>(image, 0x507e4c, !alternate); break;
-                            case 0x2b3578: store<uint16_t>(image, 0x4ed708, !alternate); break;
-                            case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
-                            case 0x2f2998:
-                                input.r[5].ud[0] = base;
-                                store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
-                                break;
-                            case 0x2c2910:
-                                input.r[4].ud[0] = 0;
-                                store<uint32_t>(image, 0x5324d0, base);
-                                store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
-                                break;
-                            case 0x30fc20:
-                            case 0x44f5b8:
-                                input.r[4].ud[0] = base;
-                                store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
-                                break;
-                            case 0x3c2b80:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 0x1fc0, 0x820000);
-                                store<uint32_t>(image, 0x821144, alternate);
-                                break;
-                            case 0x3e9d08:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 4, alternate ? 0 : 3);
-                                break;
-                            case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
-                            case 0x3f1598:
-                            case 0x3f1690: store<uint32_t>(image, 0x55eda0, alternate ? 2 : 0); break;
-                            case 0x3f1618: store<uint32_t>(image, 0x55eda0, alternate); break;
-                            case 0x40b278: store<uint32_t>(image, 0x5741e0, !alternate); break;
-                            case 0x447d50: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 11); break;
-                            case 0x43b3e0: store<uint32_t>(image, 0x5792c8, alternate ? 0 : 0xffffffffu); break;
-                            case 0x43ba70: store<uint32_t>(image, 0x5792c4, alternate ? 0 : 0xffffffffu); break;
-                            }
-                        }
-                    }
+                        prepareGuard(item, i, input, ram.data(), actual.data());
                     if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
                         input.r[29].ud[0] = 0x400000;
