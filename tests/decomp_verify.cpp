@@ -4,9 +4,16 @@
 
 #include <cstdio>
 #include <random>
+#include <span>
 #include <vector>
 
 void bozo_resume_failed(uint8_t *, R5900Context *, Runtime *, uint32_t) { std::abort(); }
+
+struct Resume
+{
+    sc3::decomp::Leaf continuation;
+    uint32_t pc, cycles;
+};
 
 struct Case
 {
@@ -14,24 +21,25 @@ struct Case
     sc3::decomp::Original original, replacement;
     sc3::decomp::Leaf leaf;
     unsigned tails;
-    sc3::decomp::Leaf continuation = nullptr;
-    uint32_t resume = 0;
+    std::span<const Resume> resumes{};
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
 static Flow flow;
-static unsigned calls;
+static unsigned calls, stop;
 static uint32_t callResult;
-static R5900Context arguments;
+static R5900Context arguments[16], expectedArguments[16];
 
 void bozo_yield(uint8_t *, R5900Context *ctx, Runtime *) { ctx->leaving = 1; }
 
 static void simulateCall(R5900Context *ctx)
 {
-    ++calls;
-    std::memcpy(&arguments, ctx, sizeof(arguments));
-    ctx->pc = getRegU32(ctx, 31) + (flow == Flow::Redirect ? 4 : 0);
-    ctx->leaving = flow == Flow::Leave;
+    if (calls >= std::size(arguments))
+        std::abort();
+    const bool selected = calls == stop;
+    std::memcpy(&arguments[calls++], ctx, sizeof(*ctx));
+    ctx->pc = getRegU32(ctx, 31) + (selected && flow == Flow::Redirect ? 4 : 0);
+    ctx->leaving = selected && flow == Flow::Leave;
     ctx->r[2].ud[0] = callResult;
     ctx->r[31].ud[0] = 0x11223344;
     ctx->fu[0] = 0xbf800000;
@@ -97,7 +105,9 @@ int main()
     std::mt19937 rng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
-    std::vector<unsigned> paths(std::size(cases));
+    std::vector<std::vector<unsigned>> paths;
+    for (const auto &item : cases)
+        paths.emplace_back(item.resumes.size());
     unsigned total = 0;
     for (int pattern : {-1, 1, 0})
     {
@@ -114,8 +124,11 @@ int main()
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
-            for (int i = 0; i < 40; ++i)
+            const auto passes = std::max<size_t>(1, item.resumes.size());
+            for (size_t trial = 0; trial < 40 * passes; ++trial)
             {
+                const int i = trial % 40;
+                stop = trial / 40;
                 R5900Context input;
                 input.hi = 0xabcdef0187654321ull;
                 input.lo = 0x87654321abcdef01ull;
@@ -260,11 +273,16 @@ int main()
                     }
                 }
                 uint32_t entry = 0;
-                if (item.continuation)
+                if (!item.resumes.empty())
                 {
                     flow = static_cast<Flow>(i % 6);
-                    entry = flow == Flow::Resume ? item.resume : flow == Flow::Enter ? item.address : 0;
-                    input.cycleLimit = flow == Flow::Yield ? 0 : 1000;
+                    entry = flow == Flow::Resume ? item.resumes[stop].pc : flow == Flow::Enter ? item.address : 0;
+                    if (flow == Flow::Yield)
+                    {
+                        input.cycleLimit = 0;
+                        for (unsigned j = 0; j <= stop; ++j)
+                            input.cycleLimit += item.resumes[j].cycles;
+                    }
                     callResult = 0x810000;
                     if (pattern == 0 && i < 24)
                     {
@@ -274,12 +292,19 @@ int main()
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
                     }
-                    if (item.address == 0x16c298 && i < 6)
+                    if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
                         input.r[29].ud[0] = 0x400000;
                         input.r[4].ud[0] = input.r[17].ud[0] = 0x810000;
                         input.r[5].ud[0] = input.r[16].ud[0] = 0x820000;
                         input.r[6].ud[0] = input.r[18].ud[0] = 0x830000;
+                        if (item.address == 0x16e6d8)
+                        {
+                            input.r[8].ud[0] = 0x870000;
+                            input.r[16].ud[0] = 0x850010;
+                            input.r[17].ud[0] = 0x830000;
+                            input.r[18].ud[0] = 0x820000;
+                        }
                         for (auto *image : {ram.data(), actual.data()})
                         {
                             bozo::decomp::store<uint32_t>(image, 0x820058, 0x840000);
@@ -287,24 +312,42 @@ int main()
                             bozo::decomp::store<uint32_t>(image, 0x84000c, 0x860000);
                         }
                     }
+                    if (item.address == 0x345df8 && i < 6)
+                    {
+                        input.r[4].ud[0] = input.r[16].ud[0] = 0x810000;
+                        input.r[29].ud[0] = 0x400000;
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            bozo::decomp::store<uint32_t>(image, 0x810060, 0x820000);
+                            bozo::decomp::store<uint32_t>(image, 0x820004, 1);
+                            bozo::decomp::store<uint32_t>(image, 0x53cd38, 0x830000);
+                        }
+                    }
                 }
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
-                if (!item.continuation)
+                if (item.resumes.empty())
                     item.leaf(memory, probe);
                 else
                 {
                     probe.pc = entry ? entry : item.address;
-                    if (entry != item.resume)
-                    {
+                    calls = 0;
+                    size_t first = flow == Flow::Resume ? stop + 1 : 0;
+                    if (first)
+                        item.resumes[first - 1].continuation(memory, probe);
+                    else
                         item.leaf(memory, probe);
-                        if (flow != Flow::Yield)
-                            simulateCall(&probe);
+                    for (size_t j = first; j < item.resumes.size(); ++j)
+                    {
+                        if (flow == Flow::Yield && j == stop)
+                            break;
+                        simulateCall(&probe);
+                        if (probe.pc != item.resumes[j].pc || probe.leaving)
+                            break;
+                        item.resumes[j].continuation(memory, probe);
                     }
-                    if (probe.pc == item.resume && !probe.leaving)
-                        item.continuation(memory, probe);
                 }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
@@ -328,13 +371,27 @@ int main()
                 calls = 0;
                 item.original(ram.data(), &input, nullptr, entry);
                 const auto expectedCalls = calls;
-                R5900Context expectedArguments;
-                if (calls)
-                    std::memcpy(&expectedArguments, &arguments, sizeof(arguments));
+                if (!item.resumes.empty())
+                {
+                    size_t count = item.resumes.size();
+                    if (flow == Flow::Resume)
+                        count -= stop + 1;
+                    if (flow == Flow::Yield)
+                        count = stop;
+                    if (flow == Flow::Leave || flow == Flow::Redirect)
+                        count = stop + 1;
+                    if (expectedCalls != count)
+                    {
+                        std::fprintf(stderr, "unexpected call count at 0x%x round %d\n", item.address, i);
+                        return 1;
+                    }
+                }
+                const size_t argumentBytes = calls * sizeof(arguments[0]);
+                std::memcpy(expectedArguments, arguments, argumentBytes);
                 tailCalls = calls = 0;
                 item.replacement(actual.data(), &copy, nullptr, entry);
                 bool mismatch = tailCalls != item.tails || calls != expectedCalls ||
-                                (calls && std::memcmp(&expectedArguments, &arguments, sizeof(arguments))) ||
+                                std::memcmp(expectedArguments, arguments, argumentBytes) ||
                                 std::memcmp(&copy, &input, sizeof(input)) != 0;
                 for (size_t j = 0; j < memory.count; ++j)
                 {
@@ -350,8 +407,8 @@ int main()
                     return 1;
                 }
                 ++checked[n];
-                if (item.continuation)
-                    paths[n] |= 1u << static_cast<unsigned>(flow);
+                if (!item.resumes.empty())
+                    paths[n][stop] |= 1u << static_cast<unsigned>(flow);
                 ++total;
             }
         }
@@ -363,11 +420,21 @@ int main()
     }
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
-        if (!checked[i] || (cases[i].continuation && paths[i] != 0x3f))
+    {
+        if (!checked[i])
         {
-            std::fprintf(stderr, "no valid inputs for one or more paths at 0x%x (mask 0x%x)\n", cases[i].address, paths[i]);
+            std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
             ++missed;
         }
+        for (size_t j = 0; j < paths[i].size(); ++j)
+            if (paths[i][j] != 0x3f)
+            {
+                std::fprintf(stderr, "no valid inputs for all paths at 0x%x call %zu (mask 0x%x)\n",
+                             cases[i].address, j, paths[i][j]);
+                ++missed;
+                break;
+            }
+    }
     std::printf("%u calls, %u routines missed, %zu total\n", total, missed, checked.size());
     return missed != 0;
 }

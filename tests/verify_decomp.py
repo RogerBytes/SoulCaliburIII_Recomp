@@ -18,18 +18,27 @@ def tail_case(pair, source):
     return pair.rsplit('\n', 2)[0] + '\n        ++tailCalls;\n}'
 
 
+CHECKPOINT = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+u)\)\) return; '
+                        r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
+
+
 def call_case(pair, source, address):
-    call = re.search(r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u', source)
-    if not call or source.count('bozo::checkpoint(') != 1:
-        raise ValueError('expected one direct call')
-    destination = call[1] + '(rdram, ctx, rt);'
-    if pair.count(destination) != 1:
-        raise ValueError('changed call destination')
+    calls = CHECKPOINT.findall(source)
+    if not calls or len(calls) > 16 or len(calls) != source.count('bozo::checkpoint('):
+        raise ValueError('expected direct calls at all checkpoints')
+    if CHECKPOINT.findall(pair) != calls or pair.count('bozo::checkpoint(') != len(calls):
+        raise ValueError('changed call order, cycle charge, destination or resume point')
     end = 'ctx->pc = target; return; }'
     original = source[:source.rindex(end) + len(end)]
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     code = reference + '{' + original + '\n}\n' + pair
-    return code.replace(destination, 'simulateCall(ctx);'), call[2]
+    resumes = []
+    for i, (cycles, _, name, resume) in enumerate(calls, 1):
+        code = code.replace(name + '(rdram, ctx, rt);', 'simulateCall(ctx);')
+        suffix = '' if i == 1 else f'_{i}'
+        resumes.append(f'    {{continuation_0x{address}{suffix}, 0x{resume}, {cycles}}},')
+    code += f'\nstatic const Resume resumes_0x{address}[] = {{\n' + '\n'.join(resumes) + '\n};'
+    return code, f'resumes_0x{address}'
 
 
 def write_cases(folder, count, out):
@@ -62,9 +71,9 @@ def write_cases(folder, count, out):
             if tail:
                 pair = tail_case(pair, originals[address])
             if call:
-                pair, resume = call_case(pair, originals[address], address)
+                pair, resumes = call_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
-                extra = f', continuation_0x{address}, 0x{resume}'
+                extra = f', {resumes}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
