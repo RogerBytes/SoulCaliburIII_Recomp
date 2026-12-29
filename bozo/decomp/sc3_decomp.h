@@ -94,9 +94,8 @@ namespace sc3::decomp
 
             bool bound() const { return start.direct || start.owner(); }
 
-            Binding at(uint32_t offset) const
+            static Binding shifted(Binding part, uint32_t offset)
             {
-                Binding part = start;
 #ifdef SC3_NATIVE_MEMORY
                 if (part.page)
                     part.offset += offset;
@@ -124,7 +123,7 @@ namespace sc3::decomp
                 return {};
             if (!object.bound())
                 return read<T>(object.fallback + offset);
-            return sample<T>(object.at(offset));
+            return sample<T>(View::shifted(object.start, offset));
         }
 
         template <typename T>
@@ -135,7 +134,7 @@ namespace sc3::decomp
                 return;
             if (!object.bound())
                 return write<T>(object.fallback + offset, value);
-            stage(object.at(offset), &value, sizeof(T));
+            stage(View::shifted(object.start, offset), &value, sizeof(T));
         }
 
         uint8_t *destination(const Store &store) const { return store.target.write(); }
@@ -182,10 +181,7 @@ namespace sc3::decomp
         {
             T value{};
             visit(address, sizeof(T), [&](Binding source, uint32_t offset, uint32_t size) {
-                auto *out = reinterpret_cast<uint8_t *>(&value) + offset;
-                std::memcpy(out, source.read(), size);
-                if (count)
-                    forwardStores(source, out, size);
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + offset, size);
             });
             return value;
         }
@@ -250,15 +246,20 @@ namespace sc3::decomp
             return result;
         }
 
+        void sampleBytes(Binding source, void *out, uint32_t size) const
+        {
+            std::memcpy(out, source.read(), size);
+            if (count)
+                forwardStores(source, out, size);
+        }
+
         template <typename T>
         T sample(Binding source) const
         {
             if (!valid)
                 return {};
             T value;
-            std::memcpy(&value, source.read(), sizeof(T));
-            if (count)
-                forwardStores(source, &value, sizeof(T));
+            sampleBytes(source, &value, sizeof(T));
             return value;
         }
 
