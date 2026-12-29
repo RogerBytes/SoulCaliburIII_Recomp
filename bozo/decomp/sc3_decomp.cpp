@@ -191,9 +191,9 @@ namespace sc3::decomp
         auto *state = nativeHeap(trial);
         uint32_t start;
         if (state && heap == memory::heapStateBase)
-            start = state->top ? state->cursor : state->begin;
+            start = trial.inspect(state->top) ? trial.inspect(state->cursor) : trial.inspect(state->begin);
         else if (trial.read<uint32_t>(heap + offsetof(HeapState, top)))
-            start = state ? state->cursor : trial.read<uint32_t>(cursor);
+            start = state ? trial.inspect(state->cursor) : trial.read<uint32_t>(cursor);
         else
             start = trial.read<uint32_t>(heap + offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);

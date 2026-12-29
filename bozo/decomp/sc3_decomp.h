@@ -40,26 +40,23 @@ namespace sc3::decomp
         void commit() const;
 
         template <typename T>
+        T inspect(T &field) const
+        {
+            return sample<T>(fieldBinding(field));
+        }
+
+        template <typename T>
         void assign(T &field, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            Binding target{};
-            target.direct = reinterpret_cast<uint8_t *>(&field);
             if (valid)
-                stage(target, &value, sizeof(T));
+                stage(fieldBinding(field), &value, sizeof(T));
         }
 
         template <typename T>
         T read(uint32_t address)
         {
-            const Binding source = bind(address, sizeof(T));
-            if (!valid)
-                return {};
-            T value;
-            std::memcpy(&value, source.read(), sizeof(T));
-            if (count)
-                forwardStores(source, &value, sizeof(T));
-            return value;
+            return sample<T>(bind(address, sizeof(T)));
         }
 
         template <typename T>
@@ -72,6 +69,26 @@ namespace sc3::decomp
         }
 
     private:
+        template <typename T>
+        static Binding fieldBinding(T &field)
+        {
+            Binding result{};
+            result.direct = reinterpret_cast<uint8_t *>(&field);
+            return result;
+        }
+
+        template <typename T>
+        T sample(Binding source) const
+        {
+            if (!valid)
+                return {};
+            T value;
+            std::memcpy(&value, source.read(), sizeof(T));
+            if (count)
+                forwardStores(source, &value, sizeof(T));
+            return value;
+        }
+
         Binding bind(uint32_t address, uint32_t size);
         void forwardStores(Binding source, void *value, uint32_t size) const;
         void stage(Binding target, const void *value, uint32_t size);
