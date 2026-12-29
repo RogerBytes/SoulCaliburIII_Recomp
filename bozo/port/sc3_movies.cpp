@@ -25,13 +25,13 @@
 
 #ifdef SC3_HAVE_FFMPEG
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
 #include <future>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -799,14 +799,19 @@ namespace sc3::movies
             std::atomic<bool> m_quit{false};
         };
 
-        std::map<uint32_t, std::shared_ptr<SfdPlayer>> g_players;
+        std::array<std::shared_ptr<SfdPlayer>, memory::MovieSlots::count> g_players;
         std::future<void> g_retiring;
         uint64_t g_audioTicks = 0, g_audioPushed = 0;
 
         std::shared_ptr<SfdPlayer> find(uint32_t handle)
         {
-            const auto it = g_players.find(handle);
-            return it != g_players.end() ? it->second : nullptr;
+            const auto slot = memory::MovieSlots::index(handle);
+            return slot ? g_players[*slot] : nullptr;
+        }
+
+        bool playing()
+        {
+            return std::any_of(g_players.begin(), g_players.end(), [](const auto &player) { return bool(player); });
         }
 
         // What the soundtracks owe the stream by the clock, plus a lead that outlasts a slow frame on the host's clock and the
@@ -820,8 +825,9 @@ namespace sc3::movies
             const size_t count = static_cast<size_t>(std::min<uint64_t>(target - g_audioPushed, kRate / 2u));
             std::vector<int32_t> sum(count * 2u, 0);
             size_t frames = 0;
-            for (const auto &entry : g_players)
-                frames = std::max(frames, entry.second->mixAudio(sum.data(), count));
+            for (const auto &player : g_players)
+                if (player)
+                    frames = std::max(frames, player->mixAudio(sum.data(), count));
             std::vector<int16_t> pcm(frames * 2u);
             for (size_t i = 0; i < pcm.size(); ++i)
                 pcm[i] = static_cast<int16_t>(std::clamp(sum[i], -32768, 32767));
@@ -829,13 +835,10 @@ namespace sc3::movies
             g_audioPushed += count;
         }
 
-        void stopPlayer(uint32_t handle)
+        void retire(std::shared_ptr<SfdPlayer> player)
         {
-            const auto it = g_players.find(handle);
-            if (it == g_players.end())
+            if (!player)
                 return;
-            std::shared_ptr<SfdPlayer> player = std::move(it->second);
-            g_players.erase(it);
             player->retire();
             if (g_retiring.valid())
                 g_retiring.get();
@@ -843,6 +846,12 @@ namespace sc3::movies
                 player->stop();
                 player.reset();
             });
+        }
+
+        void stopPlayer(uint32_t handle)
+        {
+            if (const auto slot = memory::MovieSlots::index(handle))
+                retire(std::move(g_players[*slot]));
         }
 
         void start(uint8_t *, R5900Context *ctx, PS2Runtime *)
@@ -854,7 +863,13 @@ namespace sc3::movies
         void startFromAfs(R5900Context *ctx, PS2Runtime *runtime, bool loop)
         {
             const uint32_t handle = getRegU32(ctx, 4);
-            stopPlayer(handle);
+            const auto slot = memory::MovieSlots::index(handle);
+            if (!slot)
+            {
+                ctx->pc = getRegU32(ctx, 31);
+                return;
+            }
+            retire(std::move(g_players[*slot]));
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
             // File 4 in scene 0x1E: the THX film at start-up.
             const bool thx = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
@@ -863,7 +878,7 @@ namespace sc3::movies
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
                 {
-                    g_players[handle] = std::move(player);
+                    g_players[*slot] = std::move(player);
                     std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
             }
@@ -1026,7 +1041,7 @@ namespace sc3::movies
     void tick(PS2Runtime *runtime)
     {
 #ifdef SC3_HAVE_FFMPEG
-        if (g_players.empty())
+        if (!playing())
         {
             g_audioTicks = g_audioPushed = 0;
             return;
@@ -1034,8 +1049,9 @@ namespace sc3::movies
         g_runtime = runtime;
         const bool realTime = bozo::port::host(runtime).realTime();
         const double field = clock::fieldSeconds(runtime);
-        for (const auto &entry : g_players)
-            entry.second->update(field, realTime);
+        for (const auto &player : g_players)
+            if (player)
+                player->update(field, realTime);
         pushAudio(runtime, realTime, field);
 #else
         (void)runtime;
@@ -1057,8 +1073,8 @@ namespace sc3::movies
     void stateLoaded()
     {
 #ifdef SC3_HAVE_FFMPEG
-        while (!g_players.empty())
-            stopPlayer(g_players.begin()->first);
+        for (auto &player : g_players)
+            retire(std::move(player));
         g_audioTicks = g_audioPushed = 0;
 #endif
     }
@@ -1066,7 +1082,7 @@ namespace sc3::movies
     std::string unsaveable()
     {
 #ifdef SC3_HAVE_FFMPEG
-        if (!g_players.empty())
+        if (playing())
             return "a movie is playing";
 #endif
         return {};
@@ -1075,9 +1091,10 @@ namespace sc3::movies
     std::shared_ptr<const bozo::render::Texture> fullScreenPicture(const float *placement, float rect[4], float view[4])
     {
 #ifdef SC3_HAVE_FFMPEG
-        for (const auto &entry : g_players)
-            if (auto picture = entry.second->fullScreenPicture(placement, rect, view))
-                return picture;
+        for (const auto &player : g_players)
+            if (player)
+                if (auto picture = player->fullScreenPicture(placement, rect, view))
+                    return picture;
 #else
         (void)placement, (void)rect, (void)view;
 #endif
@@ -1093,9 +1110,12 @@ namespace sc3::movies
     void shutdown()
     {
 #ifdef SC3_HAVE_FFMPEG
-        for (const auto &entry : g_players)
-            entry.second->stop();
-        g_players.clear();
+        for (auto &player : g_players)
+            if (player)
+            {
+                player->stop();
+                player.reset();
+            }
         if (g_retiring.valid())
             g_retiring.get();
         g_runtime = nullptr;
