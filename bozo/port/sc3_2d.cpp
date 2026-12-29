@@ -1012,9 +1012,9 @@ namespace sc3
 
         void viewMatrix(float m[16])
         {
-            const uint32_t matrix = memory::DrawView::active(g_state.rdram).matrix2d();
+            const auto matrix = memory::DrawView::active(g_state.rdram).matrix2d();
             for (int i = 0; i < 16; ++i)
-                m[i] = peekFloat(matrix + static_cast<uint32_t>(i) * 4u);
+                m[i] = matrix.element(i);
         }
 
         uint32_t halfColour(uint32_t rgba)
@@ -2307,11 +2307,13 @@ namespace sc3
             float q = 0;
         };
 
+        Vec matrixRow(const memory::ViewMatrix &matrix, unsigned row) { return _mm_loadu_ps(matrix.row(row).data()); }
+
         // 0x101058 (out a0, a a1, b a2): out row i = a times b's row i (vf1 .. vf8, ACC).
-        void matrixMultiply(Vu0 &vu, uint32_t a, uint32_t b, Vec out[4])
+        void matrixMultiply(Vu0 &vu, const memory::ViewMatrix &a, uint32_t b, Vec out[4])
         {
             for (int i = 0; i < 4; ++i)
-                vu.vf[5 + i] = loadVec(a + static_cast<uint32_t>(i) * 16u);
+                vu.vf[5 + i] = matrixRow(a, i);
             for (int i = 0; i < 4; ++i)
             {
                 Vec &r = vu.vf[1 + i];
@@ -2367,7 +2369,7 @@ namespace sc3
                 matrixMultiply(vu, kind == 1u ? view.matrix3d() : view.projection(), peek32(item + 0x10u), matrix);
             else
                 for (int i = 0; i < 4; ++i)
-                    matrix[i] = loadVec(view.matrix3d() + static_cast<uint32_t>(i) * 16u);
+                    matrix[i] = matrixRow(view.matrix3d(), i);
             Vec *vf = vu.vf;
             const Vec one = lane(vf[0], 3);
             vf[23] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).clip);
@@ -2384,10 +2386,10 @@ namespace sc3
             bool fixedDepth = false;
             if (projected)
             {
-                const uint32_t projection = view.projection();
+                const auto projection = view.projection();
                 vf[18] = _mm_loadu_ps(memory::globalRecord<float[4], addr::StripDepthMin>(g_state.rdram));
-                vf[21] = loadVec(projection + 0x20u);
-                vf[22] = loadVec(projection + 0x30u);
+                vf[21] = matrixRow(projection, 2);
+                vf[22] = matrixRow(projection, 3);
                 vf[24] = put(vf[24], ps2_vsub(vf[0], lane(vf[24], 2)), 4u);
             }
             else
@@ -2609,7 +2611,7 @@ namespace sc3
                 matrixMultiply(vu, view.matrix2d(), peek32(item + 0x10u), matrix);
             else
                 for (int i = 0; i < 4; ++i)
-                    matrix[i] = loadVec(view.matrix2d() + static_cast<uint32_t>(i) * 16u);
+                    matrix[i] = matrixRow(view.matrix2d(), i);
             const float fixed = peekFloat(item + 0x28u);
             const bool fixedDepth = FPU_C_OLT_S(fixed, 0.0f);
             Vec *vf = vu.vf;
@@ -3263,14 +3265,14 @@ namespace sc3
                 p[i] = light[i] + dir[i] * 10000.0f;
             p[3] = 1.0f;
             const auto view = memory::DrawView::active(g_state.rdram);
-            const uint32_t m = view.matrix3d();
+            const auto m = view.matrix3d();
             float q[4];
             for (int i = 0; i < 4; ++i)
             {
-                float acc = peekFloat(m + static_cast<uint32_t>(i) * 4u) * p[0];
-                acc = acc + peekFloat(m + 0x10u + static_cast<uint32_t>(i) * 4u) * p[1];
-                acc = acc + peekFloat(m + 0x20u + static_cast<uint32_t>(i) * 4u) * p[2];
-                q[i] = acc + peekFloat(m + 0x30u + static_cast<uint32_t>(i) * 4u) * p[3];
+                float acc = m.element(i) * p[0];
+                acc = acc + m.element(4 + i) * p[1];
+                acc = acc + m.element(8 + i) * p[2];
+                q[i] = acc + m.element(12 + i) * p[3];
             }
             const int32_t yBottom = ps2FpuCvtWS(ps2_fadd(effect.halfHeight, 4096.0f)) << 3;
             const int32_t yTop = ps2FpuCvtWS(ps2_fsub(4096.0f, effect.halfHeight)) << 3;
@@ -3536,9 +3538,9 @@ namespace sc3
             const Vec one = lane(vf[0], 3);
             vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
             vf[27] = _mm_loadu_ps(view.scale().data());
-            const uint32_t matrix = view.matrix3d();
+            const auto matrix = view.matrix3d();
             for (int i = 0; i < 4; ++i)
-                vf[28 + i] = loadVec(matrix + static_cast<uint32_t>(i) * 16u);
+                vf[28 + i] = matrixRow(matrix, i);
             const auto scale = view.colourScale();
             const float width = view.width();
             for (int i = 10; i <= 13; ++i)
@@ -3670,14 +3672,14 @@ namespace sc3
                 }
                 else
                 {
-                    const uint32_t projection = view.projection();
+                    const auto projection = view.projection();
                     const Qword p = vecWords(point);
                     vf[18] = _mm_castsi128_ps(_mm_setr_epi32(static_cast<int32_t>(p[2]), 0, static_cast<int32_t>(p[3]), 0));
                     vf[19] = loadVec(addr::ObjectDepthClamp);
                     vf[18] = put(vf[18], ps2_vsub(vf[18], lane(vf[3], 2)), 4u);
                     vf[21] = put(vf[21], ps2_vadd(vf[0], lane(vf[19], 3)), 4u);
-                    vf[22] = loadVec(projection + 0x20u);
-                    vf[23] = loadVec(projection + 0x30u);
+                    vf[22] = matrixRow(projection, 2);
+                    vf[23] = matrixRow(projection, 3);
                     vf[18] = put(vf[18], _mm_max_ps(vf[18], vf[19]), 4u);
                     vf[24] = put(vf[24], ps2_vsub(vf[24], vf[24]), 0xAu);
                     vf[3] = put(vf[3], ps2_vmul(vf[3], lane(vf[4], 1)), 2u);
@@ -3841,12 +3843,12 @@ namespace sc3
         // +0x4A & 0x40 with +0x1F & 0x80 or *(*(0x469230) +0x50) (the display's aspect) picks the width correction.
 
         // 0x10FD78: the colour cap, the view's +0x380 and a matrix in vf26 .. vf31, the 2D one (a3 = 1) or the 3D one (a3 = 0).
-        void screenView(Vu0 &vu, const memory::DrawView &view, uint32_t matrix)
+        void screenView(Vu0 &vu, const memory::DrawView &view, const memory::ViewMatrix &matrix)
         {
             vu.vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
             vu.vf[27] = _mm_loadu_ps(view.scale().data());
             for (int i = 0; i < 4; ++i)
-                vu.vf[28 + i] = loadVec(matrix + static_cast<uint32_t>(i) * 16u);
+                vu.vf[28 + i] = matrixRow(matrix, i);
         }
 
         // vf3 = the matrix (vf28 .. vf31) times (p, 1), as the VU0 macro code's ACC chain.

@@ -484,7 +484,7 @@ namespace sc3::offscreen
             if (entry == 0u || (entry & 0xFu) != 0u)
                 return;
             float m[16];
-            uint32_t matrix = peek32(memory::DrawView::active(g_rdram).matrix3dSlot());
+            uint32_t matrix = memory::DrawView::active(g_rdram).offscreenMatrixLink();
             const uint32_t sp = getRegU32(ctx, 29) - 0x90u;
             if (peek<uint8_t>(object + 0x1Du) != 0u)
             {

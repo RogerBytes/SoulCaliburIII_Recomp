@@ -37,23 +37,40 @@ namespace sc3::memory
         uint32_t flagA, flagB;
     };
 
-    class DrawView
+    class DrawData
     {
+    protected:
         const uint8_t *ram;
         uint32_t base;
 
-        template <class T>
+        DrawData(const uint8_t *ram, uint32_t base) : ram(ram), base(base) {}
+
+        template <class T, uint32_t Alignment = sizeof(T)>
         T field(uint32_t offset) const
         {
-            static_assert((sizeof(T) & (sizeof(T) - 1)) == 0);
-            const uint32_t at = (base + offset) & ~(uint32_t(sizeof(T)) - 1u);
+            static_assert(Alignment && (Alignment & (Alignment - 1)) == 0);
+            const uint32_t at = (base + offset) & ~(Alignment - 1u);
             if ((at & 0xf0000000u) == 0x70000000u)
                 return load<T>(ram, kRamBytes + (at & 0x3fffu));
             return load<T>(ram, at & kRamMask);
         }
+    };
+
+    class ViewMatrix : private DrawData
+    {
+    public:
+        ViewMatrix(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
+
+        auto row(unsigned i) const { return field<std::array<float, 4>>(16 * i); }
+        float element(unsigned i) const { return field<float>(4 * i); }
+    };
+
+    class DrawView : private DrawData
+    {
+        static constexpr uint32_t matrix3dOffset = 0x448;
 
     public:
-        DrawView(const uint8_t *ram, uint32_t base) : ram(ram), base(base) {}
+        DrawView(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
 
         static DrawView active(const uint8_t *ram)
         {
@@ -79,10 +96,10 @@ namespace sc3::memory
             return result;
         }
 
-        uint32_t matrix3dSlot() const { return base + 0x448; }
-        uint32_t matrix3d() const { return field<uint32_t>(0x448); }
-        uint32_t projection() const { return field<uint32_t>(0x454); }
-        uint32_t matrix2d() const { return field<uint32_t>(0x460); }
+        uint32_t offscreenMatrixLink() const { return field<uint32_t, 1>(matrix3dOffset); }
+        ViewMatrix matrix3d() const { return {ram, field<uint32_t>(matrix3dOffset)}; }
+        ViewMatrix projection() const { return {ram, field<uint32_t>(0x454)}; }
+        ViewMatrix matrix2d() const { return {ram, field<uint32_t>(0x460)}; }
         float horizonY() const { return field<float>(0x3d4); }
         float width() const { return field<float>(0x380); }
         auto scale() const { return field<std::array<float, 4>>(0x380); }
