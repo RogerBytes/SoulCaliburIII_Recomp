@@ -27,6 +27,11 @@ namespace sc3::memory
         {
             return begin <= at && at < end && end <= kRamBytes && bytes <= end - at;
         }
+
+        constexpr uint32_t remaining(uint32_t at) const
+        {
+            return contains(at) ? end - at : 0;
+        }
     };
 
     struct LoadedAsset

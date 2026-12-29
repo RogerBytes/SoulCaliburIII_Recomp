@@ -262,16 +262,20 @@ namespace sc3
             State &s = g_state;
             const auto [to, from, size] = model;
             packs::LoadedImages::Image image;
-            if (model.tracked() && findImage(from, image) && image.file && from >= image.base && from < image.base + image.size)
+            memory::AssetRange source;
+            if (model.tracked() && findImage(from, image, &source) && image.file)
             {
-                const uint32_t kept = std::min(size, image.base + image.size - from);
+                const uint32_t offset = from - image.base;
+                const uint32_t kept = std::min(size, source.remaining(from));
+                if (!kept || offset >= image.size)
+                    return;
                 s.noFog.erase(s.noFog.lower_bound(to), s.noFog.lower_bound(to + size));
                 dropCopies(to, size);
                 State::Copy bound;
                 bound.image = image;
-                bound.image.base = to - (from - image.base);
+                bound.image.base = to - offset;
                 bound.to = to;
-                bound.size = kept;
+                bound.size = std::min(kept, image.size - offset);
                 s.copies.push_back(bound);
                 ++s.stats.copies;
             }
@@ -1929,8 +1933,6 @@ namespace sc3
         g_submitOffset[0] = g_submitOffset[1] = 0.0f;
     }
 
-    // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
-    // (newest first), else a leaf loaded in place. lo/hi: the EE bytes that hold that copy or leaf.
     bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, memory::AssetRange &loaded)
     {
         packs::LoadedImages::Image image;
