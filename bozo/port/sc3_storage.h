@@ -168,6 +168,11 @@ namespace sc3::memory
             return pageSize * std::count_if(pages_.begin(), pages_.end(), [](const Block &p) { return bool(p); });
         }
 
+        bool unbacked(uint32_t offset) const
+        {
+            return enabled && offset >= heap && offset < devices && !pages_[offset / pageSize - firstPage];
+        }
+
         uint32_t available(uint32_t offset) const
         {
             if (offset >= end)

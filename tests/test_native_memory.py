@@ -22,6 +22,9 @@ class NativeMemory(unittest.TestCase):
                                     '-o', exe], check=True)
                     subprocess.run([exe], cwd=folder, check=True, timeout=30)
 
+    def test_scene_task_layout(self):
+        self.check_region_layout('native_scene_task.cpp')
+
     def test_scene_layout(self):
         self.check_region_layout('native_scene.cpp')
 

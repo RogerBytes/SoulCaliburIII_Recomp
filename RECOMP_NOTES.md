@@ -136,6 +136,11 @@ native builds use BozoEngine's configured size for RAM masks and bounds checks. 
 a 64 MiB flat build the port keeps 0x02001234 distinct from 0x1234. The v1 plugin API still
 advertises its original 32 MiB window.
 
+`SC3_TRACE_CLOCKS` aligns the supplied addresses to words using the configured RAM mask.
+Startup looks for scene tasks in the scratchpad first. A search for a nonzero update function
+skips unallocated heap pages. The task may cross page boundaries, and a matching sequence
+inside the scene table is excluded so a logo skip cannot update the table's frame count.
+
 The allocator tries its original range first and
 can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
 the original arena with trial allocations in steps of 1 MiB, 128 KiB and 1 KiB. Only those three calls stay
