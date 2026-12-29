@@ -258,7 +258,6 @@ namespace sc3
         uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
         float peekFloat(uint32_t address) { return peek<float>(address); }
         void poke8(uint32_t address, uint8_t value) { poke(address, value); }
-        void poke16(uint32_t address, uint16_t value) { poke(address, value); }
         void poke32(uint32_t address, uint32_t value) { poke(address, value); }
         void poke64(uint32_t address, uint64_t value) { poke(address, value); }
 
@@ -1641,7 +1640,6 @@ namespace sc3
         // The whole call on the guest stack frame the game's would use; false: the formatter left the call (not seen).
         void textCall(TextCall &call, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t string, uint32_t argument)
         {
-            State &s = g_state;
             auto &t = call.state;
             auto &c = call.frame;
             c.input() = string;
