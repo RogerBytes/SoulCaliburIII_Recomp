@@ -44,7 +44,7 @@ namespace sc3::decomp
         };
     }
 
-    Memory::Binding Memory::bind(uint32_t address, uint32_t size)
+    Memory::Binding Memory::bind(uint32_t address, uint32_t &size)
     {
         if (!valid)
             return {};
@@ -65,7 +65,12 @@ namespace sc3::decomp
         {
 #ifdef SC3_NATIVE_MEMORY
             if (sc3::memory::enabled)
-                result = reinterpret_cast<sc3::memory::Storage *>(ram)->bind(offset, size);
+            {
+                auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+                if (!bozo::decomp::g_nativeAt)
+                    size = std::min(size, storage->available(offset));
+                result = storage->bind(offset, size);
+            }
             else
 #endif
                 result.direct = ram + offset;

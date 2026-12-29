@@ -59,49 +59,69 @@ namespace sc3::decomp
         template <typename T, uint32_t Address>
         T read(Global<Address> field)
         {
-            return sample<T>(global<T>(field));
+            if (auto *data = global<T>(field))
+                return sample<T>(fieldBinding(*data));
+            return read<T>(Address);
         }
 
         template <typename T, uint32_t Address>
         void write(Global<Address> field, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            const Binding target = global<T>(field);
-            if (valid)
-                stage(target, &value, sizeof(T));
+            if (auto *data = global<T>(field))
+            {
+                if (valid)
+                    stage(fieldBinding(*data), &value, sizeof(T));
+                return;
+            }
+            write<T>(Address, value);
         }
 
         template <typename T>
         T read(uint32_t address)
         {
-            return sample<T>(bind(address, sizeof(T)));
+            T value{};
+            visit(address, sizeof(T), [&](Binding source, uint32_t offset, uint32_t size) {
+                auto *out = reinterpret_cast<uint8_t *>(&value) + offset;
+                std::memcpy(out, source.read(), size);
+                if (count)
+                    forwardStores(source, out, size);
+            });
+            return value;
         }
 
         template <typename T>
         void write(uint32_t address, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            const Binding target = bind(address, sizeof(T));
-            if (valid)
-                stage(target, &value, sizeof(T));
+            visit(address, sizeof(T), [&](Binding target, uint32_t offset, uint32_t size) {
+                stage(target, reinterpret_cast<const uint8_t *>(&value) + offset, size);
+            });
         }
 
     private:
+        template <typename F>
+        void visit(uint32_t address, uint32_t size, F fn)
+        {
+            for (uint32_t offset = 0; valid && offset < size;)
+            {
+                uint32_t n = size - offset;
+                const Binding part = bind(address + offset, n);
+                if (!valid)
+                    return;
+                fn(part, offset, n);
+                offset += n;
+            }
+        }
+
         template<typename T, uint32_t Address>
-        Binding global(Global<Address>)
+        uint8_t *global(Global<Address>)
         {
 #ifdef SC3_NATIVE_MEMORY
             if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
-            {
-                auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
-                Binding field{};
-                field.direct = storage->global<Address, sizeof(T)>();
-                if (!field.direct)
-                    valid = false;
-                return field;
-            }
+                return reinterpret_cast<sc3::memory::Storage *>(ram)->global<Address, sizeof(T)>();
 #endif
-            return bind(Address, sizeof(T));
+            return nullptr;
         }
 
         template <typename T>
@@ -124,7 +144,7 @@ namespace sc3::decomp
             return value;
         }
 
-        Binding bind(uint32_t address, uint32_t size);
+        Binding bind(uint32_t address, uint32_t &size);
         void forwardStores(Binding source, void *value, uint32_t size) const;
         void stage(Binding target, const void *value, uint32_t size);
     };
