@@ -35,6 +35,22 @@ namespace sc3::memory
         }
     };
 
+    class MeshTextureCommand
+    {
+        const uint8_t *ram;
+        uint32_t base;
+
+        uint32_t word(uint32_t address) const { return load<uint32_t>(ram, address & kRamMask & ~3u); }
+
+    public:
+        MeshTextureCommand(const uint8_t *ram, uint32_t address) : ram(ram), base(address) {}
+
+        uint32_t gifTarget() const { return word(base - 8); }
+        uint32_t depthTarget() const { return word(base - 4); }
+        uint32_t frameBits() const { return word(word(base + 8)); }
+        uint32_t frameTarget(uint32_t index) const { return word(word(base + 4) + index * 4); }
+    };
+
     class BonePalette : private DrawData<const uint8_t>
     {
         uint32_t matrices;
