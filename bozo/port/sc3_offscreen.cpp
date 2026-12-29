@@ -171,7 +171,7 @@ namespace sc3::offscreen
         {
             const int32_t x = getRegS32(ctx, 7), y = getRegS32(ctx, 8);
             const uint32_t w = std::min<uint32_t>(getRegU32(ctx, 9), 64u), h = std::min<uint32_t>(getRegU32(ctx, 10), 64u);
-            const memory::DepthImage image(rdram, getRegU32(ctx, 6), w);
+            memory::DepthImage image(w, h);
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
             const bool deterministic = bozo::det::enabled();
             if (!deterministic)
@@ -190,6 +190,7 @@ namespace sc3::offscreen
                         z = 0u;
                     image.store(i, j, z);
                 }
+            image.copyTo(rdram, getRegU32(ctx, 6));
             ctx->pc = getRegU32(ctx, 31);
         }
 

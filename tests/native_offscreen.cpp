@@ -11,9 +11,10 @@ static void check(uint8_t *ram)
     using namespace sc3;
     const auto set = [&](uint32_t at, auto value) { memory::write(ram, at, &value, sizeof(value)); };
     constexpr uint32_t page = kRamBytes - 0x40000;
-    const memory::DepthImage image(ram, 0x80000000u | (page - 13), 3);
+    memory::DepthImage image(3, 2);
     image.store(0, 1, 0x12345678);
     image.store(1, 1, 0xaabbccdd);
+    image.copyTo(ram, 0x80000000u | (page - 13));
     assert(memory::load<uint32_t>(ram, page - 1) == 0x12345678);
     assert(memory::load<uint32_t>(ram, page + 3) == 0xaabbccdd);
 

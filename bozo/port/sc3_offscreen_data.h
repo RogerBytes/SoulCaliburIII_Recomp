@@ -2,19 +2,30 @@
 
 #include "sc3_draw_data.h"
 
+#include <array>
+
 namespace sc3::memory
 {
     class DepthImage
     {
-        uint8_t *ram;
-        uint32_t base, width;
+        std::array<uint32_t, 64 * 64> pixels{};
+        uint32_t width, height;
 
     public:
-        DepthImage(uint8_t *ram, uint32_t address, uint32_t width) : ram(ram), base(address & kRamMask), width(width) {}
+        DepthImage(uint32_t w, uint32_t h) : width(w <= 64 ? w : 0), height(h <= 64 ? h : 0) {}
 
-        void store(uint32_t x, uint32_t y, uint32_t value) const
+        void store(uint32_t x, uint32_t y, uint32_t value)
         {
-            write(ram, base + (y * width + x) * 4, &value, sizeof(value));
+            if (x < width && y < height)
+                pixels[y * width + x] = value;
+        }
+
+        void copyTo(uint8_t *ram, uint32_t link) const
+        {
+            const auto base = ramOffset(link);
+            const uint32_t bytes = width * height * sizeof(uint32_t);
+            if (bytes <= kRamBytes - base)
+                write(ram, base, pixels.data(), bytes);
         }
     };
 
