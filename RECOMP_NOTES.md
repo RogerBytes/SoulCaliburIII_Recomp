@@ -114,7 +114,7 @@ transfer from a return even if the caller's link happens to equal the current PC
 Comparison mode checks the choice before a single shared dispatch. A failed trial
 discards its selection along with its writes.
 
-Chains of up to 16 direct calls execute one trial per block. Each block
+Chains of up to 16 calls execute one trial per block. Each block
 computes its link from the current PC and the distance to the next resume point. It
 commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
 the remaining blocks. Resumption enters the selected block with fresh bindings. A
@@ -125,6 +125,13 @@ Forward branches before and between calls can rejoin before the next link is
 written. The link and delay slot execute once after the join. Resuming at a
 label inside that setup executes the original suffix from that label and goes
 straight to its checkpoint. The next block can use native bindings again.
+
+The original dispatcher handles both fixed and register-sourced destinations.
+For a register call, setup captures the low word before changing the link or
+executing the delay slot. The trial returns that destination without changing
+the current PC. A shared checkpoint and dispatch use the captured value. The
+verifier compares destinations and argument state in call order, including
+chains that mix direct and indirect calls.
 
 The final block may use forward branches and early returns. A normal call or a
 resume at the last checkpoint runs the lifted block. A resume at a label inside
