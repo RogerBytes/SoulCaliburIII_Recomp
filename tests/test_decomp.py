@@ -1,6 +1,8 @@
 import importlib.util
 import io
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,6 +70,15 @@ def chain_body():
     source = call_body(finish='\n'.join([WRITE, second, 'L_100030:;', READ]))
     return source.replace('        case 0x100008u:',
                           '        case 0x100030u: goto L_100030;\n        case 0x100008u:')
+
+
+def indirect_second_call(source):
+    source = source.replace('BZ_D(31) = 0x100030ull;',
+                                  '{ const uint32_t target = BZ_W(4); BZ_D(31) = 0x100030ull;')
+    source = source.replace('5, 0x200008u)) return; func_0x200008(rdram, ctx, rt);',
+                            '5, target)) return; bozo_call_indirect(rdram, ctx, rt, target);')
+    source = source.replace('|| ctx->leaving)) return;\nL_100030:;', '|| ctx->leaving)) return; }\nL_100030:;')
+    return source
 
 
 class LiftTests(unittest.TestCase):
@@ -415,11 +426,7 @@ class LiftTests(unittest.TestCase):
             verify.call_case(text.replace(dispatch, direct), source, '100008')
 
     def test_dynamic_destination_is_captured_before_link_and_delay_writes(self):
-        source = chain_body().replace('BZ_D(31) = 0x100030ull;',
-                                      '{ const uint32_t target = BZ_W(4); BZ_D(31) = 0x100030ull;')
-        source = source.replace('5, 0x200008u)) return; func_0x200008(rdram, ctx, rt);',
-                                '5, target)) return; bozo_call_indirect(rdram, ctx, rt, target);')
-        source = source.replace('|| ctx->leaving)) return;\nL_100030:;', '|| ctx->leaving)) return; }\nL_100030:;')
+        source = indirect_second_call(chain_body())
         kind, text = lift.lift('100008', source)
         self.assertEqual(kind, 'call')
         capture = text.index('memory.transfer = uint32_t(cpu.r[4].ud[0]);')
@@ -435,6 +442,31 @@ class LiftTests(unittest.TestCase):
         for bad in (source.replace('5, target', '5, 0x200008u'), source.replace('rt, target);', 'rt, 0x200008u);'),
                     source.replace('target = BZ_W(4)', 'target = BZ_W(32)')):
             self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
+    def test_verifier_resumes_guarded_chain_at_indirect_call(self):
+        compiler = shutil.which('g++') or shutil.which('clang++')
+        engine = Path(os.environ.get('BOZO_ENGINE_DIR') or ROOT / 'BozoEngine')
+        if not compiler or not (engine / 'tests/decomp/engine_stubs.h').exists():
+            self.skipTest('requires BozoEngine and a C++20 compiler')
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100040; } }'
+        source = chain_body().replace(READ, guard, 1).replace(READ, READ + '\nL_100040:;\nBZ_D(2) = BZ_D(0);')
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        source = indirect_second_call(source)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            raw, lifted = folder / 'sc3_gen', folder / 'sc3_decomp'
+            raw.mkdir()
+            lifted.mkdir()
+            (folder / 'CMakeCache.txt').write_text('SC3_GEN_FILES:STRING=1\nBOZO_EE_RAM_MB:STRING=32\n')
+            (raw / 'sc3_functions.h').write_text('#include "bozo/recomp.h"\n')
+            (raw / 'sc3_000.cpp').write_text('static void body_0x100008(args)\n{' + source + '}\n')
+            (lifted / 'coverage.txt').write_text('0x00100008 0x00100050 call-guard\n')
+            (lifted / 'sc3_000.cpp').write_text(text)
+            subprocess.run([sys.executable, '-B', ROOT / 'tests/verify_decomp.py', folder, '--engine', engine,
+                            '--cxx', compiler], check=True, timeout=90)
 
     def test_rejected_calls_publish_no_bindings(self):
         setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
