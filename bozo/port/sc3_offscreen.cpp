@@ -7,6 +7,7 @@
 // count is the Renderer's stencil.
 #include "sc3_display_state.h"
 #include "sc3_view.h"
+#include "sc3_shadow_state.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_packet_buffer.h"
@@ -401,7 +402,7 @@ namespace sc3::offscreen
 
         // ---- the shadows
 
-        void taskDone() { poke<uint8_t>(peek32(kSpr + 0x24u) + 0x25u, 1u); }
+        void taskDone() { poke<uint8_t>(memory::shadowTask(g_rdram) + 0x25u, 1u); }
 
         bozo::render::Material volumeMaterial()
         {
@@ -418,38 +419,18 @@ namespace sc3::offscreen
         void shadowSetup(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
             returnFrom(ctx);
-            const int8_t before = peek<int8_t>(addr::ShadowFlags);
-            uint8_t flags = memory::frameState(g_rdram).inlineEffects == 0u && peek<int8_t>(addr::ShadowWanted) > 0 ? 1u : 0u;
-            poke<uint8_t>(addr::ShadowFlags, flags);
-            if (flags == 0u)
+            auto &shadow = memory::shadowState(rdram);
+            const auto &frame = memory::frameState(rdram);
+            if (!shadow.begin(frame.inlineEffects != 0u))
             {
-                poke<uint8_t>(addr::ShadowWanted, 0u);
                 taskDone();
                 return;
             }
-            if (memory::frameState(g_rdram).noPackets != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
-                poke<uint8_t>(addr::ShadowFlags, flags | 4u);
-            if (peek32(peek32(kSpr + 0x24u) + 0x40u) == 0u)
-            {
-                flags = peek<uint8_t>(addr::ShadowFlags);
-                uint32_t which = peek32(addr::ShadowFighter1) == 0u ? 1u : 0u;
-                if (peek32(addr::ShadowFighter2) == 0u)
-                    which |= 2u;
-                if ((flags & 4u) == 0u)
-                {
-                    if (which == 1u)
-                        poke<uint8_t>(addr::ShadowFlags, flags | 3u);
-                    else if (which == 2u)
-                        poke<uint8_t>(addr::ShadowFlags, static_cast<uint8_t>((flags & ~3u) | 2u));
-                    else if (which == 3u)
-                        poke<uint8_t>(addr::ShadowFlags, flags | 4u);
-                }
-            }
-            if (peek<uint8_t>(addr::ShadowFlags) & 4u)
-            {
-                poke<uint8_t>(addr::ShadowFlags, static_cast<uint8_t>((peek<uint8_t>(addr::ShadowFlags) & 0xFEu) | (static_cast<uint8_t>(before) & 1u)));
+            const bool enabled = frame.noPackets == 0u && memory::shadowEnvironment(rdram).allowsShadows(peek32);
+            const bool checkFighters = peek32(memory::shadowTask(rdram) + 0x40u) == 0u;
+            if (!shadow.select(enabled, checkFighters, memory::fighterShadow<1>(rdram).caster != 0u,
+                               memory::fighterShadow<2>(rdram).caster != 0u))
                 return;
-            }
             ++g_setups;
             ot::appendGif(rdram, [](bozo::render::Renderer &renderer)
                           {
@@ -458,10 +439,7 @@ namespace sc3::offscreen
                               m.stencilClear = true;
                               wholeTarget(renderer, m, 0u, 0.0f, 0.0f);
                           });
-            poke<uint32_t>(kSpr + 0x64u, 0xFFFFu);
-            poke<uint32_t>(kSpr + 0x6Cu, 0u);
-            poke<uint32_t>(kSpr + 0x60u, 0xFFFFu);
-            poke<uint32_t>(kSpr + 0x68u, 0u);
+            memory::shadowBounds(rdram) = {0xffff, 0xffff, 0, 0};
         }
 
         struct V4
@@ -576,7 +554,7 @@ namespace sc3::offscreen
         void shadowResolve(uint8_t *, R5900Context *ctx, Runtime *)
         {
             returnFrom(ctx);
-            if (peek<uint8_t>(addr::ShadowFlags) == 0u)
+            if (memory::shadowState(g_rdram).flags == 0u)
                 taskDone();
         }
 
@@ -585,9 +563,10 @@ namespace sc3::offscreen
         void shadowDarken(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             returnFrom(ctx);
-            if (memory::frameState(g_rdram).noPackets != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
+            const auto environment = memory::shadowEnvironment(rdram);
+            if (memory::frameState(rdram).noPackets != 0u || !environment.allowsShadows(peek32))
                 return;
-            const uint8_t flags = peek<uint8_t>(addr::ShadowFlags);
+            const uint8_t flags = memory::shadowState(rdram).flags;
             if (flags == 0u)
             {
                 taskDone();
@@ -595,8 +574,7 @@ namespace sc3::offscreen
             }
             if (flags & 4u)
                 return;
-            const uint32_t slots = peek32(addr::EnvSlots);
-            const auto slot = [&](uint32_t which) { return slots + callGame(addr::EnvSlot, rdram, ctx, runtime, {which}) * 16u + 0x1510u; };
+            const auto slot = [&](uint32_t which) { return environment.colourSlot(callGame(addr::EnvSlot, rdram, ctx, runtime, {which})); };
             const auto copy16 = [&](uint32_t from, uint32_t to)
             {
                 poke<uint64_t>(to, peek<uint64_t>(from));
@@ -613,8 +591,8 @@ namespace sc3::offscreen
                 copy16(from, slot(0x80000002u));
             }
             uint32_t a = slot(0x80000002u), b = slot(0x80000004u);
-            uint32_t lights = peekFloat(addr::Fighter1Light) < -1.0f ? 1u : 0u;
-            if (peekFloat(addr::Fighter2Light) < -1.0f)
+            uint32_t lights = memory::fighterShadow<1>(rdram).light < -1.0f ? 1u : 0u;
+            if (memory::fighterShadow<2>(rdram).light < -1.0f)
                 lights |= 2u;
             if (lights == 1u)
                 a = b;
@@ -625,7 +603,7 @@ namespace sc3::offscreen
             setRegU32(ctx, 29, sp);
             const float wa = peekFloat(a + 0xCu), wb = peekFloat(b + 0xCu);
             const auto lerp = [&](float t) { callGame(addr::ColourLerp, rdram, ctx, runtime, {mixed, a, b}, t); };
-            if (peek<uint8_t>(addr::Game + 0xAD0u) < 2u)
+            if (memory::frameState(g_rdram).shadowBlendMode < 2u)
                 lerp(wb < wa ? 0.75f : 0.25f);
             else if (wa < 1.0f / 128.0f)
                 copy16(b, mixed);

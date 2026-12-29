@@ -178,6 +178,11 @@ The horizon uses the active camera after the game updates its lighting. `ViewMat
 scalar or vector row at its own alignment, so a matrix can span heap pages or wrap around the
 scratchpad. Offscreen drawing keeps the original matrix link for the game's matrix multiply.
 
+`ShadowState` in `sc3_shadow_state.h` shares the signed request count and flags with the game.
+A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves bit 0 from the
+previous frame. The pass reads the two fighters' caster and light fields independently. Its task
+link and bounds remain in the scratchpad, and the frame record supplies the blend selector.
+
 `RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
 code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
 Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to

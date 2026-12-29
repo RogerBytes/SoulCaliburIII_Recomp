@@ -28,6 +28,9 @@ class NativeMemory(unittest.TestCase):
     def test_frame_layout(self):
         self.check_region_layout('native_frame.cpp')
 
+    def test_shadow_layout(self):
+        self.check_region_layout('native_shadows.cpp')
+
     def test_view_layout(self):
         self.check_region_layout('native_view.cpp')
 
