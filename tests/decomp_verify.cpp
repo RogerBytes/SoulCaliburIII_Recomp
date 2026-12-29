@@ -487,15 +487,22 @@ int main()
                 }
 
                 const bool sharedExit = item.address == 0x2cbfc8 && i < 4;
+                const bool advance = item.address == 0x2cbf50 && i < 4;
                 constexpr uint32_t record = bozo::kRamSize - 0x40008;
-                if (sharedExit)
+                if (sharedExit || advance)
                 {
                     constexpr uint32_t object = bozo::kRamSize - 0x100, table = 0x800000;
                     input.r[4].ud[0] = record;
                     for (auto *image : {ram.data(), actual.data()})
                     {
                         bozo::decomp::store<uint32_t>(image, record, object);
-                        bozo::decomp::store<uint32_t>(image, record + 4, 1 + (i & 1));
+                        const unsigned index = advance ? (i == 3 ? 3 : 1) : 1 + (i & 1);
+                        bozo::decomp::store<uint32_t>(image, record + 4, index);
+                        if (advance)
+                        {
+                            bozo::decomp::store<uint32_t>(image, record + 8, i == 1 ? 0x1235 : 0x1220);
+                            bozo::decomp::store<uint32_t>(image, table + 8, 0x789a);
+                        }
                         bozo::decomp::store<uint8_t>(image, object + 0x26, i >> 1);
                         bozo::decomp::store<uint32_t>(image, 0x53cc8c, table);
                         bozo::decomp::store<uint32_t>(image, table, 0x1234);
@@ -509,6 +516,9 @@ int main()
                     input.r[4].ud[0] = counts[i] > 0 ? bozo::kRamSize - 0x14 : 0x10000000;
                     input.r[5].ud[0] = counts[i];
                 }
+                const bool crossing = item.address == 0x18db48 && i < 3;
+                if (crossing)
+                    input.r[4].ud[0] = i == 2 ? 7 : i;
                 const bool chooseByte = item.address == 0x1d8270 && i < 2;
                 if (chooseByte)
                 {
@@ -703,12 +713,27 @@ int main()
                     if (item.cleanup && finished && (!item.joinsResume || skipped))
                         item.cleanup(memory, probe);
                 }
+                if (advance)
+                {
+                    constexpr uint32_t indices[] = {1, 1, 2, 3};
+                    constexpr uint32_t positions[] = {0x1220, 0x1234, 0x5664, 0x1220};
+                    constexpr uint32_t limits[] = {0x1234, 0x1234, 0x5678, 0x789a};
+                    if (!memory.valid || memory.read<uint32_t>(record + 4) != indices[i] ||
+                        memory.read<uint32_t>(record + 8) != positions[i] ||
+                        memory.read<uint32_t>(record + 12) != limits[i])
+                    {
+                        std::fprintf(stderr, "incorrect record advance at 0x%x round %d\n", item.address, i);
+                        return 1;
+                    }
+                }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
                     (sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
                                     memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
                     (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
+                    (crossing && (!memory.valid || probe.r[2].ud[0] != (i == 2 ? 18u : 17u) ||
+                                  probe.r[3].ud[0] != 7)) ||
                     (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
                 {
                     std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);
