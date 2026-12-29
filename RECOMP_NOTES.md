@@ -118,6 +118,11 @@ and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending
 even when the two words lie on different heap pages. Quadword transfers round the effective
 address down to 16 bytes. Packed operations and scalar writes share the same general
 registers, so replacing a low doubleword preserves the previous upper lane.
+Vector arithmetic uses BozoEngine's VU0 helpers on the trial context. Masked writes
+preserve the untouched lanes, including when a source and destination coincide.
+Clipping records six plane tests per vector and retains the most recent four vectors.
+Transfers between vector and general registers copy the entire 128-bit representation.
+Control registers that require the runtime keep their original code.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
 allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards
