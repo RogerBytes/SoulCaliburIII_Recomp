@@ -16,10 +16,11 @@ namespace sc3::chronicle
 
     // The player's side: the one holding the fewest fortresses (the player starts a map with one or two); 0 while
     // fewer than two sides hold any (not known yet).
-    inline uint32_t playerSide(const std::vector<Fortress> &forts)
+    template <class Forts = std::vector<Fortress>>
+    inline uint32_t playerSide(const Forts &forts)
     {
         uint32_t count[16] = {};
-        for (const Fortress &f : forts)
+        for (const auto &f : forts)
             if (f.side != 0u && f.side < 16u)
                 ++count[f.side];
         uint32_t player = 0u, sides = 0u;

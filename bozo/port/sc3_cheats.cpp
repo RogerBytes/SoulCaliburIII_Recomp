@@ -24,8 +24,7 @@
 #include "sc3_frame_state.h"
 #include "sc3_fight_state.h"
 #include "sc3_scene.h"
-#include "sc3_memory.h"
-#include "sc3_chronicle.h"
+#include "sc3_chronicle_state.h"
 #include "sc3_draw.h"
 #include "sc3_port.h"
 
@@ -33,7 +32,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
-#include <vector>
 
 namespace sc3::cheats
 {
@@ -47,19 +45,6 @@ namespace sc3::cheats
         std::atomic<float> g_health[kSides] = {-1.0f, -1.0f};       // for the tab: < 0 not in a fight
         std::atomic<bool> g_computer[kSides] = {false, false};
         bool g_log = false;
-
-        template <typename T>
-        T get(const uint8_t *rdram, uint32_t address)
-        {
-            T v;
-            sc3::memory::read(rdram, address & kRamMask, &v, sizeof(T));
-            return v;
-        }
-        template <typename T>
-        void put(uint8_t *rdram, uint32_t address, T v)
-        {
-            sc3::memory::write(rdram, address & kRamMask, &v, sizeof(T));
-        }
 
         // Digits 1 and 2 name the sides (SC3_INFINITE_HEALTH=12: both), any other value but 0 both.
         uint32_t envSides(const char *name)
@@ -89,14 +74,13 @@ namespace sc3::cheats
             const uint32_t unit = getRegU32(ctx, 4);
             const int32_t lost = static_cast<int32_t>(getRegU32(ctx, 5));
             if (which && memory::sceneState(rdram).id == kChronicleMap && lost > 0 && chronicle::validUnit(unit))
-                setRegU32(ctx, 5, static_cast<uint32_t>(chronicle::blowLoss(get<uint32_t>(rdram, unit + 0x48u) != 0u, lost, which)));
+                setRegU32(ctx, 5, static_cast<uint32_t>(chronicle::blowLoss(memory::playerUnit(rdram, unit), lost, which)));
             static const RecompiledFunction original = guestFunction(kMapDamage);
             original(rdram, ctx, runtime);
         }
 
         void chronicleForts(uint8_t *rdram)
         {
-            constexpr uint32_t kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
             uint32_t &playerSide = g_chronicleSide;
             const uint32_t scene = memory::sceneState(rdram).id;
             // Taken again at a new map (0x29, the chronicle's screens between its maps) or out of the mode (0x6, 0x7); an
@@ -106,18 +90,7 @@ namespace sc3::cheats
             const uint32_t which = g_chronicleForts.load(std::memory_order_relaxed);
             if (scene != kChronicleMap || (!which && playerSide))
                 return;
-            auto valid = [&](uint32_t at)
-            {
-                const uint32_t id = get<uint32_t>(rdram, at), size = get<uint32_t>(rdram, at + 4u);
-                const int32_t now = get<int32_t>(rdram, at + 8u), most = get<int32_t>(rdram, at + 0xCu);
-                return id >= 0x1000000u && id < 0x2000000u && size != 0u && size <= 8u && most > 0 && most <= 5000 && now <= most;
-            };
-            std::vector<chronicle::Fortress> forts;
-            for (uint32_t i = 0; i < kMost && valid(kFirst + i * kStride); ++i)
-            {
-                const uint32_t at = kFirst + i * kStride;
-                forts.push_back({get<uint32_t>(rdram, at + 0x28u), get<int32_t>(rdram, at + 8u), get<int32_t>(rdram, at + 0xCu)});
-            }
+            const auto forts = memory::chronicleForts(rdram);
             if (playerSide == 0u)
             {
                 playerSide = chronicle::playerSide(forts);
@@ -128,9 +101,8 @@ namespace sc3::cheats
             }
             if (!which)
                 return;
-            for (uint32_t i = 0; i < forts.size(); ++i)
-                if (const int32_t held = chronicle::heldDurability(forts[i], playerSide, which); held != forts[i].now)
-                    put<int32_t>(rdram, kFirst + i * kStride + 8u, held);
+            for (auto &fort : forts)
+                fort.hold(playerSide, which);
         }
 
         void fighterInput(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
