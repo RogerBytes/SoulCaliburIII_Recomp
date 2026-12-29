@@ -4,7 +4,7 @@
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_text_frame.h"
-#include "sc3_sprite_state.h"
+#include "sc3_draw_tables.h"
 #include "sc3_view.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
@@ -965,7 +965,9 @@ namespace sc3
             return linkMarker(key, bucket) ? Linked::Yes : Linked::Dropped;
         }
 
-        Linked insert2d(uint64_t key, float depth) { return insert2d(key, peek32(addr::InsertMode), depth); }
+        memory::DrawTables drawTables() { return memory::DrawTables(g_state.rdram); }
+
+        Linked insert2d(uint64_t key, float depth) { return insert2d(key, drawTables().insertMode(), depth); }
 
         uint64_t newKey()
         {
@@ -1106,7 +1108,7 @@ namespace sc3
             float m[16];
             viewMatrix(m);
             const float z = memory::labelState(g_state.rdram).depth;
-            const uint64_t alpha = peek64(addr::AlphaTable + alphaIndex * 8u);
+            const uint64_t alpha = drawTables().labelAlpha(alphaIndex, peek64);
             std::vector<std::vector<Sprite>> sprites;
             std::vector<GsVertex> triangles;
             for (uint32_t pass = 0; pass < 2u; ++pass)
@@ -1316,14 +1318,13 @@ namespace sc3
 
         void textTex2(TextCall &call)
         {
-            textAd(call, 0x17u, peek64(addr::TextTex2 + call.state.textureIndex() * 8u));
+            textAd(call, 0x17u, drawTables().textTexture(call.state));
         }
 
         void textAlpha(TextCall &call)
         {
             auto &t = call.state;
-            const uint32_t index = t.alpha;
-            textAd(call, 0x43u, peek64(addr::TextAlphas + index * 8u));
+            textAd(call, 0x43u, drawTables().textAlpha(t.alpha));
             t.rgba = textColour(t.colour);
             if (t.alpha == 0u)
                 t.rgba = (t.rgba & 0x00ffffffu) | 0x80000000u;
@@ -1533,7 +1534,7 @@ namespace sc3
                             int32_t gy0 = y0, gy1 = y1;
                             if (shifted)
                             {
-                                const int8_t how = static_cast<int8_t>(peek8(addr::GlyphShift + code));
+                                const int8_t how = drawTables().shift(code);
                                 if (how > 0)
                                     gy0 = raised0, gy1 = raised1;
                                 else if (how < 0 && accented != 0u)
@@ -1541,7 +1542,7 @@ namespace sc3
                             }
                             textGlyph(call, code, gx0, gy0, gx1, gy1);
                             if (code >= 0xC0u && accented != 0u)
-                                if (const uint8_t accent = peek8(peek32(addr::Accents) + (code - 0xC0u)); accent != 0u)
+                                if (const uint8_t accent = peek8(drawTables().accents() + (code - 0xC0u)); accent != 0u)
                                     textGlyph(call, accent, gx0, y0, gx1, y1);
                         }
                         drawn = true;
@@ -1646,10 +1647,10 @@ namespace sc3
             auto &c = call.frame;
             c.input() = string;
             c.argument() = argument;
-            const uint32_t font = t.font;
-            c.descriptor() = addr::FontDescs + font * 28u;
-            c.glyphSt() = peek32(addr::FontSt + font * 4u);
-            c.kerning() = peek32(addr::FontKerning + font * 4u);
+            const auto font = drawTables().font(t.font);
+            c.descriptor() = font.descriptor;
+            c.glyphSt() = font.glyphSt;
+            c.kerning() = font.kerning;
             c.resetLayout(t);
             float scale = 1.0f;
             if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) != 0u)
@@ -2094,7 +2095,7 @@ namespace sc3
             const int32_t asked = static_cast<int32_t>(getRegU32(ctx, 4));
             const uint32_t index = static_cast<uint32_t>(std::min(std::max(asked, 0), 0x39));
             Page pageRegs;
-            if (memory::frameState(g_state.rdram).noPackets != 0u || index >= 0x12u || memory::iconState(g_state.rdram).ready == 0u ||
+            if (memory::frameState(g_state.rdram).noPackets != 0u || index >= memory::DrawTables::iconCount || memory::iconState(g_state.rdram).ready == 0u ||
                 !page(addr::IconFile, 0u, pageRegs, stats))
             {
                 if (memory::frameState(g_state.rdram).noPackets == 0u)
@@ -2136,14 +2137,11 @@ namespace sc3
             const float sx = width * 21.0f, sy = height * 21.0f;
             uint32_t colour[4];
             colourWords(colourVec, 128.0f, colour);
-            const uint32_t st = addr::IconSt + index * 16u;
+            const auto &st = drawTables().icon(index);
             const GsPoint p0{ftoi4(at[0]), ftoi4(at[1]), ftoi4(at[2])};
             const GsPoint p1{ftoi4(at[0] + sx), ftoi4(at[1] + sy), ftoi4(at[2] + 0.0f)};
-            const uint32_t s0 = peek32(st), t0 = peek32(st + 4u), s1 = peek32(st + 8u), t1 = peek32(st + 12u);
-            float fs0, ft0, fs1, ft1;
-            std::memcpy(&fs0, &s0, 4), std::memcpy(&ft0, &t0, 4), std::memcpy(&fs1, &s1, 4), std::memcpy(&ft1, &t1, 4);
             std::vector<GsVertex> corners;
-            spriteCorners(corners, xyzfPoint(p0), xyzfPoint(p1), fs0, ft0, fs1, ft1, colour[0] | (colour[1] << 8) | (colour[2] << 16) | (colour[3] << 24));
+            spriteCorners(corners, xyzfPoint(p0), xyzfPoint(p1), st.s0, st.t0, st.s1, st.t1, colour[0] | (colour[1] << 8) | (colour[2] << 16) | (colour[3] << 24));
             const uint64_t key = newKey();
             drawKeyed(key, spriteMaterial(pageRegs, alpha), corners.data(),
                                                            static_cast<uint32_t>(corners.size()));
@@ -2371,7 +2369,7 @@ namespace sc3
             if (projected)
             {
                 const auto projection = view.projection();
-                vf[18] = _mm_loadu_ps(memory::globalRecord<float[4], addr::StripDepthMin>(g_state.rdram));
+                vf[18] = _mm_loadu_ps(drawTables().depthMin());
                 vf[21] = matrixRow(projection, 2);
                 vf[22] = matrixRow(projection, 3);
                 vf[24] = put(vf[24], ps2_vsub(vf[0], lane(vf[24], 2)), 4u);
@@ -3659,7 +3657,7 @@ namespace sc3
                     const auto projection = view.projection();
                     const Qword p = vecWords(point);
                     vf[18] = _mm_castsi128_ps(_mm_setr_epi32(static_cast<int32_t>(p[2]), 0, static_cast<int32_t>(p[3]), 0));
-                    vf[19] = loadVec(addr::ObjectDepthClamp);
+                    vf[19] = _mm_loadu_ps(drawTables().depthClamp());
                     vf[18] = put(vf[18], ps2_vsub(vf[18], lane(vf[3], 2)), 4u);
                     vf[21] = put(vf[21], ps2_vadd(vf[0], lane(vf[19], 3)), 4u);
                     vf[22] = matrixRow(projection, 2);
@@ -3923,14 +3921,6 @@ namespace sc3
             return ps2_vadd(acc, ps2_vmul(vu.vf[31], lane(vu.vf[0], 3)));
         }
 
-        uint32_t screenTex1(uint32_t index)
-        {
-            const auto &tables = memory::spriteTables(g_state.rdram);
-            if (index < std::size(tables.tex1))
-                return tables.tex1[index];
-            return peek32(addr::ScreenTex1 + index * 4u);
-        }
-
         Qword stRow(uint32_t row) { return {peek32(row), peek32(row + 4u), peek32(row + 8u), peek32(row + 12u)}; }
 
         // The sprites 0x1107E0 builds for `item` (false: none): one rotated quad (four vertices of a strip) per entry.
@@ -3986,7 +3976,7 @@ namespace sc3
                 screen = put(screen, ps2_vmul(screen, _mm_set1_ps(vu.q)), 4u);
                 ObjectSprite sprite;
                 if (call.tex1)
-                    sprite.tex1 = screenTex1(peek8(e + 0x4Bu));
+                    sprite.tex1 = drawTables().screenTexture(peek8(e + 0x4Bu));
                 sprite.colour = screenColour(vu, e, vf[24], false);
                 static constexpr int kOrder[4][4] = {{0, 1, 2, 3}, {1, 0, 3, 2}, {2, 3, 0, 1}, {3, 2, 1, 0}};
                 const uint32_t order = peek8(e + 0x4Du);
@@ -4091,10 +4081,10 @@ namespace sc3
                 ObjectSprite sprite;
                 if (call.tex1)
                 {
-                    uint32_t index = peek8(e + 0x4Bu);
+                    uint8_t index = peek8(e + 0x4Bu);
                     if (fix && index == 1u)
                         index = 2u;
-                    sprite.tex1 = screenTex1(index);
+                    sprite.tex1 = drawTables().screenTexture(index);
                 }
                 const Vec p = put(loadVec(e), ps2_vadd(loadVec(e), loadVec(e + 0x10u)), 7u);
                 vf[4] = p;
@@ -4198,7 +4188,7 @@ namespace sc3
                     continue;
                 ObjectSprite sprite;
                 if (call.tex1)
-                    sprite.tex1 = screenTex1(peek8(e + 0x4Bu));
+                    sprite.tex1 = drawTables().screenTexture(peek8(e + 0x4Bu));
                 const Vec p = put(loadVec(e), ps2_vadd(loadVec(e), loadVec(e + 0x10u)), 7u);
                 vf[4] = p;
                 Vec acc = ps2_vmul(vf[28], lane(p, 0));
