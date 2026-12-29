@@ -92,6 +92,11 @@ the remaining blocks. Resumption enters the selected block with fresh bindings. 
 failed trial repeats only that block, preserving all earlier calls. The check log
 counts the individual block comparisons under the caller.
 
+When a chain ends in a tail call, the last trial keeps the resume PC and restores
+the caller's link before dispatch. The final transfer is shared by the native and
+original paths. A scheduler stop or an early exit skips it. The verifier checks the
+destination against the source and counts the transfer on both paths.
+
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
 including the return delay slot. Integer products and division use BozoEngine's helpers with
 the selected HI/LO pair. Scalar floating-point operations use the trial's accumulator,
