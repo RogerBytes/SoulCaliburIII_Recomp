@@ -427,6 +427,25 @@ static void checkPacketBuffer(uint8_t *scratchpad)
     assert(packet.writeAt == 42 && packet.half == 2);
 }
 
+static void checkClip()
+{
+    R5900Context cpu{};
+    Vu0Vector reference{}, point{};
+    reference.f[3] = -1.0f;
+    point.f[0] = 2.0f;
+    point.f[1] = -2.0f;
+    point.f[2] = 1.0f;
+    cpu.vu0_clip_flags = 0xff0123;
+    sc3::decomp::clipVector(cpu, point, reference);
+    assert(cpu.vu0_clip_flags == ((0xff0123u << 6) & 0xffffffu) + 9);
+    point.f[0] = -1.0f;
+    point.f[1] = 1.0f;
+    point.f[2] = -2.0f;
+    for (unsigned i = 0; i < 3; ++i)
+        sc3::decomp::clipVector(cpu, point, reference);
+    assert(cpu.vu0_clip_flags == ((9u << 18) | (32u << 12) | (32u << 6) | 32u));
+}
+
 static void checkStack(uint8_t *ram, bool native)
 {
     using sc3::decomp::Memory;
@@ -657,6 +676,7 @@ int main(int argc, char **argv)
         checkDispatch(!std::strcmp(argv[1], "native"), argv[2]);
         return 0;
     }
+    checkClip();
     check(true);
     check(false);
 }

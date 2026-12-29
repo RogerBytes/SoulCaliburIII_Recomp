@@ -64,6 +64,52 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_masked_vector_operation_uses_loaded_lanes_and_preserves_aliasing(self):
+        steps = ['bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_VF(1));',
+                 'bozo::vu0::mul(ctx, BZ_VF(1), BZ_VF(1), bozo::vu0::bc(BZ_VF(1), 0), 14);',
+                 'bozo::vu0::ftoi(BZ_VF(1), BZ_VF(1), 14, 4);',
+                 'bozo::store128(rdram, ctx, rt, BZ_W(5), &BZ_VF(1));']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(text.count('cpu.vu0_vf[1] = value0;'), 1)
+        self.assertLess(text.index('cpu.vu0_vf[1] = value0;'), text.index('bozo::vu0::mul'))
+        self.assertIn('bozo::vu0::mul(&cpu, cpu.vu0_vf[1], cpu.vu0_vf[1], bozo::vu0::bc(cpu.vu0_vf[1], 0), 14)', text)
+        self.assertIn('memory.write<Vu0Vector>(object1, 0x0u, cpu.vu0_vf[1])', text)
+
+    def test_vector_copies_preserve_bits_and_use_current_general_register(self):
+        steps = ['BZ_D(2) = BZ_D(4);',
+                 'std::memcpy(&BZ_VF(3), &BZ_Q(2), 16);',
+                 'std::memcpy(&BZ_Q(5), &BZ_VF(3), 16);',
+                 'BZ_Q(5) = bozo::mmi::pexew(BZ_Q(5));']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('std::bit_cast<Vu0Vector>(Gpr128{{value0, cpu.r[2].ud[1]}})', text)
+        self.assertIn('std::bit_cast<Gpr128>(value1)', text)
+        self.assertIn('bozo::mmi::pexew(value2)', text)
+
+    def test_vector_accumulator_and_scalar_controls_use_the_trial_context(self):
+        steps = ['bozo::vu0::writeControl(ctx, rt, 21, BZ_W(4));',
+                 'bozo::vu0::mul(ctx, ctx->vu0_acc, BZ_VF(3), bozo::vu0::broadcast(ctx->vu0_i_bits), 15);',
+                 'bozo::vu0::madd(ctx, BZ_VF(2), ctx->vu0_acc, BZ_VF(4), BZ_VF(5), 14);',
+                 'ctx->vu0_q_bits = bozo::vu0::div(ctx, BZ_VF(2).u[3], BZ_VF(0).u[0]);',
+                 'BZ_D(2) = bozo::sx32(bozo::vu0::readControl(ctx, rt, 22));']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('cpu.vu0_i_bits = uint32_t(cpu.r[4].ud[0]);', text)
+        self.assertIn('bozo::vu0::madd(&cpu, cpu.vu0_vf[2], cpu.vu0_acc,', text)
+        self.assertIn('cpu.vu0_q_bits = bozo::vu0::div(&cpu,', text)
+        self.assertIn('bozo::sx32(cpu.vu0_q_bits)', text)
+
+    def test_runtime_control_access_and_invalid_vector_operands_stay_original(self):
+        for step in ('bozo::vu0::writeControl(ctx, rt, 28, BZ_W(4));',
+                     'BZ_D(2) = bozo::sx32(bozo::vu0::readControl(ctx, rt, 28));',
+                     'bozo::vu0::move(BZ_VF(0), BZ_VF(1), 15);',
+                     'bozo::vu0::move(BZ_VF(1), BZ_VF(0), 16);',
+                     'bozo::vu0::add(ctx, BZ_VF(2), BZ_VF(1), bozo::vu0::bc(BZ_VF(2), 4), 15);',
+                     'std::memcpy(&BZ_VF(3), &BZ_Q(4), 8);',
+                     'std::memcpy(&BZ_Q(31), &BZ_VF(2), 16);'):
+            self.assertEqual(lift.lift('100008', body(step + '\n'))[0], 'unsupported')
+
     def test_stack_frame_follows_adjusted_stack_and_copied_locals(self):
         steps = ['BZ_D(29) = bozo::sx32(BZ_W(29) + 0xffffffe0u);',
                  'BZ_D(4) = BZ_D(29) + BZ_D(0);',
