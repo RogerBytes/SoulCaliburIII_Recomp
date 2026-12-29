@@ -172,6 +172,27 @@ class LiftTests(unittest.TestCase):
             self.assertIn(base + 'ull', text)
             self.assertNotIn('writeAddress', text)
 
+    def test_copied_field_pointer_stores_keep_the_original_binding(self):
+        steps = ['BZ_D(2) = 0x580000ull;', 'BZ_D(2) = bozo::sx32(BZ_W(2) + 0xffffb740u);',
+                 'BZ_D(3) = BZ_D(2) + BZ_D(0);', 'BZ_D(2) = BZ_D(7);',
+                 WRITE.replace('BZ_W(2)', 'BZ_W(3)'), WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.writeAddress(object0, 0x0u, sc3::decomp::DataField<0x114640u>{});', text)
+        self.assertNotIn('0x580000ull', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u, uint32_t(value3));', text)
+        self.assertIn('writeAddress(cpu, 3);', text)
+
+    def test_pointer_stores_respect_destination_width_and_pending_store_limit(self):
+        setup = 'BZ_D(2) = 0x70000000ull;\nBZ_D(2) = BZ_D(2) | 0x24ull;\nBZ_D(4) = 0x470ff0ull;\n'
+        _, text = lift.lift('100008', body(setup + WRITE + '\n'))
+        self.assertIn('memory.writeAddress(sc3::decomp::globals::heapCapacity, sc3::decomp::Scratchpad<0x24u>{});', text)
+        wide = WRITE.replace('uint32_t', 'uint64_t').replace('BZ_W(2)', 'BZ_D(2)')
+        _, text = lift.lift('100008', body(setup + wide + '\n'))
+        self.assertIn('memory.write<uint64_t>', text)
+        self.assertNotIn('memory.writeAddress(', text)
+        self.assertEqual(lift.lift('100008', body(setup + (WRITE + '\n') * 129))[0], 'unsupported')
+
     def test_overwritten_loads_keep_faults_and_store_operands(self):
         steps = [READ, 'BZ_D(2) = 0x470000ull;', WRITE, 'BZ_D(2) = BZ_D(5);']
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))

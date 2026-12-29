@@ -342,6 +342,14 @@ static void checkGlobals(uint8_t *ram, bool native)
     sc3::decomp::DataField<0x467fff - sc3::memory::dataBase>::writeBase(cpu, 7);
     sc3::decomp::DataField<0x468000 - sc3::memory::dataBase>::writeBase(cpu, 8);
     assert(getRegU64(&cpu, 7) == 0x460000 && getRegU64(&cpu, 8) == 0x470000);
+    sc3::decomp::Memory pointers{ram};
+    pointers.writeAddress(cursor, shadowTask);
+    assert(pointers.read<uint32_t>(cursor) == bozo::kScratchpadAt + 0x24);
+    const auto boundary = pointers.view(0x6556be, 4);
+    pointers.writeAddress(boundary, 0, frameNumber);
+    assert(pointers.read<uint32_t>(boundary, 0) == 0x46e608);
+    pointers.commit();
+    assert(pointers.valid && pointers.matches());
     constexpr sc3::decomp::DataField<0> first;
     constexpr sc3::decomp::DataField<sc3::memory::dataSize - 2> last;
     sc3::decomp::Memory fields{ram};
