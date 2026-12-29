@@ -38,6 +38,7 @@ def main():
     parser.add_argument('build', type=Path)
     parser.add_argument('--engine', type=Path)
     parser.add_argument('--cxx', default='c++')
+    parser.add_argument('--native', action='store_true', help='exercise native storage and global bindings')
     args = parser.parse_args()
     cache = (args.build / 'CMakeCache.txt').read_text(encoding='utf-8')
     count = re.search(r'^SC3_GEN_FILES:STRING=(\d+)$', cache, re.M)
@@ -51,13 +52,19 @@ def main():
     if not args.engine:
         engine = re.search(r'^BOZO_ENGINE_DIR:PATH=(.+)$', cache, re.M)
         args.engine = Path(engine[1]) if engine else ROOT / 'BozoEngine'
+    extra = []
+    if args.native:
+        overlay = args.build / 'sc3_runtime/include'
+        if not (overlay / 'bozo/ops_mem.h').is_file():
+            parser.error('--native requires a build configured with native memory')
+        extra = ['-DSC3_NATIVE_MEMORY', '-I', overlay, '-I', ROOT / 'bozo/port']
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
         with (folder / 'leaf_cases.inc').open('w', encoding='utf-8') as out:
             write_cases(args.build / 'sc3_decomp', int(count[1]), out)
         exe = folder / 'verify.exe'
         subprocess.run([args.cxx, '-std=c++20', '-O0', f'-DBOZO_EE_RAM_MB={memory[1]}',
-                        '-I', args.engine / 'tests/decomp',
+                        *extra, '-I', args.engine / 'tests/decomp',
                         '-I', args.engine / 'runtime/include', '-I', args.build / 'sc3_gen',
                         '-I', ROOT / 'bozo/decomp', '-I', args.build / 'sc3_decomp', '-I', folder,
                         ROOT / 'tests/decomp_verify.cpp',
