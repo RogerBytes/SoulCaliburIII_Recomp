@@ -88,9 +88,11 @@ namespace sc3::meshes
     static_assert(offsetof(MeshTransfer, cursor) == 0x28);
     static_assert(offsetof(MeshTransfer, pending) == 0x34);
 
+    inline constexpr uint32_t setupOffset = 0x100;
+
     inline const MeshSetup &setup(const uint8_t *scratchpad)
     {
-        return *reinterpret_cast<const MeshSetup *>(scratchpad + 0x100);
+        return *reinterpret_cast<const MeshSetup *>(scratchpad + setupOffset);
     }
 
     inline MeshTransfer &transfer(uint8_t *scratchpad)
