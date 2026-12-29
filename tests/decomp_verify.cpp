@@ -13,7 +13,9 @@ struct Case
     uint32_t address;
     sc3::decomp::Original original, replacement;
     sc3::decomp::Leaf leaf;
+    unsigned tails;
 };
+static unsigned tailCalls;
 #include "leaf_cases.inc"
 
 #ifdef SC3_NATIVE_MEMORY
@@ -222,8 +224,9 @@ int main()
                     std::memcpy(before[j], memory.destination(store), store.size);
                 }
                 item.original(ram.data(), &input, nullptr, 0);
+                tailCalls = 0;
                 item.replacement(actual.data(), &copy, nullptr, 0);
-                bool mismatch = std::memcmp(&copy, &input, sizeof(input)) != 0;
+                bool mismatch = tailCalls != item.tails || std::memcmp(&copy, &input, sizeof(input)) != 0;
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
