@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_renderer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
@@ -946,10 +947,10 @@ namespace sc3
         {
             if (mode == 1u)
             {
-                if (peek32(addr::Renderer) != 0u || depth < 0.0f || depth > 12.5f)
+                if (memory::rendererState(g_state.rdram).off != 0u || depth < 0.0f || depth > 12.5f)
                     return Linked::Dropped;
                 const float z = std::min(depth * 0.12f, 1.0f);
-                const int32_t bucket = truncate(z * peekFloat(addr::Renderer + 0x34u));
+                const int32_t bucket = truncate(z * memory::rendererState(g_state.rdram).scale());
                 if (static_cast<uint32_t>(bucket) >= 0x2000u)
                     return Linked::Dropped;
                 return linkMarker(key, bucket, true) ? Linked::Yes : Linked::Dropped;
@@ -3348,7 +3349,7 @@ namespace sc3
                 callOriginal(addr::EffectLayer, rdram, ctx, runtime);
                 return;
             }
-            if (peek32(addr::Renderer) == 0u && s.effectSlot)
+            if (memory::rendererState(g_state.rdram).off == 0u && s.effectSlot)
             {
                 const uint64_t key = newKey();
                 effectDraw(b, key);
@@ -3382,7 +3383,7 @@ namespace sc3
             const uint32_t wanted = peek32(peek32(addr::EffectGlobals) + 0x70u);
             if (peek8(addr::InlineByte) == 0u && wanted != 0u)
             {
-                poke32(addr::EffectSlot, peek32(addr::GifListCursor) + (cursor - peek32(kScratchpad)));
+                poke32(addr::EffectSlot, memory::rendererState(g_state.rdram).gifListCursor + (cursor - peek32(kScratchpad)));
                 s.effectSlot = ot::gifSlot(rdram);
                 poke64(cursor, 0x10000000ull);
                 poke64(cursor + 8u, 0u);
@@ -4087,7 +4088,7 @@ namespace sc3
         // corners) per entry, its size +0x30 / +0x34 times +0x40, its anchor by +0x4A >> 4 & 3; dropped off the GS's range.
         bool screenSpritesBuild(uint32_t item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
         {
-            if (static_cast<int32_t>(peek32(addr::Renderer + 0x2Cu) + peek32(addr::Renderer + 0x1Cu) + 0x64u) > 0x895C)
+            if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
             const uint32_t count = peek16(item + 8u);
             uint32_t e = peek32(item + 0xCu);
@@ -4210,7 +4211,7 @@ namespace sc3
         // +0x38, the depth Q times +0x38. Dropped off the GS's range.
         bool billboardsBuild(uint32_t item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
         {
-            if (static_cast<int32_t>(peek32(addr::Renderer + 0x2Cu) + peek32(addr::Renderer + 0x1Cu) + 0x64u) > 0x895C)
+            if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
             const uint32_t count = peek16(item + 8u);
             uint32_t e = peek32(item + 0xCu);
