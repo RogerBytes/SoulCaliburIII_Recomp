@@ -82,6 +82,23 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_skip_one_call_preserves_pc_and_adjusts_next_link_before_delay(self):
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100020; } }'
+        source = chain_body().replace(READ, guard, 1)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-rejoin')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('bindings.skippedBytes = 0x18u; goto L_100020;', driver)
+        self.assertIn('case 0x100020u: goto L_100020;', driver)
+        self.assertEqual(driver.count('bozo::checkpoint('), 2)
+        self.assertEqual(driver.count('bindings.skippedBytes ='), 1)
+        join = text.split('static void continuation_0x100008(', 1)[1].split('\n}', 1)[0]
+        self.assertIn('memory.linkBase(cpu) + 0x10u;', join)
+        self.assertIn('const uint64_t value2 = value1;', join)
+        self.assertNotIn('cpu.pc =', join)
+        self.assertEqual(lift.lift('100008', source.replace('goto L_100020; }', 'goto L_100024; }')),
+                         ('checkpoint', None))
+
     def test_multiple_checkpoints_can_branch_to_one_cleanup(self):
         guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100030; } }'
         source = chain_body().replace(READ, guard, 1).replace(WRITE, guard)
@@ -441,6 +458,23 @@ class LiftTests(unittest.TestCase):
                     source.replace('ctx->pc = target;', 'BZ_D(31) = BZ_D(2); ctx->pc = target;'),
                     source.replace('L_100040:;', 'L_100048:;')):
             self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
+    def test_terminal_branches_dispatch_without_a_local_return(self):
+        source = conditional_body(fallthrough='func_0x200008(rdram, ctx, rt); return;', suffix=READ)
+        source = source[:source.rindex('{ const uint32_t target')] + (
+            'BZ_D(4) = BZ_D(2); bozo_tail_call(rdram, ctx, rt, 0x300008u); return;\n'
+            'func_0x400008(rdram, ctx, rt);\n')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'guarded')
+        self.assertLess(text.index('cpu.r[4].ud[0] ='), text.index('memory.transfer = 2u;'))
+        checked = verify.guarded_case(text, source, '100008')
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        self.assertEqual(checked.count('tailCalls = 2;'), 2)
+        self.assertNotIn('func_0x400008', checked)
+        with self.assertRaises(ValueError):
+            verify.guarded_case(text.replace('0x300008u', '0x300010u'), source, '100008')
+        broken = source.replace('0x300008u); return;', '0x300008u);')
+        self.assertIsNone(lift.lift('100008', broken)[1])
 
     def test_guarded_tail_return_with_the_same_pc_selects_by_route(self):
         source = conditional_body(prefix=READ, delay=WRITE,

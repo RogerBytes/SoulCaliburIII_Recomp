@@ -44,6 +44,7 @@ struct Case
     bool joinsResume = false;
     unsigned guards = 0;
     Loop loop{};
+    bool rejoin = false;
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
@@ -208,6 +209,10 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
         switch (item.address)
         {
         case 0x1212f8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
+        case 0x1cac78:
+            input.r[4].ud[0] = input.r[17].ud[0] = base;
+            store<uint16_t>(image, base + 0x12, alternate ? 0xff : 0);
+            break;
         case 0x1d2660:
             input.r[2].ud[0] = callResult = base;
             store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
@@ -259,6 +264,12 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[4].ud[0] = 0;
             callResult = alternate ? base : 0;
             break;
+        case 0x3c96a0:
+            input.r[4].ud[0] = base;
+            input.r[5].ud[0] = input.r[6].ud[0] = 0;
+            store<uint32_t>(image, base + 0x1f3c, alternate ? 0 : 0x820000);
+            store<uint32_t>(image, 0x820000, 0x123450);
+            break;
         case 0x3c4290:
             input.r[4].ud[0] = base;
             store<uint32_t>(image, base + 0xa5c, alternate ? 0 : 0xfffffffcu);
@@ -271,6 +282,9 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
         case 0x4196f0: callResult = alternate ? 0xffffffff80000000ull : 0; break;
         case 0x43bdf8:
         case 0x43f668: input.r[2].ud[0] = 1; break;
+        case 0x4432a0:
+            input.r[4].ud[0] = input.r[16].ud[0] = alternate ? ~uint64_t{} : 0;
+            break;
         case 0x4463e8:
         case 0x4465a8:
         case 0x446770:
@@ -519,6 +533,16 @@ int main()
                     }
                     input.fcr31 = i & 1 ? 0x01000001u : 0u;
                 }
+                const bool colourAlias = item.address == 0x102fa0 && i < 4;
+                if (colourAlias)
+                {
+                    constexpr uint32_t first = bozo::kRamSize - 1;
+                    constexpr uint32_t second = bozo::kScratchpadAt + bozo::kScratchpadSize - 3;
+                    input.r[4].ud[0] = (i & 1) ? first : second;
+                    input.r[5].ud[0] = first;
+                    input.r[6].ud[0] = second;
+                    input.fu[12] = i < 2 ? 0 : 0x3f800000;
+                }
                 if (item.address == 0x10af28 && i < 6)
                 {
                     constexpr uint32_t headers[] = {
@@ -592,6 +616,12 @@ int main()
                 const bool crossing = item.address == 0x18db48 && i < 3;
                 if (crossing)
                     input.r[4].ud[0] = i == 2 ? 7 : i;
+                const bool pairedTails = item.address == 0x19c5c8 && i < 2;
+                if (pairedTails)
+                {
+                    input.r[4].ud[0] = i;
+                    input.r[29].ud[0] = 0x400000;
+                }
                 const bool chooseByte = item.address == 0x1d8270 && i < 2;
                 if (chooseByte)
                 {
@@ -644,6 +674,16 @@ int main()
                         entry = item.loop.pc;
                         if (i == 4 && item.address == 0x15e7f8)
                             input.r[8].ud[0] = input.r[7].ud[0] = 0;
+                        if (i == 4 && item.address == 0x244848)
+                        {
+                            constexpr uint32_t base = 0x810000;
+                            input.r[9].ud[0] = base;
+                            input.r[10].ud[0] = 126;
+                            input.r[11].ud[0] = base + 16;
+                            input.r[12].ud[0] = base + 12;
+                            input.r[13].ud[0] = base + 8;
+                            input.r[14].ud[0] = base + 4;
+                        }
                         if (i == 4 && item.address == 0x2f11c8)
                             input.r[9].ud[0] = 0;
                         if (i == 4 && item.address == 0x447880)
@@ -687,7 +727,7 @@ int main()
                             alternateFloats = i < 12;
                         }
                     }
-                    if (item.cleanup && pattern == 0 && i < 12)
+                    if (item.guards && pattern == 0 && i < 12)
                         prepareGuard(item, i, input, ram.data(), actual.data());
                     if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
@@ -734,7 +774,11 @@ int main()
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
+                sc3::decomp::Memory::Bindings bindings;
+                if (item.rejoin)
+                    memory.bindings = &bindings;
                 unsigned skipped = 0;
+                unsigned predictedCalls = 0;
                 bool skipLoop = false;
                 if (item.loop.step)
                 {
@@ -773,9 +817,16 @@ int main()
                     };
                     skipped = bypass(first);
                     bool finished = true;
-                    for (size_t j = first; !skipped && j < item.resumes.size(); ++j)
+                    for (size_t j = first; (!skipped || item.rejoin) && j < item.resumes.size(); ++j)
                     {
-                        if (flow == Flow::Yield && j == stop)
+                        if (skipped & (1u << j))
+                        {
+                            bindings.skippedBytes = item.resumes[j].pc - probe.pc;
+                            memory.transfer = 0;
+                            item.resumes[j].continuation(memory, probe);
+                            continue;
+                        }
+                        if (bozo::checkpoint(actual.data(), &probe, nullptr, item.resumes[j].cycles, item.resumes[j].pc))
                         {
                             finished = false;
                             break;
@@ -788,8 +839,9 @@ int main()
                         }
                         memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
-                        skipped = bypass(j + 1);
+                        skipped |= bypass(j + 1);
                     }
+                    predictedCalls = calls;
                     if (item.cleanup && finished && (!item.joinsResume || skipped))
                         item.cleanup(memory, probe);
                 }
@@ -806,7 +858,8 @@ int main()
                         return 1;
                     }
                 }
-                if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
+                if ((colourAlias && (!memory.valid || !memory.count || probe.r[2].ud[0] != input.r[4].ud[0])) ||
+                    (partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
                     (sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
@@ -814,6 +867,8 @@ int main()
                     (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
                     (crossing && (!memory.valid || probe.r[2].ud[0] != (i == 2 ? 18u : 17u) ||
                                   probe.r[3].ud[0] != 7)) ||
+                    (pairedTails && (!memory.valid || memory.transfer != (i ? 2u : 1u) ||
+                                     probe.r[4].ud[0] != (i ? 11u : 8u) || probe.r[29].ud[0] != 0x400000)) ||
                     (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
                 {
                     std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);
@@ -840,7 +895,9 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
-                    if (skipped)
+                    if (skipped && item.rejoin)
+                        count = predictedCalls;
+                    else if (skipped)
                         count = std::countr_zero(skipped) - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     const auto transfer = item.guarded ? memory.transfer : item.tails;

@@ -38,8 +38,7 @@ def call_case(pair, source, address, *, tail=False, routes=False):
         original = source[:match.start()] + '++tailCalls;'
         pair = pair.rsplit('\n', 2)[0] + '\n    ++tailCalls;\n}'
     elif routes:
-        original = re.sub(r'\n\s*' + TRANSFER + r'\s*\Z', '', source)
-        pair, original = stub_transfers(pair, original)
+        pair, original = stub_transfers(pair, source)
     else:
         end = 'ctx->pc = target; return; }'
         original = source[:source.rindex(end) + len(end)]
@@ -55,7 +54,8 @@ def call_case(pair, source, address, *, tail=False, routes=False):
     return code, f'resumes_0x{address}'
 
 
-def stub_transfers(pair, original):
+def stub_transfers(pair, source):
+    original = re.sub(r'\n\s*' + TRANSFER + r'\s*\Z', '', source)
     transfer = re.compile(TRANSFER + ' return;')
     calls = transfer.findall(original)
     if not calls or transfer.findall(pair) != calls:
@@ -69,8 +69,7 @@ def stub_transfers(pair, original):
 
 
 def guarded_case(pair, source, address):
-    end = 'ctx->pc = target; return; }'
-    pair, original = stub_transfers(pair, source[:source.rindex(end) + len(end)])
+    pair, original = stub_transfers(pair, source)
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     return reference + '{' + original + '\n}\n' + pair
 
@@ -101,7 +100,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'call-dispatch', 'guarded', 'conditional', 'loop',
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'call-rejoin', 'call-dispatch', 'guarded', 'conditional', 'loop',
                     'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
@@ -116,7 +115,7 @@ def write_cases(folder, count, out):
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
             tail = expected.get(start) in ('tail', 'call-tail')
             routes = expected.get(start) == 'call-dispatch'
-            call = routes or expected.get(start) in ('call', 'call-tail', 'call-guard')
+            call = routes or expected.get(start) in ('call', 'call-tail', 'call-guard', 'call-rejoin')
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
@@ -142,6 +141,14 @@ def write_cases(folder, count, out):
                 extra = f', {resumes}'
                 if routes:
                     extra += ', true'
+                if expected[start] == 'call-rejoin':
+                    code = originals[address].split('default: bozo_resume_failed')[-1]
+                    targets = re.findall(r'goto L_([0-9a-f]+);', code)
+                    calls = CHECKPOINT.findall(code)
+                    block = code.partition('goto L_')[0].count('bozo::checkpoint(')
+                    if block + 1 >= len(calls) or targets != [calls[block][-1]]:
+                        raise ValueError('invalid checkpoint rejoin')
+                    extra += f', false, nullptr, false, {1 << block}, {{}}, true'
                 if expected[start] == 'call-guard':
                     source = originals[address]
                     calls = CHECKPOINT.findall(source)
