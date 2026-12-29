@@ -50,17 +50,12 @@ namespace sc3::textures
         const TextureKeys::Entry *entryInModel(uint32_t address, TextureKeys::GameData *game)
         {
             uint64_t olk = 0, leaf = 0;
-            uint32_t lo = 0, hi = 0;
-            if (!meshes::leafBytesAt(address, olk, lo, hi))
+            memory::AssetRange loaded;
+            if (!meshes::leafBytesAt(address, olk, loaded))
                 return nullptr;
             const TextureKeys::Entry *entry = g_pack.entryAt(olk, &leaf);
             if (entry && game)
-            {
-                game->rdram = g_rdram;
-                game->leaf = address - static_cast<uint32_t>(olk - leaf);
-                game->lo = lo;
-                game->hi = hi;
-            }
+                game->asset = {g_rdram, int64_t(address) - static_cast<uint32_t>(olk - leaf), loaded};
             if (entry)
                 ++g_inModels;
             return entry;
@@ -81,23 +76,21 @@ namespace sc3::textures
                 return entryInModel(address, game); // what was read there may have been overwritten since
             if (game)
             {
-                game->rdram = g_rdram;
-                game->leaf = address - static_cast<uint32_t>(olk - leaf);
-                game->lo = read->first;
-                game->hi = read->second.end;
+                auto &asset = game->asset;
+                asset = {g_rdram, int64_t(address) - static_cast<uint32_t>(olk - leaf), {read->first, read->second.end}};
                 for (auto before = read; before != g_reads.begin();)
                 {
                     const auto prev = std::prev(before);
                     if (prev->second.end != before->first || prev->second.olk + (before->first - prev->first) != before->second.olk)
                         break;
-                    game->lo = prev->first;
+                    asset.loaded.begin = prev->first;
                     before = prev;
                 }
                 for (auto after = std::next(read), last = read; after != g_reads.end(); last = after++)
                 {
                     if (last->second.end != after->first || last->second.olk + (after->first - last->first) != after->second.olk)
                         break;
-                    game->hi = after->second.end;
+                    asset.loaded.end = after->second.end;
                 }
             }
             return entry;
@@ -119,7 +112,7 @@ namespace sc3::textures
             Group group;
             group.target = target;
             group.vifList = ot::selectedVif(g_rdram);
-            group.entry = entryAt(target, &group.game);
+            group.entry = entryAt(memory::assetOffset(target), &group.game);
             group.game.upload = ++g_upload;
             group.game.frame = g_frames;
             g_building.push_back(group);
@@ -194,7 +187,7 @@ namespace sc3::textures
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         const auto priority = [part, list](const Group &group) {
-            const bool own = part && part >= group.game.lo && part < group.game.hi;
+            const bool own = part && group.game.asset.loaded.contains(part);
             return (own ? 0 : 2) + (group.vifList == list ? 0 : 1);
         };
         // Try every explicit key before considering one inferred from another model.

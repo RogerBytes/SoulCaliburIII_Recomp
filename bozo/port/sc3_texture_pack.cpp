@@ -1,5 +1,3 @@
-#include "sc3_ram.h"
-#include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
 #include "sc3_texture_pack.h"
 #include "sc3_crc32.h"
@@ -179,7 +177,7 @@ namespace sc3
 
     TexturePtr TextureKeys::live(const List &list, const Key &key, const GameData &game)
     {
-        Live &live = m_live[{&key, game.leaf}];
+        Live &live = m_live[{&key, game.asset.origin}];
         if (live.upload == game.upload)
             return live.texture;
         static const bool checkTexels = [] {
@@ -192,10 +190,7 @@ namespace sc3
         std::vector<uint8_t> scratch;
         const auto at = [&](uint32_t offset, uint32_t bytes) -> const uint8_t *
         {
-            const uint32_t address = game.leaf + offset;
-            if (offset == texture_keys::kNoSource || address < game.lo || address > game.hi || game.hi - address < bytes)
-                return nullptr;
-            return sc3::memory::buffer(game.rdram, address & kRamMask, bytes, scratch);
+            return offset == texture_keys::kNoSource ? nullptr : game.asset.bytes(offset, bytes, scratch);
         };
         uint32_t palette[256];
         texture_keys::packPalette(*list.records, key.palette, palette);
