@@ -47,9 +47,16 @@ calls actually exercised. Generated files stay local.
 
 The generator also writes `sc3_globals.h` for constant references into the US global data region.
 It tracks literal register definitions until reassignment and folds the low 32 bits of base plus displacement.
-Native builds select the owning record or global block and its field offset at compile time. Dynamic
-pointers still go through the runtime bridge. Flat builds and custom resolvers use the original address.
+Native builds select the owning record or global block and its field offset at compile time.
+Flat builds and custom resolvers use the original address for these globals.
 The register values left for a generated caller keep their original bit patterns.
+
+For dynamic references the generator groups accesses by the register value in use at each instruction.
+The first access binds a view covering the lowest through highest byte used, including negative
+displacements. Reassigning the register starts a separate view. Each contiguous view holds a host
+pointer or a sparse page and offset. A view crossing a storage boundary or using a custom resolver
+retains the original base and resolves each field independently. Only the accessed fields need to
+be valid, so unused padding may extend past the end of RAM.
 
 The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
 return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
@@ -58,14 +65,14 @@ those bytes. An overlapping write that extends beyond the earlier one discards t
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. If they exceed the sixteen slots, the original routine handles the entire call.
 
-The bridge resolves each access when the routine issues it. The trial keeps a host pointer for a direct
+The trial keeps a host pointer for a direct
 destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
 destinations. Two addresses redirected to one host object share pending writes. Separate sparse pages
 retain distinct identities even when both read from the same zero page.
 
 The hand-written replacements require the generated body to match after whitespace normalization.
 Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
-0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
+0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte `HeapBlock` through a bounded view. They write seven words, leave the last
 word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
 current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the

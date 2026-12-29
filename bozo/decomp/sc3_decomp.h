@@ -38,6 +38,50 @@ namespace sc3::decomp
 
         explicit Memory(uint8_t *data) : ram(data) {}
 
+        struct View
+        {
+            Binding start;
+            uint32_t size;
+            uint32_t fallback;
+
+            bool bound() const { return start.direct || start.owner(); }
+
+            Binding at(uint32_t offset) const
+            {
+                Binding part = start;
+#ifdef SC3_NATIVE_MEMORY
+                if (part.page)
+                    part.offset += offset;
+                else
+#endif
+                    part.direct += offset;
+                return part;
+            }
+        };
+
+        View view(uint32_t address, uint32_t size);
+
+        template <typename T>
+        T read(const View &object, uint32_t offset)
+        {
+            if (!contains(object, offset, sizeof(T)))
+                return {};
+            if (!object.bound())
+                return read<T>(object.fallback + offset);
+            return sample<T>(object.at(offset));
+        }
+
+        template <typename T>
+        void write(const View &object, uint32_t offset, T value)
+        {
+            static_assert(sizeof(T) <= sizeof(Store::bytes));
+            if (!contains(object, offset, sizeof(T)))
+                return;
+            if (!object.bound())
+                return write<T>(object.fallback + offset, value);
+            stage(object.at(offset), &value, sizeof(T));
+        }
+
         uint8_t *destination(const Store &store) const { return store.target.write(); }
         bool matches() const;
         void commit() const;
@@ -100,6 +144,12 @@ namespace sc3::decomp
         }
 
     private:
+        bool contains(const View &object, uint32_t offset, uint32_t size)
+        {
+            valid = valid && offset <= object.size && size <= object.size - offset;
+            return valid;
+        }
+
         template <typename F>
         void visit(uint32_t address, uint32_t size, F fn)
         {

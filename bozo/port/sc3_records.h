@@ -21,6 +21,12 @@ namespace sc3::memory
     constexpr uint32_t frameBase = 0x46e5c0;
     static_assert(sizeof(FrameState) == 0x50);
 
+    struct HeapBlock
+    {
+        uint32_t tag, payload, arg2, arg3, arg1, previous, next, reserved;
+    };
+    static_assert(sizeof(HeapBlock) == 32);
+
     struct alignas(16) HeapState
     {
         uint32_t last, top, count, arena, capacity, allocated, begin;
