@@ -12,9 +12,11 @@ static void check(uint8_t *ram)
     const auto set = [&](uint32_t at, auto value) { memory::write(ram, at, &value, sizeof(value)); };
     constexpr uint32_t page = kRamBytes - 0x40000;
     memory::DepthImage image(3, 2);
+    set(page - 13, ~0u);
     image.store(0, 1, 0x12345678);
     image.store(1, 1, 0xaabbccdd);
     image.copyTo(ram, 0x80000000u | (page - 13));
+    assert(memory::load<uint32_t>(ram, page - 13) == 0);
     assert(memory::load<uint32_t>(ram, page - 1) == 0x12345678);
     assert(memory::load<uint32_t>(ram, page + 3) == 0xaabbccdd);
     set(kRamBytes, 0x76543210u);
