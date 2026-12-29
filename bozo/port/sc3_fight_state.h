@@ -2,6 +2,7 @@
 
 #include "sc3_fighter.h"
 #include "sc3_global_record.h"
+#include "sc3_live_field.h"
 #include "sc3_region.h"
 #include "sc3_ram.h"
 
@@ -47,11 +48,10 @@ namespace sc3::memory
                 std::memset(fighter.input, 0, sizeof(fighter.input));
             return;
         }
-        const auto by = load<uint32_t>(ram, (base + offsetof(Fighter, controller)) & kRamMask);
-        if (Fighter::computerControlled(by))
-        {
-            const uint8_t zero[sizeof(Fighter::input)]{};
-            write(ram, (base + offsetof(Fighter, input)) & kRamMask, zero, sizeof(zero));
-        }
+        const auto by = LiveField<uint32_t>::readLink(ram, base, offsetof(Fighter, controller));
+        using Input = std::array<uint8_t, sizeof(Fighter::input)>;
+        if (by && Fighter::computerControlled(*by))
+            if (const auto input = LiveField<Input>::bind(ram, base, offsetof(Fighter, input)))
+                input->write({});
     }
 }

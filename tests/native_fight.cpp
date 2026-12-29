@@ -59,6 +59,11 @@ static void check(uint8_t *ram)
         }
     }
 
+    set(0x1118, 2u);
+    set(0x10d8, 0xfeedfaceu);
+    memory::clearComputerInput(ram, kRamBytes - 0x1000);
+    assert(read(0x10d8) == 0xfeedfaceu);
+
     set(addr::PadCallback, 0x80001000u);
     assert(memory::setPadCallback(ram, 0x1234) == 0x80001000u);
     assert(memory::setPadCallback(ram, 0) == 0x1234);

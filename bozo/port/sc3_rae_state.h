@@ -1,7 +1,6 @@
 #pragma once
 
-#include "sc3_memory.h"
-#include "sc3_ram.h"
+#include "sc3_live_field.h"
 
 namespace sc3::rae
 {
@@ -9,25 +8,22 @@ namespace sc3::rae
 
     inline void setFighterSlot(uint8_t *ram, uint32_t fighter, uint32_t slot)
     {
-        const auto value = static_cast<uint16_t>(slot);
-        const auto base = fighter & kRamMask;
-        if (base <= kRamBytes - 0x1c8 - sizeof(value))
-            memory::write(ram, base + 0x1c8, &value, sizeof(value));
+        if (const auto field = memory::LiveField<uint16_t>::bind(ram, fighter, 0x1c8))
+            field->write(static_cast<uint16_t>(slot));
     }
 
     inline void shortenCardMessage(uint8_t *ram, uint32_t stack, uint32_t object)
     {
-        const uint32_t sp = stack & kRamMask;
-        if (sp > kRamBytes - 4 || object < 0x100000 || object > kRamBytes - 0x68)
+        if (object < 0x100000 || object >= kRamBytes)
             return;
-        const auto caller = memory::load<uint32_t>(ram, sp);
-        if (caller < kCardStates || caller >= kCardStatesEnd)
+        const auto caller = memory::LiveField<uint32_t>::readLink(ram, stack);
+        if (!caller || *caller < kCardStates || *caller >= kCardStatesEnd)
             return;
-        const auto timer = memory::load<int32_t>(ram, object + 0x64);
-        if (timer > 1 && timer <= 120)
-        {
-            constexpr int32_t oneFrame = 1;
-            memory::write(ram, object + 0x64, &oneFrame, sizeof(oneFrame));
-        }
+        const auto timer = memory::LiveField<int32_t>::bind(ram, object, 0x64);
+        if (!timer)
+            return;
+        const auto frames = timer->read();
+        if (frames > 1 && frames <= 120)
+            timer->write(1);
     }
 }

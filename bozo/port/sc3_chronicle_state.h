@@ -2,6 +2,7 @@
 
 #include "sc3_chronicle.h"
 #include "sc3_global_record.h"
+#include "sc3_live_field.h"
 
 #include <array>
 #include <span>
@@ -43,6 +44,6 @@ namespace sc3::memory
 
     inline bool playerUnit(const uint8_t *ram, uint32_t unit)
     {
-        return load<uint32_t>(ram, (unit & kRamMask) + 0x48) != 0;
+        return LiveField<uint32_t>::readLink(ram, unit, 0x48).value_or(0) != 0;
     }
 }
