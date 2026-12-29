@@ -519,6 +519,34 @@ static void checkOverlappingStores(uint8_t *ram)
     }
 }
 
+static void checkAlignedRecords(uint8_t *ram)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t edge = bozo::kRamSize - 0x40000;
+    R5900Context cpu{};
+    Memory::Bindings bindings;
+    for (unsigned lane = 0; lane < 16; ++lane)
+    {
+        Memory trial{ram};
+        trial.bindings = &bindings;
+        cpu.r[4].ud[0] = 0x30000000u + edge + lane;
+        const auto quad = trial.aligned<16>(cpu, 4, 0, -16, 32);
+        assert(quad.lane == lane);
+        trial.write<uint64_t>(quad, 12, 0x0123456789abcdefull);
+        const auto word = trial.aligned<4>(edge + lane, 3, -4, 4);
+        const auto pair = trial.aligned<8>(cpu, 4, 7, -8, 8);
+        const uint32_t address = edge + lane - 1;
+        assert(word.lane == (address & 3) && pair.lane == (address & 7));
+        assert(trial.read<uint32_t>(word, 0) == trial.read<uint32_t>(address & ~3u));
+        assert(trial.read<uint64_t>(pair, 0) == trial.read<uint64_t>(address & ~7u));
+        assert(trial.valid);
+    }
+    Memory wrapped{ram};
+    const auto first = wrapped.aligned<8>(0xffffffffu, 3, 0, 8);
+    wrapped.write<uint32_t>(first, 0, 0x1234);
+    assert(first.lane == 2 && wrapped.read<uint32_t>(0) == 0x1234 && wrapped.valid);
+}
+
 static void checkStack(uint8_t *ram, bool native)
 {
     using sc3::decomp::Memory;
@@ -616,6 +644,7 @@ static void check(bool native)
     checkRedirectedStores(ram);
     checkIndexedFields(ram, native);
     checkStack(ram, native);
+    checkAlignedRecords(ram);
     checkOverlappingStores(ram);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
