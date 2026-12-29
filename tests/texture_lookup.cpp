@@ -486,6 +486,18 @@ int main(int argc, char **argv)
 
     const auto base = pack.texture(entry, key.tex0, 1, 1, nullptr, TextureKeys::Match::Inferred);
     const auto source = lookup();
+    game.asset.origin = -4;
+    list.sources[0] = 4;
+    list.sources[16] = 8;
+    ++game.upload;
+    assert(lookup() == source);
+    game.asset.loaded.begin = 1;
+    ++game.upload;
+    assert(lookup() == base);
+    assert(pack.takeLiveStats().outside == 1);
+    game.asset = {ram, 0, {0, sizeof(ram)}};
+    list.sources[0] = 0;
+    list.sources[16] = 4;
     sc3::recolour::install();
     auto &replacements = bozo::render::TextureReplacements::instance();
     writeTexture("first", base, 0x10101010u);
