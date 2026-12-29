@@ -572,6 +572,10 @@ def branch_prefix(leaf, condition, delay):
     return leaf.emit()
 
 
+class Crossing(Unsupported):
+    pass
+
+
 def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
@@ -591,6 +595,77 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
             joined.constants = {k: v for k, v in joined.constants.items() if skipped.constants.get(k) == v}
             joined.stores = max(skipped.stores, joined.stores)
         return joined
+
+    def forward():
+        incoming = {}
+        output = []
+        current = block(None)
+
+        def jump(index, target, state):
+            position = positions.get(target, -1)
+            if position <= index:
+                raise Unsupported
+            incoming[target] = merge(block(state), incoming.get(target))
+            return f'goto path_{position};'
+
+        def emit(state, end=''):
+            code = state.emit()
+            if code or end:
+                output.append('    {\n' + indent(code + end, '    ') + '\n    }')
+
+        for i, line in enumerate(lines):
+            if line in labels:
+                target = labels[line]
+                if target not in incoming:
+                    raise Unsupported
+                if current is not None:
+                    emit(current)
+                current = merge(incoming.pop(target), current)
+                output.append(f'    path_{i}:;')
+                continue
+            if current is None:
+                raise Unsupported
+            branch = BRANCH.fullmatch(line)
+            direct = JUMP.fullmatch(line)
+            early = RETURN.fullmatch(line)
+            if branch:
+                condition, delay, likely, target = (part.strip() for part in branch.groups())
+                if delay and likely:
+                    raise Unsupported
+                head = branch_prefix(current, condition, delay)
+                taken = block(current)
+                if likely:
+                    taken.statements([likely])
+                edge = jump(i, target, taken)
+                body = taken.emit() + '\n    ' + edge
+                code = head + '\n    if (taken)\n    {\n' + indent(body, '    ') + '\n    }'
+                output.append('    {\n' + indent(code, '    ') + '\n    }')
+                current = block(current)
+            elif direct:
+                if direct[1]:
+                    current.statements([direct[1]])
+                emit(current, '\n    ' + jump(i, direct[2], current))
+                current = None
+            elif dispatch and i in dispatch:
+                route, call = dispatch[i]
+                delay = line[:-len(call + ' return;')].strip()
+                if delay:
+                    current.statements([delay])
+                emit(current, f'\n    memory.transfer = {route}u;\n    return;')
+                current = None
+            elif early and not link:
+                current.allow_link = False
+                if early[1].strip():
+                    current.statements([early[1]])
+                emit(current, '\n    return;')
+                current = None
+            else:
+                current.statements([line])
+        if incoming:
+            raise Unsupported
+        if current is not None:
+            emit(current)
+        return '\n'.join(output), current
 
     def suffix(code, split, end, joined):
         if split < end:
@@ -624,6 +699,8 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
             raise Unsupported
         condition, delay, likely, target = (part.strip() for part in match.groups())
         split = positions.get(target, -1)
+        if split > end:
+            raise Crossing
         if not branch < split <= end or (delay and likely):
             raise Unsupported
         prefix.statements(lines[start:branch])
@@ -631,6 +708,8 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
         jump = JUMP.fullmatch(lines[split - 1]) if branch + 1 < split else None
         if jump:
             join = positions.get(jump[2], -1)
+            if join > end:
+                raise Crossing
             if not split < join <= end:
                 raise Unsupported
             left = block(prefix)
@@ -660,7 +739,11 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
             code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
         return suffix(code, split, end, merge(joined, skipped))
 
-    code, reached = span(0, len(lines), None)
+    try:
+        code, reached = span(0, len(lines), None)
+    except Crossing:
+        staged = symbols.copy()
+        code, reached = forward()
     if link:
         if not reached or any('return;' in line for line in lines):
             raise Unsupported

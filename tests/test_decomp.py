@@ -751,15 +751,40 @@ class LiftTests(unittest.TestCase):
             else:
                 self.assertIsNone(text)
 
-    def test_crossing_branch_targets_leave_no_partial_symbols(self):
+    def test_crossing_branch_targets_bind_fields_and_skip_only_the_middle_load(self):
         guard = '{ const bool c = BZ_D(3) != BZ_D(0);  if (c) { goto L_100030; } }'
         source = conditional_body(prefix='BZ_D(4) = 0x46e608ull;\n' + WRITE,
                                   fallthrough=guard, suffix=READ + '\nL_100030:;')
         source = source.replace('        case 0x100008u:',
                                 '        case 0x100030u: goto L_100030;\n        case 0x100008u:')
         symbols = {}
-        self.assertEqual(lift.lift('100008', source, symbols), ('unsupported', None))
-        self.assertFalse(symbols)
+        kind, text = lift.lift('100008', source, symbols)
+        self.assertEqual(kind, 'conditional')
+        self.assertIn('globals::frameNumber', text)
+        self.assertEqual(text.count('memory.write<'), 1)
+        self.assertEqual(text.count('memory.read<'), 1)
+        self.assertLess(text.index('goto path_'), text.index('memory.read<'))
+        self.assertNotIn('L_1000', text)
+        for invalid in (source.replace(READ, 'bozo::mystery();'),
+                        source.replace(READ, 'goto L_100020;'),
+                        source.replace(READ, 'goto L_100044;')):
+            symbols = {}
+            self.assertEqual(lift.lift('100008', invalid, symbols), ('unsupported', None))
+            self.assertFalse(symbols)
+
+    def test_crossing_join_forgets_changed_bases_and_counts_the_longest_store_path(self):
+        guard = '{ const bool c = BZ_D(3) != BZ_D(0); if (c) { BZ_D(4) = BZ_D(6); goto L_100030; } }'
+        source = conditional_body(prefix='BZ_D(4) = 0x46e608ull;', fallthrough=guard,
+                                  suffix=WRITE + '\nL_100030:;\n' + WRITE)
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100030u: goto L_100030;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'conditional')
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber,', text)
+        self.assertIn('memory.record(cpu, 4,', text)
+        for size in (127, 128):
+            stores = source.replace(WRITE, '\n'.join([WRITE] * size), 1)
+            self.assertEqual(lift.lift('100008', stores)[0], 'conditional' if size == 127 else 'unsupported')
 
     def test_branch_uses_register_before_delay_and_binds_only_on_access(self):
         source = conditional_body(prefix='BZ_D(4) = BZ_D(6);', delay='BZ_D(4) = BZ_D(5);',
