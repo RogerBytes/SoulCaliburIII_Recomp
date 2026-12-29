@@ -105,6 +105,11 @@ when the second argument is zero. At a join, a register keeps its constant bindi
 every path reaching the join agrees on its value. An early return runs its own delay slot
 and skips the rest of the routine.
 
+When forward branches cross, the generator emits one scope per straight-line
+block and uses local labels for the joins. Each edge carries the known register
+values and pending store count into its destination. The same rules apply to
+checkpoint setup and return paths. Backward jumps require a recognized loop.
+
 Single loops with a conditional backward branch use separate trials for setup,
 each iteration and cleanup. An optional initial guard can jump to cleanup.
 The branch samples its condition before the delay slot. Each iteration commits
