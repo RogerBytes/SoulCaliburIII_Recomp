@@ -195,6 +195,11 @@ while a size query for a missing page returns zero used pixels and a 2 by 2 text
 pictures can combine inline pixels with DMA references. `PictureSource` keeps those pieces in
 upload order and reads their current contents each time the picture is checked.
 
+The 2D builders use `DrawVector` for word-aligned inputs and `Projection` for the shared
+scratchpad result. A projection updates the first three lanes and leaves W intact. Text
+listeners receive a copy of the current run, bounded by the 1,024-byte frame buffer.
+A run may cross a heap page or wrap inside the scratchpad.
+
 `ShadowState` in `sc3_shadow_state.h` shares the signed request count and flags with the game.
 A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves bit 0 from the
 previous frame. The pass reads the two fighters' caster and light fields independently. Its task
