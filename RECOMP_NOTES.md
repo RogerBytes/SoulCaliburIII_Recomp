@@ -176,6 +176,10 @@ the caller's link before dispatch. The final transfer is shared by the native an
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
 destination against the source and counts the transfer on both paths.
 
+A routine can end in a tail call on every path. The route is selected before
+dispatch, even when two branches supply different arguments to the same callee.
+The verifier checks both argument sets and ignores unreachable fallthrough stubs.
+
 The last block can also select a tail call or return conditionally. Each destination
 has a route number in source order. The selected call sees the last resume PC,
 even when the block restores the caller's link. A normal return uses that link.
