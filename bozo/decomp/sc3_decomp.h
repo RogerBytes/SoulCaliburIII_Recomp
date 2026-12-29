@@ -83,6 +83,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
+        unsigned transfer = 0;
         PendingStores stores;
         size_t count = 0;
 
@@ -312,6 +313,7 @@ namespace sc3::decomp
     };
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
+    using Guarded = unsigned (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
@@ -323,6 +325,8 @@ namespace sc3::decomp
     void colourLerp(Memory &memory, R5900Context &cpu);
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
     enum class Exit { Return, Tail, Continue };
+    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+                        Guarded original, Leaf leaf);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
              Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
 }
