@@ -93,7 +93,7 @@ namespace sc3::frame
             }
             if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
             {
-                const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+                const uint32_t frame = memory::frameState(rdram).number;
                 if (task == ~0u && frame - lastSearch < 8u)
                     return ~0u;
                 lastSearch = frame;
@@ -178,7 +178,7 @@ namespace sc3::frame
             const uint32_t file = getRegU32(ctx, 5);
             if (file >= 0x100000u && file <= kRamBytes - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
                 std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
-                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), get<uint32_t>(rdram, addr::FrameNumber), get<uint32_t>(rdram, file),
+                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), memory::frameState(rdram).number, get<uint32_t>(rdram, file),
                              get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
             fn::FileUpload(rdram, ctx, runtime);
         }
@@ -214,7 +214,7 @@ namespace sc3::frame
             static uint32_t last = 0xFFFFFFFFu;
             if (!on)
                 return;
-            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+            const uint32_t frame = memory::frameState(rdram).number;
             if (memory::sceneState(rdram).id != last)
             {
                 last = memory::sceneState(rdram).id;

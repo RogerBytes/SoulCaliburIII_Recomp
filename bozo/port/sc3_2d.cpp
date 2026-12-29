@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_text_state.h"
 #include "sc3_packet_buffer.h"
@@ -2107,10 +2108,10 @@ namespace sc3
             const int32_t asked = static_cast<int32_t>(getRegU32(ctx, 4));
             const uint32_t index = static_cast<uint32_t>(std::min(std::max(asked, 0), 0x39));
             Page pageRegs;
-            if (peek8(addr::NoGsPackets) != 0u || index >= 0x12u || peek32(addr::IconReady) == 0u ||
+            if (memory::frameState(g_state.rdram).noPackets != 0u || index >= 0x12u || peek32(addr::IconReady) == 0u ||
                 !page(addr::IconFile, 0u, pageRegs, stats))
             {
-                if (peek8(addr::NoGsPackets) == 0u)
+                if (memory::frameState(g_state.rdram).noPackets == 0u)
                     ++stats.toGs;
                 callOriginal(addr::Icon, rdram, ctx, runtime);
                 return;
@@ -3370,14 +3371,14 @@ namespace sc3
             ++stats.calls;
             const uint32_t view = getRegU32(ctx, 4), cursor = getRegU32(ctx, 5);
             poke32(addr::EffectSlot, 0u);
-            if (peek8(addr::NoPacketsByte) != 0u)
+            if (memory::frameState(g_state.rdram).noPackets != 0u)
             {
                 setReturnU32(ctx, cursor);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
             const uint32_t wanted = peek32(peek32(addr::EffectGlobals) + 0x70u);
-            if (peek8(addr::InlineByte) == 0u && wanted != 0u)
+            if (memory::frameState(g_state.rdram).inlineEffects == 0u && wanted != 0u)
             {
                 poke32(addr::EffectSlot, memory::rendererState(g_state.rdram).gifListCursor + (cursor - packet::buffer(g_state.scratchpad).writeAt));
                 s.effectSlot = ot::gifSlot(rdram);

@@ -21,6 +21,7 @@
 // - The fortresses: a table from 0x539394, 0x4C each: + 0 its id (a pointer, 0x1Axxxxx), + 4 its size (1 to 4), + 8 its
 //   durability, + 0xC its most (250 to 400), + 0x28 its side (0 none; the player's number changes from one chronicle to
 //   another: taken at each map's start as the side holding the fewest fortresses).
+#include "sc3_frame_state.h"
 #include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_chronicle.h"
@@ -200,7 +201,7 @@ namespace sc3::cheats
                 put(rdram, other + kOut, ownOut);
                 s_given[side ^ 1u] = ownOut;
                 if (g_log)
-                    std::fprintf(stderr, "[sc3:cheats] frame %u: %uP out (%u), made %uP's\n", get<uint32_t>(rdram, addr::FrameNumber), side + 1,
+                    std::fprintf(stderr, "[sc3:cheats] frame %u: %uP out (%u), made %uP's\n", memory::frameState(rdram).number, side + 1,
                                  ownOut, (side ^ 1u) + 1);
             }
             const float full = get<float>(rdram, own + kHealthFull), now = get<float>(rdram, own + kHealth);
@@ -215,7 +216,7 @@ namespace sc3::cheats
                     put(rdram, other + kOut, 1u);
                     s_given[side ^ 1u] = 1u;
                     if (g_log)
-                        std::fprintf(stderr, "[sc3:cheats] frame %u: %uP hit, %uP knocked out\n", get<uint32_t>(rdram, addr::FrameNumber), side + 1,
+                        std::fprintf(stderr, "[sc3:cheats] frame %u: %uP hit, %uP knocked out\n", memory::frameState(rdram).number, side + 1,
                                      (side ^ 1u) + 1);
                 }
             }
@@ -248,7 +249,7 @@ namespace sc3::cheats
             s_logged[side] = fight ? found : -1.0f;
         }
         if (g_log && changed)
-            std::fprintf(stderr, "[sc3:cheats] frame %u: 1P %s health %.1f, 2P %s health %.1f\n", get<uint32_t>(rdram, addr::FrameNumber),
+            std::fprintf(stderr, "[sc3:cheats] frame %u: 1P %s health %.1f, 2P %s health %.1f\n", memory::frameState(rdram).number,
                          computerSide(0) ? "computer" : "pad", s_logged[0], computerSide(1) ? "computer" : "pad", s_logged[1]);
     }
 

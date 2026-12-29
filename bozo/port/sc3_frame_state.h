@@ -9,6 +9,8 @@ namespace sc3::memory
     static_assert(frameAddress + offsetof(FrameState, finished) == addr::FinishFlag);
     static_assert(frameAddress + offsetof(FrameState, inlineEffects) == addr::InlineByte);
     static_assert(frameAddress + offsetof(FrameState, noPackets) == addr::NoPacketsByte);
+    static_assert(addr::Game + 0xac1 == addr::InlineByte);
+    static_assert(addr::Game + 0xacb == addr::NoPacketsByte);
     static_assert(addr::NoPacketsByte == addr::NoGsPackets);
     static_assert(frameAddress + offsetof(FrameState, overBudget) == addr::OverBudget);
     static_assert(frameAddress + offsetof(FrameState, skipped) == addr::FrameSkipped);
