@@ -257,7 +257,13 @@ namespace sc3::frame
             // The host fills a frame with no wait of its own (a movie's, in ADXM's sleep) up to an NTSC field; a PAL50 field
             // is longer, and the rest is charged here.
             const uint64_t fieldCycles = clock::fieldCycles(runtime), elapsed = bozo::port::now(runtime) - g_lastFrameEnd;
-            if (fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
+            // (29/12, bench: PS2X_NO_FRAME_PAD=1, the engine's rule, in PS2X_PCSX2_LIKE; A831) no frame filled: the console
+            // has no such fill, the game waits for its vblank itself; filled, the EE's clock leaps over the vblank
+            static const bool noPad = [] {
+                const char *e = std::getenv("PS2X_NO_FRAME_PAD");
+                return e && *e == '1';
+            }();
+            if (!noPad && fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
