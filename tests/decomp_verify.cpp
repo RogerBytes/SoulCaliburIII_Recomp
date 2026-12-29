@@ -527,6 +527,16 @@ int main()
                     }
                     input.fcr31 = i & 1 ? 0x01000001u : 0u;
                 }
+                const bool colourAlias = item.address == 0x102fa0 && i < 4;
+                if (colourAlias)
+                {
+                    constexpr uint32_t first = bozo::kRamSize - 1;
+                    constexpr uint32_t second = bozo::kScratchpadAt + bozo::kScratchpadSize - 3;
+                    input.r[4].ud[0] = (i & 1) ? first : second;
+                    input.r[5].ud[0] = first;
+                    input.r[6].ud[0] = second;
+                    input.fu[12] = i < 2 ? 0 : 0x3f800000;
+                }
                 if (item.address == 0x10af28 && i < 6)
                 {
                     constexpr uint32_t headers[] = {
@@ -832,7 +842,8 @@ int main()
                         return 1;
                     }
                 }
-                if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
+                if ((colourAlias && (!memory.valid || !memory.count || probe.r[2].ud[0] != input.r[4].ud[0])) ||
+                    (partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
                     (sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
