@@ -136,6 +136,11 @@ controller state and 320 history entries share the fighter's existing storage. T
 player, active action and command length before copying the two or three condition words. Move checks
 operate on those words and the fighter fields. No history is copied into the save file a second time.
 
+`GroupFades` reads the US target at task offset 0x50 and the European and Korean targets at
+0x54. After the game handles the request, the hook checks the live slot again before restoring
+the starting level. The R-AE Chronicle hook walks the valid prefix of the 64 fortress records
+in place. Fortress pointers may extend into the additional RAM configured for the build.
+
 The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
