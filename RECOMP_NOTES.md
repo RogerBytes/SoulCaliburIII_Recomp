@@ -153,6 +153,15 @@ signature matches outside existing externals for review. It does not install any
 
 ## The frame
 
+`RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
+code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
+Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to
+the frame. The budget check compares each of four usage counters with its own limit.
+
+`PacketBuffer` in `sc3_packet_buffer.h` occupies the first 32 bytes of the scratchpad. Its two halves
+alternate after successful submissions. Their stored pointers and the packet links retain the
+32-bit representation that generated routines read back.
+
 - **Kick** (`sc3_frame.cpp`). 0x10F098 is C++: the kick's start state, the ordering-table walk, then the effects the
   FINISH handler had (0x46E5CE = 1, 0x46E60C += 1, 0x5BE782 = 1, 0x467494 = 0, the SIGNAL counters 0x5BE792/93 from
   the frame's counts). The game's skip route (0x10F248: over budget, or nothing to send) clears that frame's mirror

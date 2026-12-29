@@ -1,6 +1,7 @@
 // SC3's 3D parts in plain C++: the hooks at the game's per-part calls find each part in the mesh pack and shade it under the
 // header and material the game sends (the microprograms' arithmetic), and the draw joins the native ordering table where the
 // game links the part's packet. RECOMP_NOTES "Native meshes". No VIF or GIF packet is read or needed: there is no VU1 path.
+#include "sc3_renderer.h"
 #include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_pcsx2.h"
@@ -1952,10 +1953,7 @@ namespace sc3
 
         float otScale()
         {
-            const uint32_t bits = peek32(addr::Renderer + 0x34u);
-            float scale;
-            std::memcpy(&scale, &bits, 4);
-            return scale;
+            return memory::rendererState(g_state.rdram).scale();
         }
 
         void otInsertDepth(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)

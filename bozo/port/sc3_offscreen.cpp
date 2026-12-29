@@ -5,6 +5,8 @@
 // (set up), 0x1F8598 (each object's volume: two GIF streams by the sign of a triangle's winding, adding and taking away in a
 // count target), 0x1F7530 (the count resolved) and 0x1F6C48 (the frame blended toward the shadow colour where it counted): the
 // count is the Renderer's stencil.
+#include "sc3_renderer.h"
+#include "sc3_packet_buffer.h"
 #include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_glow.h"
@@ -173,19 +175,10 @@ namespace sc3::offscreen
             glow.colour = getRegU32(ctx, 5);
             glow.fix = getRegU32(ctx, 6);
             glow.blurs = std::min<uint32_t>(getRegU32(ctx, 8), 16u);
-            uint32_t each;
-            std::memcpy(&each, sc3::memory::at(rdram, addr::Renderer + 0x64u, 4), 4);
+            const uint32_t each = memory::rendererState(rdram).bucketsPerLayer;
             ++g_glows;
             if (ot::linkLayerBucket(rdram, static_cast<int>(each) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); }))
-            {
-                uint8_t *spr = bozo::port::scratchpad(runtime);
-                uint32_t half, base;
-                std::memcpy(&half, spr + 4u, 4);
-                half ^= 1u;
-                std::memcpy(spr + 4u, &half, 4);
-                std::memcpy(&base, spr + 8u + half * 4u, 4);
-                std::memcpy(spr, &base, 4);
-            }
+                packet::flipBuffer(bozo::port::scratchpad(runtime));
             ctx->pc = getRegU32(ctx, 31);
         }
 
@@ -254,7 +247,7 @@ namespace sc3::offscreen
             }
             const Glow glow = it->second;
             ++g_glows;
-            ot::linkLayerBucket(rdram, static_cast<int>(peek32(addr::Renderer + 0x64u)) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); });
+            ot::linkLayerBucket(rdram, static_cast<int>(memory::rendererState(rdram).bucketsPerLayer) - 1, [glow](bozo::render::Renderer &renderer) { drawGlow(renderer, glow); });
             returnFrom(ctx);
         }
 
@@ -399,7 +392,7 @@ namespace sc3::offscreen
                 return;
             }
             ++g_hazes;
-            ot::linkLayerBucket(rdram, static_cast<int>(peek32(addr::Renderer + 0x64u)) - 1, [haze](bozo::render::Renderer &renderer) { drawHaze(renderer, *haze); });
+            ot::linkLayerBucket(rdram, static_cast<int>(memory::rendererState(rdram).bucketsPerLayer) - 1, [haze](bozo::render::Renderer &renderer) { drawHaze(renderer, *haze); });
             returnFrom(ctx);
         }
 
@@ -572,7 +565,7 @@ namespace sc3::offscreen
             else
             {
                 const float z = fp::ps2_fmul(0.1f, 0.12f);
-                ot::linkLayerBucket(rdram, fp::ps2FpuCvtWS(fp::ps2_fmul(z, peekFloat(addr::Renderer + 0x34u))), std::move(draw));
+                ot::linkLayerBucket(rdram, fp::ps2FpuCvtWS(fp::ps2_fmul(z, memory::rendererState(rdram).scale())), std::move(draw));
             }
         }
 
