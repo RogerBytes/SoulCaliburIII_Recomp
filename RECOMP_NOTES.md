@@ -171,6 +171,11 @@ An indirect call can also be guarded. The trial returns either the full 32-bit
 destination or a separate skip value above that range. The driver checks for a
 bypass before narrowing the destination, charging the scheduler or dispatching.
 
+A guard can also skip just the next checkpoint. The driver records the skipped
+instruction span for the following link calculation. The PC stays unchanged on
+the bypass. A direct resume starts with no skipped span. In either case the
+following call sees the same link, including in its delay slot.
+
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
