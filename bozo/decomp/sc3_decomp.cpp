@@ -434,8 +434,8 @@ namespace sc3::decomp
     }
 
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                        Guarded original, Leaf leaf)
+                        Guarded original, Leaf leaf, Exit exit, Memory::StackBinding *stack)
     {
-        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, Exit::Return, nullptr);
+        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, stack);
     }
 }
