@@ -1084,8 +1084,12 @@ namespace sc3::movies
 
     void setPackFolders(std::vector<std::filesystem::path> folders)
     {
+#ifdef SC3_HAVE_FFMPEG
         std::lock_guard<std::mutex> lock(g_packMutex);
         g_packParents = std::move(folders);
+#else
+        (void)folders;
+#endif
     }
 
     void shutdown()
