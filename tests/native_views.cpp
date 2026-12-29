@@ -565,6 +565,23 @@ static void checkDispatch(bool native, const char *expected)
     call(0);
     assert(originals == usesOriginal + 2 && replacements == 2 * usesLeaf);
     assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+
+    auto prepare = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) {
+        ++originals;
+        cpu->pc = 0x100010;
+        cpu->r[2].ud[0] = 77;
+    };
+    originals = replacements = 0;
+    for (unsigned invalid = 0; invalid < 2; ++invalid)
+    {
+        cpu.r[4].ud[0] = invalid;
+        cpu.r[2].ud[0] = 0;
+        cpu.pc = 0;
+        sc3::decomp::run(0x100010, storage.handle(), &cpu, nullptr, 0, prepare, leaf, sc3::decomp::Exit::Tail);
+        assert(cpu.pc == 0x100010 && cpu.r[2].ud[0] == 77 && cpu.r[31].ud[0] == 0x1234);
+        assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+    }
+    assert(originals == usesOriginal + 1 && replacements == 2 * usesLeaf);
 }
 
 int main(int argc, char **argv)
