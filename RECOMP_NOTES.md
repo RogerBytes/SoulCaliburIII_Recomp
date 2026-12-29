@@ -66,8 +66,16 @@ pointer or a sparse page and offset. A view crossing a storage boundary or using
 retains the original base and resolves each field independently. Only the accessed fields need to
 be valid, so unused padding may extend past the end of RAM.
 
-The generator handles straight-line integer operations, signed shifts, comparisons and up to 128
-stores, including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
+The generator handles straight-line code and leaf routines with one forward integer branch.
+It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
+while a branch-likely slot executes only on the taken path. Each path binds its own memory
+views. For example, the texture scroll routine at 0x10B2F8 skips all four scratchpad reads
+when the second argument is zero. At a join, a register keeps its constant binding only if
+every path reaching the join agrees on its value. An early return runs its own delay slot
+and skips the rest of the routine.
+
+Each path supports integer operations, signed shifts, comparisons and up to 128 stores,
+including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
 PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
