@@ -167,6 +167,10 @@ to the same cleanup. The verifier requires a bypass from each guarded block
 and a path through every checkpoint. It seeds inputs by routine and
 memory pattern so adding cases cannot change the inputs for existing routines.
 
+An indirect call can also be guarded. The trial returns either the full 32-bit
+destination or a separate skip value above that range. The driver checks for a
+bypass before narrowing the destination, charging the scheduler or dispatching.
+
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
