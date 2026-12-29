@@ -149,7 +149,8 @@ resume at the last checkpoint runs the lifted block. A resume at a label inside
 that block enters the original suffix at that exact label, skipping both the
 earlier calls and any preceding branch effects.
 
-An initial guard may skip all checkpoints and enter shared cleanup. The trial
+An initial guard may skip all checkpoints and enter shared cleanup or the final
+resume point. The trial
 samples the condition before its delay slot. On the bypass path it leaves the
 caller's link intact and the scheduler receives no call charge. The verifier
 requires a bypass and a path through every checkpoint.
@@ -158,6 +159,11 @@ When a chain ends in a tail call, the last trial keeps the resume PC and restore
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
 destination against the source and counts the transfer on both paths.
+
+After binding memory, the generator drops unused constants and pointer calculations.
+Loads, stores, calculations with side effects and values visible at a block exit
+remain. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
+and cache synchronization markers. Unrecognized statements keep the original code.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
 including the return delay slot. Integer products and division use BozoEngine's helpers with
