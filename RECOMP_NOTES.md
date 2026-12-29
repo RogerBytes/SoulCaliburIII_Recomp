@@ -163,6 +163,11 @@ space after loading. The game still uses EE addresses and its original stack,
 and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
 plugin retain the contiguous ABI.
 
+`sc3_loads.cpp` decodes file requests, sector reads and model copies at the hook boundary.
+The texture, mesh and 2D trackers each retain their own `OlkIndex` for saves. They use the
+same sector calculation and check the full transfer against the configured memory size.
+The real-time path checks the sector count before allocating the read buffer.
+
 ### Verification
 
 From the source root, with `build/decomp` as the experimental build directory:

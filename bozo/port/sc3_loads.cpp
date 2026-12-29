@@ -22,9 +22,10 @@ namespace sc3::loads
     {
         void fileRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
-            textures::noteRequest(ctx);
-            meshes::noteRequest(ctx);
-            twoD::noteRequest(rdram, ctx, runtime);
+            const FileRequest file{getRegU32(ctx, 5), getRegU32(ctx, 6), getRegU32(ctx, 8)};
+            textures::noteRequest(file);
+            meshes::noteRequest(file);
+            twoD::noteRequest(rdram, file, runtime);
             fn::FileRequest(rdram, ctx, runtime);
         }
 
@@ -36,24 +37,26 @@ namespace sc3::loads
         // ran about 2.5 times too fast while the cursor moved, and loads in menus and fights crackled the same way.
         // The read stays synchronous: unlike CdState::timedCompletion it is never left unfinished when the game moves on
         // (the cursor passing a fighter whose read was still running then lost that fighter's model).
-        void readInstant(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+        void readInstant(uint8_t *rdram, R5900Context *ctx, Runtime *runtime, DiscRead read)
         {
             bozo::libs::Libraries &l = bozo::port::libraries(runtime);
             bozo::libs::CdState &cd = l.cd;
-            const uint32_t lbn = getRegU32(ctx, 4), n = getRegU32(ctx, 5), to = getRegU32(ctx, 6) & kRamMask;
-            bool ok = true;
-            if (!cd.disc.isOpen())
+            static_assert(sectorBytes == bozo::libs::kSectorBytes);
+            bool ok = read.fits();
+            if (ok && !cd.disc.isOpen())
             {
                 std::string error;
                 ok = !cd.imagePath.empty() && cd.disc.open(cd.imagePath, error);
             }
-            const size_t bytes = static_cast<size_t>(n) * bozo::libs::kSectorBytes;
-            std::vector<uint8_t> data(bytes);
-            ok = ok && to + bytes <= kRamBytes && cd.disc.read(lbn, n, data.data());
             if (ok)
-                sc3::memory::write(rdram, to, data.data(), static_cast<uint32_t>(bytes));
+            {
+                std::vector<uint8_t> data(read.bytes());
+                ok = cd.disc.read(read.lbn, read.sectors, data.data());
+                if (ok)
+                    memory::write(rdram, read.buffer, data.data(), read.bytes());
+            }
             cd.error = ok ? 0 : -1;
-            cd.readBytes = ok ? static_cast<uint32_t>(bytes) : 0u;
+            cd.readBytes = ok ? read.bytes() : 0u;
             cd.readEnd = bozo::port::now(runtime);
             if (ok && cd.callback && l.dispatcher())
             {
@@ -74,24 +77,25 @@ namespace sc3::loads
             static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
             if (trace)
                 std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", memory::frameState(rdram).number, getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
-            const R5900Context arguments = *ctx;
-            textures::noteReadBefore(rdram, ctx);
-            meshes::noteReadBefore(rdram, ctx);
-            twoD::noteReadBefore(rdram, ctx, runtime);
+            const DiscRead read{getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6)};
+            textures::noteReadBefore(rdram, read);
+            meshes::noteReadBefore(rdram, read);
+            twoD::noteReadBefore(rdram, read, runtime);
             loading::noteDiscRead();
             // In real time only: a headless or pinned run keeps the library's drive time (its checks against the reference).
             if (bozo::port::realTime(runtime))
-                readInstant(rdram, ctx, runtime);
+                readInstant(rdram, ctx, runtime, read);
             else
                 bozo::port::callLibrary(runtime, ctx, addr::CdRead);
-            meshes::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments));
-            twoD::noteReadAfter(rdram, const_cast<R5900Context *>(&arguments), runtime);
+            meshes::noteReadAfter(read);
+            twoD::noteReadAfter(read);
         }
 
         void copy(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
-            textures::noteCopy(rdram, ctx);
-            meshes::noteCopy(rdram, ctx);
+            const ModelCopy model{getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6)};
+            textures::noteCopy(rdram, model);
+            meshes::noteCopy(rdram, model);
             fn::Copy(rdram, ctx, runtime);
         }
     }
