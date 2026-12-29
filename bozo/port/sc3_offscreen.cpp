@@ -426,7 +426,7 @@ namespace sc3::offscreen
                 taskDone();
                 return;
             }
-            const bool enabled = frame.noPackets == 0u && peek32(memory::shadowEnvironment(rdram).state + 0x158u) != 0u;
+            const bool enabled = frame.noPackets == 0u && memory::shadowEnvironment(rdram).allowsShadows(peek32);
             const bool checkFighters = peek32(memory::shadowTask(rdram) + 0x40u) == 0u;
             if (!shadow.select(enabled, checkFighters, memory::fighterShadow<1>(rdram).caster != 0u,
                                memory::fighterShadow<2>(rdram).caster != 0u))
@@ -563,9 +563,10 @@ namespace sc3::offscreen
         void shadowDarken(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             returnFrom(ctx);
-            if (memory::frameState(g_rdram).noPackets != 0u || peek32(memory::shadowEnvironment(g_rdram).state + 0x158u) == 0u)
+            const auto environment = memory::shadowEnvironment(rdram);
+            if (memory::frameState(rdram).noPackets != 0u || !environment.allowsShadows(peek32))
                 return;
-            const uint8_t flags = memory::shadowState(g_rdram).flags;
+            const uint8_t flags = memory::shadowState(rdram).flags;
             if (flags == 0u)
             {
                 taskDone();
@@ -573,8 +574,7 @@ namespace sc3::offscreen
             }
             if (flags & 4u)
                 return;
-            const uint32_t slots = memory::shadowEnvironment(rdram).slots;
-            const auto slot = [&](uint32_t which) { return slots + callGame(addr::EnvSlot, rdram, ctx, runtime, {which}) * 16u + 0x1510u; };
+            const auto slot = [&](uint32_t which) { return environment.colourSlot(callGame(addr::EnvSlot, rdram, ctx, runtime, {which})); };
             const auto copy16 = [&](uint32_t from, uint32_t to)
             {
                 poke<uint64_t>(to, peek<uint64_t>(from));

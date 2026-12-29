@@ -61,6 +61,9 @@ namespace sc3::memory
     {
         uint32_t state;
         uint32_t slots;
+
+        bool allowsShadows(auto readWord) const { return readWord(state + 0x158u) != 0u; }
+        uint32_t colourSlot(uint32_t index) const { return slots + 0x1510u + index * 16u; }
     };
 
     static_assert(addr::EnvState + offsetof(ShadowEnvironment, slots) == addr::EnvSlots);
