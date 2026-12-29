@@ -399,6 +399,21 @@ class LiftTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify.call_case(text.replace('func_0x200008', 'func_0x200018'), source, '100008')
 
+    def test_fixed_target_dispatch_uses_the_same_checkpoint_and_resume(self):
+        direct = 'func_0x200008(rdram, ctx, rt)'
+        dispatch = 'bozo_call_indirect(rdram, ctx, rt, 0x200008u)'
+        source = chain_body().replace(direct, dispatch, 1)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        self.assertEqual(text.count(dispatch), 1)
+        self.assertLess(text.index(dispatch), text.index(direct))
+        checked, _ = verify.call_case(text, source, '100008')
+        self.assertEqual(checked.count('simulateCall(ctx);'), 4)
+        for invalid in (dispatch.replace('0x200008u', '0x200018u'), dispatch.replace('0x200008u', 'BZ_W(4)')):
+            self.assertEqual(lift.lift('100008', source.replace(dispatch, invalid)), ('checkpoint', None))
+        with self.assertRaises(ValueError):
+            verify.call_case(text.replace(dispatch, direct), source, '100008')
+
     def test_rejected_calls_publish_no_bindings(self):
         setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
         valid = call_body(setup)
