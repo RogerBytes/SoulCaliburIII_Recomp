@@ -1,6 +1,7 @@
 // SC3's 3D parts in plain C++: the hooks at the game's per-part calls find each part in the mesh pack and shade it under the
 // header and material the game sends (the microprograms' arithmetic), and the draw joins the native ordering table where the
 // game links the part's packet. RECOMP_NOTES "Native meshes". No VIF or GIF packet is read or needed: there is no VU1 path.
+#include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_pcsx2.h"
 #include "sc3_draw.h"
@@ -1013,7 +1014,7 @@ namespace sc3
         void widenSelect(uint32_t model, std::vector<GsVertex> &triangles)
         {
             constexpr uint32_t kCharacterSelect = 0xBu;
-            if (!twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect || !fighterShown())
+            if (!twoD::screenWide() || memory::sceneState(g_state.rdram).id != kCharacterSelect || !fighterShown())
             {
                 g_selectSide.clear();
                 return;
@@ -1101,7 +1102,7 @@ namespace sc3
             // The character select only (scene 0xB, for every mode; 0x7 is the mode menu, 0x8 a fight): an arena's sky is far
             // too, and zoomed it moved as the camera turned (the zoom read from its quads changed with the view).
             constexpr uint32_t kCharacterSelect = 0xBu;
-            if (!twoD::screenWide() || peek32(addr::Scene) != kCharacterSelect)
+            if (!twoD::screenWide() || memory::sceneState(g_state.rdram).id != kCharacterSelect)
             {
                 g_backdropHeld = 1.0f;
                 return;
@@ -2266,7 +2267,7 @@ namespace sc3
     bool meshes::arenaPreview()
     {
         // No fighter drawn lately is enough (an arena's scenery may draw none of the routines nor near parts that tell it).
-        return peek32(addr::Scene) == 0xBu && !fighterShown();
+        return memory::sceneState(g_state.rdram).id == 0xBu && !fighterShown();
     }
 
     float meshes::selectShift(float centreX, bool ownSide)
@@ -2274,7 +2275,7 @@ namespace sc3
         constexpr float kCentreX = 2048.0f;
         // A fighter's smoke (ownSide) even before any fighter is drawn: the first fighter's, on coming to the screen
         // (left in the middle, it moved over once he was drawn).
-        if (!twoD::screenWide() || peek32(addr::Scene) != 0xBu || (!ownSide && !fighterShown()))
+        if (!twoD::screenWide() || memory::sceneState(g_state.rdram).id != 0xBu || (!ownSide && !fighterShown()))
             return 0.0f;
         // The side of the fighter it belongs to: the model drawn the frame before it lies on (an effect or a weapon's
         // glow by its own middle went the other way when it reached over the centre line, apart from its fighter); on

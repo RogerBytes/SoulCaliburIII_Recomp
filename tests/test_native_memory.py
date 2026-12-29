@@ -8,6 +8,25 @@ import unittest
 
 
 class NativeMemory(unittest.TestCase):
+    def test_scene_layout(self):
+        root = Path(__file__).resolve().parents[1]
+        compiler = shutil.which('g++') or shutil.which('clang++')
+        if not compiler:
+            self.skipTest('requires a C++20 compiler')
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out / 'sc3_functions.h').write_text('struct R5900Context; struct Runtime;\n')
+            exe = out / 'scene.exe'
+            for column, elf in [('ntsc', 'SLUS_212.16'), ('pal', 'SCES_533.12'), ('kor', 'SCKA_200.59')]:
+                with self.subTest(column=column):
+                    subprocess.run([sys.executable, '-I', root / 'scripts/sc3_region_map.py', 'header',
+                                    out / 'sc3_region.h', '--title', 'test', '--elf', elf, '--column', column,
+                                    '--table', root / 'bozo/port/sc3_addresses.txt'], check=True)
+                    flags = ['-DSC3_NATIVE_MEMORY'] if column == 'ntsc' else []
+                    subprocess.run([compiler, '-std=c++20', *flags, '-I', root / 'bozo/port', '-I', out,
+                                    root / 'tests/native_scene.cpp', '-o', exe], check=True)
+                    subprocess.run([exe], cwd=out, check=True, timeout=30)
+
     def test_storage(self):
         root = Path(__file__).resolve().parents[1]
         compiler = shutil.which('g++') or shutil.which('clang++')

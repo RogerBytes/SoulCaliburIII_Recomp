@@ -3,6 +3,7 @@
 // the table entered from inside the list. The VIF1 channel plays the VIF1 list. The two lists stop at each other's sync
 // points (0x10F9D0), so a segment of the GIF list and its VIF1 counterpart are drawn together, the uploads and 2D of the
 // GIF side first. No chain is built or read: the rewritten builders and hooks append here what the game would have linked.
+#include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_wide.h"
@@ -237,15 +238,15 @@ namespace sc3::ot
     {
         static uint32_t dark = 0;
         const uint32_t display = word(rdram, addr::Display);
-        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= kRamBytes)
+        auto &scene = memory::sceneState(rdram);
+        if (scene.id != 0x1Fu || display == 0u || display >= kRamBytes)
         {
             dark = 0;
             return;
         }
         float brightness = 1.0f;
         std::memcpy(&brightness, sc3::memory::at(rdram, display + 0x54u, 4u), 4u);
-        const bool fading = word(rdram, addr::Scene + 0x30u) != 0u, dimming = word(rdram, addr::Scene + 0xCB8u) != 0u;
-        if (brightness != 0.0f || fading || dimming)
+        if (brightness != 0.0f || scene.fadeKind || scene.dimming)
         {
             dark = 0;
             return;
@@ -253,13 +254,7 @@ namespace sc3::ot
         if (++dark < 3u)
             return;
         dark = 0;
-        const float one = 1.0f, step = -1.0f / 30.0f;
-        const uint32_t kind = 2u, zero = 0u;
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x34u, 4u), &zero, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x38u, 4u), &zero, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x40u, 4u), &step, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x44u, 4u), &one, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x30u, 4u), &kind, 4u);
+        scene.startGalleryFade();
     }
 
     static void drawPicture(bozo::render::Renderer &renderer, const float rect[4], const float view[4],
@@ -394,7 +389,7 @@ namespace sc3::ot
         {
             float fade = 0.0f, bright = 0.0f, sceneFade = 0.0f;
             const uint32_t bits = word(rdram, display + 0xE0u), brightBits = word(rdram, display + 0x54u),
-                           sceneBits = word(rdram, addr::Scene + 0x54u);
+                           sceneBits = memory::sceneState(rdram).bits;
             std::memcpy(&fade, &bits, 4u), std::memcpy(&bright, &brightBits, 4u), std::memcpy(&sceneFade, &sceneBits, 4u);
             const auto unit = [](float v) { return v == v ? std::clamp(v, 0.0f, 1.0f) : 1.0f; };
             draw::wide::setScreenFade(unit(fade));

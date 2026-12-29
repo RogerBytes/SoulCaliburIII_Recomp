@@ -99,7 +99,14 @@ runner reports allocated heap capacity at exit in KiB. That figure excludes the 
 
 `Storage` owns the frame and allocator records defined in `sc3_records.h`. Frame submission, heap reset and
 the main allocation cursor use their C++ fields directly. The compatibility views at 0x46E5C0 and 0x470FE0
-expose those same bytes to generated code, engine libraries and saves. The pointer passed to a generated
+expose those same bytes to generated code, engine libraries and saves.
+
+`SceneState` in `sc3_scene.h` binds directly to the global block for the active disc. It contains the
+current scene, the 42 scene entries and two independent fades. Logo skipping and the gallery update
+their own fade fields. The entry points in each row still identify tasks in the game's scheduler.
+The region table supplies the layout checks for the US, European and Korean builds.
+
+The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
 address to recognize announcer clips even when the data spans several pages.

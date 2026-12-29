@@ -21,6 +21,7 @@
 // - The fortresses: a table from 0x539394, 0x4C each: + 0 its id (a pointer, 0x1Axxxxx), + 4 its size (1 to 4), + 8 its
 //   durability, + 0xC its most (250 to 400), + 0x28 its side (0 none; the player's number changes from one chronicle to
 //   another: taken at each map's start as the side holding the fewest fortresses).
+#include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_chronicle.h"
 #include "sc3_draw.h"
@@ -96,7 +97,7 @@ namespace sc3::cheats
             const uint32_t which = g_chronicleUnits.load(std::memory_order_relaxed);
             const uint32_t unit = getRegU32(ctx, 4);
             const int32_t lost = static_cast<int32_t>(getRegU32(ctx, 5));
-            if (which && get<uint32_t>(rdram, addr::Scene) == kChronicleMap && lost > 0 && chronicle::validUnit(unit))
+            if (which && memory::sceneState(rdram).id == kChronicleMap && lost > 0 && chronicle::validUnit(unit))
                 setRegU32(ctx, 5, static_cast<uint32_t>(chronicle::blowLoss(get<uint32_t>(rdram, unit + 0x48u) != 0u, lost, which)));
             static const RecompiledFunction original = guestFunction(kMapDamage);
             original(rdram, ctx, runtime);
@@ -106,7 +107,7 @@ namespace sc3::cheats
         {
             constexpr uint32_t kFirst = 0x539394u, kStride = 0x4Cu, kMost = 64u;
             uint32_t &playerSide = g_chronicleSide;
-            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            const uint32_t scene = memory::sceneState(rdram).id;
             // Taken again at a new map (0x29, the chronicle's screens between its maps) or out of the mode (0x6, 0x7); an
             // event in the middle of a map (0x11) keeps it.
             if (scene == 0x29u || scene == 0x6u || scene == 0x7u)
@@ -170,7 +171,7 @@ namespace sc3::cheats
 #ifdef SC3_RAE
         chronicleForts(rdram);
 #endif
-        const bool fight = get<uint32_t>(rdram, addr::Scene) == kFightScene;
+        const bool fight = memory::sceneState(rdram).id == kFightScene;
         const uint32_t infinite = g_infiniteHealth.load(std::memory_order_relaxed), oneHit = g_oneHitKo.load(std::memory_order_relaxed);
         static float s_logged[kSides] = {-1.0f, -1.0f};
         // Send back: what would end a side's round ends its opponent's. Its ring out is made the opponent's; a hit it takes

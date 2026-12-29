@@ -1,7 +1,7 @@
 // A frame on BozoEngine with no GS: the kick 0x10F098 in C++ (the draws go to the renderer, the state the GS handler
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
-#include "sc3_memory.h"
+#include "sc3_scene.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
 #include "sc3_plugins.h"
@@ -62,32 +62,15 @@ namespace sc3::frame
         // (a screen of text, 0xF0 frames).
         constexpr LogoScene kLogoScenes[] = {{0x2u, 0x78u}, {0x1Du, 0xB5u}, {0x32u, 0x10000u}, {0x31u, 0xF0u}};
 
-        struct SceneCalls
-        {
-            uint32_t init, update, end;
-        };
-        constexpr uint32_t kSceneTableSize = 42u * 16u;
-
-        bool sceneCalls(const uint8_t *rdram, uint32_t scene, SceneCalls &calls)
-        {
-            for (uint32_t at = addr::SceneTable; at < addr::SceneTable + kSceneTableSize; at += 16u)
-                if (get<uint32_t>(rdram, at) == scene)
-                {
-                    calls = {get<uint32_t>(rdram, at + 4u), get<uint32_t>(rdram, at + 8u), get<uint32_t>(rdram, at + 12u)};
-                    return true;
-                }
-            return false;
-        }
-
         // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
         // the game's table of scenes, whose entry has the same three in a row: the count written there instead went into
         // the table.
-        uint32_t findTask(uint8_t *memory, uint32_t base, uint32_t size, const SceneCalls &calls)
+        uint32_t findTask(uint8_t *memory, uint32_t base, uint32_t size, const memory::SceneEntry &calls)
         {
             for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
                 if (get<uint32_t>(memory, base + at + 0x14u) == calls.update && get<uint32_t>(memory, base + at + 0x10u) == calls.init &&
                     get<uint32_t>(memory, base + at + 0x18u) == calls.end &&
-                    !(base + at + 0x60u > addr::SceneTable && base + at < addr::SceneTable + kSceneTableSize))
+                    !(base + at + 0x60u > addr::SceneTable && base + at < addr::SceneTable + sizeof(memory::SceneState::entries)))
                     return base + at;
             return ~0u;
         }
@@ -99,44 +82,32 @@ namespace sc3::frame
         {
             static uint32_t task = ~0u;
             static uint32_t lastSearch = 0;
-            SceneCalls calls{};
-            if (get<uint32_t>(rdram, addr::Scene) != 0x2u || !sceneCalls(rdram, 0x2u, calls))
+            const auto &state = memory::sceneState(rdram);
+            const auto *calls = state.id == 0x2u ? state.find(0x2u) : nullptr;
+            if (!calls)
             {
                 task = ~0u;
                 return ~0u;
             }
-            if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls.update)
+            if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
             {
                 const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
                 if (task == ~0u && frame - lastSearch < 8u)
                     return ~0u;
                 lastSearch = frame;
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
+                task = findTask(rdram, bozo::kRamSize, 0x4000u, *calls);
                 if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, calls);
+                    task = findTask(rdram, 0u, kRamBytes, *calls);
                 if (task == ~0u)
                     return ~0u;
             }
             return get<uint32_t>(rdram, task + 0x5Cu);
         }
 
-        // A skip's fades: the scene changer's fade (by SceneFadeStep each frame while SceneFade is set, -1 / frames out and
-        // 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
-        void fadeAtOnce(uint8_t *rdram)
-        {
-            if (get<uint32_t>(rdram, addr::SceneFade) == 0u)
-                return;
-            const float step = get<float>(rdram, addr::SceneFadeStep);
-            if (step < 0.0f && step > -1.0f)
-                put<float>(rdram, addr::SceneFadeStep, -1.0f);
-            else if (step > 0.0f && step < 1.0f)
-                put<float>(rdram, addr::SceneFadeStep, 1.0f);
-        }
-
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
         {
             static bool before = true, skipping = false; // a button already down when the logos come does not count
-            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            const uint32_t scene = memory::sceneState(rdram).id;
             const LogoScene *logo = nullptr;
             for (const LogoScene &l : kLogoScenes)
                 if (l.scene == scene)
@@ -147,7 +118,7 @@ namespace sc3::frame
                 if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
                 else if (skipping && loading::enabled())
-                    fadeAtOnce(rdram);
+                    memory::sceneState(rdram).finishTransition();
                 loading::setCurtain(skipping);
                 return;
             }
@@ -171,16 +142,16 @@ namespace sc3::frame
             loading::setCurtain(skipping);
             if (!skipping)
                 return;
-            SceneCalls calls{};
-            if (!sceneCalls(rdram, scene, calls))
+            const auto *calls = memory::sceneState(rdram).find(scene);
+            if (!calls)
                 return;
             static uint32_t task = ~0u;
             static uint32_t taskScene = ~0u;
-            if (taskScene != scene || task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls.update)
+            if (taskScene != scene || task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
             {
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
+                task = findTask(rdram, bozo::kRamSize, 0x4000u, *calls);
                 if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, calls);
+                    task = findTask(rdram, 0u, kRamBytes, *calls);
                 if (task != ~0u)
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
                                  task < bozo::kRamSize ? "ram" : "scratchpad",
@@ -196,7 +167,7 @@ namespace sc3::frame
             if (get<uint32_t>(rdram, task + 0x40u) < logo->last)
                 put<uint32_t>(rdram, task + 0x40u, logo->last);
             if (loading::enabled())
-                fadeAtOnce(rdram);
+                memory::sceneState(rdram).finishTransition();
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
@@ -242,9 +213,9 @@ namespace sc3::frame
             if (!on)
                 return;
             const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
-            if (get<uint32_t>(rdram, addr::Scene) != last)
+            if (memory::sceneState(rdram).id != last)
             {
-                last = get<uint32_t>(rdram, addr::Scene);
+                last = memory::sceneState(rdram).id;
                 std::fprintf(stderr, "[sc3:scene] frame %u scene 0x%x\n", frame, last);
             }
             for (size_t i = 0; i < clocks.size(); ++i)
@@ -266,7 +237,7 @@ namespace sc3::frame
         // row filled; its lines 62 and 179; written in their own room, a shorter line when the language's would not fit).
         void screenPosition(uint8_t *rdram)
         {
-            if (addr::Scene != 0x004F3808u)
+            if (!kEuropeanDisc)
                 return;
             for (const uint32_t at : {0x0050D730u, 0x0050D734u})
                 if (get<uint32_t>(rdram, at) != 0u)
@@ -328,11 +299,11 @@ namespace sc3::frame
             if (twoD::modernUi())
                 startPresses(runtime);
             if (g_frameSound != nullptr)
-                g_frameSound(rdram, get<uint32_t>(rdram, addr::Scene));
+                g_frameSound(rdram, memory::sceneState(rdram).id);
             traceScene(rdram);
             cheats::frame(rdram);
             skipLogos(rdram, runtime);
-            loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram) : ~0u, twoD::shownWide());
+            loading::frame(memory::sceneState(rdram).id, loading::enabled() ? namcoStep(rdram) : ~0u, twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             static double lastField = 0.0;
