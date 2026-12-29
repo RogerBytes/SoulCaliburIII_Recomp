@@ -9,9 +9,21 @@ namespace sc3::decomp
 {
     struct Memory
     {
+#ifdef SC3_NATIVE_MEMORY
+        using Binding = sc3::memory::Storage::Binding;
+#else
+        struct Binding
+        {
+            uint8_t *direct;
+            const void *owner() const { return nullptr; }
+            uintptr_t position() const { return reinterpret_cast<uintptr_t>(direct); }
+            const uint8_t *read() const { return direct; }
+            uint8_t *write() const { return direct; }
+        };
+#endif
         struct Store
         {
-            uint32_t address;
+            Binding target;
             uint32_t size;
             uint8_t bytes[16];
         };
@@ -23,43 +35,20 @@ namespace sc3::decomp
 
         explicit Memory(uint8_t *data) : ram(data) {}
 
-        uint8_t *destination(const Store &store) const
-        {
-            return bozo::decomp::at(ram, store.address, store.size);
-        }
-
+        uint8_t *destination(const Store &store) const { return store.target.write(); }
         bool matches() const;
         void commit() const;
-        void forwardStores(uint32_t address, void *value, uint32_t size) const;
-
-        template <typename T>
-        bool mapped(uint32_t address) const
-        {
-#ifdef SC3_NATIVE_MEMORY
-            if (sc3::memory::enabled && address < bozo::kRamSize)
-                return reinterpret_cast<const sc3::memory::Storage *>(ram)->span(address, sizeof(T)) != nullptr;
-#endif
-            return address <= bozo::kRamSize - sizeof(T) ||
-                   address - bozo::kScratchpadAt <= bozo::kScratchpadSize - sizeof(T);
-        }
 
         template <typename T>
         T read(uint32_t address)
         {
-            if (!valid || !mapped<T>(address) || (count && bozo::decomp::g_nativeAt))
-            {
-                valid = false;
+            const Binding source = bind(address, sizeof(T));
+            if (!valid)
                 return {};
-            }
             T value;
-#ifdef SC3_NATIVE_MEMORY
-            if (sc3::memory::enabled && address < bozo::kRamSize && !bozo::decomp::g_nativeAt)
-                value = sc3::memory::load<T>(ram, address);
-            else
-#endif
-                value = bozo::decomp::load<T>(ram, address);
+            std::memcpy(&value, source.read(), sizeof(T));
             if (count)
-                forwardStores(address, &value, sizeof(T));
+                forwardStores(source, &value, sizeof(T));
             return value;
         }
 
@@ -67,35 +56,15 @@ namespace sc3::decomp
         void write(uint32_t address, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
-            if (!valid || !mapped<T>(address))
-            {
-                valid = false;
-                return;
-            }
-            for (size_t i = 0; i < count; ++i)
-            {
-                Store &prior = stores[i];
-                if (address >= prior.address && address + sizeof(T) <= prior.address + prior.size)
-                {
-                    std::memcpy(prior.bytes + (address - prior.address), &value, sizeof(T));
-                    return;
-                }
-                if (address < prior.address + prior.size && prior.address < address + sizeof(T))
-                {
-                    valid = false;
-                    return;
-                }
-            }
-            if (count == std::size(stores))
-            {
-                valid = false;
-                return;
-            }
-            Store &store = stores[count++];
-            store.address = address;
-            store.size = sizeof(T);
-            std::memcpy(store.bytes, &value, store.size);
+            const Binding target = bind(address, sizeof(T));
+            if (valid)
+                stage(target, &value, sizeof(T));
         }
+
+    private:
+        Binding bind(uint32_t address, uint32_t size);
+        void forwardStores(Binding source, void *value, uint32_t size) const;
+        void stage(Binding target, const void *value, uint32_t size);
     };
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);

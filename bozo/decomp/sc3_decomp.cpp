@@ -43,23 +43,88 @@ namespace sc3::decomp
         };
     }
 
-    void Memory::forwardStores(uint32_t address, void *value, uint32_t size) const
+    Memory::Binding Memory::bind(uint32_t address, uint32_t size)
+    {
+        if (!valid)
+            return {};
+        uint32_t offset = address;
+        if (address > bozo::kRamSize - size)
+        {
+            if (address - bozo::kScratchpadAt > bozo::kScratchpadSize - size)
+            {
+                valid = false;
+                return {};
+            }
+            offset = bozo::kScratchpadInFlat + (address - bozo::kScratchpadAt);
+        }
+        Binding result{};
+        if (bozo::decomp::g_nativeAt)
+            result.direct = bozo::decomp::g_nativeAt(address, size);
+        if (!result.direct)
+        {
+#ifdef SC3_NATIVE_MEMORY
+            if (sc3::memory::enabled)
+                result = reinterpret_cast<sc3::memory::Storage *>(ram)->bind(offset, size);
+            else
+#endif
+                result.direct = ram + offset;
+        }
+        valid = result.read() != nullptr;
+        return result;
+    }
+
+    void Memory::forwardStores(Binding source, void *value, uint32_t size) const
     {
         auto *bytes = static_cast<uint8_t *>(value);
+        const auto start = source.position();
         for (size_t i = 0; i < count; ++i)
         {
             const Store &store = stores[i];
-            const uint32_t first = std::max(address, store.address);
-            const uint32_t end = std::min(address + size, store.address + store.size);
+            if (source.owner() != store.target.owner())
+                continue;
+            const auto prior = store.target.position();
+            const auto first = std::max(start, prior);
+            const auto end = std::min(start + size, prior + store.size);
             if (first < end)
-                std::memcpy(bytes + (first - address), store.bytes + (first - store.address), end - first);
+                std::memcpy(bytes + (first - start), store.bytes + (first - prior), end - first);
         }
+    }
+
+    void Memory::stage(Binding target, const void *value, uint32_t size)
+    {
+        const auto start = target.position();
+        for (size_t i = 0; i < count; ++i)
+        {
+            Store &store = stores[i];
+            if (target.owner() != store.target.owner())
+                continue;
+            const auto prior = store.target.position();
+            if (start >= prior && start + size <= prior + store.size)
+            {
+                std::memcpy(store.bytes + (start - prior), value, size);
+                return;
+            }
+            if (start < prior + store.size && prior < start + size)
+            {
+                valid = false;
+                return;
+            }
+        }
+        if (count == std::size(stores))
+        {
+            valid = false;
+            return;
+        }
+        Store &store = stores[count++];
+        store.target = target;
+        store.size = size;
+        std::memcpy(store.bytes, value, size);
     }
 
     bool Memory::matches() const
     {
         for (size_t i = 0; i < count; ++i)
-            if (std::memcmp(destination(stores[i]), stores[i].bytes, stores[i].size))
+            if (std::memcmp(stores[i].target.read(), stores[i].bytes, stores[i].size))
                 return false;
         return true;
     }

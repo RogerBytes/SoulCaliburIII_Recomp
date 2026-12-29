@@ -98,8 +98,11 @@ namespace sc3::memory
         struct Binding
         {
             uint8_t *direct;
-            Block *page = nullptr;
-            uint32_t offset = 0;
+            Block *page;
+            uint32_t offset;
+
+            const void *owner() const { return page; }
+            uintptr_t position() const { return page ? offset : reinterpret_cast<uintptr_t>(direct); }
 
             const uint8_t *read() const
             {
@@ -121,10 +124,10 @@ namespace sc3::memory
         Binding bind(uint32_t offset, uint32_t count)
         {
             if (offset >= end || count > available(offset))
-                return {nullptr};
+                return {nullptr, nullptr, 0};
             if (enabled && offset >= heap && offset < devices)
                 return {nullptr, &pages_[offset / pageSize - firstPage], offset % pageSize};
-            return {span(offset, count)};
+            return {span(offset, count), nullptr, 0};
         }
 
         Storage()
