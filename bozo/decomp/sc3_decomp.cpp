@@ -425,7 +425,7 @@ namespace sc3::decomp
         leaf(memory, result);
         if (exit == Exit::Tail || (exit == Exit::Return && memory.transfer))
             result.pc = address;
-        else if (exit == Exit::Return)
+        else if (exit == Exit::Return || (exit == Exit::Dispatch && !memory.transfer))
             result.pc = getRegU32(&result, 31);
         if (selected == Mode::Check)
         {

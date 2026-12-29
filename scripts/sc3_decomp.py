@@ -836,8 +836,9 @@ def lift_call(address, prologue, code, targets, symbols):
         if branch != -1:
             guard = target
             guarded_block = sum(call.end() <= branch for call in calls)
-    tail = TAIL.search(final)
-    if tail and (internal or guard):
+    dispatch = {}
+    tail = TAIL.search(final) if not internal else None
+    if tail and guard:
         return None
     if tail:
         finish = final[:tail.start()].strip().splitlines()
@@ -846,8 +847,10 @@ def lift_call(address, prologue, code, targets, symbols):
         finish = final.splitlines()
         if finish and re.fullmatch(DISPATCH, finish[-1].strip()):
             finish.pop()
-        ret = RETURN.fullmatch(finish.pop().strip()) if finish else None
-        if not ret:
+        ret = RETURN.fullmatch(finish[-1].strip()) if finish else None
+        if ret:
+            finish.pop()
+        elif not (internal and not guard and finish and TERMINAL.search(finish[-1].strip())):
             return None
     if not finish:
         return None
@@ -907,13 +910,21 @@ def lift_call(address, prologue, code, targets, symbols):
             blocks.append(('\n'.join(finish[:location]), last.emit(), f'L_{guard}:;'))
             finish = finish[location + 1:]
         if internal and not guard:
-            finish.append('    ' + ret[0])
-            lifted = conditional([line.strip() for line in finish], internal, staged, allow_link=True)
+            if ret:
+                finish.append('    ' + ret[0])
+            lines = [line.strip() for line in finish]
+            dispatch, raw = split_routes(lines)
+            lifted = conditional(lines, internal, staged, dispatch, allow_link=True)
             helper = block_name(address, len(calls), original=True)
+            resume = 'goto dispatch;' if dispatch else f'return {helper}(rdram, ctx, rt, entry);'
             for target in internal:
                 jump = f'goto L_{target};'
-                prologue = prologue.replace(jump, f'return {helper}(rdram, ctx, rt, entry);')
+                prologue = prologue.replace(jump, resume)
+            if dispatch:
+                finish = [raw[0], *('    ' + line for line in raw[1:])]
             finish[0] = original_entries(finish[0], internal)
+            if dispatch:
+                finish = [line.replace('return;', 'return 0u;') for line in finish]
         else:
             after = Leaf(staged, allow_link=True)
             after.statements(finish)
@@ -934,7 +945,8 @@ def lift_call(address, prologue, code, targets, symbols):
         original = block_name(address, i, original=True)
         replacement = block_name(address, i, original=False)
         indirect = i < len(calls) and calls[i]['register']
-        result = 'unsigned' if indirect or i == guarded_block else 'void'
+        routes = dispatch and i == len(calls)
+        result = 'unsigned' if indirect or i == guarded_block or routes else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
     {raw}
@@ -945,6 +957,15 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {lifted}
 }}
 """)
+        if routes:
+            driver.append(f"""    entry = 0;
+dispatch:;
+    switch (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, entry, {original}, {replacement}, sc3::decomp::Exit::Dispatch, &bindings))
+    {{
+{dispatch_cases(dispatch)}
+    default: return;
+    }}""")
+            continue
         if indirect:
             driver.append('    {')
             driver.append(f'        const uint32_t target = sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, '
@@ -961,7 +982,7 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
                       f'sc3::decomp::Exit::{exit_kind}, &bindings);')
         if transfer:
             driver.append('    ' + transfer)
-    kind = 'call-guard' if guard else 'call-tail' if tail else 'call'
+    kind = 'call-dispatch' if dispatch else 'call-guard' if guard else 'call-tail' if tail else 'call'
     return kind, '\n'.join(helpers + driver + ['}'])
 
 
@@ -1065,7 +1086,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind in ('call', 'call-tail', 'call-guard', 'guarded', 'loop'):
+        if kind in ('call', 'call-tail', 'call-guard', 'call-dispatch', 'guarded', 'loop'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''

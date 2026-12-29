@@ -335,6 +335,23 @@ int main()
             const auto &item = cases[n];
             std::seed_seq seed{31u, item.address, static_cast<uint32_t>(pattern)};
             std::mt19937 rng(seed);
+            if (item.address == 0x118b00)
+            {
+                constexpr uint32_t entry = 0x118b50;
+                R5900Context expected{}, result{};
+                expected.r[29].ud[0] = 0x400000;
+                std::memcpy(&result, &expected, sizeof(result));
+                tailCalls = calls = 0;
+                item.original(ram.data(), &expected, nullptr, entry);
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (calls || tailCalls || std::memcmp(&result, &expected, sizeof(result)) ||
+                    result.r[29].ud[0] != 0x400020)
+                {
+                    std::fprintf(stderr, "dispatch resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
             if (item.address == 0x445098 || item.address == 0x235ee8)
             {
                 const bool second = item.address == 0x235ee8;
@@ -704,7 +721,8 @@ int main()
                     if (skipCalls)
                         count = item.guardedBlock - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
-                    if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
+                    const auto transfer = item.guarded ? memory.transfer : item.tails;
+                    if (expectedCalls != count || expectedTails != (finishes ? transfer : 0))
                     {
                         std::fprintf(stderr, "unexpected call count at 0x%x round %d\n", item.address, i);
                         return 1;

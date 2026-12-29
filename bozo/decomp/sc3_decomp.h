@@ -362,7 +362,7 @@ namespace sc3::decomp
     void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
-    enum class Exit { Return, Tail, Continue };
+    enum class Exit { Return, Tail, Continue, Dispatch };
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                         Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
