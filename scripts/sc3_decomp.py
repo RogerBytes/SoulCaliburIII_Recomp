@@ -158,7 +158,7 @@ class Leaf:
     def statement(self, text):
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 16:
+            if self.stores == 128:
                 raise Unsupported
             kind, address, value = store.groups()
             self.lines.append(f'memory.write<{kind}>({self.address(address, kind)}, {self.value(value)});')

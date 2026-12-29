@@ -171,7 +171,7 @@ int main()
                 item.leaf(memory, probe);
                 if (!memory.valid)
                     continue;
-                uint8_t before[std::size(memory.stores)][16];
+                uint8_t before[sc3::decomp::Memory::PendingStores::capacity][16];
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];

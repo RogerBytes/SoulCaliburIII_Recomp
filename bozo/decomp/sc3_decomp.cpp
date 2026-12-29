@@ -142,7 +142,7 @@ namespace sc3::decomp
                 return;
             }
         }
-        if (count == std::size(stores))
+        if (count == PendingStores::capacity)
         {
             valid = false;
             return;

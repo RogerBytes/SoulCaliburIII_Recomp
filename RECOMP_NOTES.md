@@ -66,14 +66,16 @@ pointer or a sparse page and offset. A view crossing a storage boundary or using
 retains the original base and resolves each field independently. Only the accessed fields need to
 be valid, so unused padding may extend past the end of RAM.
 
-The generator handles straight-line integer operations, signed shifts, comparisons and up to sixteen
+The generator handles straight-line integer operations, signed shifts, comparisons and up to 128
 stores, including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
 PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
 completely. A partial overlap with neither write containing the other discards the trial.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
-piece occupies a store slot. If they exceed the sixteen slots, the original routine handles the entire call.
+piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
+allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards
+all pending writes and the original routine handles the entire call.
 
 The trial keeps a host pointer for a direct
 destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
