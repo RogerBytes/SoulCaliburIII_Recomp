@@ -82,6 +82,29 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_dead_address_calculations_leave_the_bound_load_and_register_writes(self):
+        steps = ['BZ_D(4) = 0x470000ull;',
+                 'BZ_D(4) = bozo::sx32(BZ_W(4) + 0xffffe608u);',
+                 READ.replace('(BZ_W(4) + 0x20u)', 'BZ_W(4)'),
+                 'BZ_D(4) = BZ_D(5);']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
+        self.assertNotIn('0x470000', text)
+        self.assertNotIn('0xffffe608', text)
+        self.assertIn('cpu.r[4].ud[0] = value3;', text)
+        _, live = lift.lift('100008', body('\n'.join(steps[:-1]) + '\n'))
+        self.assertIn('0x470000ull', live)
+        self.assertIn('cpu.r[4].ud[0] = value1;', live)
+
+    def test_overwritten_loads_keep_faults_and_store_operands(self):
+        steps = [READ, 'BZ_D(2) = 0x470000ull;', WRITE, 'BZ_D(2) = BZ_D(5);']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.read<uint32_t>', text)
+        self.assertIn('value1 = 0x470000ull;', text)
+        self.assertIn('memory.write<uint32_t>', text)
+
     def test_loop_guard_can_bypass_all_iterations_and_resume_at_cleanup(self):
         guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100030; } }'
         branch = ('{ const bool c = BZ_D(2) != BZ_D(0); if (c) { BZ_D(2) = BZ_D(3); '
