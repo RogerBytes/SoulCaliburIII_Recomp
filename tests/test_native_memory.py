@@ -37,6 +37,9 @@ class NativeMemory(unittest.TestCase):
     def test_renderer_layout(self):
         self.check_region_layout('native_renderer.cpp')
 
+    def test_text_frame(self):
+        self.check_region_layout('native_text_frame.cpp')
+
     def test_text_layout(self):
         self.check_region_layout('native_text.cpp')
 
