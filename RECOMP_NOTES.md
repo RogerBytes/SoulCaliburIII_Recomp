@@ -113,6 +113,11 @@ current scene, the 42 scene entries and two independent fades. Logo skipping and
 their own fade fields. The entry points in each row still identify tasks in the game's scheduler.
 The region table supplies the layout checks for the US, European and Korean builds.
 
+On US 1.01, Input Assist binds a read-only `FighterInput` for the selected player. The primary action,
+controller state and 320 history entries share the fighter's existing storage. The hook validates the
+player, active action and command length before copying the two or three condition words. Move checks
+operate on those words and the fighter fields. No history is copied into the save file a second time.
+
 The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
