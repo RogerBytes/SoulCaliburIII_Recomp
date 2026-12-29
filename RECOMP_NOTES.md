@@ -46,7 +46,8 @@ start address, exclusive end and conversion decision. This counts generated bodi
 calls actually exercised. Generated files stay local.
 
 The generator also writes `sc3_globals.h` for constant references into the US global data region.
-It tracks literal register definitions until reassignment and folds the low 32 bits of base plus displacement.
+It tracks the low 32 bits of literal values through register copies, immediate additions and bitwise OR
+with a constant. Other assignments clear that register's known value. Field displacements wrap at 32 bits.
 Native builds select the owning record or global block and its field offset at compile time.
 Flat builds and custom resolvers use the original address for these globals.
 The register values left for a generated caller keep their original bit patterns.
@@ -58,10 +59,12 @@ pointer or a sparse page and offset. A view crossing a storage boundary or using
 retains the original base and resolves each field independently. Only the accessed fields need to
 be valid, so unused padding may extend past the end of RAM.
 
-The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
-return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
-the same trial, including reads spanning several writes. A later write inside a pending write replaces just
-those bytes. An overlapping write that extends beyond the earlier one discards the trial.
+The generator handles straight-line integer operations, signed shifts, comparisons and up to sixteen
+stores, including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
+PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
+Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
+A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
+completely. A partial overlap with neither write containing the other discards the trial.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. If they exceed the sixteen slots, the original routine handles the entire call.
 

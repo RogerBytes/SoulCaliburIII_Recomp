@@ -119,6 +119,20 @@ static void checkForwarding(uint8_t *ram, uint32_t address)
     nested.commit();
     assert(nested.matches());
     assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055667788ull);
+
+    sc3::decomp::Memory replace{ram};
+    replace.write<uint8_t>(address, 0x11);
+    replace.write<uint16_t>(address - 2, 0xcafe);
+    replace.write<uint8_t>(address + 1, 0x22);
+    const auto combined = replace.read<uint64_t>(address);
+    assert(combined == 0x3f80000055662211ull);
+    replace.write<uint64_t>(address, combined | 0x80);
+    assert(replace.valid && replace.count == 2);
+    assert(replace.read<uint16_t>(address) == 0x2291);
+    assert(replace.read<uint16_t>(address - 2) == 0xcafe);
+    replace.commit();
+    assert(replace.matches());
+    assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055662291ull);
 }
 
 static void checkRedirectedStores(uint8_t *ram)

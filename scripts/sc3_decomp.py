@@ -9,12 +9,16 @@ import re
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
 BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S | re.M)
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
-REGISTER = re.compile(r'BZ_([DWF])\((\d+)\)')
+REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
-VALUE = re.compile(r'(?:BZ_[DWF]\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
+FLOAT_ARITHMETIC = re.compile(r'bozo::f(?:add|sub|mul|div)\(ctx, BZ_F\(\d+\), BZ_F\(\d+\)\)')
+FLOAT_CONVERSION = re.compile(r'bozo::ps2f::(?:fromInt|toInt)\(BZ_F\(\d+\)\)')
+PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
+                       r'BZ_SD\(\d+\) < (?:BZ_SD\(\d+\)|-?\d+ll)) \? 1u : 0u')
+VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
 HEAP_HEADERS = {
@@ -38,6 +42,8 @@ class Unsupported(Exception):
 
 
 DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
+ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
+OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
 
 GLOBAL_NAMES = {
@@ -79,8 +85,22 @@ class Leaf:
         self.lines = []
         self.values = {}
         self.stores = 0
-        self.constants = {}
+        self.constants = {'0': 0}
         self.views = {}
+
+    def constant_word(self, expr):
+        if re.fullmatch(r'0x[0-9a-f]+ull', expr):
+            return int(expr[:-3], 16) & 0xffffffff
+        copy = re.fullmatch(r'BZ_D\((\d+)\)', expr)
+        if copy:
+            return self.constants.get(copy[1])
+        add = ADD_IMMEDIATE.fullmatch(expr)
+        if add and add[1] in self.constants:
+            return (self.constants[add[1]] + int(add[2], 16)) & 0xffffffff
+        union = OR_IMMEDIATE.fullmatch(expr)
+        if union and union[1] in self.constants:
+            return (self.constants[union[1]] | int(union[2], 16)) & 0xffffffff
+        return None
 
     def address(self, expr, width):
         direct = DIRECT.fullmatch(expr)
@@ -104,14 +124,24 @@ class Leaf:
 
     def operand(self, match):
         kind, index = match.groups()
-        key = ('D' if kind == 'W' else kind, index)
+        key = ('F' if kind == 'F' else 'D', index)
         value = self.values.get(key, register(*key))
         if key == ('D', '0'):
-            return '0u' if kind == 'W' else '0ull'
+            value = '0ull'
+        if kind == 'SW':
+            return f'int32_t({value})'
+        if kind == 'SD':
+            return f'int64_t({value})'
+        if key == ('D', '0') and kind == 'W':
+            return '0u'
         return f'uint32_t({value})' if kind == 'W' else value
 
     def value(self, expr):
-        if not VALUE.fullmatch(expr):
+        if FLOAT_ARITHMETIC.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, '))
+        if FLOAT_CONVERSION.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr)
+        if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr):
             raise Unsupported
         return REGISTER.sub(self.operand, expr)
 
@@ -130,6 +160,7 @@ class Leaf:
         kind, index, expr = assign.groups()
         if kind == 'D' and index in ('0', '31'):
             raise Unsupported
+        constant = self.constant_word(expr) if kind == 'D' else None
         load = LOAD.search(expr)
         if load:
             width, address = load.groups()
@@ -144,8 +175,8 @@ class Leaf:
         self.values[kind, index] = name
         if kind == 'D':
             self.constants.pop(index, None)
-            if re.fullmatch(r'0x[0-9a-f]+ull', expr):
-                self.constants[index] = int(expr[:-3], 16)
+            if constant is not None:
+                self.constants[index] = constant
 
     def emit(self):
         bindings = [view.emit(self.lines) for view in self.views.values()]
