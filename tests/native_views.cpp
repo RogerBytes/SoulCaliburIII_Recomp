@@ -667,6 +667,35 @@ static void checkDispatch(bool native, const char *expected)
         assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
     }
     assert(originals == usesOriginal + 1 && replacements == 2 * usesLeaf);
+
+    auto decide = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) -> unsigned {
+        ++originals;
+        cpu->pc = 0x100010;
+        return getRegU32(cpu, 5);
+    };
+    auto guarded = [](sc3::decomp::Memory &trial, R5900Context &cpu) {
+        ++replacements;
+        trial.transfer = getRegU32(&cpu, 5);
+        if (cpu.r[4].ud[0])
+        {
+            trial.transfer = 9;
+            trial.write<uint32_t>(0x1000, 88);
+            trial.read<uint32_t>(bozo::kRamSize);
+        }
+    };
+    originals = replacements = 0;
+    cpu.r[31].ud[0] = 0x100010;
+    for (unsigned route = 0; route <= 2; ++route)
+    {
+        cpu.r[4].ud[0] = route == 2;
+        cpu.r[5].ud[0] = route;
+        cpu.pc = 0;
+        const auto result = sc3::decomp::runGuarded(0x100010, storage.handle(), &cpu, nullptr, 0, decide, guarded);
+        assert(result == route && cpu.pc == 0x100010);
+        assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+    }
+    const auto resumed = sc3::decomp::runGuarded(0x100010, storage.handle(), &cpu, nullptr, 0x100018, decide, guarded);
+    assert(resumed == 2 && originals == 2 * usesOriginal + 2 && replacements == 3 * usesLeaf);
 }
 
 int main(int argc, char **argv)

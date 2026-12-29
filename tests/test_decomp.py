@@ -64,6 +64,40 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_guarded_tail_return_with_the_same_pc_selects_by_route(self):
+        source = conditional_body(prefix=READ, delay=WRITE,
+                                  fallthrough='BZ_D(31) = BZ_D(6); func_0x200008(rdram, ctx, rt); return;',
+                                  suffix='BZ_D(31) = BZ_D(7);', ret='BZ_D(2) = BZ_D(0); ')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'guarded')
+        self.assertIn('return 1u;', text)
+        self.assertIn('memory.transfer = 1u;', text)
+        self.assertEqual(text.count('func_0x200008(rdram, ctx, rt);'), 1)
+        self.assertIn('case 1: func_0x200008(rdram, ctx, rt); return;', text)
+        checked = verify.guarded_case(text, source, '100008')
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        with self.assertRaises(ValueError):
+            verify.guarded_case(text.replace('func_0x200008', 'func_0x300008'), source, '100008')
+
+    def test_conditional_transfers_number_destinations_in_source_order(self):
+        second = ('{ const bool c = BZ_D(5) == BZ_D(0);  if (c) { goto L_100030; } }\n'
+                  'bozo_tail_call(rdram, ctx, rt, 0x300008u); return;\nL_100030:;\n' + WRITE)
+        source = conditional_body(fallthrough='func_0x200008(rdram, ctx, rt); return;', suffix=second)
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100030u: goto L_100030;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'guarded')
+        self.assertIn('case 2: bozo_tail_call(rdram, ctx, rt, 0x300008u); return;', text)
+        self.assertIn('memory.transfer = 2u;', text)
+        self.assertEqual(verify.guarded_case(text, source, '100008').count('tailCalls = 2;'), 2)
+
+    def test_guarded_exit_rejects_late_link_overwrite_and_ambiguous_dispatch(self):
+        direct = 'func_0x200008(rdram, ctx, rt); return;'
+        for source in (conditional_body(fallthrough=direct, ret='BZ_D(31) = BZ_D(6); '),
+                       conditional_body(fallthrough='if (BZ_D(3)) ' + direct),
+                       conditional_body(fallthrough=direct + '\n' + WRITE)):
+            self.assertIsNone(lift.lift('100008', source)[1])
+
     def test_masked_vector_operation_uses_loaded_lanes_and_preserves_aliasing(self):
         steps = ['bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_VF(1));',
                  'bozo::vu0::mul(ctx, BZ_VF(1), BZ_VF(1), bozo::vu0::bc(BZ_VF(1), 0), 14);',
