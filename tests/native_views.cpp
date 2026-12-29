@@ -826,7 +826,7 @@ static void checkDispatch(bool native, const char *expected)
     }
     assert(originals == usesOriginal + 1 && replacements == 2 * usesLeaf);
 
-    auto decide = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) -> unsigned {
+    auto decide = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) -> uint64_t {
         ++originals;
         cpu->pc = 0x100010;
         return getRegU32(cpu, 5);

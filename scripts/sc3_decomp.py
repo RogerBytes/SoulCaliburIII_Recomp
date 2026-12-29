@@ -545,7 +545,7 @@ def guarded(address, prologue, lines, targets, symbols):
     lifted = conditional(lines, targets, symbols, dispatch)
     reference = (prologue + indent('\n'.join(raw), '    ')).replace('return;', 'return 0u;')
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
-    return f"""static unsigned original_0x{address}({args})
+    return f"""static uint64_t original_0x{address}({args})
 {{{reference}
 }}
 
@@ -915,7 +915,7 @@ def lift_loop(address, prologue, code, targets, symbols):
     else:
         enter = f'sc3::decomp::run({setup_call});'
         cleanup = ''
-    return 'loop', f"""static {'unsigned' if guard else 'void'} original_0x{address}({args})
+    return 'loop', f"""static {'uint64_t' if guard else 'void'} original_0x{address}({args})
 {{
     {before}
 }}
@@ -925,7 +925,7 @@ static void leaf_0x{address}({native})
 {prefix}
 }}
 
-static unsigned originalStep_0x{address}({args})
+static uint64_t originalStep_0x{address}({args})
 {{
     {raw}
 }}
@@ -1082,7 +1082,7 @@ def lift_call(address, prologue, code, targets, symbols):
         replacement = block_name(address, i, original=False)
         indirect = i < len(calls) and calls[i]['register']
         routes = dispatch and i == len(calls)
-        result = 'unsigned' if indirect or i in guarded_blocks or routes else 'void'
+        result = 'uint64_t' if indirect or i in guarded_blocks or routes else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
     {raw}

@@ -108,7 +108,7 @@ class LiftTests(unittest.TestCase):
         self.assertLess(driver.index('runGuarded('), driver.rindex('bozo::checkpoint('))
         self.assertEqual(driver.count('runGuarded('), 1)
         self.assertIn('goto L_100030;', driver.split('runGuarded(', 1)[1])
-        self.assertIn('static unsigned finish_0x100008(', text)
+        self.assertIn('static uint64_t finish_0x100008(', text)
         self.assertIn('static void original_0x100008(', text)
         self.assertEqual(lift.lift('100008', source.replace('goto L_100030; }', 'goto L_100020; }')),
                          ('checkpoint', None))
