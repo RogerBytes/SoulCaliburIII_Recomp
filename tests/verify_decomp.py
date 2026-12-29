@@ -7,6 +7,15 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PAIR = re.compile(r'^static void original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
+ORIGINAL = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.M | re.S)
+
+
+def tail_case(pair, source):
+    setup = pair.split('{', 1)[1].split('\n}', 1)[0].rstrip()
+    dispatch = pair.rsplit('\n', 2)[1].strip()
+    if not source.startswith(setup) or not source[len(setup):].lstrip().startswith(dispatch + ' return;'):
+        raise ValueError('tail setup or destination differs from the original')
+    return pair.rsplit('\n', 2)[0] + '\n        ++tailCalls;\n}'
 
 
 def write_cases(folder, count, out):
@@ -15,19 +24,27 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
         path = folder / f'sc3_{index:03d}.cpp'
+        originals = None
         for match in PAIR.finditer(path.read_text(encoding='utf-8')):
             address = match[1]
             start = int(address, 16)
             if start in cases:
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
-            cases[start] = f'    {{0x{address}, original_0x{address}, body_0x{address}, {leaf}}},'
-            out.write(match[0] + '\n')
+            tail = expected.get(start) == 'tail'
+            pair = match[0]
+            if tail:
+                if originals is None:
+                    source = folder.parent / 'sc3_gen' / path.name
+                    originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+                pair = tail_case(pair, originals[address])
+            cases[start] = f'    {{0x{address}, original_0x{address}, body_0x{address}, {leaf}, {int(tail)}}},'
+            out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
         raise ValueError('lifted sources and coverage.txt disagree')
     out.write('static const Case cases[] = {\n' + '\n'.join(cases.values()) + '\n};\n')

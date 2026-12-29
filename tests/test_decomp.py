@@ -155,6 +155,33 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(lift.lift('100008', body(READ + '\n') + tail)[0], 'leaf')
         self.assertIsNone(lift.lift('100008', body(tail + READ + '\n'))[1])
 
+    def test_tail_transfer_has_one_shared_dispatch_after_setup(self):
+        setup = body().split('    { const uint32_t target')[0] + READ + '\n'
+        for dispatch in ('func_0x100020(rdram, ctx, rt);', 'bozo_tail_call(rdram, ctx, rt, 0x100020u);'):
+            source = setup + 'BZ_D(31) = BZ_D(2); ' + dispatch + ' return;\n    func_0x100018(rdram, ctx, rt);\n'
+            raw = 'static void body_0x100008(args)\n{' + source + '}\n'
+            report = {}
+            text = lift.convert(raw, {0x100008: 0x100018}, set(), report, {})
+            self.assertEqual(report, {0x100008: 'tail'})
+            self.assertEqual(text.count(dispatch), 1)
+            self.assertNotIn('func_0x100018', text)
+            self.assertIn('cpu.r[31].ud[0] = value1;', text)
+            self.assertLess(text.index('Exit::Tail'), text.index(dispatch))
+            pair = verify.PAIR.search(text)[0]
+            self.assertIn('++tailCalls;', verify.tail_case(pair, source))
+            for changed in (source.replace('100020', '100024'), source.replace('BZ_D(2)', 'BZ_D(3)')):
+                with self.assertRaisesRegex(ValueError, 'destination'):
+                    verify.tail_case(pair, changed)
+
+    def test_tail_setup_rejects_resumes_other_calls_and_missing_work(self):
+        setup = body().split('    { const uint32_t target')[0]
+        tail = 'func_0x100020(rdram, ctx, rt); return;\n'
+        for code in (tail, 'func_0x100040(rdram, ctx, rt);\n' + tail,
+                     'BZ_D(0) = BZ_D(1); ' + tail, 'BZ_D(4) = BZ_D(6); ' + tail + WRITE):
+            self.assertIsNone(lift.lift('100008', setup + code)[1])
+        extra = setup.replace('        case 0x100008u:', '        case 0x100014u: goto L_100014;\n        case 0x100008u:')
+        self.assertIsNone(lift.lift('100008', extra + READ + '\nL_100014:;\n' + tail)[1])
+
     def test_verifier_ignores_removed_shards_and_rejects_live_duplicates(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

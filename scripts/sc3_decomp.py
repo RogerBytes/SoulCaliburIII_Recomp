@@ -10,6 +10,8 @@ from textwrap import indent
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
 BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S | re.M)
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
+DISPATCH = r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));'
+TAIL = re.compile(r'(?P<call>' + DISPATCH + r') return;\s*(?:' + DISPATCH + r')?\s*\Z')
 RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
 BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0); '
                     r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
@@ -112,8 +114,9 @@ class ObjectView:
 
 
 class Leaf:
-    def __init__(self, symbols):
+    def __init__(self, symbols, *, tail=False):
         self.symbols = symbols
+        self.tail = tail
         self.pending = {}
         self.lines = []
         self.values = {}
@@ -210,7 +213,7 @@ class Leaf:
         if not assign:
             raise Unsupported
         kind, index, expr = assign.groups()
-        if kind == 'D' and index in ('0', '31'):
+        if kind == 'D' and (index == '0' or (index == '31' and not self.tail)):
             raise Unsupported
         constant = self.constant_word(expr) if kind == 'D' else None
         origin = self.derived_pointer(expr) if kind == 'D' and constant is None else None
@@ -356,8 +359,21 @@ def lift(address, body, symbols=None):
         return 'device-base', None
     if 'bozo::checkpoint(' in code:
         return 'checkpoint', None
+    if symbols is None:
+        symbols = {}
+    tail = TAIL.search(code) if not targets else None
+    if tail:
+        setup = code[:tail.start()].strip()
+        if not setup:
+            return 'control-flow', None
+        leaf = Leaf(symbols, tail=True)
+        try:
+            leaf.statements(setup.splitlines())
+            return 'tail', leaf.emit()
+        except Unsupported:
+            return 'unsupported', None
     lines = code.splitlines()
-    if lines and re.fullmatch(r'\s*(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));', lines[-1]):
+    if lines and re.fullmatch(DISPATCH, lines[-1].strip()):
         lines.pop()
     ret = RETURN.fullmatch(lines.pop().strip()) if lines else None
     if not ret:
@@ -367,8 +383,6 @@ def lift(address, body, symbols=None):
         statements.append(ret[1].strip())
     if not statements:
         return 'empty', None
-    if symbols is None:
-        symbols = {}
     try:
         if targets:
             return 'conditional', conditional(statements, targets, symbols)
@@ -391,7 +405,14 @@ def convert(source, ranges, externals, report, symbols):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
+        continuation = ''
+        if kind == 'tail':
+            tail = TAIL.search(body)
+            original = original[:original.index('{') + 1] + body[:tail.start()].rstrip() + '\n}'
+            continuation = f"""
+    if (!entry || entry == 0x{address}u)
+        {tail['call']}"""
+        if kind in ('leaf', 'tail', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
@@ -399,11 +420,13 @@ static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 }}
 """
             code = f'leaf_0x{address}'
+            if kind == 'tail':
+                code += ', sc3::decomp::Exit::Tail'
         return f"""{original}
 {function}
 static void body_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)
 {{
-    sc3::decomp::run(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, {code});
+    sc3::decomp::run(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, {code});{continuation}
 }}"""
 
     return '#include "sc3_globals.h"\n' + BODY.sub(replace, source)

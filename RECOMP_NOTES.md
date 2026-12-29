@@ -79,6 +79,12 @@ when the second argument is zero. At a join, a register keeps its constant bindi
 every path reaching the join agrees on its value. An early return runs its own delay slot
 and skips the rest of the routine.
 
+For a straight-line routine ending in a tail call, the generator lifts the setup through
+the jump's delay slot. The setup may save and reload the return register. The trial keeps
+the caller's program counter until the transfer. Native, checked and fallback paths share
+one dispatch to the original destination. Coverage counts the setup separately from any
+converted code at that destination.
+
 Each path supports integer operations, signed shifts, comparisons and up to 128 stores,
 including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
 PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
@@ -208,7 +214,9 @@ python3 scripts/sc3_decomp_libraries.py build/decomp
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
-chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
+chains and small indices. For tail calls it checks the setup and destination against the original shard
+and substitutes a counter for the final dispatch. Each valid input must reach that counter once.
+It uses the build's memory size and exercises high addresses in extended builds.
 An address with no valid inputs fails the test. The second command repeats this check with separate
 native storage objects for the original and the replacement. It exercises the generated global bindings
 and checks the complete memory images after each input pattern. The third command uses the engine's
