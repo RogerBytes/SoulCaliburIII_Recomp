@@ -95,6 +95,38 @@ namespace sc3::memory
         }
 
     public:
+        struct Binding
+        {
+            uint8_t *direct;
+            Block *page = nullptr;
+            uint32_t offset = 0;
+
+            const uint8_t *read() const
+            {
+                if (!page)
+                    return direct;
+                return (*page ? page->get() : zeroPage) + offset;
+            }
+
+            uint8_t *write() const
+            {
+                if (!page)
+                    return direct;
+                if (!*page)
+                    *page = allocate(pageSize);
+                return page->get() + offset;
+            }
+        };
+
+        Binding bind(uint32_t offset, uint32_t count)
+        {
+            if (offset >= end || count > available(offset))
+                return {nullptr};
+            if (enabled && offset >= heap && offset < devices)
+                return {nullptr, &pages_[offset / pageSize - firstPage], offset % pageSize};
+            return {span(offset, count)};
+        }
+
         Storage()
         {
             if (!enabled)
