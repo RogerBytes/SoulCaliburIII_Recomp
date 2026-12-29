@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sc3_records.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -22,34 +24,19 @@ namespace sc3::memory
     inline bool enabled = false;
 #endif
 
-    struct alignas(16) FrameState
-    {
-        uint8_t reserved[14];
-        uint8_t finished;
-        uint8_t unknown[12];
-        uint8_t noPackets;
-        uint8_t overBudget;
-        uint8_t skipped;
-        uint8_t remaining[42];
-        uint32_t number;
-        uint32_t finishCount;
-    };
-
-    constexpr uint32_t frameBase = 0x46e5c0;
-    static_assert(sizeof(FrameState) == 0x50);
-
 #ifdef SC3_NATIVE_MEMORY
     class Storage
     {
         static constexpr uint32_t program = 0x100000, globals = 0x467100, heap = 0x6556c0;
         static constexpr uint32_t afterFrame = frameBase + sizeof(FrameState);
+        static constexpr uint32_t afterHeapState = heapStateBase + sizeof(HeapState);
 #ifdef BOZO_EE_RAM_MB
         static constexpr uint32_t devices = BOZO_EE_RAM_MB * 0x100000u;
 #else
         static constexpr uint32_t devices = 0x2000000;
 #endif
         static constexpr uint32_t end = devices + 0x5000;
-        static constexpr uint32_t cuts[] = {0, program, globals, frameBase, afterFrame, heap};
+        static constexpr uint32_t cuts[] = {0, program, globals, frameBase, afterFrame, heapStateBase, afterHeapState, heap};
         static constexpr uint32_t pageSize = 256 * 1024;
         static constexpr uint32_t firstPage = heap / pageSize;
         static constexpr uint32_t pageCount = devices / pageSize - firstPage;
@@ -60,7 +47,7 @@ namespace sc3::memory
             void operator()(uint8_t *p) const { std::free(p); }
         };
         using Block = std::unique_ptr<uint8_t, Free>;
-        Block blocks_[5], scratch_;
+        Block blocks_[7], scratch_;
         std::array<Block, pageCount> pages_;
 
         static Block allocate(uint32_t bytes)
@@ -73,6 +60,8 @@ namespace sc3::memory
 
         static unsigned region(uint32_t offset)
         {
+            if (offset >= heapStateBase)
+                return offset < afterHeapState ? 5 : 6;
             if (offset >= frameBase)
                 return offset < afterFrame ? 3 : 4;
             return offset >= globals ? 2 : offset >= program ? 1 : 0;
@@ -130,6 +119,9 @@ namespace sc3::memory
             return {span(offset, count), nullptr, 0};
         }
 
+        FrameState frame{};
+        HeapState allocator{};
+
         Storage()
         {
             if (!enabled)
@@ -137,9 +129,8 @@ namespace sc3::memory
                 blocks_[0] = allocate(end);
                 return;
             }
-            for (unsigned i = 0; i < 5; ++i)
+            for (unsigned i : {0u, 1u, 2u, 4u, 6u})
                 blocks_[i] = allocate(cuts[i + 1] - cuts[i]);
-            ::new (blocks_[region(frameBase)].get()) FrameState{};
             scratch_ = allocate(end - devices);
         }
 
@@ -186,6 +177,10 @@ namespace sc3::memory
                 return (p ? p.get() : zeroPage) + offset % pageSize;
             }
             const unsigned i = region(offset);
+            if (i == 3)
+                return reinterpret_cast<const uint8_t *>(&frame) + (offset - frameBase);
+            if (i == 5)
+                return reinterpret_cast<const uint8_t *>(&allocator) + (offset - heapStateBase);
             return blocks_[i].get() + (offset - cuts[i]);
         }
 
