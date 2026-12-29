@@ -1,4 +1,5 @@
 #include "sc3_decomp.h"
+#include "../port/sc3_records.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -43,23 +44,88 @@ namespace sc3::decomp
         };
     }
 
-    void Memory::forwardStores(uint32_t address, void *value, uint32_t size) const
+    Memory::Binding Memory::bind(uint32_t address, uint32_t size)
+    {
+        if (!valid)
+            return {};
+        uint32_t offset = address;
+        if (address > bozo::kRamSize - size)
+        {
+            if (address - bozo::kScratchpadAt > bozo::kScratchpadSize - size)
+            {
+                valid = false;
+                return {};
+            }
+            offset = bozo::kScratchpadInFlat + (address - bozo::kScratchpadAt);
+        }
+        Binding result{};
+        if (bozo::decomp::g_nativeAt)
+            result.direct = bozo::decomp::g_nativeAt(address, size);
+        if (!result.direct)
+        {
+#ifdef SC3_NATIVE_MEMORY
+            if (sc3::memory::enabled)
+                result = reinterpret_cast<sc3::memory::Storage *>(ram)->bind(offset, size);
+            else
+#endif
+                result.direct = ram + offset;
+        }
+        valid = result.read() != nullptr;
+        return result;
+    }
+
+    void Memory::forwardStores(Binding source, void *value, uint32_t size) const
     {
         auto *bytes = static_cast<uint8_t *>(value);
+        const auto start = source.position();
         for (size_t i = 0; i < count; ++i)
         {
             const Store &store = stores[i];
-            const uint32_t first = std::max(address, store.address);
-            const uint32_t end = std::min(address + size, store.address + store.size);
+            if (source.owner() != store.target.owner())
+                continue;
+            const auto prior = store.target.position();
+            const auto first = std::max(start, prior);
+            const auto end = std::min(start + size, prior + store.size);
             if (first < end)
-                std::memcpy(bytes + (first - address), store.bytes + (first - store.address), end - first);
+                std::memcpy(bytes + (first - start), store.bytes + (first - prior), end - first);
         }
+    }
+
+    void Memory::stage(Binding target, const void *value, uint32_t size)
+    {
+        const auto start = target.position();
+        for (size_t i = 0; i < count; ++i)
+        {
+            Store &store = stores[i];
+            if (target.owner() != store.target.owner())
+                continue;
+            const auto prior = store.target.position();
+            if (start >= prior && start + size <= prior + store.size)
+            {
+                std::memcpy(store.bytes + (start - prior), value, size);
+                return;
+            }
+            if (start < prior + store.size && prior < start + size)
+            {
+                valid = false;
+                return;
+            }
+        }
+        if (count == std::size(stores))
+        {
+            valid = false;
+            return;
+        }
+        Store &store = stores[count++];
+        store.target = target;
+        store.size = size;
+        std::memcpy(store.bytes, value, size);
     }
 
     bool Memory::matches() const
     {
         for (size_t i = 0; i < count; ++i)
-            if (std::memcmp(destination(stores[i]), stores[i].bytes, stores[i].size))
+            if (std::memcmp(stores[i].target.read(), stores[i].bytes, stores[i].size))
                 return false;
         return true;
     }
@@ -108,40 +174,59 @@ namespace sc3::decomp
         }
     }
 
-    void advanceHeapCursor(Memory &memory, R5900Context &cpu)
+    static memory::HeapState *nativeHeap(Memory &trial)
     {
-        constexpr uint32_t cursor = 0x471080;
+#ifdef SC3_NATIVE_MEMORY
+        if (memory::enabled && !bozo::decomp::g_nativeAt)
+            return &reinterpret_cast<memory::Storage *>(trial.ram)->allocator;
+#endif
+        return nullptr;
+    }
+
+    void advanceHeapCursor(Memory &trial, R5900Context &cpu)
+    {
+        using memory::HeapState;
+        constexpr uint32_t cursor = memory::heapStateBase + offsetof(HeapState, cursor);
         const uint32_t heap = getRegU32(&cpu, 4);
-        const uint32_t start = memory.read<uint32_t>(heap + 4u) ? memory.read<uint32_t>(cursor)
-                                                               : memory.read<uint32_t>(heap + 24u);
+        auto *state = nativeHeap(trial);
+        uint32_t start;
+        if (state && heap == memory::heapStateBase)
+            start = trial.inspect(state->top) ? trial.inspect(state->cursor) : trial.inspect(state->begin);
+        else if (trial.read<uint32_t>(heap + offsetof(HeapState, top)))
+            start = state ? trial.inspect(state->cursor) : trial.read<uint32_t>(cursor);
+        else
+            start = trial.read<uint32_t>(heap + offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);
         setReturnU32(&cpu, start);
         setRegU32(&cpu, 3, cursor);
         setRegU32(&cpu, 4, end);
-        memory.write(cursor, end);
+        if (state)
+            trial.assign(state->cursor, end);
+        else
+            trial.write(cursor, end);
     }
 
-    void resetHeap(Memory &memory, R5900Context &cpu)
+    void resetHeap(Memory &trial, R5900Context &cpu)
     {
         setReturnU32(&cpu, 1);
         if (getRegU64(&cpu, 5) != 0xffffu)
             return;
-        setReturnU32(&cpu, 0x470000);
+        setReturnU32(&cpu, memory::heapStateBase & 0xffff0000u);
         if (getRegU64(&cpu, 4) != 1)
             return;
 
-        constexpr uint32_t heap = 0x470fe0, state = heap - 0x60;
-        setReturnU32(&cpu, heap);
-        setRegU32(&cpu, 3, state);
-        for (auto offset : {0u, 4u, 8u, 12u, 24u, 36u})
-            memory.write(heap + offset, 0u);
-        for (auto offset : {0x8cu, 0xa4u, 0xa8u, 0xb0u})
-            memory.write(state + offset, 0u);
-        memory.write<uint16_t>(state + 0xa0u, 0);
-        memory.write<uint16_t>(state + 0xa2u, 0);
-        memory.write(state + 0xacu, 1u);
-        memory.write(state + 0xc0u, 1u);
-        memory.write<uint16_t>(state + 0xc4u, 0);
+        setReturnU32(&cpu, memory::heapStateBase);
+        setRegU32(&cpu, 3, memory::heapStateBase - 0x60u);
+        if (auto *state = nativeHeap(trial))
+        {
+            state->reset([&]<typename T>(T &field, uint32_t value) { trial.assign(field, static_cast<T>(value)); });
+            return;
+        }
+        memory::HeapState layout{};
+        layout.reset([&]<typename T>(T &field, uint32_t value) {
+            const auto offset = reinterpret_cast<uintptr_t>(&field) - reinterpret_cast<uintptr_t>(&layout);
+            trial.write<T>(memory::heapStateBase + static_cast<uint32_t>(offset), static_cast<T>(value));
+        });
     }
 
     void colourLerp(Memory &memory, R5900Context &cpu)

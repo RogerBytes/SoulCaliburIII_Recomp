@@ -84,6 +84,16 @@ static void checkHeapCursor(uint8_t *ram)
         step.commit();
         assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 64 * (i + 1));
     }
+    sc3::decomp::Memory pending{ram};
+    for (uint32_t i = 2; i < 4; ++i)
+    {
+        cpu.r[4].ud[0] = heap;
+        sc3::decomp::advanceHeapCursor(pending, cpu);
+        assert(cpu.r[2].ud[0] == start + 64 * i);
+    }
+    assert(pending.valid && pending.count == 1);
+    assert(pending.read<uint32_t>(cursor) == start + 256);
+    assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 128);
 }
 
 static void checkForwarding(uint8_t *ram, uint32_t address)
@@ -111,6 +121,31 @@ static void checkForwarding(uint8_t *ram, uint32_t address)
     assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055667788ull);
 }
 
+static void checkRedirectedStores(uint8_t *ram)
+{
+    static uint8_t record[8];
+    std::memset(record, 0, sizeof(record));
+    bozo::decomp::g_nativeAt = [](uint32_t address, uint32_t size) -> uint8_t * {
+        const uint32_t offset = address & 0xfff;
+        if ((address >> 12 == 2 || address >> 12 == 3) && offset + size <= sizeof(record))
+            return record + offset;
+        return nullptr;
+    };
+    sc3::decomp::Memory trial{ram};
+    trial.write<uint64_t>(0x2000, 0x1122334455667788ull);
+    trial.write<uint32_t>(0x3004, 0xaabbccddu);
+    assert(trial.read<uint32_t>(0x3002) == 0xccdd5566u);
+    assert(trial.valid && trial.count == 1 && !trial.matches());
+    bozo::decomp::g_nativeAt = nullptr;
+    trial.commit();
+    assert(trial.matches());
+    uint64_t value;
+    std::memcpy(&value, record, sizeof(value));
+    assert(value == 0xaabbccdd55667788ull);
+    assert(bozo::decomp::load<uint64_t>(ram, 0x2000) == 0);
+    assert(bozo::decomp::load<uint64_t>(ram, 0x3000) == 0);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
@@ -124,8 +159,16 @@ static void check(bool native)
         sc3::decomp::Memory trial{ram};
         trial.write<uint16_t>(bozo::kRamSize - 2, 0x1234);
         assert(trial.read<uint32_t>(bozo::kRamSize - 4) == 0x12340000u);
+        constexpr uint32_t other = bozo::kRamSize - 0x40000 - 2;
+        assert(trial.read<uint16_t>(other) == 0);
+        trial.write<uint16_t>(other, 0x5678);
+        assert(trial.count == 2 && !trial.matches());
         assert(trial.valid && storage->heapBytes() == before);
+        bozo::decomp::store<uint16_t>(ram, other, 0x5678);
+        bozo::decomp::store<uint16_t>(ram, bozo::kRamSize - 2, 0x1234);
+        assert(trial.matches());
     }
+    checkRedirectedStores(ram);
     checkForwarding(ram, bozo::kRamSize - 8);
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);

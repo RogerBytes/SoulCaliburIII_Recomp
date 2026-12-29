@@ -48,8 +48,12 @@ calls actually exercised. Generated files stay local.
 The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
 return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
 the same trial, including reads spanning several writes. A later write inside a pending write replaces just
-those bytes. An overlapping write that extends beyond the earlier one discards the trial. A read after a
-write also falls back when BozoEngine redirects addresses through a custom resolver.
+those bytes. An overlapping write that extends beyond the earlier one discards the trial.
+
+The bridge resolves each access when the routine issues it. The trial keeps a host pointer for a direct
+destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
+destinations. Two addresses redirected to one host object share pending writes. Separate sparse pages
+retain distinct identities even when both read from the same zero page.
 
 The hand-written replacements require the generated body to match after whitespace normalization.
 Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
@@ -75,8 +79,9 @@ page on demand. A read-only view of an untouched page sees zeros. Hashing and sa
 pages without allocating them. Loading a state discards heap pages that contain only zeros. The headless
 runner reports allocated heap capacity at exit in KiB. That figure excludes the other blocks and host assets.
 
-`sc3_storage.h` owns the frame state at 0x46E5C0. Frame submission uses the C++ fields directly. Generated
-loads, stores, engine libraries and decompiled functions see those same bytes. The pointer passed to a generated
+`Storage` owns the frame and allocator records defined in `sc3_records.h`. Frame submission, heap reset and
+the main allocation cursor use their C++ fields directly. The compatibility views at 0x46E5C0 and 0x470FE0
+expose those same bytes to generated code, engine libraries and saves. The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
 address to recognize announcer clips even when the data spans several pages.

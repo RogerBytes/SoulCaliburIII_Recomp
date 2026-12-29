@@ -415,7 +415,13 @@ namespace sc3::frame
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void frameKick(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        struct FrameRecords
+        {
+            memory::FrameState &frame;
+            uint32_t &kicked;
+        };
+
+        FrameRecords frameRecords(uint8_t *rdram)
         {
             using memory::FrameState;
             constexpr uint32_t base = addr::FrameNumber - offsetof(FrameState, number);
@@ -427,8 +433,20 @@ namespace sc3::frame
             static_assert(base + offsetof(FrameState, finishCount) == addr::FinishCount);
 #ifdef SC3_NATIVE_MEMORY
             static_assert(base == memory::frameBase);
+            static_assert(addr::KickedFrameNumber == memory::heapStateBase + offsetof(memory::HeapState, kickedFrame));
+            if (memory::enabled)
+            {
+                auto &storage = *reinterpret_cast<memory::Storage *>(rdram);
+                return {storage.frame, storage.allocator.kickedFrame};
+            }
 #endif
-            auto &frame = *reinterpret_cast<FrameState *>(memory::at(rdram, base, sizeof(FrameState)));
+            return {*reinterpret_cast<FrameState *>(memory::at(rdram, base, sizeof(FrameState))),
+                    *reinterpret_cast<uint32_t *>(memory::at(rdram, addr::KickedFrameNumber, sizeof(uint32_t)))};
+        }
+
+        void frameKick(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            auto [frame, kicked] = frameRecords(rdram);
             const auto overBudget = [&](uint32_t limit, uint32_t used) {
                 return get<uint32_t>(rdram, addr::FrameLists + limit) < get<uint32_t>(rdram, addr::Renderer + used);
             };
@@ -444,7 +462,7 @@ namespace sc3::frame
                 *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
                 frame.finished = 1u;
                 *sc3::memory::at(rdram, addr::Renderer + 0x92u) = signalsA;
-                put<uint32_t>(rdram, addr::KickedFrameNumber, 0u);
+                kicked = 0u;
                 put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
                 ot::dropFrame(rdram);
                 plugins::frameEnd(rdram, ctx, runtime);
@@ -452,7 +470,7 @@ namespace sc3::frame
                 return;
             }
             frame.skipped = 0u;
-            put<uint32_t>(rdram, addr::KickedFrameNumber, frame.number);
+            kicked = frame.number;
             put<uint16_t>(rdram, addr::Renderer + 0x90u, 0u);
             ot::kick(rdram, ctx, runtime);
             *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
