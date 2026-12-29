@@ -2,6 +2,7 @@
 // and link it into the ordering table. The game reads those bytes back, so the move stays, as a plain copy.
 #include "sc3_port.h"
 #include "sc3_scratchpad.h"
+#include "sc3_renderer.h"
 
 namespace sc3::packet
 {
@@ -16,13 +17,6 @@ namespace sc3::packet
         constexpr uint32_t kHalfSize = kScratchpad + 0x18u;
         constexpr uint32_t kFixedSize = kScratchpad + 0x1Cu;
         constexpr uint32_t kMaxHalfSize = 0x1FC0u;
-
-        constexpr uint32_t kOff = addr::Renderer + 0x00u;
-        constexpr uint32_t kChainQuadwords = addr::Renderer + 0x2Cu;
-        constexpr uint32_t kChainAt = addr::Renderer + 0x30u;
-        constexpr uint32_t kOtScale = addr::Renderer + 0x34u;
-        constexpr uint32_t kLayerBuckets = addr::Renderer + 0x50u;
-        constexpr uint32_t kLayerLast = addr::Renderer + 0x64u;
 
         constexpr uint32_t kRefTag = 0x20000000u;
         constexpr uint32_t kOtBuckets = 0x2000u;
@@ -40,22 +34,6 @@ namespace sc3::packet
             void sw(uint32_t address, uint32_t value) const { bozo::store<uint32_t>(rdram, ctx, rt, address, value); }
         };
 
-        uint32_t reserveChain(const Guest &g, uint32_t quadwords)
-        {
-            const uint32_t chainAt = g.lw(kChainAt);
-            const uint32_t destination = (chainAt - quadwords * 16u) & ~0x7Fu;
-            g.sw(kChainAt, destination);
-            g.sw(kChainQuadwords, g.lw(kChainQuadwords) + ((chainAt - destination) >> 4));
-            return destination;
-        }
-
-        void markBucket(const Guest &g, uint32_t bucket)
-        {
-            const uint64_t mask = bozo::load<uint64_t>(g.rdram, g.ctx, g.rt, addr::BucketMask);
-            const uint32_t group = (g.lw(addr::BucketMaskBase) + bucket) >> 7;
-            bozo::store<uint64_t>(g.rdram, g.ctx, g.rt, addr::BucketMask, mask | (uint64_t{1} << (group & 63u)));
-        }
-
         void flipHalf(const Guest &g)
         {
             const uint32_t half = g.lw(kHalf) ^ 1u;
@@ -66,9 +44,9 @@ namespace sc3::packet
         void linkIntoBucket(const Guest &g, uint32_t bucket, uint32_t tagAt, uint32_t tagWord, uint32_t from,
                             uint32_t quadwords, bool clearTag)
         {
-            const uint32_t entry = g.lw(kLayerBuckets) + bucket * 16u;
-            markBucket(g, bucket);
-            const uint32_t destination = reserveChain(g, quadwords);
+            const uint32_t entry = memory::rendererState(g.rdram).layerBuckets + bucket * 16u;
+            memory::frameLists(g.rdram).markBucket(bucket);
+            const uint32_t destination = memory::rendererState(g.rdram).reserveChain(quadwords);
             const uint32_t next = g.lw(entry + 4u);
             if (clearTag)
             {
@@ -114,11 +92,11 @@ namespace sc3::packet
         {
             const Guest g{rdram, ctx, rt};
             uint32_t destination = 0;
-            if (g.lw(kOff) == 0u)
+            if (memory::rendererState(g.rdram).off == 0u)
             {
                 const uint32_t start = g.lw(kWriteAt);
                 const uint32_t quadwords = (getRegU32(ctx, 4) - start) >> 4;
-                destination = reserveChain(g, quadwords);
+                destination = memory::rendererState(g.rdram).reserveChain(quadwords);
                 copyScratchpad(rt, destination, start, quadwords, false);
                 flipHalf(g);
             }
@@ -153,12 +131,12 @@ namespace sc3::packet
         const Guest g{rdram, ctx, rt};
         const uint32_t depth = ctx->fu[12];
         returnToCaller(ctx);
-        if (g.lw(kOff) != 0u || bozo::ps2f::lt(depth, 0u) || bozo::ps2f::lt(kDepthMax, depth))
+        if (memory::rendererState(g.rdram).off != 0u || bozo::ps2f::lt(depth, 0u) || bozo::ps2f::lt(kDepthMax, depth))
             return;
         uint32_t z = bozo::fmul(ctx, depth, kDepthToOt);
         if (bozo::ps2f::lt(kOne, z))
             z = kOne;
-        const uint32_t bucket = bozo::ps2f::toInt(bozo::fmul(ctx, z, g.lw(kOtScale)));
+        const uint32_t bucket = bozo::ps2f::toInt(bozo::fmul(ctx, z, memory::rendererState(g.rdram).scaleBits));
         if (bucket >= kOtBuckets)
             return;
         const uint32_t start = g.lw(kWriteAt);
@@ -170,10 +148,10 @@ namespace sc3::packet
     {
         const Guest g{rdram, ctx, rt};
         returnToCaller(ctx);
-        if (g.lw(kOff) != 0u)
+        if (memory::rendererState(g.rdram).off != 0u)
             return;
         const uint32_t z = bozo::fmul(ctx, ctx->fu[12], kDepthToOt);
-        const uint32_t scale = g.lw(kOtScale);
+        const uint32_t scale = memory::rendererState(g.rdram).scaleBits;
         const uint32_t bucket = bozo::ps2f::toInt(bozo::ps2f::lt(z, kOne) ? bozo::fmul(ctx, z, scale) : scale);
         const uint32_t start = getRegU32(ctx, 4);
         linkIntoBucket(g, bucket, getRegU32(ctx, 6), getRegU32(ctx, 7), start, (getRegU32(ctx, 5) - start) >> 4, false);
@@ -183,10 +161,10 @@ namespace sc3::packet
     {
         const Guest g{rdram, ctx, rt};
         returnToCaller(ctx);
-        if (g.lw(kOff) != 0u)
+        if (memory::rendererState(g.rdram).off != 0u)
             return;
         const uint32_t start = g.lw(kWriteAt);
-        linkIntoBucket(g, g.lw(kLayerLast) - 1u, getRegU32(ctx, 5), getRegU32(ctx, 6), start, (getRegU32(ctx, 4) - start) >> 4, true);
+        linkIntoBucket(g, memory::rendererState(g.rdram).bucketsPerLayer - 1u, getRegU32(ctx, 5), getRegU32(ctx, 6), start, (getRegU32(ctx, 4) - start) >> 4, true);
         flipHalf(g);
     }
 

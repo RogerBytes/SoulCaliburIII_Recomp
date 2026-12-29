@@ -90,4 +90,20 @@ namespace sc3::memory
     {
         return globalRecord<FrameLists, addr::BucketMask>(ram);
     }
+
+    struct SignalCounts
+    {
+        uint8_t a, b;
+    };
+
+    inline SignalCounts frameSignals(const uint8_t *ram)
+    {
+        const auto &state = rendererState(ram);
+        const uint32_t index = state.building ^ 1u;
+        if (index < 2)
+            return {state.countsA[index], state.countsB[index]};
+        const uint32_t base = addr::Renderer + index;
+        return {load<uint8_t>(ram, base + uint32_t(offsetof(RendererState, countsA))),
+                load<uint8_t>(ram, base + uint32_t(offsetof(RendererState, countsB)))};
+    }
 }

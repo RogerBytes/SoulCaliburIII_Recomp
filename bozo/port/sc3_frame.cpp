@@ -1,6 +1,7 @@
 // A frame on BozoEngine with no GS: the kick 0x10F098 in C++ (the draws go to the renderer, the state the GS handler
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
+#include "sc3_renderer.h"
 #include "sc3_scene.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
@@ -418,23 +419,19 @@ namespace sc3::frame
         void frameKick(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             auto [frame, kicked] = frameRecords(rdram);
-            const auto overBudget = [&](uint32_t limit, uint32_t used) {
-                return get<uint32_t>(rdram, addr::FrameLists + limit) < get<uint32_t>(rdram, addr::Renderer + used);
-            };
-            const uint32_t counts = addr::Renderer + 0x80u + (get<uint32_t>(rdram, addr::Renderer + 0x38u) ^ 1u);
-            const uint8_t signalsA = *sc3::memory::at(rdram, counts + 0x16u);
-            const uint8_t signalsB = *sc3::memory::at(rdram, counts + 0x18u);
+            auto &renderer = memory::rendererState(rdram);
+            auto &lists = memory::frameLists(rdram);
+            const auto [signalsA, signalsB] = memory::frameSignals(rdram);
             g_frameOpen = true;
-            if (overBudget(0x28u, 0x68u) || overBudget(0x2Cu, 0x6Cu) || overBudget(0x34u, 0x74u) || overBudget(0x30u, 0x70u) ||
-                get<uint16_t>(rdram, addr::FrameLists + 0x3Eu) != 0u || frame.overBudget != 0u)
+            if (renderer.overBudget(lists) || frame.overBudget != 0u)
             {
                 frame.skipped = 1u;
-                put<uint16_t>(rdram, addr::FrameLists + 0x3Eu, 0u);
-                *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
+                lists.overflow = 0u;
+                renderer.signalsB = signalsB;
                 frame.finished = 1u;
-                *sc3::memory::at(rdram, addr::Renderer + 0x92u) = signalsA;
+                renderer.signalsA = signalsA;
                 kicked = 0u;
-                put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
+                renderer.finished = 1u;
                 ot::dropFrame(rdram);
                 plugins::frameEnd(rdram, ctx, runtime);
                 ctx->pc = getRegU32(ctx, 31);
@@ -442,14 +439,14 @@ namespace sc3::frame
             }
             frame.skipped = 0u;
             kicked = frame.number;
-            put<uint16_t>(rdram, addr::Renderer + 0x90u, 0u);
+            renderer.pending = 0u;
             ot::kick(rdram, ctx, runtime);
-            *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
-            *sc3::memory::at(rdram, addr::Renderer + 0x92u) = signalsA;
+            renderer.signalsB = signalsB;
+            renderer.signalsA = signalsA;
             frame.finished = 1u;
             ++frame.finishCount;
-            put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
-            put<uint32_t>(rdram, addr::Signals, 0u);
+            renderer.finished = 1u;
+            lists.signals = 0u;
             plugins::frameEnd(rdram, ctx, runtime);
             ctx->pc = getRegU32(ctx, 31);
         }
