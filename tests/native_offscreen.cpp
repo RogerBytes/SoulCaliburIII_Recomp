@@ -17,6 +17,18 @@ static void check(uint8_t *ram)
     image.copyTo(ram, 0x80000000u | (page - 13));
     assert(memory::load<uint32_t>(ram, page - 1) == 0x12345678);
     assert(memory::load<uint32_t>(ram, page + 3) == 0xaabbccdd);
+    set(kRamBytes, 0x76543210u);
+    set(kRamBytes - 4, 0x12345678u);
+    image.store(2, 1, 0xabcdef01u);
+    image.copyTo(ram, kRamBytes - 20);
+    assert(memory::load<uint32_t>(ram, kRamBytes) == 0x76543210u);
+    assert(memory::load<uint32_t>(ram, kRamBytes - 4) == 0x12345678u);
+    image.copyTo(ram, kRamBytes - 24);
+    assert(memory::load<uint32_t>(ram, kRamBytes - 4) == 0xabcdef01u);
+    memory::DepthImage oversized(~0u, 64);
+    oversized.store(0, 0, 1);
+    oversized.copyTo(ram, kRamBytes - 4);
+    assert(memory::load<uint32_t>(ram, kRamBytes - 4) == 0xabcdef01u);
 
     constexpr uint32_t settings = 0x740000 - 0xe2;
     const memory::DisplaySettings display(ram, settings);
@@ -27,6 +39,10 @@ static void check(uint8_t *ram)
     set(settings + 0x68, 0xfeedfaceu);
     assert(display.fade() == 0.75f && display.fogColour() == 0x12345678);
     assert(display.rgba() == 0xff804020 && display.fog() == 0xce);
+    const memory::DisplaySettings mirror(ram, settings | 0x80000000u);
+    assert(mirror.rgba() == 0xff804020 && mirror.fog() == 0xce);
+    set(0, 0x87654321u);
+    assert(memory::DisplaySettings(ram, kRamBytes - 0x60).fogColour() == 0);
 
     set(kRamBytes + 0x24, 0x70003fe0u);
     set(kRamBytes + 4, 0x44332211u);
