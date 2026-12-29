@@ -82,6 +82,14 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_only_known_inert_pipeline_markers_elide(self):
+        baseline = lift.lift('100008', body(READ + '\n' + WRITE + '\n'))
+        for marker in ('/* vnop */', '/* vwaitq: Q is ready at once */', '/* no caches, no pipeline to drain */'):
+            source = body('\n'.join([READ, marker, WRITE, '']))
+            self.assertEqual(lift.lift('100008', source), baseline)
+            self.assertEqual(lift.lift('100008', source.replace(marker, marker + ' unknown();'))[0], 'unsupported')
+        self.assertEqual(lift.lift('100008', body('/* other */\n' + READ + '\n'))[0], 'unsupported')
+
     def test_dead_address_calculations_leave_the_bound_load_and_register_writes(self):
         steps = ['BZ_D(4) = 0x470000ull;',
                  'BZ_D(4) = bozo::sx32(BZ_W(4) + 0xffffe608u);',
