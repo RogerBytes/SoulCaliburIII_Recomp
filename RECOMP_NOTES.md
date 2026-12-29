@@ -69,6 +69,12 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
+For a table base plus a variable index, the generator tracks the original index
+through register copies and constant adjustments. A lookup inside the same record
+uses the native field and a byte offset. An index that leaves the record or crosses
+its boundary uses the normal segmented view. Quadword and partial-word accesses
+apply alignment after the complete effective address is known.
+
 Stack slots use signed offsets from the block's incoming stack pointer. A copied
 pointer to a local keeps its frame binding even if later code replaces the stack
 pointer. Each call chain owns a binding for its current contiguous sparse stack
