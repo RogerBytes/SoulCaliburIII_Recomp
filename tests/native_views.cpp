@@ -120,6 +120,20 @@ static void checkHeapCursor(uint8_t *ram)
     assert(pending.valid && pending.count == 1);
     assert(pending.read<uint32_t>(cursor) == start + 256);
     assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 128);
+
+    constexpr uint32_t alternate = bozo::kRamSize - 0x80010;
+    sc3::decomp::Memory other{ram};
+    other.write<uint32_t>(alternate + 4, 0);
+    other.write<uint32_t>(alternate + 24, start + 32);
+    cpu.r[4].ud[0] = alternate;
+    sc3::decomp::advanceHeapCursor(other, cpu);
+    assert(other.valid && cpu.r[2].ud[0] == start + 32);
+    assert(other.read<uint32_t>(cursor) == start + 96);
+    other.write<uint32_t>(alternate + 4, 1);
+    cpu.r[4].ud[0] = alternate;
+    sc3::decomp::advanceHeapCursor(other, cpu);
+    assert(other.valid && cpu.r[2].ud[0] == start + 96);
+    assert(other.read<uint32_t>(cursor) == start + 160);
 }
 
 static void checkStoreCapacity(uint8_t *ram, bool native)
@@ -148,7 +162,8 @@ static void checkStoreCapacity(uint8_t *ram, bool native)
     sc3::decomp::Memory split{ram};
     for (uint32_t i = 0; i < 127; ++i)
         split.write<uint32_t>(block + 4 * i, i);
-    split.write<uint32_t>(edge - 2, 0xabcdefab);
+    const auto boundary = split.view(edge - 2, 4);
+    split.write<uint32_t>(boundary, 0, 0xabcdefab);
     assert(split.count == 128 && split.valid == !native);
     if (!native)
     {
@@ -242,10 +257,36 @@ static void checkViews(uint8_t *ram, bool native)
 
     Memory split{ram};
     auto across = split.view(address - 8, 16);
-    assert(across.bound() == !native);
+    assert(across.bound() && !across.fallback);
     split.write<uint32_t>(across, 7, 0xabcddcba);
     assert(split.read<uint16_t>(object, 0) == 0xcddc);
+    assert(split.read<uint32_t>(across, 7) == 0xabcddcba);
     assert(split.valid && split.count == (native ? 2 : 1));
+
+    constexpr uint32_t page = 0x40000;
+    Memory pages{ram};
+    const auto wide = pages.view(address - 4, page + 8);
+    assert(wide.bound() && !wide.fallback);
+    assert(wide.segments.size() == (native ? 3 : 0));
+    pages.write<uint64_t>(wide, 0, 0x1122334455667788ull);
+    pages.write<uint64_t>(wide, page, 0x8877665544332211ull);
+    assert(pages.valid && pages.count == (native ? 4 : 2));
+    assert(pages.read<uint64_t>(wide, page) == 0x8877665544332211ull);
+    assert(pages.read<uint32_t>(wide, page + 4) == 0x88776655u);
+    pages.write<uint16_t>(address + page, 0x4321);
+    assert(pages.read<uint64_t>(wide, page) == 0x8877432144332211ull);
+    assert(pages.read<uint64_t>(wide, 0) == 0x1122334455667788ull);
+    pages.commit();
+    assert(pages.matches());
+
+    Memory records{ram};
+    const auto frame = records.view(sc3::memory::frameBase - 2, sizeof(sc3::memory::FrameState) + 4);
+    assert(frame.bound() && !frame.fallback);
+    records.write<uint32_t>(frame, 0, 0x12345678);
+    records.write<uint32_t>(frame, sizeof(sc3::memory::FrameState), 0x87654321);
+    assert(records.read<uint16_t>(frame, 2) == 0x1234);
+    assert(records.read<uint32_t>(frame, sizeof(sc3::memory::FrameState)) == 0x87654321);
+    assert(records.valid && records.count == (native ? 4 : 2));
 
     Memory end{ram};
     auto shortBlock = end.view(bozo::kRamSize - 4, 32);

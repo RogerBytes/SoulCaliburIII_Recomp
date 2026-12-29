@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <iterator>
 #include <memory>
+#include <vector>
 
 #include "bozo/recomp.h"
 #include "bozo/decomp/call.h"
@@ -88,15 +90,21 @@ namespace sc3::decomp
 
         struct View
         {
+            struct Segment
+            {
+                Binding start;
+                uint32_t end;
+            };
+
             Binding start;
             uint32_t size;
             uint32_t fallback;
+            std::vector<Segment> segments{};
 
             bool bound() const { return start.direct || start.owner(); }
 
-            Binding at(uint32_t offset) const
+            static Binding shifted(Binding part, uint32_t offset)
             {
-                Binding part = start;
 #ifdef SC3_NATIVE_MEMORY
                 if (part.page)
                     part.offset += offset;
@@ -124,7 +132,13 @@ namespace sc3::decomp
                 return {};
             if (!object.bound())
                 return read<T>(object.fallback + offset);
-            return sample<T>(object.at(offset));
+            if (object.segments.empty())
+                return sample<T>(View::shifted(object.start, offset));
+            T value{};
+            visit(object, offset, sizeof(T), [&](Binding source, uint32_t at, uint32_t n) {
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + at, n);
+            });
+            return value;
         }
 
         template <typename T>
@@ -135,18 +149,16 @@ namespace sc3::decomp
                 return;
             if (!object.bound())
                 return write<T>(object.fallback + offset, value);
-            stage(object.at(offset), &value, sizeof(T));
+            if (object.segments.empty())
+                return stage(View::shifted(object.start, offset), &value, sizeof(T));
+            visit(object, offset, sizeof(T), [&](Binding target, uint32_t at, uint32_t n) {
+                stage(target, reinterpret_cast<const uint8_t *>(&value) + at, n);
+            });
         }
 
         uint8_t *destination(const Store &store) const { return store.target.write(); }
         bool matches() const;
         void commit() const;
-
-        template <typename T>
-        T inspect(T &field) const
-        {
-            return sample<T>(fieldBinding(field));
-        }
 
         template <typename T>
         void assign(T &field, T value)
@@ -182,10 +194,7 @@ namespace sc3::decomp
         {
             T value{};
             visit(address, sizeof(T), [&](Binding source, uint32_t offset, uint32_t size) {
-                auto *out = reinterpret_cast<uint8_t *>(&value) + offset;
-                std::memcpy(out, source.read(), size);
-                if (count)
-                    forwardStores(source, out, size);
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + offset, size);
             });
             return value;
         }
@@ -204,6 +213,26 @@ namespace sc3::decomp
         {
             valid = valid && offset <= object.size && size <= object.size - offset;
             return valid;
+        }
+
+        template <typename F>
+        void visit(const View &object, uint32_t offset, uint32_t size, F fn)
+        {
+            uint32_t begin = 0, copied = 0;
+            for (const auto &part : object.segments)
+            {
+                if (offset < part.end)
+                {
+                    const uint32_t n = std::min(size - copied, part.end - offset);
+                    fn(View::shifted(part.start, offset - begin), copied, n);
+                    copied += n;
+                    if (!valid || copied == size)
+                        return;
+                    offset += n;
+                }
+                begin = part.end;
+            }
+            valid = false;
         }
 
         template <typename F>
@@ -250,15 +279,20 @@ namespace sc3::decomp
             return result;
         }
 
+        void sampleBytes(Binding source, void *out, uint32_t size) const
+        {
+            std::memcpy(out, source.read(), size);
+            if (count)
+                forwardStores(source, out, size);
+        }
+
         template <typename T>
         T sample(Binding source) const
         {
             if (!valid)
                 return {};
             T value;
-            std::memcpy(&value, source.read(), sizeof(T));
-            if (count)
-                forwardStores(source, &value, sizeof(T));
+            sampleBytes(source, &value, sizeof(T));
             return value;
         }
 
