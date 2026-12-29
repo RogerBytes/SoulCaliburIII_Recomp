@@ -1,7 +1,11 @@
 // A frame on BozoEngine with no GS: the kick 0x10F098 in C++ (the draws go to the renderer, the state the GS handler
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
-#include "sc3_memory.h"
+#include "sc3_frame_state.h"
+#include "sc3_pal_display.h"
+#include "sc3_texture_file.h"
+#include "sc3_renderer.h"
+#include "sc3_scene_task.h"
 #include "sc3_port.h"
 #include "sc3_draw.h"
 #include "sc3_plugins.h"
@@ -22,29 +26,9 @@ namespace sc3::frame
 {
     namespace
     {
-        // Where recomp/sc3_patches.txt points the game's CSR FIELD reads: the kernel's unused pages, below the image.
-        constexpr uint32_t kFieldWord = 0x000FFFF0u;
-        // And the handler's read of the lines.
-        constexpr uint32_t kVblankLinesWord = 0x000FFFF8u;
-        // And the camera's zoom in 16:9 (recomp/sc3_patches.txt, carried to every release, scales the screen distance by it): 1 none.
-        constexpr uint32_t kCameraZoomWord = 0x000FFFE8u;
-        // Where recomp/pal/sc3_patches_extra.txt has the European disc's PAL50 / PAL60 question read the event it starts
-        // on (one load from $zero reaches it): its first page, or its PAL60 choice.
-        constexpr uint32_t kPalDialogEventWord = 0x00007FFCu;
-        constexpr uint32_t kPalDialogAsk = 0u, kPalDialogPal60 = 5u;
-
         bool g_frameOpen = false;
         bozo::app::FramePacer g_pacer;
         uint64_t g_lastFrameEnd = 0;
-
-        template <typename T>
-        T get(const uint8_t *rdram, uint32_t address)
-        {
-            return sc3::memory::load<T>(rdram, address);
-        }
-
-        template <typename T>
-        void put(uint8_t *rdram, uint32_t address, T v) { sc3::memory::write(rdram, address, &v, sizeof(T)); }
 
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
@@ -63,75 +47,31 @@ namespace sc3::frame
         // (a screen of text, 0xF0 frames).
         constexpr LogoScene kLogoScenes[] = {{0x2u, 0x78u}, {0x1Du, 0xB5u}, {0x32u, 0x10000u}, {0x31u, 0xF0u}};
 
-        struct SceneCalls
-        {
-            uint32_t init, update, end;
-        };
-        constexpr uint32_t kSceneTableSize = 42u * 16u;
-
-        bool sceneCalls(const uint8_t *rdram, uint32_t scene, SceneCalls &calls)
-        {
-            for (uint32_t at = addr::SceneTable; at < addr::SceneTable + kSceneTableSize; at += 16u)
-                if (get<uint32_t>(rdram, at) == scene)
-                {
-                    calls = {get<uint32_t>(rdram, at + 4u), get<uint32_t>(rdram, at + 8u), get<uint32_t>(rdram, at + 12u)};
-                    return true;
-                }
-            return false;
-        }
-
-        // The scene's task: in the scratchpad or main memory, the one whose functions are the scene's (+0x10..+0x18). Not
-        // the game's table of scenes, whose entry has the same three in a row: the count written there instead went into
-        // the table.
-        uint32_t findTask(uint8_t *memory, uint32_t base, uint32_t size, const SceneCalls &calls)
-        {
-            for (uint32_t at = 0; at + 0x60u <= size; at += 4u)
-                if (get<uint32_t>(memory, base + at + 0x14u) == calls.update && get<uint32_t>(memory, base + at + 0x10u) == calls.init &&
-                    get<uint32_t>(memory, base + at + 0x18u) == calls.end &&
-                    !(base + at + 0x60u > addr::SceneTable && base + at < addr::SceneTable + kSceneTableSize))
-                    return base + at;
-            return ~0u;
-        }
-
         // The Namco logo's loads (scene 0x2): its update steps its task's +0x5C through them, 0 to 8; at 8 they are done
         // and the logo can end (at its count's 0x78, or at a press). ~0: not in that scene, or its task not found (the
         // loading screen then goes by the disc's reads).
         uint32_t namcoStep(uint8_t *rdram)
         {
-            static uint32_t task = ~0u;
+            static memory::SceneTask task;
             static uint32_t lastSearch = 0;
-            SceneCalls calls{};
-            if (get<uint32_t>(rdram, addr::Scene) != 0x2u || !sceneCalls(rdram, 0x2u, calls))
+            const auto &state = memory::sceneState(rdram);
+            const auto *calls = state.id == 0x2u ? state.find(0x2u) : nullptr;
+            if (!calls)
             {
-                task = ~0u;
+                task = {};
                 return ~0u;
             }
-            if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls.update)
+            if (!task.current(rdram, *calls))
             {
-                const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
-                if (task == ~0u && frame - lastSearch < 8u)
+                const uint32_t frame = memory::frameState(rdram).number;
+                if (!task && frame - lastSearch < 8u)
                     return ~0u;
                 lastSearch = frame;
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
-                if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, calls);
-                if (task == ~0u)
+                task = memory::SceneTask::find(rdram, *calls);
+                if (!task)
                     return ~0u;
             }
-            return get<uint32_t>(rdram, task + 0x5Cu);
-        }
-
-        // A skip's fades: the scene changer's fade (by SceneFadeStep each frame while SceneFade is set, -1 / frames out and
-        // 1 / frames in: 60 frames from a logo) finished in one frame, so that a press goes on at once.
-        void fadeAtOnce(uint8_t *rdram)
-        {
-            if (get<uint32_t>(rdram, addr::SceneFade) == 0u)
-                return;
-            const float step = get<float>(rdram, addr::SceneFadeStep);
-            if (step < 0.0f && step > -1.0f)
-                put<float>(rdram, addr::SceneFadeStep, -1.0f);
-            else if (step > 0.0f && step < 1.0f)
-                put<float>(rdram, addr::SceneFadeStep, 1.0f);
+            return task.step(rdram);
         }
 
         void skipLogos(uint8_t *rdram, PS2Runtime *runtime)
@@ -143,7 +83,7 @@ namespace sc3::frame
             if (noSkip)
                 return;
             static bool before = true, skipping = false; // a button already down when the logos come does not count
-            const uint32_t scene = get<uint32_t>(rdram, addr::Scene);
+            const uint32_t scene = memory::sceneState(rdram).id;
             const LogoScene *logo = nullptr;
             for (const LogoScene &l : kLogoScenes)
                 if (l.scene == scene)
@@ -154,7 +94,7 @@ namespace sc3::frame
                 if (scene != 0x1Eu) // the THX film between the logos and the screens after
                     skipping = false;
                 else if (skipping && loading::enabled())
-                    fadeAtOnce(rdram);
+                    memory::sceneState(rdram).finishTransition();
                 loading::setCurtain(skipping);
                 return;
             }
@@ -178,55 +118,51 @@ namespace sc3::frame
             loading::setCurtain(skipping);
             if (!skipping)
                 return;
-            SceneCalls calls{};
-            if (!sceneCalls(rdram, scene, calls))
+            const auto *calls = memory::sceneState(rdram).find(scene);
+            if (!calls)
                 return;
-            static uint32_t task = ~0u;
+            static memory::SceneTask task;
             static uint32_t taskScene = ~0u;
-            if (taskScene != scene || task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls.update)
+            if (taskScene != scene || !task.current(rdram, *calls))
             {
-                task = findTask(rdram, bozo::kRamSize, 0x4000u, calls);
-                if (task == ~0u)
-                    task = findTask(rdram, 0u, kRamBytes, calls);
-                if (task != ~0u)
+                task = memory::SceneTask::find(rdram, *calls);
+                if (task)
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task at %s+0x%x, count %u\n", scene,
-                                 task < bozo::kRamSize ? "ram" : "scratchpad",
-                                 task & bozo::kRamMask,
-                                 get<uint32_t>(rdram, task + 0x40u));
+                                 task.inScratchpad() ? "scratchpad" : "ram", task.offset(), task.frames(rdram));
                 taskScene = scene;
-                if (task == ~0u)
+                if (!task)
                 {
                     std::fprintf(stderr, "[sc3:logos] scene 0x%x: its task not found\n", scene);
                     return;
                 }
             }
-            if (get<uint32_t>(rdram, task + 0x40u) < logo->last)
-                put<uint32_t>(rdram, task + 0x40u, logo->last);
+            task.advance(rdram, logo->last);
             if (loading::enabled())
-                fadeAtOnce(rdram);
+                memory::sceneState(rdram).finishTransition();
         }
 
         // The intermittent fault at 0x117808 (STATUS.md, not reproduced on demand): a file with no entries says who passed it.
         void fileUpload(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t file = getRegU32(ctx, 5);
-            if (file >= 0x100000u && file <= kRamBytes - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
+            if (const auto header = memory::TextureFile(rdram, file).emptyUploadHeader())
                 std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
-                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), get<uint32_t>(rdram, addr::FrameNumber), get<uint32_t>(rdram, file),
-                             get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
+                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), memory::frameState(rdram).number,
+                             (*header)[0], (*header)[1], (*header)[2], (*header)[3]);
             fn::FileUpload(rdram, ctx, runtime);
         }
 
         void noteField(uint8_t *rdram, PS2Runtime *runtime)
         {
-            put<uint64_t>(rdram, kFieldWord, (bozo::port::vblankCount(runtime) & 1u) << 13);
+            memory::videoSignals(rdram).setField(bozo::port::vblankCount(runtime));
         }
 
         void vblankHandler(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             noteField(rdram, runtime);
-            put<uint32_t>(rdram, kVblankLinesWord, clock::lines(runtime, ctx));
-            put<float>(rdram, kCameraZoomWord, draw::cameraZoom());
+            auto &video = memory::videoSignals(rdram);
+            video.lines = clock::lines(runtime, ctx);
+            video.cameraZoom = draw::cameraZoom();
             fn::VblankHandler(rdram, ctx, runtime);
         }
 
@@ -239,7 +175,7 @@ namespace sc3::frame
                     for (const char *p = text; *p;)
                     {
                         char *end = nullptr;
-                        list.push_back(static_cast<uint32_t>(std::strtoul(p, &end, 16)) & 0x1FFFFFCu);
+                        list.push_back(memory::traceClockOffset(static_cast<uint32_t>(std::strtoul(p, &end, 16))));
                         p = *end ? end + 1 : end;
                     }
                 return list;
@@ -248,10 +184,10 @@ namespace sc3::frame
             static uint32_t last = 0xFFFFFFFFu;
             if (!on)
                 return;
-            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
-            if (get<uint32_t>(rdram, addr::Scene) != last)
+            const uint32_t frame = memory::frameState(rdram).number;
+            if (memory::sceneState(rdram).id != last)
             {
-                last = get<uint32_t>(rdram, addr::Scene);
+                last = memory::sceneState(rdram).id;
                 // "ended": the engine's frames ended (the count pad scripts, --capture-frames and PS2X_RAM_DUMP are keyed
                 // on), not the game's own counter (the comparison bench places its presses and captures by it).
                 std::fprintf(stderr, "[sc3:scene] frame %u scene 0x%x ended %u\n", frame, last,
@@ -259,7 +195,7 @@ namespace sc3::frame
             }
             for (size_t i = 0; i < clocks.size(); ++i)
             {
-                const uint32_t v = get<uint32_t>(rdram, clocks[i]);
+                const uint32_t v = memory::load<uint32_t>(rdram, clocks[i]);
                 if (v != 0u && (values[i] == 0u || v < values[i]))
                     std::fprintf(stderr, "[sc3:scene] frame %u clock 0x%x starts\n", frame, clocks[i]);
                 values[i] = v;
@@ -267,51 +203,6 @@ namespace sc3::frame
         }
 
         void (*g_frameSound)(const uint8_t *rdram, uint32_t scene) = nullptr;
-
-        // The screen position setting (Options, display settings; PAL and R-AE: SCES-53312's addresses): a CRT's, the PC's
-        // picture is never cut at its edges. Its values held at 0: the page's own (floats at 0x50D730, X and Y in half
-        // lines, shown halved; the next two pairs are the interfaces' (top, bottom), left alone) and the display's
-        // (0x46E8C8, twice). Its line of help in the game's own words saying so, in place of "Adjust screen position."
-        // (the display settings' texts, block 3 of the game's language's row, 16 blocks a row from 0x4B7CC0, only that
-        // row filled; its lines 62 and 179; written in their own room, a shorter line when the language's would not fit).
-        void screenPosition(uint8_t *rdram)
-        {
-            if (addr::Scene != 0x004F3808u)
-                return;
-            for (const uint32_t at : {0x0050D730u, 0x0050D734u})
-                if (get<uint32_t>(rdram, at) != 0u)
-                    put<uint32_t>(rdram, at, 0u);
-            for (const uint32_t at : {0x0046E8C8u, 0x0046E8CCu, 0x0046E9D8u, 0x0046E9DCu})
-                if (get<int32_t>(rdram, at) != 0)
-                    put<int32_t>(rdram, at, 0);
-            const uint32_t language = get<uint32_t>(rdram, 0x004F2FFCu);
-            if (language >= 8u)
-                return;
-            const uint32_t block = get<uint32_t>(rdram, 0x004B7CC0u + (language * 16u + 3u) * 4u);
-            if (block < 0x00100000u || block > kRamBytes - 0x2000u || get<uint32_t>(rdram, block + 4u) != 252u)
-                return;
-            // The block's own language (1 English, 3 German, 4 French, 5 Spanish, 6 Italian); Latin-1, as the game's texts.
-            const uint32_t words = get<uint32_t>(rdram, block);
-            const char *full = words == 4u   ? "D\xe9sactiv\xe9 sur PC (TV \xe0 tube)."
-                               : words == 3u ? "Am PC deaktiviert (R\xf6hren-TV)."
-                               : words == 5u ? "Desactivado en PC (TV CRT)."
-                               : words == 6u ? "Disattivato su PC (TV CRT)."
-                                             : "Disabled on PC (CRT TVs).";
-            const char *brief = words == 4u ? "Inactif sur PC." : words == 3u ? "Am PC aus." : words == 5u ? "Inactivo en PC."
-                                : words == 6u ? "Inattivo su PC." : "Off on PC.";
-            const uint32_t strings = block + 8u + 252u * 4u;
-            for (const uint32_t index : {62u, 179u})
-            {
-                const uint32_t line = strings + get<uint32_t>(rdram, block + 8u + index * 4u);
-                const uint32_t next = strings + get<uint32_t>(rdram, block + 8u + (index + 1u) * 4u);
-                if (line >= next || next - line > 128u || next > kRamBytes - 4u)
-                    continue;
-                const size_t room = next - line - 1u; // its letters, its 0 after
-                const char *text = std::strlen(full) <= room ? full : std::strlen(brief) <= room ? brief : nullptr;
-                if (text != nullptr)
-                    sc3::memory::write(rdram, line, text, static_cast<uint32_t>(std::strlen(text) + 1u));
-            }
-        }
 
         // START pressed by player 1 or 2 (from up to down): told to the Modern interface (the band under APPUYEZ ... START,
         // cut at once).
@@ -334,15 +225,16 @@ namespace sc3::frame
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            screenPosition(rdram);
+            if (kEuropeanDisc)
+                memory::pal::resetScreenPosition(rdram);
             if (twoD::modernUi())
                 startPresses(runtime);
             if (g_frameSound != nullptr)
-                g_frameSound(rdram, get<uint32_t>(rdram, addr::Scene));
+                g_frameSound(rdram, memory::sceneState(rdram).id);
             traceScene(rdram, runtime);
             cheats::frame(rdram);
             skipLogos(rdram, runtime);
-            loading::frame(get<uint32_t>(rdram, addr::Scene), loading::enabled() ? namcoStep(rdram) : ~0u, twoD::shownWide());
+            loading::frame(memory::sceneState(rdram).id, loading::enabled() ? namcoStep(rdram) : ~0u, twoD::shownWide());
             movies::tick(runtime);
             const double field = clock::fieldSeconds(runtime);
             static double lastField = 0.0;
@@ -380,7 +272,7 @@ namespace sc3::frame
             const uint32_t returnTo = getRegU32(ctx, 31);
             applyLanguage(runtime);
             applyAspect(runtime);
-            put<uint32_t>(rdram, kPalDialogEventWord, options::palDialog() ? kPalDialogAsk : kPalDialogPal60);
+            memory::setPalDialogEvent(rdram, options::palDialog());
             fn::InitSysRest(rdram, ctx, runtime);
             {
                 // (25/12, bench: PS2X_GAME_KERNEL with InitThread, A385-A393) the rest of _InitSys's own calls left out
@@ -400,7 +292,7 @@ namespace sc3::frame
 
         void adxmVsyncSleep(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t caller = sc3::memory::load<uint32_t>(rdram, getRegU32(ctx, 29) & kRamMask);
+            const uint32_t caller = memory::savedCaller(rdram, getRegU32(ctx, 29));
             if (getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
             {
                 ot::presentAlone();
@@ -419,9 +311,7 @@ namespace sc3::frame
 
         void padSetCallback(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            auto *current = reinterpret_cast<uint32_t *>(sc3::memory::at(rdram, addr::PadCallback, sizeof(uint32_t)));
-            setReturnU32(ctx, *current);
-            *current = getRegU32(ctx, 4);
+            setReturnU32(ctx, memory::setPadCallback(rdram, getRegU32(ctx, 4)));
             ctx->pc = getRegU32(ctx, 31);
         }
 
@@ -439,50 +329,36 @@ namespace sc3::frame
 
         void frameKick(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            using memory::FrameState;
-            constexpr uint32_t base = addr::FrameNumber - offsetof(FrameState, number);
-            static_assert(base % alignof(FrameState) == 0);
-            static_assert(base + offsetof(FrameState, finished) == addr::FinishFlag);
-            static_assert(base + offsetof(FrameState, noPackets) == addr::NoPacketsByte);
-            static_assert(base + offsetof(FrameState, overBudget) == addr::OverBudget);
-            static_assert(base + offsetof(FrameState, skipped) == addr::FrameSkipped);
-            static_assert(base + offsetof(FrameState, finishCount) == addr::FinishCount);
-#ifdef SC3_NATIVE_MEMORY
-            static_assert(base == memory::frameBase);
-#endif
-            auto &frame = *reinterpret_cast<FrameState *>(memory::at(rdram, base, sizeof(FrameState)));
-            const auto overBudget = [&](uint32_t limit, uint32_t used) {
-                return get<uint32_t>(rdram, addr::FrameLists + limit) < get<uint32_t>(rdram, addr::Renderer + used);
-            };
-            const uint32_t counts = addr::Renderer + 0x80u + (get<uint32_t>(rdram, addr::Renderer + 0x38u) ^ 1u);
-            const uint8_t signalsA = *sc3::memory::at(rdram, counts + 0x16u);
-            const uint8_t signalsB = *sc3::memory::at(rdram, counts + 0x18u);
+            auto &frame = memory::frameState(rdram);
+            auto &kicked = memory::kickedFrame(rdram);
+            auto &renderer = memory::rendererState(rdram);
+            auto &lists = memory::frameLists(rdram);
+            const auto [signalsA, signalsB] = memory::frameSignals(rdram);
             g_frameOpen = true;
-            if (overBudget(0x28u, 0x68u) || overBudget(0x2Cu, 0x6Cu) || overBudget(0x34u, 0x74u) || overBudget(0x30u, 0x70u) ||
-                get<uint16_t>(rdram, addr::FrameLists + 0x3Eu) != 0u || frame.overBudget != 0u)
+            if (renderer.overBudget(lists) || frame.overBudget != 0u)
             {
                 frame.skipped = 1u;
-                put<uint16_t>(rdram, addr::FrameLists + 0x3Eu, 0u);
-                *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
+                lists.overflow = 0u;
+                renderer.signalsB = signalsB;
                 frame.finished = 1u;
-                *sc3::memory::at(rdram, addr::Renderer + 0x92u) = signalsA;
-                put<uint32_t>(rdram, addr::KickedFrameNumber, 0u);
-                put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
+                renderer.signalsA = signalsA;
+                kicked = 0u;
+                renderer.finished = 1u;
                 ot::dropFrame(rdram);
                 plugins::frameEnd(rdram, ctx, runtime);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
             frame.skipped = 0u;
-            put<uint32_t>(rdram, addr::KickedFrameNumber, frame.number);
-            put<uint16_t>(rdram, addr::Renderer + 0x90u, 0u);
+            kicked = frame.number;
+            renderer.pending = 0u;
             ot::kick(rdram, ctx, runtime);
-            *sc3::memory::at(rdram, addr::Renderer + 0x93u) = signalsB;
-            *sc3::memory::at(rdram, addr::Renderer + 0x92u) = signalsA;
+            renderer.signalsB = signalsB;
+            renderer.signalsA = signalsA;
             frame.finished = 1u;
             ++frame.finishCount;
-            put<uint16_t>(rdram, addr::Renderer + 0x82u, 1u);
-            put<uint32_t>(rdram, addr::Signals, 0u);
+            renderer.finished = 1u;
+            lists.signals = 0u;
             plugins::frameEnd(rdram, ctx, runtime);
             ctx->pc = getRegU32(ctx, 31);
         }

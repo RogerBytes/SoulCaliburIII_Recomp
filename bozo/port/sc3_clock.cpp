@@ -1,6 +1,7 @@
 // The game's two time sources on the EE clock, no timer behind them: the lines (a free count of horizontal blanks, what
 // the frame budget and the vblank handler read) and the frame clock (a count of 512 cycles the main loop restarts each
 // frame). recomp/sc3_patches.txt turns the main loop's register accesses into calls of these.
+#include "sc3_display_state.h"
 #include "sc3_memory.h"
 #include "sc3_port.h"
 
@@ -11,7 +12,6 @@
 #include <cstdlib>
 #include <algorithm>
 #include <chrono>
-#include <cstring>
 
 namespace sc3::clock
 {
@@ -58,17 +58,8 @@ namespace sc3::clock
         // EE clock read plus the drift, as the console's timers are in the engine; nothing else moves.
         uint64_t clockNow(PS2Runtime *runtime) { return bozo::port::now(runtime) + bozo::port::clockDrift(runtime); }
 
-        uint32_t word(const uint8_t *rdram, uint32_t address)
+        uint32_t since(uint16_t from, R5900Context *ctx, PS2Runtime *runtime)
         {
-            uint32_t v;
-            std::memcpy(&v, sc3::memory::at(rdram, address, 4), 4);
-            return v;
-        }
-
-        uint32_t since(const uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t mark)
-        {
-            uint16_t from;
-            std::memcpy(&from, sc3::memory::at(rdram, word(rdram, addr::LineMarks) + mark, 2), 2);
             const uint32_t count = lines(runtime, ctx);
             return count < from ? count + 0x10000u - from : count - from;
         }
@@ -117,8 +108,9 @@ namespace sc3::clock
             if (count == g_lastCount)
                 charge(runtime, ctx, kFrameClockTick - since % kFrameClockTick);
             g_lastCount = count;
-            clockLog("frameclock", ctx, runtime, word(rdram, addr::FrameClockHigh) | count);
-            setReturnU32(ctx, word(rdram, addr::FrameClockHigh) | count);
+            const uint32_t value = memory::displayState(rdram).clockHigh | count;
+            clockLog("frameclock", ctx, runtime, value);
+            setReturnU32(ctx, value);
             ctx->pc = getRegU32(ctx, 31);
         }
 
@@ -144,7 +136,7 @@ namespace sc3::clock
 
         void linesSinceMark(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            setReturnU32(ctx, since(rdram, ctx, runtime, 0x104u));
+            setReturnU32(ctx, since(memory::displaySettings(rdram).markedLine(), ctx, runtime));
             ctx->pc = getRegU32(ctx, 31);
         }
     }
@@ -205,7 +197,7 @@ namespace sc3::clock
 
     uint32_t linesSinceVblank(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
-        return since(rdram, ctx, runtime, 0x100u);
+        return since(memory::displaySettings(rdram).vblankLine(), ctx, runtime);
     }
 
     void state(bozo::state::Archive &a) { bozo::state::fields(a, g_lastLines, g_lastCount, g_clockStart, g_clockBase); }

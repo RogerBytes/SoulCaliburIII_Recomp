@@ -166,6 +166,7 @@ endif()
 set(SC3_EFFECTIVE_RAM_MB "${BOZO_EE_RAM_MB}" CACHE INTERNAL "EE memory used by the decomp verifier")
 set(BOZO_TMB_ELF "" CACHE FILEPATH "" FORCE)
 set(BOZO_APP ${SC3_WINDOW} CACHE BOOL "" FORCE)
+set(BOZO_COMPILED OFF)
 add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 set_property(CACHE BOZO_EE_RAM_MB PROPERTY STRINGS AUTO 32 64 128)
 
@@ -338,7 +339,7 @@ if(SC3_DECOMP)
     set(lifted ${shards})
     list(TRANSFORM lifted REPLACE "^.*/" "${decomp_dir}/")
     add_custom_command(
-        OUTPUT ${lifted} "${decomp_dir}/coverage.txt"
+        OUTPUT ${lifted} "${decomp_dir}/coverage.txt" "${decomp_dir}/sc3_globals.h"
         COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/scripts/sc3_decomp.py" "${gen_dir}" "${decomp_dir}" ${shards}
         DEPENDS ${gen_files} "${CMAKE_SOURCE_DIR}/scripts/sc3_decomp.py"
         COMMENT "Lifting SC3 leaf functions"

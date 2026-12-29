@@ -3,7 +3,9 @@
 // the table entered from inside the list. The VIF1 channel plays the VIF1 list. The two lists stop at each other's sync
 // points (0x10F9D0), so a segment of the GIF list and its VIF1 counterpart are drawn together, the uploads and 2D of the
 // GIF side first. No chain is built or read: the rewritten builders and hooks append here what the game would have linked.
-#include "sc3_memory.h"
+#include "sc3_display_state.h"
+#include "sc3_renderer.h"
+#include "sc3_scene.h"
 #include "sc3_draw.h"
 #include "sc3_wide.h"
 
@@ -14,7 +16,6 @@
 #include "sc3_textures.h"
 
 #include <algorithm>
-#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -24,12 +25,6 @@ namespace sc3::ot
     namespace
     {
         constexpr uint32_t kBuckets = 0x2000u;
-        uint32_t word(const uint8_t *rdram, uint32_t address)
-        {
-            uint32_t v;
-            std::memcpy(&v, sc3::memory::at(rdram, address, 4), 4);
-            return v;
-        }
 
         struct ListEntry
         {
@@ -57,7 +52,7 @@ namespace sc3::ot
 
         struct FrameMirror
         {
-            List gif, vif[2]; // the VIF1 list by 0x10EA38's selector (addr::Renderer + 0x8C): 0 is played before 1
+            List gif, vif[2]; // the VIF1 list by 0x10EA38's selector: 0 is played before 1
             std::vector<std::vector<Draw>> buckets = std::vector<std::vector<Draw>>(kBuckets);
             std::vector<uint32_t> usedBuckets;
             uint64_t draws = 0;
@@ -73,7 +68,7 @@ namespace sc3::ot
             uint64_t kicks = 0, drawsSinceReport = 0, batchesSinceReport = 0, emptyKicks = 0;
         } g_state;
 
-        FrameMirror &building(const uint8_t *rdram) { return g_state.frames[word(rdram, addr::Renderer + 0x38u) & 1u]; }
+        FrameMirror &building(const uint8_t *rdram) { return g_state.frames[memory::rendererState(rdram).building & 1u]; }
 
         bozo::render::Screen screen()
         {
@@ -109,8 +104,8 @@ namespace sc3::ot
             const int32_t n = getRegS32(ctx, 4);
             if (n > 0 && getRegU32(ctx, 5) != 0u && getRegU32(ctx, 6) != 0u)
             {
-                const int32_t layers = static_cast<int16_t>(word(rdram, addr::Renderer + 0x60u) >> 16);
-                const int32_t each = static_cast<int32_t>(word(rdram, addr::Renderer + 0x64u));
+                const int32_t layers = memory::rendererState(rdram).layers;
+                const int32_t each = static_cast<int32_t>(memory::rendererState(rdram).bucketsPerLayer);
                 const int32_t place = n < layers ? n : layers - 1;
                 ListEntry entry;
                 entry.layerFirst = (place - 1) * each;
@@ -172,11 +167,11 @@ namespace sc3::ot
         }
     }
 
-    uint32_t selectedVif(const uint8_t *rdram) { return word(rdram, addr::Renderer + 0x8Cu) & 1u; }
+    uint32_t selectedVif(const uint8_t *rdram) { return memory::rendererState(rdram).vif & 1u; }
 
     bool linkBucket(uint8_t *rdram, int bucket, Draw draw)
     {
-        if (word(rdram, addr::Renderer) != 0u)
+        if (memory::rendererState(rdram).off != 0u)
             return false;
         bucket = bucket < 0 ? 0 : bucket >= 0x1FFF ? 0x1FFE : bucket;
         building(rdram).buckets[static_cast<uint32_t>(bucket)].push_back(std::move(draw));
@@ -185,9 +180,9 @@ namespace sc3::ot
 
     bool linkLayerBucket(uint8_t *rdram, int bucket, Draw draw)
     {
-        if (word(rdram, addr::Renderer) != 0u)
+        if (memory::rendererState(rdram).off != 0u)
             return false;
-        const int64_t base = (static_cast<int64_t>(word(rdram, addr::Renderer + 0x50u)) - word(rdram, addr::Renderer + 0x54u)) / 16;
+        const int64_t base = memory::rendererState(rdram).layerOffset();
         const int64_t place = base + bucket;
         if (bucket < 0 || place < 0 || place >= kBuckets)
             return false;
@@ -197,7 +192,7 @@ namespace sc3::ot
 
     bool appendGif(uint8_t *rdram, Draw draw)
     {
-        if (word(rdram, addr::Renderer) != 0u)
+        if (memory::rendererState(rdram).off != 0u)
             return false;
         ListEntry entry;
         entry.draw = std::move(draw);
@@ -207,7 +202,7 @@ namespace sc3::ot
 
     bool appendVif(uint8_t *rdram, Draw draw)
     {
-        if (word(rdram, addr::Renderer) != 0u)
+        if (memory::rendererState(rdram).off != 0u)
             return false;
         ListEntry entry;
         entry.draw = std::move(draw);
@@ -236,16 +231,14 @@ namespace sc3::ot
     static void galleryFadeIn(uint8_t *rdram)
     {
         static uint32_t dark = 0;
-        const uint32_t display = word(rdram, addr::Display);
-        if (word(rdram, addr::Scene) != 0x1Fu || display == 0u || display >= kRamBytes)
+        const auto display = memory::displaySettings(rdram);
+        auto &scene = memory::sceneState(rdram);
+        if (scene.id != 0x1Fu || !display.hasBrightness())
         {
             dark = 0;
             return;
         }
-        float brightness = 1.0f;
-        std::memcpy(&brightness, sc3::memory::at(rdram, display + 0x54u, 4u), 4u);
-        const bool fading = word(rdram, addr::Scene + 0x30u) != 0u, dimming = word(rdram, addr::Scene + 0xCB8u) != 0u;
-        if (brightness != 0.0f || fading || dimming)
+        if (display.brightness() != 0.0f || scene.fadeKind || scene.dimming)
         {
             dark = 0;
             return;
@@ -253,13 +246,7 @@ namespace sc3::ot
         if (++dark < 3u)
             return;
         dark = 0;
-        const float one = 1.0f, step = -1.0f / 30.0f;
-        const uint32_t kind = 2u, zero = 0u;
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x34u, 4u), &zero, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x38u, 4u), &zero, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x40u, 4u), &step, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x44u, 4u), &one, 4u);
-        std::memcpy(sc3::memory::at(rdram, addr::Scene + 0x30u, 4u), &kind, 4u);
+        scene.startGalleryFade();
     }
 
     static void drawPicture(bozo::render::Renderer &renderer, const float rect[4], const float view[4],
@@ -295,7 +282,7 @@ namespace sc3::ot
 
     void dropFrame(uint8_t *rdram)
     {
-        FrameMirror &frame = g_state.frames[(word(rdram, addr::Renderer + 0x80u) & 0xFFFFu) & 1u];
+        FrameMirror &frame = g_state.frames[memory::rendererState(rdram).submitted & 1u];
         frame.gif.reset();
         frame.vif[0].reset();
         frame.vif[1].reset();
@@ -371,7 +358,7 @@ namespace sc3::ot
             renderer.beginFrame(screen());
         }
         twoD::noteScreenWide();
-        FrameMirror &frame = s.frames[(word(rdram, addr::Renderer + 0x80u) & 0xFFFFu) & 1u];
+        FrameMirror &frame = s.frames[memory::rendererState(rdram).submitted & 1u];
         frame.draws = 0;
         meshes::frameStart();
         draw::frameStart();
@@ -390,15 +377,12 @@ namespace sc3::ot
         draw::setFilm(film != nullptr);
         // The Modern interface's title band follows the screen's fade: the display's fade to black, and how much of the
         // picture shows (its brightness, the scene's own fade).
-        if (const uint32_t display = word(rdram, addr::Display); twoD::modernUi() && display != 0u && display < kRamBytes - 0xE4u)
+        if (const auto display = memory::displaySettings(rdram); twoD::modernUi() && display.hasFade())
         {
-            float fade = 0.0f, bright = 0.0f, sceneFade = 0.0f;
-            const uint32_t bits = word(rdram, display + 0xE0u), brightBits = word(rdram, display + 0x54u),
-                           sceneBits = word(rdram, addr::Scene + 0x54u);
-            std::memcpy(&fade, &bits, 4u), std::memcpy(&bright, &brightBits, 4u), std::memcpy(&sceneFade, &sceneBits, 4u);
             const auto unit = [](float v) { return v == v ? std::clamp(v, 0.0f, 1.0f) : 1.0f; };
-            draw::wide::setScreenFade(unit(fade));
-            draw::wide::setScreenShown(unit(bright) * unit(sceneFade) * (1.0f - unit(fade)));
+            const float fade = unit(display.fade());
+            draw::wide::setScreenFade(fade);
+            draw::wide::setScreenShown(unit(display.brightness()) * unit(memory::sceneState(rdram).brightness()) * (1.0f - fade));
         }
         // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
         if (!film)

@@ -16,26 +16,81 @@ struct Case
 };
 #include "leaf_cases.inc"
 
+#ifdef SC3_NATIVE_MEMORY
+struct NativeImage
+{
+    sc3::memory::Storage storage;
+    struct Region
+    {
+        uint8_t *base;
+        uint32_t offset, size;
+    };
+    std::vector<Region> regions;
+
+    explicit NativeImage(const std::vector<uint8_t> &bytes)
+    {
+        uint32_t offset = 0;
+        storage.visit(0, bytes.size(), [&](uint8_t *p, uint32_t n) {
+            std::memcpy(p, bytes.data() + offset, n);
+            regions.push_back({p, offset, n});
+            offset += n;
+        });
+    }
+
+    uint8_t *data() { return storage.handle(); }
+    uint8_t *at(uint32_t offset, uint32_t size) { return storage.span(offset, size); }
+
+    uint32_t offsetOf(const uint8_t *p) const
+    {
+        for (auto region : regions)
+        {
+            const auto delta = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(region.base);
+            if (delta < region.size)
+                return region.offset + delta;
+        }
+        std::abort();
+    }
+
+    bool operator==(const NativeImage &other) const
+    {
+        for (auto region : regions)
+            if (std::memcmp(region.base, other.storage.span(region.offset, region.size), region.size))
+                return false;
+        return true;
+    }
+};
+#endif
+
 int main()
 {
+#ifdef SC3_NATIVE_MEMORY
+    sc3::memory::enabled = true;
+#endif
 #ifdef _WIN32
     _putenv_s("SC3_DECOMP", "on");
 #else
     setenv("SC3_DECOMP", "on", 1);
 #endif
     std::mt19937 rng(31);
-    std::vector<uint8_t> ram(bozo::kRamSize + 0x5000);
+    std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
     unsigned total = 0;
     for (int pattern : {-1, 1, 0})
     {
-        for (auto &byte : ram)
+        for (auto &byte : bytes)
             byte = pattern < 0 ? rng() : pattern;
+#ifdef SC3_NATIVE_MEMORY
+        NativeImage ram(bytes), actual(bytes);
+        auto expectedAt = [&](uint8_t *p, uint32_t size) { return ram.at(actual.offsetOf(p), size); };
+#else
+        auto &ram = bytes;
         auto actual = ram;
+        auto expectedAt = [&](uint8_t *p, uint32_t) { return ram.data() + (p - actual.data()); };
+#endif
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
-            for (int i = 0; i < 32; ++i)
+            for (int i = 0; i < 40; ++i)
             {
                 R5900Context input;
                 for (int j = 1; j < 32; ++j)
@@ -52,6 +107,31 @@ int main()
                 if (pattern == 0)
                     for (int j = 1; j < 32; ++j)
                         input.r[j].ud[0] = i;
+                if (i >= 32)
+                {
+                    constexpr uint64_t integers[] = {
+                        0, 1, 0x7fffffffu, 0x80000000u, 0xffffffffu, 0x7fffffffffffffffull,
+                        0x8000000000000000ull, 0xffffffffffffffffull
+                    };
+                    constexpr uint32_t floats[] = {
+                        0, 0x80000000, 1, 0x00800000, 0x3f800000, 0xbf800000, 0x7fffffff, 0xffffffff
+                    };
+                    for (int j = 0; j < 32; ++j)
+                    {
+                        if (j && (pattern == 0 || (j + i) % 2))
+                            input.r[j].ud[0] = integers[(j + i) % std::size(integers)];
+                        input.fu[j] = floats[(j + i) % std::size(floats)];
+                    }
+                    input.fcr31 = i & 1 ? 0x01000001u : 0u;
+                }
+                if (item.address == 0x10af28 && i < 6)
+                {
+                    constexpr uint32_t headers[] = {
+                        0x800000, 0x83ffa0, 0x83ff81, bozo::kRamSize - 0xc0,
+                        bozo::kScratchpadAt + 0x1a8, bozo::kScratchpadAt + 0x1e0
+                    };
+                    input.r[4].ud[0] = headers[i];
+                }
                 if (item.address == 0x14f5d0 && i < 3)
                 {
                     input.r[4].ud[0] = i;
@@ -62,8 +142,26 @@ int main()
                     constexpr uint32_t block = 0x800000;
                     input.r[4].ud[0] = block;
                     const uint32_t links[] = {i & 1 ? block - 64 : 0, i & 2 ? bozo::kRamSize - 64 : 0};
-                    std::memcpy(ram.data() + block + 20, links, sizeof(links));
-                    std::memcpy(actual.data() + block + 20, links, sizeof(links));
+                    std::memcpy(bozo::decomp::at(ram.data(), block + 20, sizeof(links)), links, sizeof(links));
+                    std::memcpy(bozo::decomp::at(actual.data(), block + 20, sizeof(links)), links, sizeof(links));
+                }
+
+                if ((item.address == 0x1b5100 || item.address == 0x1b5130) && i < 8)
+                {
+                    constexpr uint32_t header = 0x810000;
+                    constexpr uint16_t cursors[] = {0, 1, 7, 0xffff, 0x8000, 0x7fff, 0, 0};
+                    const uint16_t mask = i < 3 ? 7 : i == 7 ? 0 : 0xffff;
+                    const uint32_t data = i == 7 ? header + 2 : 0x910000;
+                    input.r[4].ud[0] = header;
+                    input.r[5].ud[0] = 0xfacebeef;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint16_t>(image, header + 2, cursors[i]);
+                        bozo::decomp::store<uint16_t>(image, header + 4, mask);
+                        bozo::decomp::store<uint32_t>(image, header + 8, data);
+                        if (i != 7)
+                            bozo::decomp::store<uint16_t>(image, data + 2 * static_cast<int16_t>(cursors[i]), 0x8001);
+                    }
                 }
 
                 R5900Context probe, copy;
@@ -73,7 +171,7 @@ int main()
                 item.leaf(memory, probe);
                 if (!memory.valid)
                     continue;
-                uint8_t before[std::size(memory.stores)][16];
+                uint8_t before[sc3::decomp::Memory::PendingStores::capacity][16];
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
@@ -85,7 +183,7 @@ int main()
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
-                    auto *expected = ram.data() + (memory.destination(store) - actual.data());
+                    auto *expected = expectedAt(memory.destination(store), store.size);
                     mismatch |= std::memcmp(memory.destination(store), expected, store.size) != 0;
                     std::memcpy(memory.destination(store), before[j], store.size);
                     std::memcpy(expected, before[j], store.size);

@@ -1,4 +1,5 @@
 #include "sc3_scratchpad.h"
+#include "sc3_packet_buffer.h"
 #include "sc3_decomp.h"
 #include "bozo/decomp/call.h"
 
@@ -56,6 +57,31 @@ static void checkStores(uint8_t *ram)
     assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
 }
 
+static void checkRing(uint8_t *ram)
+{
+    constexpr uint32_t header = 0x810000;
+    constexpr uint32_t data = bozo::kRamSize - 0x40000 - 7;
+    bozo::decomp::store<uint16_t>(ram, header + 2, 0);
+    bozo::decomp::store<uint16_t>(ram, header + 4, 3);
+    bozo::decomp::store<uint32_t>(ram, header + 8, data);
+    sc3::decomp::Memory trial{ram};
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = header;
+    cpu.r[5].ud[0] = 0xdead8001;
+    sc3::decomp::pushRing16(trial, cpu);
+    assert(trial.valid && trial.read<uint16_t>(header + 2) == 3);
+    assert(getRegU32(&cpu, 2) == data + 6 && getRegU32(&cpu, 3) == 3);
+    assert(getRegU32(&cpu, 6) == data);
+    assert(bozo::decomp::load<uint16_t>(ram, header + 2) == 0);
+    sc3::decomp::popRing16(trial, cpu);
+    assert(trial.valid && trial.read<uint16_t>(header + 2) == 0);
+    assert(getRegU64(&cpu, 2) == 0xffffffffffff8001ull);
+    assert(getRegU32(&cpu, 3) == data + 6);
+    assert(getRegU32(&cpu, 5) == 0 && getRegU32(&cpu, 6) == 4);
+    trial.commit();
+    assert(trial.matches() && sc3::memory::load<uint16_t>(ram, data + 6) == 0x8001);
+}
+
 static void checkHeapCursor(uint8_t *ram)
 {
     constexpr uint32_t heap = 0x470fe0, cursor = 0x471080;
@@ -84,6 +110,52 @@ static void checkHeapCursor(uint8_t *ram)
         step.commit();
         assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 64 * (i + 1));
     }
+    sc3::decomp::Memory pending{ram};
+    for (uint32_t i = 2; i < 4; ++i)
+    {
+        cpu.r[4].ud[0] = heap;
+        sc3::decomp::advanceHeapCursor(pending, cpu);
+        assert(cpu.r[2].ud[0] == start + 64 * i);
+    }
+    assert(pending.valid && pending.count == 1);
+    assert(pending.read<uint32_t>(cursor) == start + 256);
+    assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 128);
+}
+
+static void checkStoreCapacity(uint8_t *ram, bool native)
+{
+    constexpr uint32_t edge = bozo::kRamSize - 0x80000;
+    constexpr uint32_t block = edge - 0x400;
+    sc3::decomp::Memory trial{ram};
+    for (uint32_t i = 0; i < 128; ++i)
+        trial.write<uint32_t>(block + 4 * i, 100 + i);
+    assert(trial.valid && trial.count == 128);
+    trial.write<uint16_t>(block + 510, 0x1234);
+    assert(trial.valid && trial.count == 128 && trial.read<uint32_t>(block + 508) == 0x123400e3);
+    trial.commit();
+    assert(trial.matches());
+
+    sc3::decomp::Memory merged{ram};
+    for (uint32_t i = 0; i < 17; ++i)
+        merged.write<uint32_t>(block + 4 * i, i);
+    merged.write<uint64_t>(block, 0x1122334455667788ull);
+    assert(merged.valid && merged.count == 16);
+    assert(merged.read<uint32_t>(block + 64) == 16);
+    merged.write<uint32_t>(block + 68, 17);
+    assert(merged.valid && merged.count == 17);
+    assert(merged.read<uint64_t>(block + 64) == 0x1100000010ull);
+
+    sc3::decomp::Memory split{ram};
+    for (uint32_t i = 0; i < 127; ++i)
+        split.write<uint32_t>(block + 4 * i, i);
+    split.write<uint32_t>(edge - 2, 0xabcdefab);
+    assert(split.count == 128 && split.valid == !native);
+    if (!native)
+    {
+        split.write<uint32_t>(block + 508, 9);
+        assert(!split.valid);
+    }
+    assert(trial.matches());
 }
 
 static void checkForwarding(uint8_t *ram, uint32_t address)
@@ -109,6 +181,198 @@ static void checkForwarding(uint8_t *ram, uint32_t address)
     nested.commit();
     assert(nested.matches());
     assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055667788ull);
+
+    sc3::decomp::Memory replace{ram};
+    replace.write<uint8_t>(address, 0x11);
+    replace.write<uint16_t>(address - 2, 0xcafe);
+    replace.write<uint8_t>(address + 1, 0x22);
+    const auto combined = replace.read<uint64_t>(address);
+    assert(combined == 0x3f80000055662211ull);
+    replace.write<uint64_t>(address, combined | 0x80);
+    assert(replace.valid && replace.count == 2);
+    assert(replace.read<uint16_t>(address) == 0x2291);
+    assert(replace.read<uint16_t>(address - 2) == 0xcafe);
+    replace.commit();
+    assert(replace.matches());
+    assert(bozo::decomp::load<uint64_t>(ram, address) == 0x3f80000055662291ull);
+}
+
+static void checkRedirectedStores(uint8_t *ram)
+{
+    static uint8_t record[8];
+    std::memset(record, 0, sizeof(record));
+    bozo::decomp::g_nativeAt = [](uint32_t address, uint32_t size) -> uint8_t * {
+        const uint32_t offset = address & 0xfff;
+        if ((address >> 12 == 2 || address >> 12 == 3) && offset + size <= sizeof(record))
+            return record + offset;
+        return nullptr;
+    };
+    sc3::decomp::Memory trial{ram};
+    auto wide = trial.view(0x2000, 32);
+    assert(!wide.bound());
+    trial.write<uint64_t>(wide, 0, 0x1122334455667788ull);
+    trial.write<uint32_t>(0x3004, 0xaabbccddu);
+    assert(trial.read<uint32_t>(0x3002) == 0xccdd5566u);
+    assert(trial.valid && trial.count == 1 && !trial.matches());
+    bozo::decomp::g_nativeAt = nullptr;
+    trial.commit();
+    assert(trial.matches());
+    uint64_t value;
+    std::memcpy(&value, record, sizeof(value));
+    assert(value == 0xaabbccdd55667788ull);
+    assert(bozo::decomp::load<uint64_t>(ram, 0x2000) == 0);
+    assert(bozo::decomp::load<uint64_t>(ram, 0x3000) == 0);
+}
+
+static void checkViews(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t address = bozo::kRamSize - 0x100000;
+    Memory trial{ram};
+    auto object = trial.view(address, 12);
+    assert(object.bound() && !object.fallback);
+    trial.write<uint32_t>(object, 4, 0x11223344);
+    auto alias = trial.view(address + 6, 2);
+    assert(trial.read<uint16_t>(alias, 0) == 0x1122);
+    trial.write<uint8_t>(alias, 1, 0xaa);
+    assert(trial.read<uint32_t>(address + 4) == 0xaa223344);
+    assert(trial.valid && trial.count == 1);
+    trial.commit();
+    assert(trial.matches());
+
+    Memory split{ram};
+    auto across = split.view(address - 8, 16);
+    assert(across.bound() == !native);
+    split.write<uint32_t>(across, 7, 0xabcddcba);
+    assert(split.read<uint16_t>(object, 0) == 0xcddc);
+    assert(split.valid && split.count == (native ? 2 : 1));
+
+    Memory end{ram};
+    auto shortBlock = end.view(bozo::kRamSize - 4, 32);
+    assert(!shortBlock.bound());
+    end.write<uint32_t>(shortBlock, 0, 99);
+    assert(end.valid && end.read<uint32_t>(shortBlock, 0) == 99);
+    end.read<uint32_t>(shortBlock, 4);
+    assert(!end.valid);
+
+    Memory bounds{ram};
+    auto small = bounds.view(bozo::kScratchpadBase, 4);
+    assert(small.bound());
+    bounds.write<uint32_t>(small, 1, 0u);
+    assert(!bounds.valid && !bounds.count);
+    Memory overflow{ram};
+    overflow.read<uint8_t>(overflow.view(address, 16), 0xffffffffu);
+    assert(!overflow.valid);
+}
+
+static void checkGlobals(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Global;
+    using sc3::decomp::Scratchpad;
+    constexpr Scratchpad<0x24> shadowTask;
+    constexpr uint32_t taskAddress = bozo::kScratchpadBase + 0x24;
+    sc3::decomp::Memory scratch{ram};
+    scratch.write<uint32_t>(shadowTask, 0x12345678);
+    auto task = scratch.view<4>(shadowTask);
+    assert(task.bound() && scratch.read<uint32_t>(taskAddress) == 0x12345678);
+    scratch.write<uint16_t>(taskAddress + 2, 0x9876);
+    assert(scratch.read<uint32_t>(task, 0) == 0x98765678);
+    scratch.write<uint32_t>(Scratchpad<0x3ffc>{}, 0x11223344);
+    scratch.commit();
+    assert(scratch.matches() && bozo::decomp::load<uint32_t>(ram, taskAddress) == 0x98765678);
+    assert(bozo::decomp::load<uint32_t>(ram, bozo::kScratchpadBase + 0x3ffc) == 0x11223344);
+    sc3::decomp::Memory beyond{ram};
+    beyond.write<uint32_t>(Scratchpad<0x3ffd>{}, 1);
+    assert(!beyond.valid && !beyond.count);
+    constexpr Global<0x46e608> frameNumber;
+    constexpr Global<0x471080> cursor;
+    sc3::decomp::Memory trial{ram};
+    trial.write<uint32_t>(frameNumber, 72);
+    trial.write<uint32_t>(cursor, 0x1234);
+    assert(trial.read<uint32_t>(0x46e608) == 72);
+    trial.write<uint16_t>(0x471082, 0x64);
+    assert(trial.read<uint32_t>(cursor) == 0x641234);
+    assert(trial.valid && trial.count == 2);
+    trial.commit();
+    assert(trial.matches());
+    if (native)
+    {
+        auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+        assert(storage->frame.number == 72 && storage->allocator.cursor == 0x641234);
+        sc3::decomp::Memory crossing{ram};
+        crossing.write<uint32_t>(Global<0x46e60e>{}, 0x11223344);
+        assert(crossing.valid && crossing.count == 2);
+        assert(crossing.read<uint32_t>(0x46e60e) == 0x11223344);
+        crossing.commit();
+        assert(sc3::memory::load<uint32_t>(ram, 0x46e60e) == 0x11223344);
+    }
+
+    static uint32_t redirected;
+    redirected = 0;
+    bozo::decomp::g_nativeAt = [](uint32_t address, uint32_t n) -> uint8_t * {
+        return (address == 0x46e608 || address == taskAddress) && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    sc3::decomp::Memory hooked{ram};
+    hooked.write<uint32_t>(frameNumber, 23);
+    assert(hooked.read<uint32_t>(shadowTask) == 23);
+    auto redirectedTask = hooked.view<4>(shadowTask);
+    assert(!redirectedTask.bound() && hooked.read<uint32_t>(redirectedTask, 0) == 23);
+    hooked.write<uint32_t>(redirectedTask, 0, 29);
+    assert(hooked.count == 1 && hooked.read<uint32_t>(frameNumber) == 29);
+    hooked.commit();
+    assert(redirected == 29);
+    bozo::decomp::g_nativeAt = nullptr;
+    assert(bozo::decomp::load<uint32_t>(ram, 0x46e608) == 72);
+    assert(bozo::decomp::load<uint32_t>(ram, taskAddress) == 0x98765678);
+}
+
+static void checkMeshLights(uint8_t *ram)
+{
+    constexpr uint32_t src = bozo::kScratchpadBase + 0x1e0;
+    constexpr uint32_t header = bozo::kRamSize - 0x40000 - 0x60;
+    for (uint32_t i = 0; i < 16; ++i)
+        bozo::decomp::store<uint64_t>(ram, src + 8 * i, 0x1234000000000000ull + i);
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = header;
+    sc3::decomp::Memory trial{ram};
+    sc3::decomp::copyMeshLights(trial, cpu);
+    assert(trial.valid && trial.count == 12);
+    assert(getRegU32(&cpu, 4) == header + 0x80 && getRegU32(&cpu, 7) == header + 0x40);
+    assert(getRegU32(&cpu, 6) == src && getRegU32(&cpu, 8) == src + 0x40);
+    assert(cpu.r[5].ud[0] == 0x1234000000000007ull);
+    assert(cpu.r[2].ud[1] == 0x123400000000000dull && cpu.r[3].ud[1] == 0x123400000000000full);
+    trial.commit();
+    for (uint32_t i = 0; i < 16; ++i)
+        assert(bozo::decomp::load<uint64_t>(ram, header + 0x40 + 8 * i) == 0x1234000000000000ull + i);
+
+    cpu.r[4].ud[0] = 0x800001;
+    sc3::decomp::Memory partial{ram};
+    sc3::decomp::copyMeshLights(partial, cpu);
+    assert(!partial.valid);
+}
+
+static void checkPacketBuffer(uint8_t *scratchpad)
+{
+    using namespace sc3::packet;
+    auto &packet = buffer(scratchpad);
+    std::memset(scratchpad, 0, sizeof(PacketBuffer));
+    assert(packet.begin(17) == 0);
+    constexpr uint32_t base = bozo::kScratchpadBase;
+    const uint32_t expected[] = {base + 0x3fc0, 0, base + 0x3fc0, base + 0x3fe0,
+                                 base + 0x80, 0x3fc0, 32, 0x3f40};
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    flipBuffer(scratchpad);
+    assert(packet.writeAt == base + 0x3fe0 && packet.half == 1);
+    assert(packet.begin(32) == 0 && packet.half == 1);
+    flipBuffer(scratchpad);
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    assert(packet.begin(0x1fc1) == -1);
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    assert(packet.begin(0x1fc0) == 0);
+    assert(packet.fixedSize == 0 && packet.fixedArea == 0 && packet.writeAt == base + 0x80);
+    packet.half = 3;
+    packet.flip([](uint32_t offset) { assert(offset == 16); return 42u; });
+    assert(packet.writeAt == 42 && packet.half == 2);
 }
 
 static void check(bool native)
@@ -117,6 +381,7 @@ static void check(bool native)
     Runtime runtime;
     auto &memory = runtime.memory;
     auto *ram = memory.ram();
+    checkPacketBuffer(memory.scratchpad());
     if (native)
     {
         const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(ram);
@@ -124,12 +389,33 @@ static void check(bool native)
         sc3::decomp::Memory trial{ram};
         trial.write<uint16_t>(bozo::kRamSize - 2, 0x1234);
         assert(trial.read<uint32_t>(bozo::kRamSize - 4) == 0x12340000u);
+        constexpr uint32_t other = bozo::kRamSize - 0x40000 - 2;
+        assert(trial.read<uint16_t>(other) == 0);
+        trial.write<uint16_t>(other, 0x5678);
+        assert(trial.count == 2 && !trial.matches());
         assert(trial.valid && storage->heapBytes() == before);
+        bozo::decomp::store<uint16_t>(ram, other, 0x5678);
+        bozo::decomp::store<uint16_t>(ram, bozo::kRamSize - 2, 0x1234);
+        assert(trial.matches());
     }
+    checkRedirectedStores(ram);
+    checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
+    sc3::decomp::Memory split{ram};
+    constexpr uint32_t pageEnd = bozo::kRamSize - 0x40000;
+    split.write<uint32_t>(pageEnd - 1, 0x76543210);
+    assert(split.valid && split.count == (native ? 2 : 1));
+    assert(split.read<uint32_t>(pageEnd - 1) == 0x76543210);
+    assert(split.read<uint16_t>(pageEnd) == 0x5432);
+    split.commit();
+    assert(sc3::memory::load<uint32_t>(ram, pageEnd - 1) == 0x76543210);
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
+    checkStoreCapacity(ram, native);
     checkHeapCursor(ram);
+    checkRing(ram);
+    checkGlobals(ram, native);
+    checkMeshLights(ram);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);
     if (!native)
@@ -191,8 +477,51 @@ static void check(bool native)
     assert(redirected[0] == 56);
 }
 
-int main()
+static void checkDispatch(bool native, const char *expected)
 {
+    sc3::memory::enabled = native;
+    sc3::memory::Storage storage;
+    static int originals = 0, replacements = 0;
+    auto original = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) {
+        ++originals;
+        cpu->pc = getRegU32(cpu, 31);
+        cpu->r[2].ud[0] = 77;
+    };
+    auto leaf = [](sc3::decomp::Memory &trial, R5900Context &cpu) {
+        ++replacements;
+        cpu.r[2].ud[0] = 77;
+        if (cpu.r[4].ud[0])
+        {
+            trial.write<uint32_t>(0x1000, 99);
+            trial.read<uint32_t>(bozo::kRamSize);
+        }
+    };
+    R5900Context cpu{};
+    cpu.r[31].ud[0] = 0x1234;
+    auto call = [&](uint32_t entry) {
+        cpu.r[2].ud[0] = 0;
+        sc3::decomp::run(0x100008, storage.handle(), &cpu, nullptr, entry, original, leaf);
+        assert(cpu.r[2].ud[0] == 77 && cpu.pc == 0x1234);
+    };
+    const int usesOriginal = std::strcmp(expected, "on") != 0;
+    const int usesLeaf = std::strcmp(expected, "off") != 0;
+    call(0);
+    assert(originals == usesOriginal && replacements == usesLeaf);
+    call(0x10000c);
+    assert(originals == usesOriginal + 1 && replacements == usesLeaf);
+    cpu.r[4].ud[0] = 1;
+    call(0);
+    assert(originals == usesOriginal + 2 && replacements == 2 * usesLeaf);
+    assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3)
+    {
+        checkDispatch(!std::strcmp(argv[1], "native"), argv[2]);
+        return 0;
+    }
     check(true);
     check(false);
 }

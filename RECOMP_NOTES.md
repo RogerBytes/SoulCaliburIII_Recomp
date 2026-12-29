@@ -31,12 +31,14 @@ disc, never read from packets at run time.
 ## Decompilation
 
 Configure a separate build directory with `-DSC3_DECOMP=ON` and build `sc3-headless`. The usual disc, pack and
-controller inputs apply. The normal build leaves this option disabled. In the experimental build, the environment
-variable `SC3_DECOMP` selects which implementation runs.
+controller inputs apply. The normal build leaves this option disabled. In the experimental build the US 1.01
+game and headless runner use the replacements automatically with native storage. Flat storage, including
+the compatibility path for v1 plugins, defaults to the generated originals. Set the environment variable
+`SC3_DECOMP` to override the choice before launch.
 
 | Value | Behavior |
 |---|---|
-| `off` (default) | Run the generated originals. |
+| `off` | Run the generated originals. |
 | `check` | Evaluate each candidate on a copy of the CPU context, defer its writes, then run the original. Abort if the context or any proposed destination bytes differ. Report checks per address and fallbacks at thread exit. |
 | `on` | Commit the candidate's context and writes when all accesses are supported. |
 
@@ -45,19 +47,58 @@ variable `SC3_DECOMP` selects which implementation runs.
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
-The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
-return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
-the same trial, including reads spanning several writes. A later write inside a pending write replaces just
-those bytes. An overlapping write that extends beyond the earlier one discards the trial. A read after a
-write also falls back when BozoEngine redirects addresses through a custom resolver.
+The generator also writes `sc3_globals.h` for constant references into the US global data region.
+It tracks the low 32 bits of literal values through register copies, immediate additions and bitwise OR
+with a constant. Other assignments clear that register's known value. Field displacements wrap at 32 bits.
+Native builds select the owning record or global block and its field offset at compile time.
+Flat builds and custom resolvers use the original address for these globals.
+The register values left for a generated caller keep their original bit patterns.
+
+Fixed references to the 16 KiB scratchpad use offsets from its own base. The generated
+bindings for shadow tasks, movies, texture scroll and part flags follow the configured RAM
+size. A custom resolver still sees the original address. A field that straddles the end of
+the scratchpad discards the trial before it can touch VU memory.
+
+For dynamic references the generator groups accesses by the register value in use at each instruction.
+The first access binds a view covering the lowest through highest byte used, including negative
+displacements. Reassigning the register starts a separate view. Each contiguous view holds a host
+pointer or a sparse page and offset. A view crossing a storage boundary or using a custom resolver
+retains the original base and resolves each field independently. Only the accessed fields need to
+be valid, so unused padding may extend past the end of RAM.
+
+The generator handles straight-line integer operations, signed shifts, comparisons and up to 128
+stores, including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
+PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
+Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
+A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
+completely. A partial overlap with neither write containing the other discards the trial.
+An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
+piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
+allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards
+all pending writes and the original routine handles the entire call.
+
+The trial keeps a host pointer for a direct
+destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
+destinations. Two addresses redirected to one host object share pending writes. Separate sparse pages
+retain distinct identities even when both read from the same zero page.
 
 The hand-written replacements require the generated body to match after whitespace normalization.
 Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three heap initializers at
-0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte block header. They write seven words, leave the last
+0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte `HeapBlock` through a bounded view. They write seven words, leave the last
 word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
 current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
 heap fields when called with 1 and 0xFFFF.
+
+The mesh lighting copy at 0x10AF28 reads the four light directions and colours in
+`MeshSetup` order. Each direction takes two 64-bit transfers. Each colour takes one
+128-bit transfer aligned down to 16 bytes. The two passes preserve write order when
+the output overlaps the source.
+
+The 16-bit ring at 0x1B5100 (push) and 0x1B5130 (pop) uses a signed slot index and a wrap mask.
+Push decrements and masks before writing. Pop reads a signed value before advancing and masking.
+The routines bind the header and selected slot independently. The stored data pointer and the slot
+address returned in the CPU context retain the representation expected by the caller.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
@@ -75,15 +116,42 @@ page on demand. A read-only view of an untouched page sees zeros. Hashing and sa
 pages without allocating them. Loading a state discards heap pages that contain only zeros. The headless
 runner reports allocated heap capacity at exit in KiB. That figure excludes the other blocks and host assets.
 
-`sc3_storage.h` owns the frame state at 0x46E5C0. Frame submission uses the C++ fields directly. Generated
-loads, stores, engine libraries and decompiled functions see those same bytes. The pointer passed to a generated
+`Storage` owns the frame and allocator records defined in `sc3_records.h`. Frame submission, heap reset and
+the main allocation cursor use their C++ fields directly. The compatibility views at 0x46E5C0 and 0x470FE0
+expose those same bytes to generated code, engine libraries and saves.
+
+`SceneState` in `sc3_scene.h` binds directly to the global block for the active disc. It contains the
+current scene, the 42 scene entries and two independent fades. Logo skipping and the gallery update
+their own fade fields. The entry points in each row still identify tasks in the game's scheduler.
+The region table supplies the layout checks for the US, European and Korean builds.
+
+`FightState` in `sc3_fight_state.h` binds both fighters and the signed fight phase for each disc.
+The controller, health, gauges, round exit and shadow fields share the same fighter record.
+Side assignments can change, so the frame code rebuilds its side lookup from the two live records.
+The no-AI hook can also clear the sixteen input bytes of a different fighter passed by the game,
+even if those bytes span heap pages.
+
+On US 1.01, Input Assist uses a read-only reference to the selected fighter. Its primary action,
+controller state and 320 history entries share the fighter's existing storage. The hook validates the
+player, active action and command length before copying the two or three condition words. Move checks
+operate on those words and the fighter fields. No history is copied into the save file a second time.
+
+The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
 address to recognize announcer clips even when the data spans several pages.
 
 New builds use `-DBOZO_EE_RAM_MB=AUTO`. This selects 64 MiB of address space for native storage and
 32 MiB for other configurations. An existing build directory keeps its cached size until configured with
-`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available.
+`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available. Both flat and
+native builds use BozoEngine's configured size for RAM masks and bounds checks. For example, in
+a 64 MiB flat build the port keeps 0x02001234 distinct from 0x1234. The v1 plugin API still
+advertises its original 32 MiB window.
+
+`SC3_TRACE_CLOCKS` aligns the supplied addresses to words using the configured RAM mask.
+Startup looks for scene tasks in the scratchpad first. A search for a nonzero update function
+skips unallocated heap pages. The task may cross page boundaries, and a matching sequence
+inside the scene table is excluded so a logo skip cannot update the table's frame count.
 
 The allocator tries its original range first and
 can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
@@ -101,17 +169,77 @@ From the source root, with `build/decomp` as the experimental build directory:
 
 ```sh
 python3 tests/verify_decomp.py build/decomp
+python3 tests/verify_decomp.py build/decomp --native
 python3 scripts/sc3_decomp_libraries.py build/decomp
 ```
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
 chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
-An address with no valid inputs fails the test. The second command uses the engine's
+An address with no valid inputs fails the test. The second command repeats this check with separate
+native storage objects for the original and the replacement. It exercises the generated global bindings
+and checks the complete memory images after each input pattern. The third command uses the engine's
 `decomp_sig.py` with the disc ELF, the existing symbol map and the generated function ranges. It lists name and
 signature matches outside existing externals for review. It does not install any bindings.
 
 ## The frame
+
+`FrameState` in `sc3_records.h` owns the frame counter, finish state and packet flags. Frame
+submission, 2D and offscreen drawing, tracing and headless RAM dumps use the same record through
+`sc3_frame_state.h`. The last submitted frame lives in the allocator record. The regional maps
+check both ways the game names the inline effect and packet suppression flags.
+
+`DisplayState` in `sc3_display_state.h` shares one settings pointer between effects, display
+copy, fading and scanline timing. The pointer can change as the game runs. The sprite builders
+use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and screen vectors,
+and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
+links and can observe those updates through their original data layout.
+
+`DisplaySettings` reads brightness, fade and scanline marks across heap page boundaries.
+`VideoSignals` shares field parity, camera zoom and the line count with the timing hooks.
+The PAL screen position override clears three coordinate pairs and checks both text offsets
+before writing a translated message, including its terminator, into the selected menu slot.
+
+`DrawView` in `sc3_view.h` follows the active camera for sprites, strips, labels and shadows.
+Each screen effect takes its colours, flags and dimensions from the view passed to the draw call.
+The horizon uses the active camera after the game updates its lighting. `ViewMatrix` reads each
+scalar or vector row at its own alignment, so a matrix can span heap pages or wrap around the
+scratchpad. Offscreen drawing keeps the original matrix link for the game's matrix multiply.
+
+`DrawItem` in `sc3_draw_item.h` reads the current texture file after relocation. It binds the list
+once when a builder starts walking its vertices or sprites. Updating PRIM, mean W or a sprite's W
+writes through to the same storage the game reads. Shadow volumes share the header layout but
+preserve unaligned scalar accesses. Texture coordinates use four word reads so a row can wrap
+inside the scratchpad. The two label passes read the signed pass number from each label.
+
+`TextureFile` reads the page count from bytes 5 and 7. A draw past the end uses the last page,
+while a size query for a missing page returns zero used pixels and a 2 by 2 texture. Gallery
+pictures can combine inline pixels with DMA references. `PictureSource` keeps those pieces in
+upload order and reads their current contents each time the picture is checked.
+
+The 2D builders use `DrawVector` for word-aligned inputs and `Projection` for the shared
+scratchpad result. A projection updates the first three lanes and leaves W intact. Text
+listeners receive a copy of the current run, bounded by the 1,024-byte frame buffer.
+A run may cross a heap page or wrap inside the scratchpad.
+
+`ShadowState` in `sc3_shadow_state.h` shares the signed request count and flags with the game.
+A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves bit 0 from the
+previous frame. The pass reads the two fighters' caster and light fields independently. Its task
+link and bounds remain in the scratchpad, and the frame record supplies the blend selector.
+
+Offscreen hooks use the storage passed to each call. `ShadowColour` copies two unaligned
+64-bit lanes in order and passes the slot address to the game's colour routines.
+`EffectPacket` reads heat-haze GIF writes from a DMA packet, including the return packet
+that supplies the blend settings. Depth image writes can cross a sparse page.
+
+`RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
+code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
+Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to
+the frame. The budget check compares each of four usage counters with its own limit.
+
+`PacketBuffer` in `sc3_packet_buffer.h` occupies the first 32 bytes of the scratchpad. Its two halves
+alternate after successful submissions. Their stored pointers and the packet links retain the
+32-bit representation that generated routines read back.
 
 - **Kick** (`sc3_frame.cpp`). 0x10F098 is C++: the kick's start state, the ordering-table walk, then the effects the
   FINISH handler had (0x46E5CE = 1, 0x46E60C += 1, 0x5BE782 = 1, 0x467494 = 0, the SIGNAL counters 0x5BE792/93 from
@@ -146,6 +274,14 @@ signature matches outside existing externals for review. It does not install any
   picture copies 0x217E28/0x118B68 are C++, emitting `Material` draws in screen space. Their logic comes from the
   PS2Recomp build, where a check mode compared them word for word with the game's own packets. 0x118020 takes a page's size and ST rows from the file in RAM. Screen objects with no file and no ST
   table (0x1107E0, Tales of Souls) are skipped as the game skips them.
+- **Text** (0x11EA80). Each call binds the live 0x68-byte `TextState` once for measurement and drawing.
+  `TextFrame` resolves individual fields on the caller's stack so the layout can cross a heap page
+  or wrap in the scratchpad. The formatter receives the input, output, argument and layout links
+  in registers 4 through 7 and the state address in register 8. Changes to font links, spacing and the
+  output position take effect on the next read. Native runs flush after 1,023 bytes to keep the
+  terminator inside the buffer. A formatter output pointer outside that buffer resets the pending
+  run. `DrawTables` reads the six fonts and their palettes
+  from the active disc and keeps the original indexed reads for values outside the known tables.
 - **Strips** (0x1134A0, 0x114018 and, in screen space, 0x114B50). One item layout for the three; its PRIM bits (+0xB)
   make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
   triangles the others leave out, those with a vertex behind the view or off the GS's range. The game cuts them with its
@@ -162,6 +298,10 @@ signature matches outside existing externals for review. It does not install any
   B:0x21E0 (a setup) with B:0x2290, B:0x24F8 and B:0x2740. `[sc3:mesh] 250 frames: parts drawn by routine` gives the
   coverage of a run. A chain part's REFs are relative to the model it sits in, which the pack finds by its header
   (03 04 04 00, or 09 xx 1c 0b for characters, weapons and story props: the second byte differs between models).
+  `MeshSetup` and `MeshTransfer` read the live scratchpad state. The header builder keeps lanes
+  from the previous draw when the selected program leaves them untouched. The mesh and strand
+  paths use the same byte-indexed bone palette. Each matrix is sixteen words, and the index list
+  can wrap inside the scratchpad. Texture commands always read main RAM.
 - **Strand parts** (hair's see-through layer). 0x109990 leaves a part whose flags lack the raw bit to the handler the
   routine table at 0x467410 names; on every checked route that is 0x10B3F0. It skins and lights the vertices with VU0
   on the EE (microprogram 0x3E8, then 0x443ED0) and links each triangle as its own packet through 0x10DC90, sorted by
@@ -231,6 +371,9 @@ so they are drawn but unchecked.
 
 ## Movies
 
+- `MovieSlots` in `sc3_movie_state.h` binds the eight player records for each region. The game
+  still passes a slot address as its handle. The decoder array uses the slot index, so a handle
+  between slots cannot select a player. Frame metadata can span two native heap pages.
 - `sc3_movies.cpp` answers Sofdec at the `mwPly*` level. `mwPlyStartAfs`/`AfsLp` on partition 1 start an FFmpeg
   decoder on `MOVIE.AFS`'s entry, read from the disc image. Full-screen pictures go to `Renderer::setBackdrop`;
   previews go to the 2D builders as RGBA pictures. `mwPlyCreate` 0x3AA698 and `mwPlyDestroy` 0x3AAC38 are C++ slots

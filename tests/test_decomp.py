@@ -75,8 +75,9 @@ class LiftTests(unittest.TestCase):
     def test_return_delay_slot_reads_previous_result(self):
         kind, text = lift.lift('100008', body(READ + '\n', WRITE + ' '))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('bozo::sx32(memory.read<uint32_t>((uint32_t(cpu.r[4].ud[0]) + 0x20u)))', text)
-        self.assertIn('memory.write<uint32_t>(uint32_t(cpu.r[4].ud[0]), uint32_t(value0))', text)
+        self.assertIn('const auto object0 = memory.view(uint32_t(cpu.r[4].ud[0]), 0x24u);', text)
+        self.assertIn('bozo::sx32(memory.read<uint32_t>(object0, 0x20u))', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u, uint32_t(value0))', text)
         self.assertIn('cpu.r[2].ud[0] = value0;', text)
 
     def test_fpu_bits_and_multiple_definitions(self):
@@ -84,6 +85,48 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'leaf')
         self.assertIn('const uint32_t value1 = value0 ^ 0x1u;', text)
         self.assertEqual(text.count('cpu.fu[0] ='), 1)
+
+    def test_interleaved_views_rebase_signed_fields_and_follow_register_versions(self):
+        steps = [READ, WRITE.replace('BZ_W(4)', 'BZ_W(5)'),
+                 READ.replace('0x20u', '0xfffffffcu').replace('uint32_t', 'uint16_t'),
+                 'BZ_D(4) = BZ_D(2);', WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(text.count('memory.view('), 3)
+        self.assertIn('object0 = memory.view(uint32_t(cpu.r[4].ud[0]) - 0x4u, 0x28u)', text)
+        self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
+        self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
+        self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
+        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value3)'))
+        self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
+
+    def test_signed_shifts_and_comparisons_use_current_register_width(self):
+        steps = ['BZ_D(2) = BZ_D(4);',
+                 'BZ_D(3) = bozo::sx32(static_cast<uint32_t>(BZ_SW(2) >> 31));',
+                 'BZ_D(2) = BZ_SD(2) < 0ll ? 1u : 0u;',
+                 'BZ_D(4) = BZ_D(0) < BZ_D(2) ? 1u : 0u;']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('int32_t(value0) >> 31', text)
+        self.assertIn('int64_t(value0) < 0ll ? 1u : 0u', text)
+        self.assertIn('0ull < value2 ? 1u : 0u', text)
+
+    def test_fpu_helpers_use_the_trial_context_and_forward_float_bits(self):
+        for operation in ('add', 'sub', 'mul', 'div'):
+            steps = ['BZ_F(2) = bozo::ps2f::fromInt(BZ_F(4));',
+                     f'BZ_F(2) = bozo::f{operation}(ctx, BZ_F(2), BZ_F(0));',
+                     'BZ_F(0) = bozo::ps2f::toInt(BZ_F(2));']
+            kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+            self.assertEqual(kind, 'leaf')
+            self.assertIn('bozo::ps2f::fromInt(cpu.fu[4])', text)
+            self.assertIn(f'bozo::f{operation}(&cpu, value0, cpu.fu[0])', text)
+            self.assertIn('bozo::ps2f::toInt(value1)', text)
+
+    def test_unknown_helpers_and_conditional_effects_stay_original(self):
+        for expr in ('bozo::fother(ctx, BZ_F(0), BZ_F(2))',
+                     'bozo::fadd(other, BZ_F(0), BZ_F(2))',
+                     'BZ_D(3) < 0x1ull ? BZ_D(1) : BZ_D(2)'):
+            self.assertEqual(lift.lift('100008', body(f'BZ_D(2) = {expr};\n'))[0], 'unsupported')
 
     def test_multiple_stores_include_the_return_delay_slot(self):
         statements = (WRITE + '\n') * 7 + 'BZ_D(2) = BZ_D(5);\n'
@@ -93,9 +136,17 @@ class LiftTests(unittest.TestCase):
         self.assertIn('uint32_t(value7)', text)
 
     def test_header_address_alone_does_not_select_a_replacement(self):
-        for address in lift.HEAP_HEADERS.keys() | lift.HEAP_OPERATIONS.keys():
+        for address in lift.HEAP_HEADERS.keys() | lift.HEAP_OPERATIONS.keys() | lift.RING_OPERATIONS.keys():
             changed = body(READ + '\n').replace('100008', address)
             self.assertEqual(lift.lift(address, changed)[0], 'leaf')
+
+    def test_store_limit_includes_the_delay_slot(self):
+        steps = [WRITE.replace('BZ_W(4)', f'(BZ_W(4) + 0x{i * 4:x}u)') for i in range(1, 129)]
+        kind, text = lift.lift('100008', body('\n'.join(steps[:127]) + '\n', WRITE + ' '))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.view(uint32_t(cpu.r[4].ud[0]), 0x200u)', text)
+        self.assertEqual(text.count('memory.write<uint32_t>'), 128)
+        self.assertEqual(lift.lift('100008', body('\n'.join(steps) + '\n', WRITE + ' ')), ('unsupported', None))
 
     def test_load_after_store_preserves_order(self):
         kind, text = lift.lift('100008', body(WRITE + '\n' + READ + '\n', WRITE + ' '))
@@ -104,9 +155,65 @@ class LiftTests(unittest.TestCase):
         self.assertLess(text.index('memory.read'), text.rindex('memory.write'))
         self.assertIn('uint32_t(value1)', text)
 
+    def test_constant_global_bases_are_folded_until_reassigned(self):
+        setup = 'BZ_D(4) = 0x470000ull;\n'
+        read_frame = READ.replace('0x20u', '0xffffe608u')
+        symbols = {}
+        kind, text = lift.lift('100008', body(setup + read_frame + '\nBZ_D(4) = BZ_D(6);\n', WRITE + ' '), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x46e608: 'frameNumber'})
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
+        self.assertIn('memory.view(uint32_t(value2), 0x4u)', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u,', text)
+        kind, text = lift.lift('100008', body('BZ_D(4) = 0x46e608ull;\n', WRITE + ' '), symbols)
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
+        self.assertEqual(len(symbols), 1)
+
+    def test_scratchpad_bindings_stop_at_the_device_boundary(self):
+        symbols = {}
+        steps = ['BZ_D(4) = 0x70000004ull;', READ,
+                 'BZ_D(4) = 0x70000030ull;', WRITE,
+                 'BZ_D(4) = 0x70003fffull;', WRITE,
+                 'BZ_D(4) = 0x70004000ull;', WRITE,
+                 'BZ_D(4) = 0x12000000ull;', WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x70000024: 'shadowTask', 0x70000030: 'movieState', 0x70003fff: 'field2'})
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::shadowTask)', text)
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::movieState', text)
+        self.assertEqual(text.count('memory.view('), 2)
+
+    def test_mesh_lighting_requires_the_matching_body(self):
+        kind, text = lift.lift('10af28', body(READ + '\n').replace('0x100008u', '0x10af28u'))
+        self.assertEqual(kind, 'leaf')
+        self.assertNotIn('copyMeshLights', text)
+
+    def test_dynamic_heap_and_rejected_bodies_do_not_create_global_symbols(self):
+        symbols = {}
+        kind, text = lift.lift('100008', body('BZ_D(4) = 0x6556c0ull;\n', WRITE + ' '), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertNotIn('globals::', text)
+        kind, _ = lift.lift('100008', body('BZ_D(4) = 0x480000ull;\n' + WRITE + '\ngoto L_bad;\n'), symbols)
+        self.assertEqual(kind, 'unsupported')
+        self.assertEqual(symbols, {})
+
+    def test_computed_globals_follow_word_wrap_copies_and_reassignment(self):
+        steps = ['BZ_D(2) = 0x470000ull;',
+                 'BZ_D(2) = bozo::sx32(BZ_W(2) + 0xffffe608u);',
+                 'BZ_D(4) = BZ_D(2);', WRITE,
+                 'BZ_D(4) = 0x460000ull;', 'BZ_D(4) = BZ_D(4) | 0xe60cull;', WRITE,
+                 'BZ_D(4) = bozo::sx32(BZ_W(6) + 0xffffe608u);', WRITE]
+        symbols = {}
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
+        self.assertEqual(text.count('memory.view('), 1)
+        self.assertIn('memory.view(uint32_t(value7)', text)
+        self.assertIn('cpu.r[2].ud[0] = value1;', text)
+
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
-                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 17),
+                          'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 129),
                           'BZ_D(3) = 0x10000000ull;', 'if (bozo::checkpoint(rdram, ctx, rt, 8, 0x100008u)) return;'):
             with self.subTest(statement=statement):
                 self.assertIsNone(lift.lift('100008', body(statement + '\n'))[1])

@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-28
+
+### Changed
+- BozoEngine 0.7.112 replaces 0.7.99. Loading a save state now waits if the game is busy. The engine
+  checks more of the file before accepting it and can restore the running game if loading fails.
+- Audio keeps playing through long waits during loading.
+
 ## [0.9.2] - 2026-12-28
 
 ### Fixed

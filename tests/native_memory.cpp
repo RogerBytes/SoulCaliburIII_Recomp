@@ -18,7 +18,11 @@ static void split()
     assert(first.span(end - 1, 1));
     assert(first.available(end) == 0);
 
-    auto &frame = *reinterpret_cast<FrameState *>(at(ram, frameBase, sizeof(FrameState)));
+    auto &frame = first.frame;
+    assert(at(ram, frameBase, sizeof(FrameState)) == reinterpret_cast<uint8_t *>(&frame));
+    assert(at(ram, heapStateBase, sizeof(HeapState)) == reinterpret_cast<uint8_t *>(&first.allocator));
+    first.allocator.cursor = 1234;
+    assert(load<uint32_t>(ram, 0x471080) == 1234 && !second.allocator.cursor);
     frame.number = 71;
     assert(load<uint32_t>(ram, 0x46e608) == 71);
     assert(load<uint32_t>(second.handle(), 0x46e608) == 0);
@@ -26,7 +30,7 @@ static void split()
     write(ram, 0x46e5dd, &flag, 1);
     assert(frame.skipped == 1);
 
-    constexpr uint32_t cuts[] = {0x100000, 0x467100, 0x46e5c0, 0x46e610, 0x6556c0, 0x2000000};
+    constexpr uint32_t cuts[] = {0x100000, 0x467100, 0x46e5c0, 0x46e610, 0x470fe0, 0x471090, 0x6556c0, 0x2000000};
     std::vector<uint8_t> scratch;
     assert(buffer(ram, 0x200, 32, scratch) == at(ram, 0x200, 32));
     assert(scratch.empty());
@@ -62,6 +66,7 @@ static void split()
     });
     assert(offset == end && runs > 7);
     assert(load<uint32_t>(second.handle(), 0x46e608) == 71);
+    assert(second.allocator.cursor == 1234);
     for (uint32_t cut : cuts)
         assert(load<uint64_t>(second.handle(), cut - 3) == 0x123456789abcdef0ull + cut);
 }

@@ -8,12 +8,12 @@ using namespace sc3::assist;
 
 namespace
 {
-    std::vector<uint8_t> ram(0x2000000);
+    uint8_t *ram;
     constexpr uint32_t p = player1, args = 0x1000;
 
     template<class T> void put(uint32_t at, T value)
     {
-        std::memcpy(ram.data() + at, &value, sizeof value);
+        sc3::memory::write(ram, at, &value, sizeof value);
     }
 
     void fighter(uint16_t style, uint16_t move, float time, uint16_t held, uint16_t pressed)
@@ -32,7 +32,7 @@ namespace
         put(args, op);
         put(args + 2, first);
         put(args + 4, uint16_t(last));
-        return adjust(ram.data(), p, last < 0 ? 2 : 3, args);
+        return adjust(ram, p, last < 0 ? 2 : 3, args);
     }
 
     // Start near the end of the circular history to exercise wraparound.
@@ -47,23 +47,31 @@ namespace
 
     uint64_t aga(unsigned first, unsigned second, bool interrupt = false)
     {
-        std::memset(ram.data() + p + 0x2888, 0, 320 * 12);
+        std::memset(sc3::memory::at(ram, p + 0x2888, 320 * 12), 0, 320 * 12);
         press(0, 1);
         press(first, 8);
         fighter(7, 0xcf, float(first), 8, 8);
         const unsigned cancel = first <= 2 ? 0x135 : 0x136;
-        assert(backspin::select(ram.data(), p, 1, cancel) == cancel);
+        assert(backspin::select(ram, p, 1, cancel) == cancel);
         if (interrupt)
             press(first + 1, 2);
         press(first + second, 1);
         const bool idle = second > first;
         fighter(7, idle ? 0xffff : cancel, 50, 1, 1);
-        return backspin::select(ram.data(), p, 1, idle ? 0xcf : 0x147);
+        return backspin::select(ram, p, 1, idle ? 0xcf : 0x147);
     }
 }
 
 int main()
 {
+#ifdef SC3_NATIVE_MEMORY
+    sc3::memory::enabled = true;
+    sc3::memory::Storage storage;
+    ram = storage.handle();
+#else
+    std::vector<uint8_t> flat(sc3::kRamBytes);
+    ram = flat.data();
+#endif
     fighter(1, 0xcf, 7, 3, 1);
     assert(check(8, 1, 2) == -1);
     assert(aga(1, 12) == 0xcf);
@@ -91,7 +99,7 @@ int main()
         fighter(1, 0x1c7, float(frame), 1, 1);
         assert(check(6, 1) == -1);
     }
-    std::memset(ram.data() + p + 0x2888, 0, 320 * 12);
+    std::memset(sc3::memory::at(ram, p + 0x2888, 320 * 12), 0, 320 * 12);
     press(50, 0);
     fighter(1, 0x1cd, 5, 0, 0);
     assert(check(6, 1) == 1);
@@ -122,5 +130,28 @@ int main()
     assert(aga(1, 17) == 0xcf);
     assert(aga(17, 1) == 0x147); // Unchanged request when no valid cancel was recorded.
     assert(aga(2, 6, true) == 0xcf);
-    assert(backspin::select(ram.data(), p, 1, 0xc2) == 0xc2);
+    assert(backspin::select(ram, p, 1, 0xc2) == 0xc2);
+
+    constexpr uint32_t splitArgs = 0x800000 - 2;
+    put(splitArgs, uint16_t{8});
+    put(splitArgs + 2, uint16_t{41});
+    put(splitArgs + 4, uint16_t{46});
+    put(player2 + 0x4014, player2 + 0x310);
+    put(player2 + 0x2120, uint16_t{1});
+    put(player2 + 0x2122, uint16_t{1});
+    put(player2 + 0x312, uint16_t{0x120});
+    put(player2 + 0x318, 49.0f);
+    assert(adjust(ram, player2, 3, splitArgs) == 1);
+    assert(adjust(ram, player1, 3, splitArgs) == -1);
+    assert(adjust(ram, player2 + 1, 3, splitArgs) == -1);
+    assert(adjust(ram, player2, 3, sc3::kRamBytes - 4) == -1);
+    put(player2 + 0x318, 41.0f);
+    put(player2 + 0x2880, 320u);
+    put(player2 + 0x288a + 319 * 12, uint16_t{2});
+    put(splitArgs, uint16_t{6});
+    put(splitArgs + 2, uint16_t{2});
+    assert(adjust(ram, player2, 2, splitArgs) == -1);
+    put(player2 + 0x2880, 0u);
+    assert(adjust(ram, player2, 2, splitArgs) == 1);
+    assert(read<uint16_t>(ram, player2 + 0x288a + 319 * 12) == 2);
 }

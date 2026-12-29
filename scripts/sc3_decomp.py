@@ -9,18 +9,27 @@ import re
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
 BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S | re.M)
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
-REGISTER = re.compile(r'BZ_([DWF])\((\d+)\)')
+REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
-VALUE = re.compile(r'(?:BZ_[DWF]\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
+FLOAT_ARITHMETIC = re.compile(r'bozo::f(?:add|sub|mul|div)\(ctx, BZ_F\(\d+\), BZ_F\(\d+\)\)')
+FLOAT_CONVERSION = re.compile(r'bozo::ps2f::(?:fromInt|toInt)\(BZ_F\(\d+\)\)')
+PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
+                       r'BZ_SD\(\d+\) < (?:BZ_SD\(\d+\)|-?\d+ll)) \? 1u : 0u')
+VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
+MESH_LIGHTS = 'bd4fe8c088891d40a45320e980b62a89df14f86389c2337fb2a8de4378abad03'
 HEAP_HEADERS = {
     '14f0a0': ('0d90c1bcbe42b2bcdbd66d45910cdef6e593ad71a77ffe83acd3eead06d47466', 0x4e4d3250),
     '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
     '14f110': ('67873e95c2ae8544b0eaa13bdff6efdd95d8bc1de719a921406afc646294f794', 0x444d3250),
+}
+RING_OPERATIONS = {
+    '1b5100': ('54eb4f4bfa4e54015da28e275720726c7c469acb41c149e37326a6d3286baf30', 'pushRing16'),
+    '1b5130': ('e4519c1836b3aca2c753d52f4d859fc53690a9d1e726b03ffa9c3f73934079db', 'popRing16'),
 }
 HEAP_OPERATIONS = {
     '14f148': ('45c9281a979039f52a7cee32f15efd23b46648e97c1ba85835be3dd48dbde19e', 'unlinkHeapBlock'),
@@ -37,32 +46,122 @@ class Unsupported(Exception):
     pass
 
 
+DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
+ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
+OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
+
+
+SCRATCHPAD = 0x70000000
+SCRATCHPAD_END = SCRATCHPAD + 0x4000
+
+GLOBAL_NAMES = {
+    0x46e5ce: 'finished', 0x46e5d1: 'inlineByte', 0x46e5db: 'noPackets', 0x46e5dc: 'overBudget',
+    0x46e5dd: 'skipped', 0x46e608: 'frameNumber', 0x46e60c: 'finishCount',
+    SCRATCHPAD + 0x24: 'shadowTask', SCRATCHPAD + 0x30: 'movieState',
+    SCRATCHPAD + 0x2b0: 'scrollU', SCRATCHPAD + 0x2b4: 'scrollV', SCRATCHPAD + 0x1bfc: 'partFlags',
+}
+
+
+class ObjectView:
+    def __init__(self, index, base):
+        self.name = f'object{index}'
+        self.base = base
+        self.fields = []
+
+    def use(self, line, displacement, width):
+        offset = int(displacement or '0', 16)
+        if offset >= 0x80000000:
+            offset -= 0x100000000
+        self.fields.append((line, offset, int(width[4:-2]) // 8))
+        return self.name + ', {offset}'
+
+    def emit(self, lines):
+        start = min(offset for _, offset, _ in self.fields)
+        end = max(offset + size for _, offset, size in self.fields)
+        if end - start > 0xffffffff:
+            raise Unsupported
+        base = self.base
+        if start:
+            base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
+        for line, offset, _ in self.fields:
+            lines[line] = lines[line].format(offset=f'0x{offset - start:x}u')
+        return self.fields[0][0], f'const auto {self.name} = memory.view({base}, 0x{end - start:x}u);'
+
+
 class Leaf:
-    def __init__(self):
+    def __init__(self, symbols):
+        self.symbols = symbols
+        self.pending = {}
         self.lines = []
         self.values = {}
         self.stores = 0
+        self.constants = {'0': 0}
+        self.views = {}
+
+    def constant_word(self, expr):
+        if re.fullmatch(r'0x[0-9a-f]+ull', expr):
+            return int(expr[:-3], 16) & 0xffffffff
+        copy = re.fullmatch(r'BZ_D\((\d+)\)', expr)
+        if copy:
+            return self.constants.get(copy[1])
+        add = ADD_IMMEDIATE.fullmatch(expr)
+        if add and add[1] in self.constants:
+            return (self.constants[add[1]] + int(add[2], 16)) & 0xffffffff
+        union = OR_IMMEDIATE.fullmatch(expr)
+        if union and union[1] in self.constants:
+            return (self.constants[union[1]] | int(union[2], 16)) & 0xffffffff
+        return None
+
+    def address(self, expr, width):
+        direct = DIRECT.fullmatch(expr)
+        if direct:
+            reg, base, displacement = direct.groups()
+            value = self.constants.get(reg or base)
+            if value is not None:
+                addr = (value + int(displacement or '0', 16)) & 0xffffffff
+                if 0x467100 <= addr < 0x6556c0 or SCRATCHPAD <= addr < SCRATCHPAD_END:
+                    if addr not in self.symbols and addr not in self.pending:
+                        index = len(self.symbols) + len(self.pending)
+                        self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
+                    name = self.symbols.get(addr) or self.pending[addr]
+                    return f'sc3::decomp::globals::{name}'
+            source = self.value(f'BZ_W({reg or base})')
+        else:
+            source, displacement = self.value(expr), None
+        if source not in self.views:
+            self.views[source] = ObjectView(len(self.views), source)
+        return self.views[source].use(len(self.lines), displacement, width)
 
     def operand(self, match):
         kind, index = match.groups()
-        key = ('D' if kind == 'W' else kind, index)
+        key = ('F' if kind == 'F' else 'D', index)
         value = self.values.get(key, register(*key))
         if key == ('D', '0'):
-            return '0u' if kind == 'W' else '0ull'
+            value = '0ull'
+        if kind == 'SW':
+            return f'int32_t({value})'
+        if kind == 'SD':
+            return f'int64_t({value})'
+        if key == ('D', '0') and kind == 'W':
+            return '0u'
         return f'uint32_t({value})' if kind == 'W' else value
 
     def value(self, expr):
-        if not VALUE.fullmatch(expr):
+        if FLOAT_ARITHMETIC.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, '))
+        if FLOAT_CONVERSION.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr)
+        if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr):
             raise Unsupported
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 16:
+            if self.stores == 128:
                 raise Unsupported
             kind, address, value = store.groups()
-            self.lines.append(f'memory.write<{kind}>({self.value(address)}, {self.value(value)});')
+            self.lines.append(f'memory.write<{kind}>({self.address(address, kind)}, {self.value(value)});')
             self.stores += 1
             return
         assign = ASSIGN.fullmatch(text)
@@ -71,11 +170,12 @@ class Leaf:
         kind, index, expr = assign.groups()
         if kind == 'D' and index in ('0', '31'):
             raise Unsupported
+        constant = self.constant_word(expr) if kind == 'D' else None
         load = LOAD.search(expr)
         if load:
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
-            read = f'memory.read<{width}>({self.value(address)})'
+            read = f'memory.read<{width}>({self.address(address, width)})'
             expr = (self.value(before) if before else '') + read + (self.value(after) if after else '')
         else:
             expr = self.value(expr)
@@ -83,14 +183,28 @@ class Leaf:
         width = 'uint32_t' if kind == 'F' else 'uint64_t'
         self.lines.append(f'const {width} {name} = {expr};')
         self.values[kind, index] = name
+        if kind == 'D':
+            self.constants.pop(index, None)
+            if constant is not None:
+                self.constants[index] = constant
 
     def emit(self):
+        bindings = [view.emit(self.lines) for view in self.views.values()]
+        for line, declaration in reversed(bindings):
+            self.lines.insert(line, declaration)
+        self.symbols.update(self.pending)
         for key, name in self.values.items():
             self.lines.append(f'{register(*key)} = {name};')
         return '\n'.join('    ' + line for line in self.lines)
 
 
-def lift(address, body):
+def lift(address, body, symbols=None):
+    if address == '10af28' and hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == MESH_LIGHTS:
+        return 'mesh-lights', '    sc3::decomp::copyMeshLights(memory, cpu);'
+    if address in RING_OPERATIONS:
+        expected, function = RING_OPERATIONS[address]
+        if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
+            return 'ring-operation', f'    sc3::decomp::{function}(memory, cpu);'
     if address in HEAP_OPERATIONS:
         expected, function = HEAP_OPERATIONS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -132,30 +246,30 @@ def lift(address, body):
         statements.append(ret[1].strip())
     if not statements:
         return 'empty', None
-    leaf = Leaf()
+    leaf = Leaf({} if symbols is None else symbols)
     try:
         for statement in statements:
             if not statement.endswith(';'):
                 raise Unsupported
             leaf.statement(statement[:-1])
+        return 'leaf', leaf.emit()
     except Unsupported:
         return 'unsupported', None
-    return 'leaf', leaf.emit()
 
 
-def convert(source, ranges, externals, report):
+def convert(source, ranges, externals, report, symbols):
     def replace(match):
         address, body = match.groups()
         start = int(address, 16)
         if start not in ranges or start in report:
             raise ValueError(f'unexpected or duplicate body 0x{address}')
-        kind, code = ('external', None) if start in externals else lift(address, body)
+        kind, code = ('external', None) if start in externals else lift(address, body, symbols)
         report[start] = kind
         if not code:
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header', 'heap-operation'):
+        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
@@ -170,7 +284,7 @@ static void body_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uin
     sc3::decomp::run(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, {code});
 }}"""
 
-    return '#include "sc3_decomp.h"\n' + BODY.sub(replace, source)
+    return '#include "sc3_globals.h"\n' + BODY.sub(replace, source)
 
 
 def generate(folder, out, sources):
@@ -180,12 +294,20 @@ def generate(folder, out, sources):
         raise ValueError('incomplete BozoEngine resume table')
     externals = {int(x, 16) for x in re.findall(r'\{0x([0-9a-f]+)u, \d+u\}', table)}
     report = {}
+    symbols = {}
     out.mkdir(parents=True, exist_ok=True)
     for path in sources:
-        result = convert(path.read_text(encoding='utf-8'), ranges, externals, report)
+        result = convert(path.read_text(encoding='utf-8'), ranges, externals, report, symbols)
         (out / path.name).write_text(result, encoding='utf-8')
     if report.keys() != ranges.keys():
         raise ValueError(f'missing bodies: {len(ranges.keys() - report.keys())}')
+    header = ['#pragma once', '#include "sc3_decomp.h"', '', 'namespace sc3::decomp::globals', '{']
+    for address, name in symbols.items():
+        binding = (f'Scratchpad<0x{address - SCRATCHPAD:x}u>' if SCRATCHPAD <= address < SCRATCHPAD_END
+                   else f'Global<0x{address:x}u>')
+        header.append(f'    inline constexpr {binding} {name}{{}};')
+    header.append('}')
+    (out / 'sc3_globals.h').write_text('\n'.join(header) + '\n', encoding='utf-8')
     lines = [f'0x{a:08x} 0x{ranges[a]:08x} {report[a]}\n' for a in sorted(report)]
     (out / 'coverage.txt').write_text(''.join(lines), encoding='utf-8')
     print(f'SC3 decomp: {len(report)} bodies, {dict(Counter(report.values()))}')
