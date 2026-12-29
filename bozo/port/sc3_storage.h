@@ -111,14 +111,15 @@ namespace sc3::memory
         };
 
         template<uint32_t Offset, uint32_t Size>
-        uint8_t *dataField()
+        uint8_t *dataField(uint32_t index = 0)
         {
             static_assert(Offset < dataSize);
             constexpr unsigned i = region(dataBase + Offset);
-            constexpr uint32_t offset = Offset - (cuts[i] - dataBase);
-            if constexpr (Size > cuts[i + 1] - cuts[i] - offset)
+            constexpr uint32_t extent = cuts[i + 1] - cuts[i];
+            const uint32_t offset = Offset - (cuts[i] - dataBase) + index;
+            if (offset >= extent || Size > extent - offset)
                 return nullptr;
-            else if constexpr (i == 3)
+            if constexpr (i == 3)
                 return reinterpret_cast<uint8_t *>(&frame) + offset;
             else if constexpr (i == 5)
                 return reinterpret_cast<uint8_t *>(&allocator) + offset;

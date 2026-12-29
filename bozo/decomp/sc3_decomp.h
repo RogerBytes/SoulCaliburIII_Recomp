@@ -83,6 +83,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
+        unsigned transfer = 0;
         PendingStores stores;
         size_t count = 0;
 
@@ -115,14 +116,30 @@ namespace sc3::decomp
             }
         };
 
+        struct StackBinding
+        {
+            uint8_t *ram = nullptr;
+            uint32_t base = 0;
+            uint32_t size = 0;
+            Binding start{};
+        };
+        StackBinding *stack = nullptr;
+
+        View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
 
         template<uint32_t Size, Section Area, uint32_t Offset>
         View view(Field<Area, Offset> field)
         {
-            if (auto *data = global<uint8_t[Size]>(field))
+            return indexed<Size>(field, 0);
+        }
+
+        template<uint32_t Size, Section Area, uint32_t Offset>
+        View indexed(Field<Area, Offset> field, uint32_t index)
+        {
+            if (auto *data = global<uint8_t[Size]>(field, index))
                 return {fieldBinding(*data), Size, 0};
-            return view(field.guestAddress(), Size);
+            return view(field.guestAddress() + index, Size);
         }
 
         template <typename T>
@@ -250,24 +267,28 @@ namespace sc3::decomp
         }
 
         template<typename T, Section Area, uint32_t Offset>
-        uint8_t *global(Field<Area, Offset>)
+        uint8_t *global(Field<Area, Offset>, uint32_t index = 0)
         {
             if (bozo::decomp::g_nativeAt)
                 return nullptr;
-            if constexpr (Area == Section::Scratchpad && sizeof(T) > bozo::kScratchpadSize - Offset)
-                return nullptr;
+            if constexpr (Area == Section::Scratchpad)
+            {
+                const uint32_t position = Offset + index;
+                if (position >= bozo::kScratchpadSize || sizeof(T) > bozo::kScratchpadSize - position)
+                    return nullptr;
+#ifdef SC3_NATIVE_MEMORY
+                if (memory::enabled)
+                    return reinterpret_cast<memory::Storage *>(ram)->scratchField<0, 1>() + position;
+#endif
+                return ram + bozo::kScratchpadInFlat + position;
+            }
 #ifdef SC3_NATIVE_MEMORY
             else if (memory::enabled)
             {
                 auto *storage = reinterpret_cast<memory::Storage *>(ram);
-                if constexpr (Area == Section::Scratchpad)
-                    return storage->scratchField<Offset, sizeof(T)>();
-                else
-                    return storage->dataField<Offset, sizeof(T)>();
+                return storage->dataField<Offset, sizeof(T)>(index);
             }
 #endif
-            if constexpr (Area == Section::Scratchpad)
-                return ram + bozo::kScratchpadInFlat + Offset;
             return nullptr;
         }
 
@@ -302,6 +323,7 @@ namespace sc3::decomp
     };
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
+    using Guarded = unsigned (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
@@ -311,7 +333,10 @@ namespace sc3::decomp
     void advanceHeapCursor(Memory &memory, R5900Context &cpu);
     void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
+    void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
     enum class Exit { Return, Tail, Continue };
+    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit = Exit::Return);
+             Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
 }

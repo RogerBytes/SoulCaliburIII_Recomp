@@ -69,11 +69,27 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
+For a table base plus a variable index, the generator tracks the original index
+through register copies and constant adjustments. A lookup inside the same record
+uses the native field and a byte offset. An index that leaves the record or crosses
+its boundary uses the normal segmented view. Quadword and partial-word accesses
+apply alignment after the complete effective address is known.
+
+Stack slots use signed offsets from the block's incoming stack pointer. A copied
+pointer to a local keeps its frame binding even if later code replaces the stack
+pointer. Each call chain owns a binding for its current contiguous sparse stack
+range. A continuation can reuse a contained range on the same storage, reading
+the current bytes after the callee returns. A different stack range binds afresh.
+Frames spanning pages use segmented views, and custom resolvers still see each
+access. Resuming through a new invocation starts with an empty binding.
+
 The generator handles straight-line code and leaf routines with nested or sequential forward
 integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
-while a branch-likely slot executes only on the taken path. Each path binds its own memory
+while a branch-likely slot executes only on the taken path. A forward jump over the
+alternate arm becomes an if/else. Its delay slot ends the first arm. The two arms
+share the suffix and use the larger store count at the join. Each path binds its own memory
 views. For example, the texture scroll routine at 0x10B2F8 skips all four scratchpad reads
 when the second argument is zero. At a join, a register keeps its constant binding only if
 every path reaching the join agrees on its value. An early return runs its own delay slot
@@ -85,12 +101,28 @@ the caller's program counter until the transfer. Native, checked and fallback pa
 one dispatch to the original destination. Coverage counts the setup separately from any
 converted code at that destination.
 
+When a branch can either return or transfer to a different routine, each exit has
+a local number. Zero means normal return. The selected number distinguishes a
+transfer from a return even if the caller's link happens to equal the current PC.
+Comparison mode checks the choice before a single shared dispatch. A failed trial
+discards its selection along with its writes.
+
 Straight-line chains of up to 16 direct calls execute one trial per block. Each block
 computes its link from the current PC and the distance to the next resume point. It
 commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
 the remaining blocks. Resumption enters the selected block with fresh bindings. A
 failed trial repeats only that block, preserving all earlier calls. The check log
 counts the individual block comparisons under the caller.
+
+The final block may use forward branches and early returns. A normal call or a
+resume at the last checkpoint runs the lifted block. A resume at a label inside
+that block enters the original suffix at that exact label, skipping both the
+earlier calls and any preceding branch effects.
+
+An initial guard may skip all checkpoints and enter shared cleanup. The trial
+samples the condition before its delay slot. On the bypass path it leaves the
+caller's link intact and the scheduler receives no call charge. The verifier
+requires a bypass and a path through every checkpoint.
 
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
@@ -110,6 +142,11 @@ and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending
 even when the two words lie on different heap pages. Quadword transfers round the effective
 address down to 16 bytes. Packed operations and scalar writes share the same general
 registers, so replacing a low doubleword preserves the previous upper lane.
+Vector arithmetic uses BozoEngine's VU0 helpers on the trial context. Masked writes
+preserve the untouched lanes, including when a source and destination coincide.
+Clipping records six plane tests per vector and retains the most recent four vectors.
+Transfers between vector and general registers copy the entire 128-bit representation.
+Control registers that require the runtime keep their original code.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
 allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards

@@ -49,6 +49,25 @@ namespace sc3::decomp
         };
     }
 
+    Memory::View Memory::frame(const R5900Context &cpu, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = getRegU32(&cpu, 29) + displacement;
+#ifdef SC3_NATIVE_MEMORY
+        if (!memory::enabled)
+            return view(address, size);
+#endif
+        if (!stack || !valid || bozo::decomp::g_nativeAt)
+            return view(address, size);
+        const uint32_t offset = address - stack->base;
+        if (stack->ram == ram && size && size <= stack->size && offset <= stack->size - size)
+            return {View::shifted(stack->start, offset), size, 0};
+
+        auto bound = view(address, size);
+        if (bound.start.owner() && bound.segments.empty())
+            *stack = {ram, address, size, bound.start};
+        return bound;
+    }
+
     Memory::View Memory::view(uint32_t address, uint32_t size)
     {
         if (valid && !bozo::decomp::g_nativeAt && size &&
@@ -171,6 +190,20 @@ namespace sc3::decomp
     {
         for (size_t i = 0; i < count; ++i)
             std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
+    }
+
+    void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference)
+    {
+        const uint32_t limit = reference.u[3] & 0x7fffffffu;
+        uint32_t flags = 0;
+        for (unsigned axis = 0; axis < 3; ++axis)
+        {
+            if (bozo::ps2f::lt(limit, point.u[axis]))
+                flags |= 1u << (2 * axis);
+            if (bozo::ps2f::lt(point.u[axis], limit | 0x80000000u))
+                flags |= 2u << (2 * axis);
+        }
+        cpu.vu0_clip_flags = ((cpu.vu0_clip_flags << 6) | flags) & 0xffffffu;
     }
 
     void copyMeshLights(Memory &memory, R5900Context &cpu)
@@ -345,43 +378,64 @@ namespace sc3::decomp
         memory.write(getRegU32(&cpu, 4) & ~15u, cpu.vu0_vf[1]);
     }
 
-    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit)
+    static unsigned execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+                            Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::StackBinding *stack)
     {
+        const auto reference = [&]() -> unsigned {
+            if (guarded)
+                return guarded(ram, ctx, rt, entry);
+            original(ram, ctx, rt, entry);
+            return 0;
+        };
         static const Mode selected = mode();
         if (selected == Mode::Original || entry)
-            return original(ram, ctx, rt, entry);
+            return reference();
 
         R5900Context result;
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
+        memory.stack = stack;
         leaf(memory, result);
-        if (exit == Exit::Return)
-            result.pc = getRegU32(&result, 31);
-        else if (exit == Exit::Tail)
+        if (memory.transfer || exit == Exit::Tail)
             result.pc = address;
+        else if (exit == Exit::Return)
+            result.pc = getRegU32(&result, 31);
         if (selected == Mode::Check)
         {
             static thread_local Coverage coverage;
-            original(ram, ctx, rt, entry);
+            const auto transfer = reference();
             if (!memory.valid)
             {
                 ++coverage.fallback;
-                return;
+                return transfer;
             }
             const bool mismatch = !memory.matches();
-            if (mismatch || std::memcmp(&result, ctx, sizeof(result)))
+            if (mismatch || transfer != memory.transfer || std::memcmp(&result, ctx, sizeof(result)))
             {
+                const char *reason = mismatch ? "memory" : transfer != memory.transfer ? "transfer" : "context";
                 std::fprintf(stderr, "[sc3:decomp] 0x%08x %s mismatch returning to 0x%08x\n",
-                             address, mismatch ? "memory" : "context", ctx->pc);
+                             address, reason, ctx->pc);
                 std::abort();
             }
             ++coverage.checked[address];
-            return;
+            return transfer;
         }
         if (!memory.valid)
-            return original(ram, ctx, rt, entry);
+            return reference();
         memory.commit();
         std::memcpy(ctx, &result, sizeof(result));
+        return memory.transfer;
+    }
+
+    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
+             Leaf leaf, Exit exit, Memory::StackBinding *stack)
+    {
+        execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, stack);
+    }
+
+    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+                        Guarded original, Leaf leaf, Exit exit, Memory::StackBinding *stack)
+    {
+        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, stack);
     }
 }

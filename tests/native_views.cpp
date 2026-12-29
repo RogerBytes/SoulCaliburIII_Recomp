@@ -427,6 +427,113 @@ static void checkPacketBuffer(uint8_t *scratchpad)
     assert(packet.writeAt == 42 && packet.half == 2);
 }
 
+static void checkClip()
+{
+    R5900Context cpu{};
+    Vu0Vector reference{}, point{};
+    reference.f[3] = -1.0f;
+    point.f[0] = 2.0f;
+    point.f[1] = -2.0f;
+    point.f[2] = 1.0f;
+    cpu.vu0_clip_flags = 0xff0123;
+    sc3::decomp::clipVector(cpu, point, reference);
+    assert(cpu.vu0_clip_flags == ((0xff0123u << 6) & 0xffffffu) + 9);
+    point.f[0] = -1.0f;
+    point.f[1] = 1.0f;
+    point.f[2] = -2.0f;
+    for (unsigned i = 0; i < 3; ++i)
+        sc3::decomp::clipVector(cpu, point, reference);
+    assert(cpu.vu0_clip_flags == ((9u << 18) | (32u << 12) | (32u << 6) | 32u));
+}
+
+static void checkIndexedFields(uint8_t *ram, bool native)
+{
+    using namespace sc3::decomp;
+    constexpr uint32_t base = sc3::memory::frameBase;
+    constexpr uint32_t counter = offsetof(sc3::memory::FrameState, number);
+    Memory trial{ram};
+    const auto row = trial.indexed<8>(FrameField<8>{}, counter - 8);
+    trial.write<uint32_t>(row, 0, 0x12345678);
+    assert(trial.read<uint32_t>(FrameField<counter>{}) == 0x12345678);
+    const auto backward = trial.indexed<4>(FrameField<counter + 4>{}, 0u - 4);
+    assert(trial.read<uint32_t>(backward, 0) == 0x12345678);
+    if (native)
+    {
+        auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+        assert(row.start.direct == reinterpret_cast<uint8_t *>(&storage->frame.number));
+    }
+
+    const auto split = trial.indexed<8>(FrameField<8>{}, 0u - 12);
+    assert(split.segments.empty() != native);
+    trial.write<uint64_t>(split, 0, 0xabcdef0123456789ull);
+    assert(trial.read<uint64_t>(base - 4) == 0xabcdef0123456789ull);
+    const auto scratch = trial.indexed<4>(Scratchpad<0x40>{}, 0u - 32);
+    trial.write<uint32_t>(scratch, 0, 0x99887766u);
+    assert(trial.read<uint32_t>(Scratchpad<0x20>{}) == 0x99887766u);
+    assert(trial.valid);
+
+    static uint32_t redirected = 0x13572468;
+    bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
+        return at == base + counter && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    const auto custom = trial.indexed<4>(FrameField<0>{}, counter);
+    assert(!custom.bound() && trial.read<uint32_t>(custom, 0) == redirected);
+    bozo::decomp::g_nativeAt = nullptr;
+
+    const auto outside = trial.indexed<4>(Scratchpad<0x40>{}, bozo::kScratchpadSize - 0x42);
+    trial.read<uint32_t>(outside, 0);
+    assert(!trial.valid);
+}
+
+static void checkStack(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t edge = bozo::kRamSize - 0x180000;
+    constexpr uint32_t base = edge + 0x40;
+    R5900Context cpu{};
+    cpu.r[29].ud[0] = base + 64;
+    Memory::StackBinding stack;
+    Memory setup{ram};
+    setup.stack = &stack;
+    const auto frame = setup.frame(cpu, -64, 64);
+    setup.write<uint32_t>(frame, 16, 0x1234);
+    assert(setup.read<uint32_t>(base + 16) == 0x1234);
+    assert((stack.ram == ram) == native);
+    setup.commit();
+
+    bozo::decomp::store<uint32_t>(ram, base + 16, 0x5678);
+    cpu.r[29].ud[0] = base;
+    Memory after{ram};
+    after.stack = &stack;
+    const auto restored = after.frame(cpu, 16, 8);
+    assert(after.read<uint32_t>(restored, 0) == 0x5678);
+    if (native)
+        assert(stack.base == base && stack.size == 64 && restored.start.owner() == stack.start.owner());
+
+    static uint32_t redirected = 0x87654321;
+    bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
+        return at == base + 16 && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    const auto custom = after.frame(cpu, 16, 4);
+    assert(!custom.bound() && after.read<uint32_t>(custom, 0) == redirected);
+    bozo::decomp::g_nativeAt = nullptr;
+
+    cpu.r[29].ud[0] = edge;
+    const auto split = after.frame(cpu, -8, 16);
+    assert(split.segments.empty() != native);
+    after.write<uint64_t>(split, 4, 0x1122334455667788ull);
+    assert(after.read<uint64_t>(edge - 4) == 0x1122334455667788ull);
+    cpu.r[29].ud[0] = base + 0x40000;
+    const auto changed = after.frame(cpu, 16, 8);
+    assert(after.read<uint32_t>(changed, 0) == 0);
+    if (native)
+        assert(stack.base == base + 0x40010 && stack.size == 8);
+    cpu.r[29].ud[0] = bozo::kRamSize;
+    const auto outside = after.frame(cpu, 0, 4);
+    after.read<uint32_t>(outside, 0);
+    assert(!after.valid);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
@@ -451,6 +558,8 @@ static void check(bool native)
         assert(trial.matches());
     }
     checkRedirectedStores(ram);
+    checkIndexedFields(ram, native);
+    checkStack(ram, native);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
     sc3::decomp::Memory split{ram};
@@ -598,6 +707,35 @@ static void checkDispatch(bool native, const char *expected)
         assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
     }
     assert(originals == usesOriginal + 1 && replacements == 2 * usesLeaf);
+
+    auto decide = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) -> unsigned {
+        ++originals;
+        cpu->pc = 0x100010;
+        return getRegU32(cpu, 5);
+    };
+    auto guarded = [](sc3::decomp::Memory &trial, R5900Context &cpu) {
+        ++replacements;
+        trial.transfer = getRegU32(&cpu, 5);
+        if (cpu.r[4].ud[0])
+        {
+            trial.transfer = 9;
+            trial.write<uint32_t>(0x1000, 88);
+            trial.read<uint32_t>(bozo::kRamSize);
+        }
+    };
+    originals = replacements = 0;
+    cpu.r[31].ud[0] = 0x100010;
+    for (unsigned route = 0; route <= 2; ++route)
+    {
+        cpu.r[4].ud[0] = route == 2;
+        cpu.r[5].ud[0] = route;
+        cpu.pc = 0;
+        const auto result = sc3::decomp::runGuarded(0x100010, storage.handle(), &cpu, nullptr, 0, decide, guarded);
+        assert(result == route && cpu.pc == 0x100010);
+        assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+    }
+    const auto resumed = sc3::decomp::runGuarded(0x100010, storage.handle(), &cpu, nullptr, 0x100018, decide, guarded);
+    assert(resumed == 2 && originals == 2 * usesOriginal + 2 && replacements == 3 * usesLeaf);
 }
 
 int main(int argc, char **argv)
@@ -607,6 +745,7 @@ int main(int argc, char **argv)
         checkDispatch(!std::strcmp(argv[1], "native"), argv[2]);
         return 0;
     }
+    checkClip();
     check(true);
     check(false);
 }
