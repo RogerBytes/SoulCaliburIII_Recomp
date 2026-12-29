@@ -285,10 +285,10 @@ namespace sc3
             if (trace || clearFog)
             {
                 const memory::MeshCommand commands(rdram, getRegU32(ctx, 4));
-                const uint32_t offset = getRegU32(ctx, 6);
+                const uint32_t offset = memory::assetOffset(getRegU32(ctx, 6));
                 commands.relocatedParts(offset, [&](uint32_t part, bool chain) {
                     if (trace && chain)
-                        s.listBases[part] = offset & kRamMask;
+                        s.listBases[part] = offset;
                     if (clearFog)
                         s.noFog.insert(part);
                 });
@@ -301,9 +301,9 @@ namespace sc3
         bool readMaterial(uint32_t address, Material &m)
         {
             packs::LoadedImages::Image image;
-            if (!findImage(address & kRamMask, image) || !image.file)
+            if (!findImage(address, image) || !image.file)
                 return false;
-            const packs::RegisterBlock *block = image.file->block((address & kRamMask) - image.base);
+            const packs::RegisterBlock *block = image.file->block(address - image.base);
             if (!block)
                 return false;
             for (const auto &[reg, value] : block->writes)
@@ -632,7 +632,7 @@ namespace sc3
             Material m;
             m.address = block;
             m.qwc = qwc;
-            if (readMaterial(block, m))
+            if (readMaterial(memory::assetOffset(block), m))
             {
                 m.known = true;
                 return m;
@@ -670,11 +670,14 @@ namespace sc3
 
         struct PartSource
         {
-            uint32_t file = 0, offset = 0, object = 0;
+            uint32_t file = 0, model = 0, object = 0;
             bool noFog = false;
         };
 
-        bool fogCleared(uint32_t address) { return g_state.noFog.count(address & kRamMask) != 0u; }
+        PartSource partSource(const packs::LoadedImages::Image &image, uint32_t object, uint32_t command)
+        {
+            return {image.index, image.base, memory::assetOffset(object), g_state.noFog.contains(command)};
+        }
 
         // FOGCOL as 0x10AB10 writes it: the scratchpad's three floats times 255.
         uint32_t fogColour()
@@ -1005,7 +1008,7 @@ namespace sc3
                 };
                 const uint32_t width = used(static_cast<uint32_t>(part.tagRegs >> 32) & 0xFFFFu, material.tex0.tw);
                 const uint32_t height = used(static_cast<uint32_t>(part.tagRegs >> 48) & 0xFFFFu, material.tex0.th);
-                material.texture = textures::atHook(part.tex0, width, height, source.object & kRamMask);
+                material.texture = textures::atHook(part.tex0, width, height, source.object);
                 if (!material.texture)
                 {
                     ++s.stats.noTexture;
@@ -1016,7 +1019,7 @@ namespace sc3
                 }
                 if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
                 {
-                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object & kRamMask);
+                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object);
                     ++(joined ? s.stats.mipOwn : s.stats.mipMade);
                     if (joined)
                         material.texture = std::move(joined);
@@ -1038,11 +1041,11 @@ namespace sc3
             static std::vector<GsVertex> triangles;
             uint64_t partId = 0;
             if (routine != addr::StrandPart && bozo::render::Renderer::instance().interpolating())
-                partId = s.tracking.beginPart(source.file, source.object & kRamMask, out->size());
+                partId = s.tracking.beginPart(source.file, source.object, out->size());
             toTriangles(prim, *out, triangles, partId, draw.triangleIds);
-            widenBackdrop(routine, source.object - source.offset, triangles);
-            widenVersus(source.object - source.offset, triangles);
-            widenSelect(source.object - source.offset, triangles);
+            widenBackdrop(routine, source.model, triangles);
+            widenVersus(source.model, triangles);
+            widenSelect(source.model, triangles);
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
@@ -1386,7 +1389,7 @@ namespace sc3
         bool drawRawPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t address = getRegU32(ctx, 4) & kRamMask, qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
+            const uint32_t address = memory::assetOffset(getRegU32(ctx, 4)), qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
             const uint32_t routine = flags & 0xFFFFu;
             ++s.stats.parts;
             Shade mode;
@@ -1422,7 +1425,7 @@ namespace sc3
                 return dropPart(rdram, ctx, runtime, 1u);
             }
             Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, address - image.base, address, fogCleared(address)}, draw))
+            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, address, address), draw))
                 return false;
             ++s.stats.native;
             ++s.stats.routinesDrawn[routine];
@@ -1478,7 +1481,7 @@ namespace sc3
             for (uint32_t k = 0; k < count; ++k)
                 clipped.read(k, in[k]);
             Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, s.clip.address - image.base, s.clip.address, fogCleared(s.clip.address)}, draw))
+            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, s.clip.address, s.clip.address), draw))
                 return false;
             std::vector<Sc3Draw> draws;
             draws.push_back(std::move(draw));
@@ -1561,7 +1564,7 @@ namespace sc3
                 static std::vector<Out> out;
                 if (!skinBlock(s.header, block->data, block->size / 16u, tag, out, kind))
                     return false;
-                if (!drawVertices(routine, s.material, Shade{}, tag, {}, PartSource{image.index, entry[0], image.base + entry[0], fogCleared(list)}, draws[i], &out))
+                if (!drawVertices(routine, s.material, Shade{}, tag, {}, partSource(image, image.base + entry[0], list), draws[i], &out))
                     return false;
             }
             ++s.stats.chainNative;
@@ -1626,7 +1629,7 @@ namespace sc3
             }
             std::vector<Sc3Draw> draws(parts.size());
             for (size_t i = 0; i < parts.size(); ++i)
-                if (!drawVertices(routine, s.material, mode, parts[i].tag, parts[i].in, PartSource{image.index, parts[i].offset, image.base + parts[i].offset, fogCleared(list)}, draws[i]))
+                if (!drawVertices(routine, s.material, mode, parts[i].tag, parts[i].in, partSource(image, image.base + parts[i].offset, list), draws[i]))
                     return false;
             ++s.stats.chainNative;
             ++s.stats.routinesDrawn[routine];
@@ -1638,7 +1641,7 @@ namespace sc3
         void chainPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t list = getRegU32(ctx, 4) & kRamMask, flags = getRegU32(ctx, 5);
+            const uint32_t list = memory::assetOffset(getRegU32(ctx, 4)), flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
             const auto &state = transfer(s.scratchpad);
             const bool header = state.header != 0u, materialSent = state.material != 0u;
@@ -1813,10 +1816,10 @@ namespace sc3
                 }
             }
             PartSource source;
-            source.object = material.address & kRamMask;
+            source.model = source.object = memory::assetOffset(material.address);
             packs::LoadedImages::Image image;
             if (findImage(source.object, image))
-                source.file = image.index, source.offset = source.object - image.base;
+                source.file = image.index, source.model = image.base;
             Sc3Draw draw;
             if (drawVertices(addr::StrandPart, material, Shade{}, tag.data(), {}, source, draw, &out))
                 queueDraw(std::move(draw));
