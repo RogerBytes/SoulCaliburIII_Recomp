@@ -172,6 +172,12 @@ use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and s
 and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
 links and can observe those updates through their original data layout.
 
+`DrawView` in `sc3_view.h` follows the active camera for sprites, strips, labels and shadows.
+Each screen effect takes its colours, flags and dimensions from the view passed to the draw call.
+The horizon uses the active camera after the game updates its lighting. `ViewMatrix` reads each
+scalar or vector row at its own alignment, so a matrix can span heap pages or wrap around the
+scratchpad. Offscreen drawing keeps the original matrix link for the game's matrix multiply.
+
 `RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
 code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
 Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to
