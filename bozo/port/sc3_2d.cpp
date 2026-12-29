@@ -1,6 +1,7 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_renderer.h"
+#include "sc3_text_state.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
@@ -1181,29 +1182,28 @@ namespace sc3
             std::vector<TextPacket> packets; // inserted, in the order the game inserts them
         };
 
-        constexpr uint32_t kTextStateSize = 0x68u;
-        constexpr uint32_t kTextGlobalsSize = 0xC00u;  // the state and the formatter's tables around it
         constexpr uint32_t kPacketLimit = 0x1F40u;
         constexpr uint64_t kGlyphTag = 0x6400000000008000ull, kGlyphRegs = 0x42C120ull;
 
         struct TextCall
         {
+            memory::TextState &state;
             uint32_t frame = 0, c = 0, buffer = 0;
             int32_t mode = 0;
             bool dry = false;
-            TextRun run;
+            TextRun run{};
         };
 
         float f(uint32_t address) { return peekFloat(address); }
         void setF(uint32_t address, float v) { pokeFloat(address, v); }
 
         // 0x11AAF8 (colour, 128): the float colour times 128, to integers, each at most 255, as RGBA bytes.
-        uint32_t textColour(uint32_t colour)
+        uint32_t textColour(const float (&colour)[4])
         {
             uint32_t out = 0;
             for (int i = 0; i < 4; ++i)
             {
-                int32_t v = ps2FpuCvtWS(ps2_fmul(f(colour + static_cast<uint32_t>(i) * 4u), 128.0f));
+                int32_t v = ps2FpuCvtWS(ps2_fmul(colour[i], 128.0f));
                 v = std::min(v, 255);
                 out |= (static_cast<uint32_t>(v) & 0xFFu) << (i * 8);
             }
@@ -1217,24 +1217,25 @@ namespace sc3
             return static_cast<uint32_t>(ps2FpuCvtWS(z)) >> 4;
         }
 
-        void textCorners(uint32_t c, uint32_t t)
+        void textCorners(uint32_t c, const memory::TextState &t)
         {
-            const float px = f(t + 0x30u), py = f(t + 0x34u);
+            const float px = t.projected[0], py = t.projected[1];
             setF(c + 0x0u, px);
             setF(c + 0x4u, py);
-            poke32(c + 0x40u, zWord(f(t + 0x38u)));
-            setF(c + 0x8u, ps2_fadd(px, f(t + 0x48u)));
-            setF(c + 0xCu, ps2_fadd(py, f(t + 0x4Cu)));
-            poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(f(t + 0x60u))));
+            poke32(c + 0x40u, zWord(t.projected[2]));
+            setF(c + 0x8u, ps2_fadd(px, t.width));
+            setF(c + 0xCu, ps2_fadd(py, t.height));
+            poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(t.offset)));
         }
 
         // 0x11E068 (call, state): the state's cursor through the 2D view to the GS (times 16), the call's corners.
-        void textPlace(uint32_t c)
+        void textPlace(TextCall &call)
         {
-            const uint32_t t = addr::TextState;
+            const uint32_t c = call.c;
+            auto &t = call.state;
             float m[16];
             viewMatrix(m);
-            const float x = f(t + 0x10u), y = f(t + 0x14u), z = f(t + 0x18u);
+            const float x = t.cursor.x, y = t.cursor.y, z = t.cursor.z;
             const float q = 1.0f / z;
             float out[3];
             for (int i = 0; i < 3; ++i)
@@ -1248,8 +1249,8 @@ namespace sc3
             for (int i = 0; i < 3; ++i)
                 pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
             for (int i = 0; i < 3; ++i)
-                setF(t + 0x30u + static_cast<uint32_t>(i) * 4u, out[i] * 16.0f);
-            poke32(t + 0x3Cu, 0u);
+                t.projected[i] = out[i] * 16.0f;
+            t.projectedW = 0u;
             textCorners(c, t);
         }
 
@@ -1315,18 +1316,17 @@ namespace sc3
 
         void textTex2(TextCall &call)
         {
-            const uint32_t t = addr::TextState;
-            textAd(call, 0x17u, peek64(addr::TextTex2 + (peek8(t) * 16u + peek8(t + 1u)) * 8u));
+            textAd(call, 0x17u, peek64(addr::TextTex2 + call.state.textureIndex() * 8u));
         }
 
         void textAlpha(TextCall &call)
         {
-            const uint32_t t = addr::TextState;
-            const uint32_t index = peek8(t + 5u);
+            auto &t = call.state;
+            const uint32_t index = t.alpha;
             textAd(call, 0x43u, peek64(addr::TextAlphas + index * 8u));
-            poke32(t + 0x58u, textColour(t + 0x20u));
-            if (peek8(t + 5u) == 0u)
-                poke8(t + 0x5Bu, 0x80u);
+            t.rgba = textColour(t.colour);
+            if (t.alpha == 0u)
+                t.rgba = (t.rgba & 0x00ffffffu) | 0x80000000u;
         }
 
         // 0x11EA10 (call, state, what the formatter asked for).
@@ -1349,7 +1349,7 @@ namespace sc3
         {
             TextPacket packet;
             packet.insert = textInsertion(call.mode);
-            packet.layer = peek8(addr::TextState + 6u);
+            packet.layer = call.state.layer;
             packet.writes = std::move(call.run.writes);
             call.run.writes.clear();
             call.run.packets.push_back(std::move(packet));
@@ -1359,15 +1359,16 @@ namespace sc3
         // 0x11E740 (buffer, call, state): a run measured, the cursor moved over it.
         void textMeasure(TextCall &call)
         {
-            const uint32_t c = call.c, t = addr::TextState;
+            const uint32_t c = call.c;
+            auto &t = call.state;
             if (peek32(c + 0x40u) == 0u)
-                textPlace(c);
+                textPlace(call);
             const float spacing = f(c + 0x10u);
             const bool spaced = spacing != 0.0f;
-            const float advance = f(t + 0x50u);
-            const float kernScale = f(t + 8u);
-            const bool kerned = peek8(t + 4u) != 0u;
-            float x = f(t + 0x10u);
+            const float advance = t.worldAdvance;
+            const float kernScale = t.kernScale;
+            const bool kerned = t.kerning != 0u;
+            float x = t.cursor.x;
             for (uint32_t at = call.buffer;; ++at)
             {
                 const uint8_t code = peek8(at);
@@ -1378,10 +1379,10 @@ namespace sc3
                     if (f(c + 0x58u) < x)
                         setF(c + 0x58u, x);
                     poke32(c + 0x54u, 0u);
-                    setF(t + 0x10u, f(c + 0x30u));
-                    setF(t + 0x14u, ps2_fadd(f(t + 0x14u), f(t + 0x54u)));
-                    textPlace(c);
-                    x = f(t + 0x10u);
+                    t.cursor.x = f(c + 0x30u);
+                    t.cursor.y = ps2_fadd(t.cursor.y, t.lineHeight);
+                    textPlace(call);
+                    x = t.cursor.x;
                     continue;
                 }
                 if (kerned)
@@ -1394,12 +1395,13 @@ namespace sc3
                     poke32(c + 0x54u, 1u);
                 }
             }
-            setF(t + 0x10u, x);
+            t.cursor.x = x;
         }
 
         void textGlyph(TextCall &call, uint32_t code, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
         {
-            const uint32_t c = call.c, t = addr::TextState;
+            const uint32_t c = call.c;
+            auto &t = call.state;
             poke32(c + 0x3Cu, peek32(c + 0x3Cu) + 1u);
             const uint32_t st = peek32(c + 0x18u) + code * 16u;
             const uint64_t z = peek32(c + 0x40u);
@@ -1407,7 +1409,7 @@ namespace sc3
             w.reg = kGlyph;
             w.w[0] = 0x256u;
             w.w[1] = peek64(st);
-            w.w[2] = peek64(t + 0x58u);
+            w.w[2] = t.glyphColour();
             w.w[3] = (static_cast<uint64_t>(x0) & 0xFFFFu) | ((static_cast<uint64_t>(y0) & 0xFFFFu) << 16) | (z << 32);
             w.w[4] = peek64(st + 8u);
             w.w[5] = (static_cast<uint64_t>(x1) & 0xFFFFu) | ((static_cast<uint64_t>(y1) & 0xFFFFu) << 16) | (z << 32);
@@ -1420,16 +1422,17 @@ namespace sc3
         // 0x11E160 (buffer, call, state): a run of glyphs drawn, the cursor moved over it.
         void textDraw(TextCall &call)
         {
-            const uint32_t c = call.c, t = addr::TextState;
+            const uint32_t c = call.c;
+            auto &t = call.state;
             TextRun &r = call.run;
             if (peek32(c + 0x40u) == 0u)
-                textPlace(c);
+                textPlace(call);
             const float spacing = f(c + 0x10u);
             const float spacing16 = ps2_fmul(spacing, 16.0f);
             bool spaced = spacing != 0.0f;
-            const float advance = f(t + 0x40u), worldAdvance = f(t + 0x50u), kernScale = f(t + 8u);
-            float x0 = f(c + 0x0u), y0f = f(c + 0x4u), x1 = f(c + 0x8u), y1f = f(c + 0xCu), world = f(t + 0x10u);
-            const bool kerned = peek8(t + 4u) != 0u;
+            const float advance = t.advance, worldAdvance = t.worldAdvance, kernScale = t.kernScale;
+            float x0 = f(c + 0x0u), y0f = f(c + 0x4u), x1 = f(c + 0x8u), y1f = f(c + 0xCu), world = t.cursor.x;
+            const bool kerned = t.kerning != 0u;
             uint32_t at = call.buffer;
             if (peek8(at) == 0u)
                 return;
@@ -1493,10 +1496,10 @@ namespace sc3
                     }
                     else if (code == 0x0Au)
                     {
-                        setF(t + 0x10u, f(c + 0x30u));
-                        setF(t + 0x14u, ps2_fadd(f(t + 0x14u), f(t + 0x54u)));
+                        t.cursor.x = f(c + 0x30u);
+                        t.cursor.y = ps2_fadd(t.cursor.y, t.lineHeight);
                         poke32(c + 0x54u, 0u);
-                        textPlace(c);
+                        textPlace(call);
                         x0 = f(c + 0x0u);
                         y0f = f(c + 0x4u);
                         y1f = f(c + 0xCu);
@@ -1510,7 +1513,7 @@ namespace sc3
                         }
                         else
                             raised0 = lowered0 = y0, raised1 = lowered1 = y1;
-                        world = f(t + 0x10u);
+                        world = t.cursor.x;
                         continue;
                     }
                     else
@@ -1582,17 +1585,18 @@ namespace sc3
             }
             setF(c + 0x0u, x0);
             setF(c + 0x4u, y0f);
-            setF(t + 0x30u, x0);
-            setF(t + 0x34u, y0f);
+            t.projected[0] = x0;
+            t.projected[1] = y0f;
             setF(c + 0xCu, y1f);
             setF(c + 0x8u, x1);
-            setF(t + 0x10u, world);
+            t.cursor.x = world;
         }
 
         // 0x11E898 (buffer, call, state): the last packet inserted, the cursor where the text ends.
         void textEnd(TextCall &call)
         {
-            const uint32_t c = call.c, t = addr::TextState;
+            const uint32_t c = call.c;
+            auto &t = call.state;
             TextRun &r = call.run;
             if (peek16(c + 0x44u) != 0u)
             {
@@ -1604,25 +1608,26 @@ namespace sc3
                 textFlush(call);
             if (peek32(c + 0x54u) != 0u)
             {
-                setF(t + 0x10u, ps2_fsub(f(t + 0x10u), f(c + 0x10u)));
+                t.cursor.x = ps2_fsub(t.cursor.x, f(c + 0x10u));
                 poke32(c + 0x40u, 0u);
             }
             if (peek32(c + 0x40u) == 0u)
-                textPlace(c);
+                textPlace(call);
         }
 
         // 0x11E9B0: the end of a measure, the widest line kept.
         void textMeasureEnd(TextCall &call)
         {
-            const uint32_t c = call.c, t = addr::TextState;
-            if (f(t + 0x10u) < f(c + 0x58u))
-                setF(t + 0x10u, f(c + 0x58u));
+            const uint32_t c = call.c;
+            auto &t = call.state;
+            if (t.cursor.x < f(c + 0x58u))
+                t.cursor.x = f(c + 0x58u);
             if (peek32(c + 0x54u) != 0u)
             {
-                setF(t + 0x10u, ps2_fsub(f(t + 0x10u), f(c + 0x10u)));
+                t.cursor.x = ps2_fsub(t.cursor.x, f(c + 0x10u));
                 poke32(c + 0x40u, 0u);
             }
-            textPlace(c);
+            textPlace(call);
         }
 
         void textRunBuffer(TextCall &call)
@@ -1637,7 +1642,7 @@ namespace sc3
         void textCall(TextCall &call, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t string, uint32_t argument)
         {
             State &s = g_state;
-            const uint32_t t = addr::TextState;
+            auto &t = call.state;
             const uint32_t sp = getRegU32(ctx, 29) - 0x4D0u;
             call.frame = sp;
             call.c = sp + 0x410u;
@@ -1645,12 +1650,12 @@ namespace sc3
             const uint32_t c = call.c;
             poke32(sp, string);
             poke32(sp + 4u, argument);
-            const uint32_t font = peek8(t);
+            const uint32_t font = t.font;
             poke32(c + 0x14u, addr::FontDescs + font * 28u);
             poke32(c + 0x18u, peek32(addr::FontSt + font * 4u));
             poke32(c + 0x1Cu, peek32(addr::FontKerning + font * 4u));
-            poke64(c + 0x38u, peek64(t + 0x18u));
-            poke64(c + 0x30u, peek64(t + 0x10u));
+            poke64(c + 0x38u, t.cursorWords()[1]);
+            poke64(c + 0x30u, t.cursorWords()[0]);
             poke32(c + 0x28u, 0u);
             poke32(c + 0x2Cu, 0u);
             poke16(c + 0x44u, 0u);
@@ -1670,7 +1675,7 @@ namespace sc3
             setF(c + 0x5Cu, scale);
             if (call.mode <= 0)
             {
-                textPlace(c);
+                textPlace(call);
                 call.mode = -call.mode;
             }
             else
@@ -1720,7 +1725,7 @@ namespace sc3
                 setRegU32(ctx, 5, c + 0x60u);
                 setRegU32(ctx, 6, sp + 4u);
                 setRegU32(ctx, 7, c);
-                setRegU32(ctx, 8, t);
+                setRegU32(ctx, 8, addr::TextState);
                 setRegU32(ctx, 31, addr::TextFormatReturn);
                 ctx->pc = addr::TextFormat;
                 runGuest(fn::TextFormat, rdram, ctx, runtime);
@@ -1856,7 +1861,7 @@ namespace sc3
                 callOriginal(addr::Text, rdram, ctx, runtime);
                 return;
             }
-            TextCall call;
+            TextCall call{memory::textState(rdram)};
             call.mode = mode;
             textCall(call, rdram, ctx, runtime, string, argument);
             ++stats.native;
