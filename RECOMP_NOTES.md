@@ -118,6 +118,11 @@ without repeating setup. The differential tests bound execution with a cycle
 limit and require ordinary entry, resumption, a yield and a normal exit. Guarded
 loops must also exercise a bypass and a direct resume at cleanup.
 
+An iteration can contain forward branches. The final test and delay slot inherit
+the largest pending store count from those paths. Resuming at a label inside the
+iteration runs the original suffix once. The next iteration starts at the native
+loop header, with the same scheduler charge as a normal pass.
+
 For a straight-line routine ending in a tail call, the generator lifts the setup through
 the jump's delay slot. The setup may save and reload the return register. The trial keeps
 the caller's program counter until the transfer. Native, checked and fallback paths share
