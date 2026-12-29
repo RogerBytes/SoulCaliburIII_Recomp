@@ -69,8 +69,8 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
-The generator handles straight-line code and leaf routines with nested or sequential forward integer
-branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
+The generator handles straight-line code and leaf routines with nested or sequential forward
+integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
 while a branch-likely slot executes only on the taken path. Each path binds its own memory
@@ -85,9 +85,11 @@ the caller's program counter until the transfer. Native, checked and fallback pa
 one dispatch to the original destination. Coverage counts the setup separately from any
 converted code at that destination.
 
-Each path supports integer operations, signed shifts, comparisons and up to 128 stores,
-including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
-PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
+Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
+including the return delay slot. Integer products and division use BozoEngine's helpers with
+the selected HI/LO pair. Scalar floating-point operations use the trial's accumulator,
+comparison bit and division flag. A branch samples the comparison bit before any new comparison
+in its delay slot. Each general or floating-point register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
 completely. A partial overlap with neither write containing the other discards the trial.
