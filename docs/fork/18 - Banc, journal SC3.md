@@ -3619,3 +3619,4 @@ Bilan le 21/12 à 20h, avec le planning.
   3. ajouter des tests automatiques du banc lui-même (format p2m2, script de manette, appariement compteur/vsync, comparaison des suites, nettoyage) ;
   4. une doc d'utilisation courte (installer, enregistrer dans PCSX2, lancer un suivi, lire un résultat), séparée de ce journal ;
   5. un deuxième jeu, d'un autre moteur que SC3, pour vérifier que seul son fichier de jeu change.
+  6. proposer au projet PCSX2, plus tard et seulement une fois le banc validé, les ajouts du PCSX2 du banc qui servent à tout outil externe : les ordres PINE de tenue à la vsync (lockstep), de lecture et d'enregistrement des manettes, de sauvegarde et de chargement d'état par fichier, et les journaux d'événements. Chaque ajout est proposé à part, petit, testé, avec la mention de l'aide d'une IA, comme le demandent leurs consignes. Les parties propres au banc (traces sur mesure) restent dans le fork.
