@@ -229,7 +229,9 @@ alternate after successful submissions. Their stored pointers and the packet lin
   `TextFrame` resolves individual fields on the caller's stack so the layout can cross a heap page
   or wrap in the scratchpad. The formatter receives the input, output, argument and layout links
   in registers 4 through 7 and the state address in register 8. Changes to font links, spacing and the
-  output position take effect on the next read. `DrawTables` reads the six fonts and their palettes
+  output position take effect on the next read. Native runs flush after 1,023 bytes to keep the
+  terminator inside the buffer. A formatter output pointer outside that buffer resets the pending
+  run. `DrawTables` reads the six fonts and their palettes
   from the active disc and keeps the original indexed reads for values outside the known tables.
 - **Strips** (0x1134A0, 0x114018 and, in screen space, 0x114B50). One item layout for the three; its PRIM bits (+0xB)
   make some items triangle fans (Soul Wave's burst). 0x114018 (Night Terror's beams and Soul Wave) also clips the
