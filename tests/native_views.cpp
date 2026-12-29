@@ -165,8 +165,11 @@ static void checkGlobals(uint8_t *ram, bool native)
         auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
         assert(storage->frame.number == 72 && storage->allocator.cursor == 0x641234);
         sc3::decomp::Memory crossing{ram};
-        crossing.read<uint32_t>(Global<0x46e60e>{});
-        assert(!crossing.valid);
+        crossing.write<uint32_t>(Global<0x46e60e>{}, 0x11223344);
+        assert(crossing.valid && crossing.count == 2);
+        assert(crossing.read<uint32_t>(0x46e60e) == 0x11223344);
+        crossing.commit();
+        assert(sc3::memory::load<uint32_t>(ram, 0x46e60e) == 0x11223344);
     }
 
     static uint32_t redirected;
@@ -206,6 +209,14 @@ static void check(bool native)
     }
     checkRedirectedStores(ram);
     checkForwarding(ram, bozo::kRamSize - 8);
+    sc3::decomp::Memory split{ram};
+    constexpr uint32_t pageEnd = bozo::kRamSize - 0x40000;
+    split.write<uint32_t>(pageEnd - 1, 0x76543210);
+    assert(split.valid && split.count == (native ? 2 : 1));
+    assert(split.read<uint32_t>(pageEnd - 1) == 0x76543210);
+    assert(split.read<uint16_t>(pageEnd) == 0x5432);
+    split.commit();
+    assert(sc3::memory::load<uint32_t>(ram, pageEnd - 1) == 0x76543210);
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
     checkHeapCursor(ram);
