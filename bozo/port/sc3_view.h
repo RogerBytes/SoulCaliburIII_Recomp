@@ -37,7 +37,7 @@ namespace sc3::memory
         uint32_t flagA, flagB;
     };
 
-    class ViewMatrix : private DrawData
+    class ViewMatrix : private DrawData<const uint8_t>
     {
     public:
         ViewMatrix(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
@@ -46,7 +46,7 @@ namespace sc3::memory
         float element(unsigned i) const { return field<float>(4 * i); }
     };
 
-    class DrawView : private DrawData
+    class DrawView : private DrawData<const uint8_t>
     {
         static constexpr uint32_t matrix3dOffset = 0x448;
 
