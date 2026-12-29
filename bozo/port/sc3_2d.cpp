@@ -2742,15 +2742,6 @@ namespace sc3
             ctx->vu0_q = vu.q;
         }
 
-        // The REF 0x1177E0 puts in front: the page's register block (the last page past the file's count).
-        Qword pageRef(uint32_t file, uint32_t index)
-        {
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
-            const uint32_t entry = peek32(peek32(file + 0xCu) + (index < pages ? index : pages - 1u) * 4u);
-            const uint32_t qwc = (entry & 0xFu) + 1u;
-            return {0x30000000u | qwc, entry & ~0xFu, 0u, 0x51000000u | qwc};
-        }
-
         // ---- copies of a texture file's page block (TEX1, TEX0, CLAMP) into draw items (their head 2), (file, out, page):
         // 0x1191D0 as it is (0x1FB128's table of 15 pages, 0x13BB08), 0x119318 with a CLUT offset a3 added to TEX0's CBP
         // (times 4 for 8-bit pages; 0x215998, 0x36C3D0 and others), 0x119248 with CBP a3 + (t1 ? the file's CLUT t0's
@@ -3481,7 +3472,7 @@ namespace sc3
         }
 
         // The sprites 0x110E50 builds for `item` (false: none), VU0 on a copy that ends as the game's.
-        bool objectBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool objectBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             const uint32_t count = item.count();
             const auto entries = item.sprites();
@@ -3763,7 +3754,7 @@ namespace sc3
             auto &tables = memory::spriteTables(g_state.rdram);
             tables.insertion = tables.insertionFor(item.mode());
             ObjectCall call;
-            if (!objectBuild(rdram, ctx, runtime, item, vu, call, pageRegs))
+            if (!objectBuild(rdram, ctx, runtime, item, vu, call))
             {
                 storeVu0(vu, ctx);
                 ++stats.native;
@@ -3903,8 +3894,7 @@ namespace sc3
         }
 
         // The sprites 0x1107E0 builds for `item` (false: none): one rotated quad (four vertices of a strip) per entry.
-        bool screenObjectsBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call,
-                                const Page &pageRegs)
+        bool screenObjectsBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             const uint32_t count = item.count();
             const auto entries = item.sprites();
@@ -4019,7 +4009,7 @@ namespace sc3
 
         // The sprites 0x110258 builds for `item` (false: none, also when the heap is near full: 0x10D528): one GS sprite (two
         // corners) per entry, its size +0x30 / +0x34 times +0x40, its anchor by +0x4A >> 4 & 3; dropped off the GS's range.
-        bool screenSpritesBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool screenSpritesBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
@@ -4143,7 +4133,7 @@ namespace sc3
         // its position (+0 plus +0x10, w +0xC) through the view's 3D matrix, w out to +0x1C, drawn when w is over 0.08; its
         // half size +0x30 / +0x34 times the view's +0x388 / +0x38C, +0x40 and Q times the view's +0x380, centred; Z times
         // +0x38, the depth Q times +0x38. Dropped off the GS's range.
-        bool billboardsBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool billboardsBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
@@ -4314,16 +4304,16 @@ namespace sc3
                                 : blockPage(file, pageRegs, stats, ~0u) && pageRegs.hasAlpha;
         }
 
-        using ScreenBuild = bool (*)(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem, Vu0 &, ObjectCall &, const Page &);
+        using ScreenBuild = bool (*)(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem, Vu0 &, ObjectCall &);
 
-        bool screenSpritesBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool screenSpritesBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
-            return screenSpritesBuild(item, vu, call, pageRegs);
+            return screenSpritesBuild(item, vu, call);
         }
 
-        bool billboardsBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool billboardsBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
-            return billboardsBuild(item, vu, call, pageRegs);
+            return billboardsBuild(item, vu, call);
         }
 
         void screenItemDraw(uint32_t address, ScreenBuild build, ObjectWords words, const char *name, BuilderStats &stats,
@@ -4359,7 +4349,7 @@ namespace sc3
             Vu0 vu;
             loadVu0(vu, ctx);
             ObjectCall call;
-            const bool built = build(rdram, ctx, runtime, item, vu, call, pageRegs);
+            const bool built = build(rdram, ctx, runtime, item, vu, call);
             if (call.staleSt)
             {
                 ++stats.toGs;
