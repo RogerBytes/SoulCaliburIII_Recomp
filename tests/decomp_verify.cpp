@@ -95,6 +95,12 @@ int main()
             for (int i = 0; i < 40; ++i)
             {
                 R5900Context input;
+                input.hi = 0xabcdef0187654321ull;
+                input.lo = 0x87654321abcdef01ull;
+                input.hi1 = 0x1234567887654321ull;
+                input.lo1 = 0x8765432112345678ull;
+                input.facc = 0xbf800000;
+                input.fcr31 = i & 1 ? bozo::ps2f::kFlagC : 0;
                 for (int j = 1; j < 32; ++j)
                 {
                     const uint32_t base = i % 2 ? bozo::kRamSize - bozo::kConsoleRamSize : 0;
