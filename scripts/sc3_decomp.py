@@ -487,7 +487,7 @@ static void body_0x{address}({args})
 }}"""
 
 
-def conditional(lines, targets, symbols, dispatch=None):
+def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
     if len(positions) != len(targets):
@@ -495,7 +495,7 @@ def conditional(lines, targets, symbols, dispatch=None):
     staged = symbols.copy()
 
     def block(previous):
-        leaf = Leaf(staged, allow_link=bool(dispatch))
+        leaf = Leaf(staged, allow_link=allow_link or bool(dispatch))
         if previous is not None:
             leaf.constants = previous.constants.copy()
             leaf.stores = previous.stores
@@ -558,10 +558,13 @@ def conditional(lines, targets, symbols, dispatch=None):
 
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
-    if not calls or targets != [call['resume'] for call in calls]:
+    if not calls or targets[:len(calls)] != [call['resume'] for call in calls]:
         return None
+    internal = targets[len(calls):]
     final = code[calls[-1].end():].strip()
     tail = TAIL.search(final)
+    if tail and internal:
+        return None
     if tail:
         finish = final[:tail.start()].strip().splitlines()
         ret = None
@@ -592,14 +595,35 @@ def lift_call(address, prologue, code, targets, symbols):
             raw = code[start:call.start('transfer')].strip()
             blocks.append((raw, before.emit(), call['transfer']))
             start, pc = call.end(), resume
-        after = Leaf(staged, allow_link=True)
-        after.statements(finish)
-        if ret:
-            after.allow_link = False
-            if ret[1].strip():
-                after.statements([ret[1]])
+        if internal:
             finish.append('    ' + ret[0])
-        blocks.append(('\n'.join(finish), after.emit(), tail['call'] if tail else None))
+            lifted = conditional([line.strip() for line in finish], internal, staged, allow_link=True)
+            helper = 'finish_0x' + address + (f'_{len(calls)}' if len(calls) > 1 else '')
+            cases = []
+            for target in internal:
+                jump = f'goto L_{target};'
+                prologue = prologue.replace(jump, f'return {helper}(rdram, ctx, rt, entry);')
+                cases.append(f'        case 0x{target}u: {jump}')
+            labels = '\n'.join(cases)
+            finish[0] = f"""if (entry)
+    {{
+        switch (entry)
+        {{
+{labels}
+        default: bozo_resume_failed(rdram, ctx, rt, entry); return;
+        }}
+    }}
+    {finish[0]}"""
+        else:
+            after = Leaf(staged, allow_link=True)
+            after.statements(finish)
+            after.allow_link = False
+            if ret:
+                if ret[1].strip():
+                    after.statements([ret[1]])
+                finish.append('    ' + ret[0])
+            lifted = after.emit()
+        blocks.append(('\n'.join(finish), lifted, tail['call'] if tail else None))
     except Unsupported:
         return None
     symbols.update(staged)
