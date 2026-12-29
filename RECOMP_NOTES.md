@@ -113,7 +113,13 @@ current scene, the 42 scene entries and two independent fades. Logo skipping and
 their own fade fields. The entry points in each row still identify tasks in the game's scheduler.
 The region table supplies the layout checks for the US, European and Korean builds.
 
-On US 1.01, Input Assist binds a read-only `FighterInput` for the selected player. The primary action,
+`FightState` in `sc3_fight_state.h` binds both fighters and the signed fight phase for each disc.
+The controller, health, gauges, round exit and shadow fields share the same fighter record.
+Side assignments can change, so the frame code rebuilds its side lookup from the two live records.
+The no-AI hook can also clear the sixteen input bytes of a different fighter passed by the game,
+even if those bytes span heap pages.
+
+On US 1.01, Input Assist uses a read-only reference to the selected fighter. Its primary action,
 controller state and 320 history entries share the fighter's existing storage. The hook validates the
 player, active action and command length before copying the two or three condition words. Move checks
 operate on those words and the fighter fields. No history is copied into the save file a second time.
