@@ -129,6 +129,8 @@ int main()
                     input.r[j].ud[0] = base + rng() % 0x1000000 + 0x100000;
                     input.r[j].ud[1] = rng();
                     input.fu[j] = rng();
+                    for (int lane = 0; lane < 4; ++lane)
+                        input.vu0_vf[j].u[lane] = input.fu[j] ^ (0x12345678u * lane);
                 }
                 if (i % 4 == 0)
                     input.r[4] = input.r[5];
@@ -229,6 +231,34 @@ int main()
                         bozo::decomp::store<uint8_t>(image, base + 0x216e, 0x34);
                     }
                 }
+                const bool partialCopy = item.address == 0x366910 && i < 16;
+                constexpr uint64_t payload = 0x8123456789abcdefull;
+                if (partialCopy)
+                {
+                    constexpr uint32_t boundary = bozo::kRamSize - 0x40000u;
+                    input.r[4].ud[0] = boundary - 0x58u + (i & 7);
+                    input.r[5].ud[0] = (i < 8 ? bozo::kScratchpadAt + 0x80 : boundary - 12) + (i & 7);
+                    for (auto *image : {ram.data(), actual.data()})
+                        for (unsigned j = 0; j < 8; ++j)
+                            bozo::decomp::store<uint8_t>(image, getRegU32(&input, 5) + j, payload >> (j * 8));
+                }
+                if (item.address == 0x1243f8 && i < 16)
+                    input.r[4].ud[0] = bozo::kRamSize - 64 + i;
+                if (pattern == 0 && i < 24)
+                    input.r[29].ud[0] = 0x400000;
+                if ((item.address == 0x343430 || item.address == 0x343b38) && i < 3)
+                {
+                    input.r[4].ud[0] = 0x810000;
+                    input.r[5].ud[0] = 0x820000;
+                    input.r[29].ud[0] = 0x400000;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint32_t>(image, 0x8200e0, 0x830000);
+                        bozo::decomp::store<uint32_t>(image, 0x830020, i ? 0x840000 : 0);
+                        bozo::decomp::store<uint32_t>(image, 0x840050, i == 2 ? 0x850000 : 0);
+                        bozo::decomp::store<uint32_t>(image, 0x850990, 1);
+                    }
+                }
                 uint32_t entry = 0;
                 if (item.continuation)
                 {
@@ -243,6 +273,19 @@ int main()
                             input.r[j].ud[0] = small[i / 6];
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
+                    }
+                    if (item.address == 0x16c298 && i < 6)
+                    {
+                        input.r[29].ud[0] = 0x400000;
+                        input.r[4].ud[0] = input.r[17].ud[0] = 0x810000;
+                        input.r[5].ud[0] = input.r[16].ud[0] = 0x820000;
+                        input.r[6].ud[0] = input.r[18].ud[0] = 0x830000;
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            bozo::decomp::store<uint32_t>(image, 0x820058, 0x840000);
+                            bozo::decomp::store<uint32_t>(image, 0x840000, 0x850010);
+                            bozo::decomp::store<uint32_t>(image, 0x84000c, 0x860000);
+                        }
                     }
                 }
                 R5900Context probe, copy;
@@ -263,7 +306,9 @@ int main()
                     if (probe.pc == item.resume && !probe.leaving)
                         item.continuation(memory, probe);
                 }
-                if ((sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
+                if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
+                                     memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
+                    (sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
                                     memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
                     (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||

@@ -23,8 +23,15 @@ BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD
                     r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
 REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
-LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
+POINTER = r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))'
+LOAD = re.compile(MEMORY.format('load') + POINTER + r'\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
+PARTIAL = re.compile(r'(?:BZ_D\((\d+)\) = )?bozo::([ls][wd][lr])\(rdram, ctx, rt, ' + POINTER + r', (BZ_D\(\d+\))\)')
+QUAD = re.compile(r'bozo::(load|store)128\(rdram, ctx, rt, ' + POINTER + r', &BZ_(Q|VF)\((\d+)\)\)')
+PACKED = re.compile(r'BZ_Q\((\d+)\) = bozo::mmi::(p(?:add[su]?[bhw]|sub[su]?[bhw]|max[hw]|min[hw]|'
+                    r'ext[lu][bhw]|pac[bhw]|cpy[lu]d|and|or|nor|xor|ceq[bhw]|cgt[bhw]|s(?:ll|rl|ra)vw))'
+                    r'\(BZ_Q\((\d+)\), BZ_Q\((\d+)\)\)')
+PACKED_SHIFT = re.compile(r'BZ_Q\((\d+)\) = bozo::mmi::(ps(?:ll|rl|ra)[hw])\(BZ_Q\((\d+)\), (\d+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
 MOVE = re.compile(r'if \((BZ_D\(\d+\)) (==|!=) 0\) BZ_D\((\d+)\) = (BZ_D\(\d+\))')
 HILO = r'\(ctx->hi(1?), ctx->lo\1, BZ_W\(\d+\), BZ_W\(\d+\)\)'
@@ -60,6 +67,10 @@ HEAP_OPERATIONS = {
 
 
 def register(kind, index):
+    if kind == 'Q':
+        return f'cpu.r[{index}]'
+    if kind == 'VF':
+        return f'cpu.vu0_vf[{index}]'
     return f'cpu.fu[{index}]' if kind == 'F' else f'cpu.r[{index}].ud[0]'
 
 
@@ -108,11 +119,11 @@ class ObjectView:
         self.base = base
         self.fields = []
 
-    def use(self, line, displacement, width):
+    def use(self, line, displacement, size):
         offset = displacement
         if offset >= 0x80000000:
             offset -= 0x100000000
-        self.fields.append((line, offset, int(width[4:-2]) // 8))
+        self.fields.append((line, offset, size))
         return self.name + ', {offset}'
 
     def emit(self, lines):
@@ -124,7 +135,7 @@ class ObjectView:
         if start:
             base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
         for line, offset, _ in self.fields:
-            lines[line] = lines[line].format(offset=f'0x{offset - start:x}u')
+            lines[line] = lines[line].replace('{offset}', f'0x{offset - start:x}u')
         return self.fields[0][0], f'const auto {self.name} = memory.view({base}, 0x{end - start:x}u);'
 
 
@@ -170,6 +181,9 @@ class Leaf:
         return None
 
     def address(self, expr, width):
+        return self.location(expr, int(width[4:-2]) // 8)[0]
+
+    def location(self, expr, size, mask=0):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
@@ -178,24 +192,44 @@ class Leaf:
             value = self.constants.get(reg)
             if value is not None:
                 addr = (value + displacement) & 0xffffffff
+                lane = addr & mask
+                addr &= ~mask
                 if DATA <= addr < DATA_END or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
-                    return f'sc3::decomp::globals::{name}'
+                    return f'sc3::decomp::globals::{name}', f'{lane}u'
             source, offset = self.origin(reg)
             displacement = (offset + displacement) & 0xffffffff
         else:
             source, displacement = self.value(expr), 0
+        lane = '0u'
+        if mask:
+            low = displacement & mask
+            displacement &= ~mask
+            if low:
+                source = f'({source} + {low}u)'
+            lane = f'{source} & {mask}u'
+            source = f'({source} & ~{mask}u)'
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
-        return self.views[source].use(len(self.lines), displacement, width)
+        return self.views[source].use(len(self.lines), displacement, size), lane
+
+    def write(self, kind, address, value):
+        if self.stores == 128:
+            raise Unsupported
+        self.lines.append(f'memory.write<{kind}>({address}, {value});')
+        self.stores += 1
 
     def operand(self, match):
         kind, index = match.groups()
         key = ('F' if kind == 'F' else 'D', index)
-        value = self.values.get(key, register(*key))
+        value = self.values.get(key)
+        if value is None:
+            value = register(*key)
+            if kind != 'F' and ('Q', index) in self.values:
+                value = self.values['Q', index] + '.ud[0]'
         if key == ('D', '0'):
             value = '0ull'
         if kind == 'SW':
@@ -205,6 +239,34 @@ class Leaf:
         if key == ('D', '0') and kind == 'W':
             return '0u'
         return f'uint32_t({value})' if kind == 'W' else value
+
+    def quad(self, index):
+        full = self.values.get(('Q', index), register('Q', index))
+        low = self.values.get(('D', index))
+        if low is not None:
+            return f'Gpr128{{{{{low}, {full}.ud[1]}}}}'
+        return full
+
+    def wide_operation(self, text):
+        transfer = QUAD.fullmatch(text)
+        if transfer:
+            op, address, bank, index = transfer.groups()
+            field, _ = self.location(address, 16, 15)
+            kind = 'Gpr128' if bank == 'Q' else 'Vu0Vector'
+            if op == 'load':
+                self.define(bank, index, f'memory.read<{kind}>({field})')
+            else:
+                value = self.quad(index) if bank == 'Q' else self.values.get((bank, index), register(bank, index))
+                self.write(kind, field, value)
+            return True
+        packed = PACKED.fullmatch(text)
+        match = packed or PACKED_SHIFT.fullmatch(text)
+        if not match:
+            return False
+        dest, op, left, right = match.groups()
+        second = self.quad(right) if packed else right
+        self.define('Q', dest, f'bozo::mmi::{op}({self.quad(left)}, {second})')
+        return True
 
     def operation(self, expr):
         return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, ').replace('ctx->', 'cpu.'))
@@ -217,6 +279,23 @@ class Leaf:
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
+        if self.wide_operation(text):
+            return
+        partial = PARTIAL.fullmatch(text)
+        if partial:
+            dest, op, address, operand = partial.groups()
+            if bool(dest) != op.startswith('l'):
+                raise Unsupported
+            size = 8 if op[1] == 'd' else 4
+            kind = f'uint{size * 8}_t'
+            field, lane = self.location(address, size, size - 1)
+            word = f'memory.read<{kind}>({field})'
+            merged = f'bozo::unaligned::{op}({word}, {lane}, {self.value(operand)})'
+            if dest:
+                self.define('D', dest, merged)
+            else:
+                self.write(kind, field, merged)
+            return
         if any(pattern.fullmatch(text) for pattern in (DIVISION, PRODUCT, FLOAT_COMPARE, FLOAT_ACCUMULATE)):
             self.lines.append(self.operation(text) + ';')
             return
@@ -229,11 +308,8 @@ class Leaf:
             return
         store = STORE.fullmatch(text)
         if store:
-            if self.stores == 128:
-                raise Unsupported
             kind, address, value = store.groups()
-            self.lines.append(f'memory.write<{kind}>({self.address(address, kind)}, {self.value(value)});')
-            self.stores += 1
+            self.write(kind, self.address(address, kind), self.value(value))
             return
         assign = ASSIGN.fullmatch(text)
         if not assign:
@@ -252,13 +328,17 @@ class Leaf:
         self.define(kind, index, expr, constant, origin)
 
     def define(self, kind, index, expr, constant=None, origin=None):
-        if kind == 'D' and (index == '0' or (index == '31' and not self.allow_link)):
+        if kind != 'F' and index == '0':
+            raise Unsupported
+        if kind in ('D', 'Q') and index == '31' and not self.allow_link:
             raise Unsupported
         name = f'value{len(self.lines)}'
-        width = 'uint32_t' if kind == 'F' else 'uint64_t'
+        width = {'F': 'uint32_t', 'D': 'uint64_t', 'Q': 'Gpr128', 'VF': 'Vu0Vector'}[kind]
         self.lines.append(f'const {width} {name} = {expr};')
+        if kind == 'Q':
+            self.values.pop(('D', index), None)
         self.values[kind, index] = name
-        if kind == 'D':
+        if kind in ('D', 'Q'):
             self.origins.pop(index, None)
             if origin is not None:
                 self.origins[index] = origin

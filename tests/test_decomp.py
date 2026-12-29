@@ -55,6 +55,55 @@ def call_body(setup=READ, finish=WRITE, delay='BZ_D(4) = BZ_D(2);', ret=''):
 
 
 class LiftTests(unittest.TestCase):
+    def test_partial_words_bind_aligned_fields_and_forward_merges(self):
+        steps = ['BZ_D(4) = 0x470000ull;',
+                 'BZ_D(2) = bozo::ldl(rdram, ctx, rt, (BZ_W(4) + 0xau), BZ_D(2));',
+                 'BZ_D(2) = bozo::ldr(rdram, ctx, rt, (BZ_W(4) + 0x3u), BZ_D(2));',
+                 'bozo::swr(rdram, ctx, rt, (BZ_W(5) + 0xffffffffu), BZ_D(2));']
+        symbols = {}
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x470008: 'field0', 0x470000: 'field1'})
+        self.assertIn('bozo::unaligned::ldl(memory.read<uint64_t>(sc3::decomp::globals::field0), 2u,', text)
+        self.assertIn('bozo::unaligned::ldr(memory.read<uint64_t>(sc3::decomp::globals::field1), 3u, value1)', text)
+        self.assertIn('memory.view(((uint32_t(cpu.r[5].ud[0]) + 3u) & ~3u) - 0x4u, 0x4u)', text)
+        self.assertIn('bozo::unaligned::swr(memory.read<uint32_t>(object0, 0x0u)', text)
+
+    def test_scalar_write_preserves_the_loaded_high_lane_for_packed_and_memory_uses(self):
+        steps = ['bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(2));',
+                 'BZ_D(2) = BZ_D(2) + BZ_D(5);',
+                 'BZ_Q(3) = bozo::mmi::pminw(BZ_Q(2), BZ_Q(4));',
+                 'bozo::store128(rdram, ctx, rt, (BZ_W(4) + 0x10u), &BZ_Q(2));']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.view((uint32_t(cpu.r[4].ud[0]) & ~15u), 0x20u)', text)
+        self.assertIn('value1 = value0.ud[0] + cpu.r[5].ud[0];', text)
+        self.assertEqual(text.count('Gpr128{{value1, value0.ud[1]}}'), 2)
+        self.assertLess(text.index('cpu.r[2] = value0;'), text.index('cpu.r[2].ud[0] = value1;'))
+
+    def test_wide_assignment_replaces_scalar_origin_and_keeps_vector_bank_separate(self):
+        steps = ['BZ_D(4) = 0x470000ull;', 'BZ_Q(4) = bozo::mmi::psrlw(BZ_Q(5), 1);',
+                 'bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_VF(4));',
+                 'bozo::store128(rdram, ctx, rt, BZ_W(6), &BZ_VF(4));']
+        symbols = {}
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {})
+        self.assertIn('uint32_t(value1.ud[0]) & ~15u', text)
+        self.assertIn('memory.write<Vu0Vector>(object1, 0x0u, value2);', text)
+        self.assertNotIn('cpu.r[4].ud[0] =', text)
+
+    def test_wide_effects_reject_reserved_registers_unknown_ops_and_store_overflow(self):
+        store = 'bozo::store128(rdram, ctx, rt, BZ_W(4), &BZ_Q(2));'
+        for step in ('bozo::load128(rdram, ctx, rt, BZ_W(5), &BZ_Q(0));',
+                     'bozo::load128(rdram, ctx, rt, BZ_W(5), &BZ_VF(0));',
+                     'BZ_Q(31) = bozo::mmi::por(BZ_Q(4), BZ_Q(5));',
+                     'BZ_Q(2) = bozo::mmi::unknown(BZ_Q(4), BZ_Q(5));',
+                     'BZ_D(4) = bozo::sdl(rdram, ctx, rt, BZ_W(5), BZ_D(2));',
+                     'bozo::ldl(rdram, ctx, rt, BZ_W(5), BZ_D(2));',
+                     '\n'.join([store] * 128 + ['bozo::sdl(rdram, ctx, rt, BZ_W(5), BZ_D(2));'])):
+            self.assertEqual(lift.lift('100008', body(step + '\n'))[0], 'unsupported')
+
     def test_call_bindings_are_shared_but_registers_are_reloaded(self):
         symbols = {}
         setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
