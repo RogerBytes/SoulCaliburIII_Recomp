@@ -200,6 +200,7 @@ class Leaf:
         self.values = {}
         self.elidable = {}
         self.word_values = set()
+        self.pointers = {}
         self.writebacks = {}
         self.stores = 0
         self.constants = {'0': 0}
@@ -233,6 +234,9 @@ class Leaf:
         add = ADD_IMMEDIATE.fullmatch(expr)
         if add and self.constants.get(add[1]) == (constant + 0x8000) & 0xffff0000:
             return binding(constant)
+        copy = COPY.fullmatch(expr)
+        if copy:
+            return self.pointers.get(self.values.get(('D', copy[1])))
         union = OR_IMMEDIATE.fullmatch(expr)
         if union and self.values.get(('D', union[1])) in self.word_values and int(union[2], 16) <= 0xffff:
             if self.constants.get(union[1]) == constant & 0xffff0000:
@@ -298,10 +302,13 @@ class Leaf:
         view = self.views[source]
         return view.use(len(self.lines), displacement, size), f'{view.name}.lane' if mask else '0u'
 
-    def write(self, kind, address, value):
+    def write(self, kind, address, value, pointer=None):
         if self.stores == 128:
             raise Unsupported
-        self.lines.append(f'memory.write<{kind}>({address}, {value});')
+        if pointer:
+            self.lines.append(f'memory.writeAddress({address}, sc3::decomp::{pointer}{{}});')
+        else:
+            self.lines.append(f'memory.write<{kind}>({address}, {value});')
         self.stores += 1
 
     def operand(self, match):
@@ -438,7 +445,9 @@ class Leaf:
         store = STORE.fullmatch(text)
         if store:
             kind, address, value = store.groups()
-            self.write(kind, self.address(address, kind), self.value(value))
+            word = re.fullmatch(r'BZ_W\((\d+)\)', value) if kind == 'uint32_t' else None
+            pointer = self.pointers.get(self.values.get(('D', word[1]))) if word else None
+            self.write(kind, self.address(address, kind), self.value(value), pointer)
             return
         assign = ASSIGN.fullmatch(text)
         if not assign:
@@ -460,6 +469,7 @@ class Leaf:
                 expr == f'0x{constant:x}ull' or expr.startswith('bozo::sx32(')):
             self.word_values.add(self.values[kind, index])
         if field:
+            self.pointers[self.values[kind, index]] = field
             self.writebacks[self.values[kind, index]] = f'sc3::decomp::{field}{{}}.writeAddress(cpu, {index});'
 
     def define(self, kind, index, expr, constant=None, origin=None):

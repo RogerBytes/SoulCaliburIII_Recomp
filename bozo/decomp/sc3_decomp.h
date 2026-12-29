@@ -211,6 +211,18 @@ namespace sc3::decomp
             });
         }
 
+        template<Section Area, uint32_t Offset>
+        void writeAddress(const View &object, uint32_t offset, Field<Area, Offset> field)
+        {
+            write<uint32_t>(object, offset, field.guestAddress());
+        }
+
+        template<Section Dest, uint32_t At, Section Area, uint32_t Offset>
+        void writeAddress(Field<Dest, At> target, Field<Area, Offset> field)
+        {
+            write<uint32_t>(target, field.guestAddress());
+        }
+
         uint8_t *destination(const Store &store) const { return store.target.write(); }
         bool matches() const;
         void commit() const;
