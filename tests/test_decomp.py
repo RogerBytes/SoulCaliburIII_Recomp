@@ -45,6 +45,13 @@ def conditional_body(prefix='', delay='', likely='', fallthrough='', suffix='', 
                           '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
 
 
+def diamond_body(left, right, suffix, likely=''):
+    source = conditional_body(likely=likely, fallthrough=left + ' goto L_100030;',
+                              suffix=right + '\nL_100030:;\n' + suffix)
+    return source.replace('        case 0x100008u:',
+                          '        case 0x100030u: goto L_100030;\n        case 0x100008u:')
+
+
 def call_body(setup=READ, finish=WRITE, delay='BZ_D(4) = BZ_D(2);', ret=''):
     call = (f'BZ_D(31) = 0x100020ull; {delay} if (bozo::checkpoint(rdram, ctx, rt, 8, 0x200008u)) return; '
             'func_0x200008(rdram, ctx, rt); if (BOZO_UNLIKELY(ctx->pc != 0x100020u || ctx->leaving)) return;')
@@ -64,6 +71,32 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_forward_jump_executes_delay_on_left_and_merges_constant_bindings(self):
+        for alternate, shared in (('0x46e608', True), ('0x46e60c', False)):
+            source = diamond_body('BZ_D(4) = 0x46e608ull;', f'BZ_D(4) = {alternate}ull;', WRITE)
+            kind, text = lift.lift('100008', source)
+            self.assertEqual(kind, 'conditional')
+            self.assertIn('if (!taken)', text)
+            self.assertLess(text.index('0x46e608ull'), text.index('else'))
+            self.assertNotIn('goto', text)
+            self.assertEqual('globals::frameNumber' in text, shared)
+            self.assertEqual('memory.view(' in text, not shared)
+            self.assertEqual(text.count('memory.write'), 1)
+
+    def test_likely_delay_precedes_only_the_taken_arm(self):
+        source = diamond_body(READ, WRITE, 'BZ_D(2) = BZ_D(0);', likely='BZ_D(4) = 0x46e608ull; ')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'conditional')
+        self.assertLess(text.index('memory.read'), text.index('else'))
+        self.assertLess(text.index('else'), text.index('0x46e608ull'))
+        self.assertLess(text.index('0x46e608ull'), text.index('globals::frameNumber'))
+
+    def test_diamond_store_limit_includes_shared_suffix_and_longer_arm(self):
+        source = diamond_body('\n'.join([WRITE] * 127), WRITE, WRITE)
+        self.assertEqual(lift.lift('100008', source)[0], 'conditional')
+        self.assertIsNone(lift.lift('100008', source.replace('L_100030:;', 'L_100030:;\n' + WRITE))[1])
+        self.assertIsNone(lift.lift('100008', source.replace('goto L_100030;\nL_', 'goto L_100020;\nL_'))[1])
+
     def test_indexed_data_uses_static_owner_and_original_index_value(self):
         steps = ['BZ_D(2) = 0x470000ull;', 'BZ_D(5) = BZ_D(6);',
                  'BZ_D(4) = bozo::sx32(BZ_W(5) + BZ_W(2));',
