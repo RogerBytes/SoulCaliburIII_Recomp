@@ -64,6 +64,31 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_return_block_branch_preserves_internal_resume_entry(self):
+        guard = ('{ const bool c = BZ_D(2) == BZ_D(0); if (c) { ' + WRITE + ' goto L_100040; } }\n' +
+                 READ + '\nL_100040:;\nBZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));')
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100040u: return finish_0x100008(rdram, ctx, rt, entry);', driver)
+        self.assertNotIn('goto L_100040;', driver)
+        self.assertIn('case 0x100020u: goto L_100020;', driver)
+        self.assertIn('case 0x100040u: goto L_100040;', text)
+        self.assertIn('const bool taken = cpu.r[2].ud[0] == 0ull;', text)
+        self.assertIn('cpu.r[31].ud[0] = value0;', text)
+        self.assertEqual(text.count('bozo::checkpoint('), 1)
+
+    def test_final_branch_cannot_jump_back_into_setup_or_clobber_the_return_slot(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100040; } }\n' + WRITE + '\nL_100040:;'
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        for bad in (source.replace('goto L_100040; }', 'goto L_100020; }'),
+                    source.replace('ctx->pc = target;', 'BZ_D(31) = BZ_D(2); ctx->pc = target;'),
+                    source.replace('L_100040:;', 'L_100048:;')):
+            self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
     def test_guarded_tail_return_with_the_same_pc_selects_by_route(self):
         source = conditional_body(prefix=READ, delay=WRITE,
                                   fallthrough='BZ_D(31) = BZ_D(6); func_0x200008(rdram, ctx, rt); return;',

@@ -332,6 +332,15 @@ int main()
                             bozo::decomp::store<uint32_t>(image, 0x53cd38, 0x830000);
                         }
                     }
+                    if (item.address == 0x1283a8 && i == 4)
+                    {
+                        entry = 0x1283cc;
+                        input.r[2].ud[0] = 0;
+                        input.r[16].ud[0] = 0x810000;
+                        input.r[29].ud[0] = 0x400000;
+                        for (auto *image : {ram.data(), actual.data()})
+                            bozo::decomp::store<uint32_t>(image, 0x810000, 0xdeadbeef);
+                    }
                 }
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
@@ -404,6 +413,8 @@ int main()
                 bool mismatch = tailCalls != expectedTails || calls != expectedCalls ||
                                 std::memcmp(expectedArguments, arguments, argumentBytes) ||
                                 std::memcmp(&copy, &input, sizeof(input)) != 0;
+                if (item.address == 0x1283a8 && entry == 0x1283cc)
+                    mismatch |= bozo::decomp::load<uint32_t>(actual.data(), 0x810000) != 0xdeadbeef;
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
