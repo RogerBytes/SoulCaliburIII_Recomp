@@ -414,6 +414,28 @@ class LiftTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify.call_case(text.replace(dispatch, direct), source, '100008')
 
+    def test_dynamic_destination_is_captured_before_link_and_delay_writes(self):
+        source = chain_body().replace('BZ_D(31) = 0x100030ull;',
+                                      '{ const uint32_t target = BZ_W(4); BZ_D(31) = 0x100030ull;')
+        source = source.replace('5, 0x200008u)) return; func_0x200008(rdram, ctx, rt);',
+                                '5, target)) return; bozo_call_indirect(rdram, ctx, rt, target);')
+        source = source.replace('|| ctx->leaving)) return;\nL_100030:;', '|| ctx->leaving)) return; }\nL_100030:;')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        capture = text.index('memory.transfer = uint32_t(cpu.r[4].ud[0]);')
+        link = text.index('cpu.pc + 0x10u;')
+        self.assertLess(capture, link)
+        self.assertLess(link, text.index('cpu.r[4].ud[0] =', link))
+        self.assertIn('return target; }', text)
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('const uint32_t target = sc3::decomp::runGuarded(', driver)
+        self.assertEqual(driver.count('bozo_call_indirect('), 1)
+        checked, _ = verify.call_case(text, source, '100008')
+        self.assertEqual(checked.count('simulateCall(ctx, target);'), 2)
+        for bad in (source.replace('5, target', '5, 0x200008u'), source.replace('rt, target);', 'rt, 0x200008u);'),
+                    source.replace('target = BZ_W(4)', 'target = BZ_W(32)')):
+            self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
     def test_rejected_calls_publish_no_bindings(self):
         setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
         valid = call_body(setup)
