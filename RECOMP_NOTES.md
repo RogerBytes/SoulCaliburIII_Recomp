@@ -45,6 +45,12 @@ variable `SC3_DECOMP` selects which implementation runs.
 start address, exclusive end and conversion decision. This counts generated bodies. Only the check log counts
 calls actually exercised. Generated files stay local.
 
+The generator also writes `sc3_globals.h` for constant references into the US global data region.
+It tracks literal register definitions until reassignment and folds the low 32 bits of base plus displacement.
+Native builds select the owning record or global block and its field offset at compile time. Dynamic
+pointers still go through the runtime bridge. Flat builds and custom resolvers use the original address.
+The register values left for a generated caller keep their original bit patterns.
+
 The generator handles straight-line integer and float-bit operations and up to sixteen stores, including the
 return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
 the same trial, including reads spanning several writes. A later write inside a pending write replaces just
