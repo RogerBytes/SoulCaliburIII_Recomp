@@ -91,7 +91,7 @@ Frames spanning pages use segmented views, and custom resolvers still see each
 access. Resuming through a new invocation starts with an empty binding.
 
 The generator handles straight-line code and leaf routines with nested or sequential forward
-integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
+integer and floating-point branches, including several guards sharing an exit. Crossing branches, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
 while a branch-likely slot executes only on the taken path. A forward jump over the
@@ -101,6 +101,14 @@ views. For example, the texture scroll routine at 0x10B2F8 skips all four scratc
 when the second argument is zero. At a join, a register keeps its constant binding only if
 every path reaching the join agrees on its value. An early return runs its own delay slot
 and skips the rest of the routine.
+
+Single loops with a conditional backward branch use separate trials for setup,
+each iteration and cleanup. An optional initial guard can jump to cleanup.
+The branch samples its condition before the delay slot. Each iteration commits
+before the scheduler charges a taken branch. A yield resumes at the loop header
+without repeating setup. The differential tests bound execution with a cycle
+limit and require ordinary entry, resumption, a yield and a normal exit. Guarded
+loops must also exercise a bypass and a direct resume at cleanup.
 
 For a straight-line routine ending in a tail call, the generator lifts the setup through
 the jump's delay slot. The setup may save and reload the return register. The trial keeps
@@ -155,7 +163,9 @@ comparison bit and division flag. A branch samples the comparison bit before any
 in its delay slot. Each general or floating-point register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
-completely. A partial overlap with neither write containing the other discards the trial.
+completely. When a new write overlaps just one end of an earlier write, the trial
+retains the uncovered bytes at their original location. The pending pieces stay
+disjoint even when writes use different mirrors of the same memory.
 Left and right word and doubleword operations bind the aligned word and pass its contents
 and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending writes,
 even when the two words lie on different heap pages. Quadword transfers round the effective
