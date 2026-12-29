@@ -42,9 +42,14 @@ static void check(uint8_t *ram)
     set(page + 3, uint16_t{17});
     const auto lines = memory::displaySettings(ram);
     assert(lines.vblankLine() == 0xfffa && lines.markedLine() == 17);
+    set(kRamBytes - 4, 0.875f);
     state.settings = kRamBytes - 0xe4;
+    assert(memory::displaySettings(ram).hasFade() && memory::displaySettings(ram).fade() == 0.875f);
+    ++state.settings;
     assert(!memory::displaySettings(ram).hasFade() && memory::displaySettings(ram).hasBrightness());
-    state.settings = kRamBytes;
+    state.settings = kRamBytes - 0x58;
+    assert(memory::displaySettings(ram).hasBrightness() && memory::displaySettings(ram).brightness() == 0.875f);
+    ++state.settings;
     assert(!memory::displaySettings(ram).hasBrightness());
     set(addr::Scene + 0x54, 0.625f);
     assert(memory::sceneState(ram).brightness() == 0.625f);
