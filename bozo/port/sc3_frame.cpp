@@ -1,6 +1,7 @@
 // A frame on BozoEngine with no GS: the kick 0x10F098 in C++ (the draws go to the renderer, the state the GS handler
 // 0x10E658 leaves behind is written at once), the game's DMA driver answered at its own functions so no chain is ever
 // linked or sent, and the frame ends in the main loop's Timer 3 wait.
+#include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_scene.h"
 #include "sc3_port.h"
@@ -92,7 +93,7 @@ namespace sc3::frame
             }
             if (task == ~0u || get<uint32_t>(rdram, task + 0x14u) != calls->update)
             {
-                const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+                const uint32_t frame = memory::frameState(rdram).number;
                 if (task == ~0u && frame - lastSearch < 8u)
                     return ~0u;
                 lastSearch = frame;
@@ -177,7 +178,7 @@ namespace sc3::frame
             const uint32_t file = getRegU32(ctx, 5);
             if (file >= 0x100000u && file <= kRamBytes - 16u && *sc3::memory::at(rdram, file + 5u) == 0u && *sc3::memory::at(rdram, file + 7u) == 0u)
                 std::fprintf(stderr, "[sc3:frame] 0x1177E0 file 0x%x has no entries: index %u, packet 0x%x, ra 0x%x, frame %u, words %08x %08x %08x %08x\n", file,
-                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), get<uint32_t>(rdram, addr::FrameNumber), get<uint32_t>(rdram, file),
+                             getRegU32(ctx, 6), getRegU32(ctx, 4), getRegU32(ctx, 31), memory::frameState(rdram).number, get<uint32_t>(rdram, file),
                              get<uint32_t>(rdram, file + 4u), get<uint32_t>(rdram, file + 8u), get<uint32_t>(rdram, file + 12u));
             fn::FileUpload(rdram, ctx, runtime);
         }
@@ -213,7 +214,7 @@ namespace sc3::frame
             static uint32_t last = 0xFFFFFFFFu;
             if (!on)
                 return;
-            const uint32_t frame = get<uint32_t>(rdram, addr::FrameNumber);
+            const uint32_t frame = memory::frameState(rdram).number;
             if (memory::sceneState(rdram).id != last)
             {
                 last = memory::sceneState(rdram).id;
@@ -387,38 +388,10 @@ namespace sc3::frame
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        struct FrameRecords
-        {
-            memory::FrameState &frame;
-            uint32_t &kicked;
-        };
-
-        FrameRecords frameRecords(uint8_t *rdram)
-        {
-            using memory::FrameState;
-            constexpr uint32_t base = addr::FrameNumber - offsetof(FrameState, number);
-            static_assert(base % alignof(FrameState) == 0);
-            static_assert(base + offsetof(FrameState, finished) == addr::FinishFlag);
-            static_assert(base + offsetof(FrameState, noPackets) == addr::NoPacketsByte);
-            static_assert(base + offsetof(FrameState, overBudget) == addr::OverBudget);
-            static_assert(base + offsetof(FrameState, skipped) == addr::FrameSkipped);
-            static_assert(base + offsetof(FrameState, finishCount) == addr::FinishCount);
-#ifdef SC3_NATIVE_MEMORY
-            static_assert(base == memory::frameBase);
-            static_assert(addr::KickedFrameNumber == memory::heapStateBase + offsetof(memory::HeapState, kickedFrame));
-            if (memory::enabled)
-            {
-                auto &storage = *reinterpret_cast<memory::Storage *>(rdram);
-                return {storage.frame, storage.allocator.kickedFrame};
-            }
-#endif
-            return {*reinterpret_cast<FrameState *>(memory::at(rdram, base, sizeof(FrameState))),
-                    *reinterpret_cast<uint32_t *>(memory::at(rdram, addr::KickedFrameNumber, sizeof(uint32_t)))};
-        }
-
         void frameKick(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            auto [frame, kicked] = frameRecords(rdram);
+            auto &frame = memory::frameState(rdram);
+            auto &kicked = memory::kickedFrame(rdram);
             auto &renderer = memory::rendererState(rdram);
             auto &lists = memory::frameLists(rdram);
             const auto [signalsA, signalsB] = memory::frameSignals(rdram);

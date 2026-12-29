@@ -5,6 +5,8 @@
 // (set up), 0x1F8598 (each object's volume: two GIF streams by the sign of a triangle's winding, adding and taking away in a
 // count target), 0x1F7530 (the count resolved) and 0x1F6C48 (the frame blended toward the shadow colour where it counted): the
 // count is the Renderer's stencil.
+#include "sc3_display_state.h"
+#include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_memory.h"
@@ -416,7 +418,7 @@ namespace sc3::offscreen
         {
             returnFrom(ctx);
             const int8_t before = peek<int8_t>(addr::ShadowFlags);
-            uint8_t flags = peek<uint8_t>(addr::Game + 0xAC1u) == 0u && peek<int8_t>(addr::ShadowWanted) > 0 ? 1u : 0u;
+            uint8_t flags = memory::frameState(g_rdram).inlineEffects == 0u && peek<int8_t>(addr::ShadowWanted) > 0 ? 1u : 0u;
             poke<uint8_t>(addr::ShadowFlags, flags);
             if (flags == 0u)
             {
@@ -424,7 +426,7 @@ namespace sc3::offscreen
                 taskDone();
                 return;
             }
-            if (peek<uint8_t>(addr::Game + 0xACBu) != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
+            if (memory::frameState(g_rdram).noPackets != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
                 poke<uint8_t>(addr::ShadowFlags, flags | 4u);
             if (peek32(peek32(kSpr + 0x24u) + 0x40u) == 0u)
             {
@@ -582,7 +584,7 @@ namespace sc3::offscreen
         void shadowDarken(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             returnFrom(ctx);
-            if (peek<uint8_t>(addr::Game + 0xACBu) != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
+            if (memory::frameState(g_rdram).noPackets != 0u || peek32(peek32(addr::EnvState) + 0x158u) == 0u)
                 return;
             const uint8_t flags = peek<uint8_t>(addr::ShadowFlags);
             if (flags == 0u)
@@ -660,7 +662,7 @@ namespace sc3::offscreen
     {
         if (ot::hidden(addr::DisplayCopy))
             return;
-        const uint32_t display = load32(rdram, addr::Display);
+        const uint32_t display = memory::displayState(rdram).settings;
         if (display == 0u)
             return;
         bozo::render::Material copy = targetCopy(0u, 0u);

@@ -1,5 +1,6 @@
 // What the game loads, told to the subsystems that find their data by where it was read from (ROOT.OLK's leaves): its first
 // index request (0x150418: ROOT.OLK's sector), each sceCdRead, each memcpy of a model.
+#include "sc3_frame_state.h"
 #include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
@@ -72,7 +73,7 @@ namespace sc3::loads
         {
             static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
             if (trace)
-                std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", *reinterpret_cast<const uint32_t *>(sc3::memory::at(rdram, addr::FrameNumber)), getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
+                std::fprintf(stderr, "[sc3:cd] f%u %x %x %x\n", memory::frameState(rdram).number, getRegU32(ctx, 4), getRegU32(ctx, 5), getRegU32(ctx, 6));
             const R5900Context arguments = *ctx;
             textures::noteReadBefore(rdram, ctx);
             meshes::noteReadBefore(rdram, ctx);

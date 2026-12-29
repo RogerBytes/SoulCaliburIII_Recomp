@@ -3,6 +3,7 @@
 // the table entered from inside the list. The VIF1 channel plays the VIF1 list. The two lists stop at each other's sync
 // points (0x10F9D0), so a segment of the GIF list and its VIF1 counterpart are drawn together, the uploads and 2D of the
 // GIF side first. No chain is built or read: the rewritten builders and hooks append here what the game would have linked.
+#include "sc3_display_state.h"
 #include "sc3_renderer.h"
 #include "sc3_scene.h"
 #include "sc3_memory.h"
@@ -238,7 +239,7 @@ namespace sc3::ot
     static void galleryFadeIn(uint8_t *rdram)
     {
         static uint32_t dark = 0;
-        const uint32_t display = word(rdram, addr::Display);
+        const uint32_t display = memory::displayState(rdram).settings;
         auto &scene = memory::sceneState(rdram);
         if (scene.id != 0x1Fu || display == 0u || display >= kRamBytes)
         {
@@ -386,7 +387,7 @@ namespace sc3::ot
         draw::setFilm(film != nullptr);
         // The Modern interface's title band follows the screen's fade: the display's fade to black, and how much of the
         // picture shows (its brightness, the scene's own fade).
-        if (const uint32_t display = word(rdram, addr::Display); twoD::modernUi() && display != 0u && display < kRamBytes - 0xE4u)
+        if (const uint32_t display = memory::displayState(rdram).settings; twoD::modernUi() && display != 0u && display < kRamBytes - 0xE4u)
         {
             float fade = 0.0f, bright = 0.0f, sceneFade = 0.0f;
             const uint32_t bits = word(rdram, display + 0xE0u), brightBits = word(rdram, display + 0x54u),
