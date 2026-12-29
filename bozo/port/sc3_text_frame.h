@@ -4,6 +4,7 @@
 #include "sc3_text_state.h"
 
 #include <cstring>
+#include <string>
 
 namespace sc3::memory
 {
@@ -71,6 +72,19 @@ namespace sc3::memory
 
         uint8_t glyph(uint32_t index) const { return field<uint8_t>(0x10 + index); }
         bool hasText() const { return glyph(0) != 0; }
+
+        std::string text() const
+        {
+            std::string result;
+            for (uint32_t i = 0; i < layout() - buffer(); ++i)
+            {
+                const auto code = glyph(i);
+                if (!code)
+                    break;
+                result.push_back(static_cast<char>(code));
+            }
+            return result;
+        }
 
         void validateOutput()
         {

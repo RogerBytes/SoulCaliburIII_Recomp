@@ -58,7 +58,6 @@ namespace sc3
         constexpr uint64_t kMovieKey = 1ull << 63;
         constexpr uint32_t kGlowPage = 0x2C40u;
         constexpr uint32_t kMovieSlots = 3u; // pictures a draw may still be waiting to use from the GS thread
-        constexpr uint32_t kScratchpad = 0x70000000u;
         constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kTagRegs = 0x100u;
         constexpr uint32_t kTexelsReg = 0x101u, kPaletteReg = 0x102u; // the page's records in the 2D texture pack
@@ -232,14 +231,6 @@ namespace sc3
         }
 
         void callOriginal(uint32_t address, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { originalOf(address)(rdram, ctx, runtime); }
-
-        // EE memory or the scratchpad (the game keeps stacks and packets there), aligned to the access.
-        uint8_t *guest(uint32_t address, uint32_t size)
-        {
-            if ((address & 0xF0000000u) == kScratchpad)
-                return g_state.scratchpad + (address & 0x3FFFu & ~(size - 1u));
-            return sc3::memory::at(g_state.rdram, address & kRamMask & ~(size - 1u), size);
-        }
 
         // ---- where the game loaded ROOT.OLK's leaves (the 2D pack's register blocks are keyed by leaf and offset)
 
@@ -1340,13 +1331,8 @@ namespace sc3
                 return;
             if (!call.dry && plugins::wantsText())
             {
-                const uint32_t at = c.buffer();
-                const bool scratch = (at & 0xF0000000u) == kScratchpad;
-                const size_t room = std::min<size_t>(4096u, scratch ? 0x4000u - (at & 0x3FFFu) : kRamMask + 1u - (at & kRamMask));
-                const char *bytes = reinterpret_cast<const char *>(guest(at, 1u));
-                const void *end = std::memchr(bytes, 0, room);
-                plugins::text(bytes, end ? static_cast<size_t>(static_cast<const char *>(end) - bytes) : room, (x0 - 27648.0f) / 16.0f,
-                              (y0f - 29184.0f) / 16.0f);
+                const auto text = c.text();
+                plugins::text(text.data(), text.size(), (x0 - 27648.0f) / 16.0f, (y0f - 29184.0f) / 16.0f);
             }
             while (true)
             {
