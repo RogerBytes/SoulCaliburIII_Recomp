@@ -3237,8 +3237,7 @@ namespace sc3
             return f0;
         }
 
-        bool effectHorizon(EffectBuild &b, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t file, const float above[4],
-                           const float below[4], uint32_t flagA, uint32_t flagB, float halfWidth, float halfHeight, float lightHeight)
+        bool effectHorizon(EffectBuild &b, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const memory::ScreenEffect &effect)
         {
             const uint32_t frame = (getRegU32(ctx, 29) - 0x200u) & ~0xFu;
             if (callGame(addr::Roll, rdram, ctx, runtime, addr::EffectCamera, 0u, frame) != 0.0f)
@@ -3258,7 +3257,7 @@ namespace sc3
             const float inv = 1.0f / std::sqrt(ps2_fadd(ps2_fadd(ps2_fmul(dir[0], dir[0]), ps2_fmul(dir[1], dir[1])), ps2_fmul(dir[2], dir[2])));
             for (int i = 0; i < 3; ++i)
                 dir[i] = ps2_fmul(dir[i], inv);
-            light[1] = lightHeight;
+            light[1] = effect.lightHeight;
             float p[4];
             for (int i = 0; i < 3; ++i)
                 p[i] = light[i] + dir[i] * 10000.0f;
@@ -3273,8 +3272,8 @@ namespace sc3
                 acc = acc + peekFloat(m + 0x20u + static_cast<uint32_t>(i) * 4u) * p[2];
                 q[i] = acc + peekFloat(m + 0x30u + static_cast<uint32_t>(i) * 4u) * p[3];
             }
-            const int32_t yBottom = ps2FpuCvtWS(ps2_fadd(halfHeight, 4096.0f)) << 3;
-            const int32_t yTop = ps2FpuCvtWS(ps2_fsub(4096.0f, halfHeight)) << 3;
+            const int32_t yBottom = ps2FpuCvtWS(ps2_fadd(effect.halfHeight, 4096.0f)) << 3;
+            const int32_t yTop = ps2FpuCvtWS(ps2_fsub(4096.0f, effect.halfHeight)) << 3;
             int32_t split;
             if (q[3] < 0.08f)
                 split = q[1] < 0.0f ? yTop : yBottom + 1;
@@ -3282,29 +3281,17 @@ namespace sc3
                 split = ps2FpuCvtWS(ps2_fmul(ps2_fsub(ps2_fadd(ps2_fdiv(q[1], q[3]), view.horizonY()), 224.0f), 16.0f));
             if (yBottom < split)
             {
-                effectFill(b, file, above, flagA, flagB);
+                effectFill(b, effect.file, effect.above, effect.flagA, effect.flagB);
                 return true;
             }
             if (split <= yTop)
             {
-                effectFill(b, file, below, flagA, flagB);
+                effectFill(b, effect.file, effect.below, effect.flagA, effect.flagB);
                 return true;
             }
-            const int32_t x1 = ps2FpuCvtWS(ps2_fmul(ps2_fadd(halfWidth, 4096.0f), 8.0f));
-            const int32_t x0 = ps2FpuCvtWS(ps2_fmul(ps2_fsub(4096.0f, halfWidth), 8.0f));
-            return effectBands(b, (flagA & 1u) | ((flagB & 1u) << 1), x0, yTop, split, x1, yBottom, above, below);
-        }
-
-        // The colours both entries hand 0x12B7D0 / 0x13B8C0: the view's +0x90 (above) and +0x80 (below) times +0x7C, w 0.
-        void effectColours(uint32_t view, float above[4], float below[4])
-        {
-            const float k = peekFloat(view + 0x7Cu);
-            for (int i = 0; i < 3; ++i)
-            {
-                above[i] = peekFloat(view + 0x90u + static_cast<uint32_t>(i) * 4u) * k;
-                below[i] = peekFloat(view + 0x80u + static_cast<uint32_t>(i) * 4u) * k;
-            }
-            above[3] = below[3] = 0.0f;
+            const int32_t x1 = ps2FpuCvtWS(ps2_fmul(ps2_fadd(effect.halfWidth, 4096.0f), 8.0f));
+            const int32_t x0 = ps2FpuCvtWS(ps2_fmul(ps2_fsub(4096.0f, effect.halfWidth), 8.0f));
+            return effectBands(b, (effect.flagA & 1u) | ((effect.flagB & 1u) << 1), x0, yTop, split, x1, yBottom, effect.above, effect.below);
         }
 
         void effectDraw(const EffectBuild &b, uint64_t key)
@@ -3336,14 +3323,9 @@ namespace sc3
                 callOriginal(addr::EffectLayer, rdram, ctx, runtime);
                 return;
             }
-            const uint32_t view = getRegU32(ctx, 4);
-            float above[4], below[4];
-            effectColours(view, above, below);
-            const uint64_t flags = peek64(view + 0xE8u);
+            const auto effect = memory::DrawView(s.rdram, getRegU32(ctx, 4)).effect();
             EffectBuild b;
-            const bool drafted = effectHorizon(b, rdram, ctx, runtime, peek32(view + 4u), above, below, static_cast<uint32_t>(flags >> 24) & 1u,
-                                               static_cast<uint32_t>(flags >> 32) & 1u, peekFloat(view + 0x18u), peekFloat(view + 0x1Cu),
-                                               peekFloat(view + 0x78u));
+            const bool drafted = effectHorizon(b, rdram, ctx, runtime, effect);
             if (!drafted)
             {
                 ++stats.toGs;
@@ -3394,17 +3376,13 @@ namespace sc3
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
-            float above[4], below[4];
-            effectColours(view, above, below);
-            const uint64_t flags = peek64(view + 0xE8u);
-            const uint32_t flagA = static_cast<uint32_t>(flags >> 24) & 1u, flagB = static_cast<uint32_t>(flags >> 32) & 1u;
+            const auto effect = memory::DrawView(s.rdram, view).effect();
             EffectBuild b;
             bool drafted = true;
             if (wanted == 0u)
-                effectFill(b, peek32(view + 4u), above, flagA, flagB);
+                effectFill(b, effect.file, effect.above, effect.flagA, effect.flagB);
             else
-                drafted = effectHorizon(b, rdram, ctx, runtime, peek32(view + 4u), above, below, flagA, flagB, peekFloat(view + 0x18u),
-                                        peekFloat(view + 0x1Cu), peekFloat(view + 0x78u));
+                drafted = effectHorizon(b, rdram, ctx, runtime, effect);
             if (!drafted)
             {
                 ++stats.toGs;

@@ -29,6 +29,14 @@ namespace sc3::memory
         return globalRecord<ScreenOffset, addr::XyoffsetShadow + 0x28>(ram);
     }
 
+    struct ScreenEffect
+    {
+        uint32_t file;
+        float halfWidth, halfHeight, lightHeight;
+        float above[4], below[4];
+        uint32_t flagA, flagB;
+    };
+
     class DrawView
     {
         const uint8_t *ram;
@@ -37,6 +45,7 @@ namespace sc3::memory
         template <class T>
         T field(uint32_t offset) const
         {
+            static_assert((sizeof(T) & (sizeof(T) - 1)) == 0);
             const uint32_t at = (base + offset) & ~(uint32_t(sizeof(T)) - 1u);
             if ((at & 0xf0000000u) == 0x70000000u)
                 return load<T>(ram, kRamBytes + (at & 0x3fffu));
@@ -49,6 +58,25 @@ namespace sc3::memory
         static DrawView active(const uint8_t *ram)
         {
             return {ram, globalRecord<uint32_t, addr::View>(ram)};
+        }
+
+        ScreenEffect effect() const
+        {
+            ScreenEffect result{};
+            result.file = field<uint32_t>(4);
+            result.halfWidth = field<float>(0x18);
+            result.halfHeight = field<float>(0x1c);
+            result.lightHeight = field<float>(0x78);
+            const float intensity = field<float>(0x7c);
+            for (unsigned i = 0; i < 3; ++i)
+            {
+                result.above[i] = field<float>(0x90 + i * 4) * intensity;
+                result.below[i] = field<float>(0x80 + i * 4) * intensity;
+            }
+            const auto flags = field<uint64_t>(0xe8);
+            result.flagA = (flags >> 24) & 1;
+            result.flagB = (flags >> 32) & 1;
+            return result;
         }
 
         uint32_t matrix3dSlot() const { return base + 0x448; }
