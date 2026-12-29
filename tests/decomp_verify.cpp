@@ -26,6 +26,12 @@ struct Resume
     uint32_t pc, cycles;
 };
 
+struct Loop
+{
+    sc3::decomp::Leaf step, finish;
+    uint32_t pc, cycles, cleanup;
+};
+
 struct Case
 {
     uint32_t address;
@@ -35,12 +41,17 @@ struct Case
     std::span<const Resume> resumes{};
     bool guarded = false;
     sc3::decomp::Leaf cleanup = nullptr;
+    bool joinsResume = false;
+    size_t guardedBlock = 0;
+    Loop loop{};
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
 static Flow flow;
 static unsigned calls, stop;
-static uint32_t callResult;
+static uint64_t callResult;
+static uint32_t floatResult = 0xbf800000;
+static bool alternateFloats;
 static R5900Context arguments[16], expectedArguments[16];
 static uint32_t destinations[16], expectedDestinations[16];
 
@@ -57,7 +68,7 @@ static void simulateCall(R5900Context *ctx, uint32_t destination = 0)
     ctx->leaving = selected && flow == Flow::Leave;
     ctx->r[2].ud[0] = callResult;
     ctx->r[31].ud[0] = 0x11223344;
-    ctx->fu[0] = 0xbf800000;
+    ctx->fu[0] = floatResult ^ (alternateFloats && !(calls & 1) ? 0x80000000u : 0u);
 }
 
 #include "leaf_cases.inc"
@@ -107,6 +118,187 @@ struct NativeImage
 };
 #endif
 
+static void prepareLoop(const Case &item, int i, R5900Context &input, uint8_t *ram, uint8_t *actual)
+{
+    constexpr uint32_t base = 0x810000;
+    const uint32_t length = 2 - i;
+    input.r[4].ud[0] = base;
+    if (item.address == 0x226488)
+    {
+        input.r[5].ud[0] = 0x820000;
+        input.r[6].ud[0] = 0;
+        input.r[7].ud[0] = length;
+        input.r[8].ud[0] = 4;
+    }
+    for (auto *image : {ram, actual})
+    {
+        using bozo::decomp::store;
+        switch (item.address)
+        {
+        case 0x1a02a0:
+            store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
+            store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
+            break;
+        case 0x2cd270: store<uint8_t>(image, 0x5a7c38, i == 2 ? 0xff : 0); break;
+        case 0x2e8810:
+        case 0x2e8930:
+            store<uint8_t>(image, base + 0x144, length);
+            store<uint32_t>(image, base + 0x50, 0x820000);
+            store<uint32_t>(image, base + 0x54, 0x830000);
+            break;
+        case 0x2e8f60:
+        case 0x44ad68:
+            store<uint8_t>(image, base + 0xa4, length);
+            store<uint32_t>(image, base + 0x5c, 0x820000);
+            store<uint32_t>(image, base + 0x60, 0x830000);
+            break;
+        case 0x39a1e0:
+        case 0x39a250:
+            store<uint32_t>(image, 0x62d7b4, length);
+            store<uint32_t>(image, 0x54d248, base);
+            break;
+        case 0x39fe48:
+            store<uint32_t>(image, 0x54d244, 0x820000);
+            store<uint32_t>(image, 0x821a48, length);
+            break;
+        case 0x44f108:
+            store<uint8_t>(image, base + 0x110, length);
+            store<uint32_t>(image, base + 0x108, 0x820000);
+            store<uint32_t>(image, base + 0x10c, 0x830000);
+            break;
+        }
+    }
+}
+
+static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *ram, uint8_t *actual)
+{
+    const bool alternate = i >= 6;
+    constexpr uint32_t base = 0x810000;
+    for (auto *image : {ram, actual})
+    {
+        using bozo::decomp::store;
+        switch (item.address)
+        {
+        case 0x1212f8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
+        case 0x1d2660:
+            input.r[2].ud[0] = callResult = base;
+            store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
+            break;
+        case 0x2241a0:
+        case 0x224a40:
+        case 0x224b58:
+        case 0x224cc0:
+        case 0x224e58: store<uint16_t>(image, 0x4ed708, !alternate); break;
+        case 0x22deb8:
+            input.r[4].ud[0] = input.r[17].ud[0] = base;
+            store<uint32_t>(image, base + 0x18, alternate ? 0 : 0x820000);
+            break;
+        case 0x2b4378: store<uint32_t>(image, 0x4ee010, alternate ? 41 : 0); break;
+        case 0x2c5130:
+        case 0x2c5180:
+            store<uint32_t>(image, flow == Flow::Resume ? 0x400000 : 0x3fffe0,
+                            alternate ? 0 : item.address == 0x2c5130 ? 0x40800000 : 0x41900000);
+            break;
+        case 0x2fd5c0:
+            input.r[4].ud[0] = input.r[16].ud[0] = base;
+            store<uint32_t>(image, base + 0x5c, 0x820000);
+            store<uint8_t>(image, 0x8200cc, alternate ? 0 : 2);
+            break;
+        case 0x316da8: store<uint32_t>(image, 0x4ee010, alternate ? 0 : 6); break;
+        case 0x4463e8:
+        case 0x4465a8:
+        case 0x446770:
+            input.r[4].ud[0] = base;
+            input.r[16].ud[0] = !alternate;
+            store<uint16_t>(image, base + (item.address == 0x446770 ? 0x90 : 0x78), alternate ? 0 : 0x8000);
+            break;
+        case 0x14dc38:
+            store<uint32_t>(image, 0x469234, base);
+            store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
+            store<uint8_t>(image, base + 0xef, alternate ? 0 : 0xff);
+            break;
+        case 0x151220:
+            input.r[5].ud[0] = 0;
+            store<uint32_t>(image, 0x473928, base);
+            store<uint32_t>(image, base + 0x1c, alternate ? 0xffffffffu : 0);
+            break;
+        case 0x195478: input.r[5].ud[0] = alternate ? 0xff : 0; break;
+        case 0x1958c0: input.r[6].ud[0] = !alternate; break;
+        case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
+        case 0x19afd0:
+        case 0x1ad2f0: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 8); break;
+        case 0x1a3b30: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 21); break;
+        case 0x1a23b0:
+        case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
+        case 0x1b01d8:
+            store<uint16_t>(image, 0x4ed708, !alternate);
+            store<uint32_t>(image, 0x4ed7ec, 1);
+            store<uint32_t>(image, 0x4ed7dc, base);
+            break;
+        case 0x1e0750:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x496c, alternate ? 0 : 5);
+            break;
+        case 0x20d490:
+        case 0x20d4e0:
+        case 0x20d5c0:
+            input.r[4].ud[0] = item.address == 0x20d4e0 ? 0x507278 : 0;
+            input.r[5].ud[0] = item.address == 0x20d5c0 && alternate ? base : 0;
+            store<uint32_t>(image, 0x507280, base);
+            store<uint32_t>(image, 0x507284, alternate ? base : 0x820000);
+            break;
+        case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
+        case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
+        case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
+        case 0x26c898:
+            store<uint32_t>(image, 0x529e40, alternate ? base : 0);
+            store<uint32_t>(image, 0x529e44, base);
+            break;
+        case 0x290cb0:
+        case 0x30b240:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
+            break;
+        case 0x2a64f8: store<uint32_t>(image, 0x616b20, !alternate); break;
+        case 0x2ac960:
+        case 0x2ac990: store<uint32_t>(image, 0x507e4c, !alternate); break;
+        case 0x2b3578: store<uint16_t>(image, 0x4ed708, !alternate); break;
+        case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
+        case 0x2f2998:
+            input.r[5].ud[0] = base;
+            store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+            break;
+        case 0x2c2910:
+            input.r[4].ud[0] = 0;
+            store<uint32_t>(image, 0x5324d0, base);
+            store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+            break;
+        case 0x30fc20:
+        case 0x44f5b8:
+            input.r[4].ud[0] = base;
+            store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
+            break;
+        case 0x3c2b80:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x1fc0, 0x820000);
+            store<uint32_t>(image, 0x821144, alternate);
+            break;
+        case 0x3e9d08:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 4, alternate ? 0 : 3);
+            break;
+        case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
+        case 0x3f1598:
+        case 0x3f1690: store<uint32_t>(image, 0x55eda0, alternate ? 2 : 0); break;
+        case 0x3f1618: store<uint32_t>(image, 0x55eda0, alternate); break;
+        case 0x40b278: store<uint32_t>(image, 0x5741e0, !alternate); break;
+        case 0x447d50: store<uint32_t>(image, 0x4ee008, alternate ? 0 : 11); break;
+        case 0x43b3e0: store<uint32_t>(image, 0x5792c8, alternate ? 0 : 0xffffffffu); break;
+        case 0x43ba70: store<uint32_t>(image, 0x5792c4, alternate ? 0 : 0xffffffffu); break;
+        }
+    }
+}
+
 int main()
 {
 #ifdef SC3_NATIVE_MEMORY
@@ -117,10 +309,11 @@ int main()
 #else
     setenv("SC3_DECOMP", "on", 1);
 #endif
-    std::mt19937 rng(31);
+    std::mt19937 imageRng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
     std::vector<bool> bypassed(std::size(cases));
+    std::vector<unsigned> loopPaths(std::size(cases));
     std::vector<std::vector<unsigned>> paths;
     for (const auto &item : cases)
         paths.emplace_back(item.resumes.size());
@@ -128,7 +321,7 @@ int main()
     for (int pattern : {-1, 1, 0})
     {
         for (auto &byte : bytes)
-            byte = pattern < 0 ? rng() : pattern;
+            byte = pattern < 0 ? imageRng() : pattern;
 #ifdef SC3_NATIVE_MEMORY
         NativeImage ram(bytes), actual(bytes);
         auto expectedAt = [&](uint8_t *p, uint32_t size) { return ram.at(actual.offsetOf(p), size); };
@@ -140,6 +333,25 @@ int main()
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
+            std::seed_seq seed{31u, item.address, static_cast<uint32_t>(pattern)};
+            std::mt19937 rng(seed);
+            if (item.address == 0x118b00)
+            {
+                constexpr uint32_t entry = 0x118b50;
+                R5900Context expected{}, result{};
+                expected.r[29].ud[0] = 0x400000;
+                std::memcpy(&result, &expected, sizeof(result));
+                tailCalls = calls = 0;
+                item.original(ram.data(), &expected, nullptr, entry);
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (calls || tailCalls || std::memcmp(&result, &expected, sizeof(result)) ||
+                    result.r[29].ud[0] != 0x400020)
+                {
+                    std::fprintf(stderr, "dispatch resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
             if (item.address == 0x445098 || item.address == 0x235ee8)
             {
                 const bool second = item.address == 0x235ee8;
@@ -151,6 +363,8 @@ int main()
                 flow = Flow::Return;
                 calls = stop = 0;
                 callResult = 1;
+                floatResult = 0xbf800000;
+                alternateFloats = false;
                 item.original(ram.data(), &expected, nullptr, entry);
                 if (calls != 1)
                     return 1;
@@ -322,6 +536,24 @@ int main()
                     }
                 }
                 uint32_t entry = 0;
+                if (item.loop.step)
+                {
+                    if (item.loop.cleanup && pattern == 0 && i < 3)
+                        prepareLoop(item, i, input, ram.data(), actual.data());
+                    if (item.loop.cleanup && i % 10 == 7)
+                        entry = item.loop.cleanup;
+                    if (i % 5 == 4)
+                    {
+                        entry = item.loop.pc;
+                        if (i <= 14)
+                            input.r[4 + i / 5].ud[0] = 0;
+                        if (i == 19)
+                            input.r[8].ud[0] = input.r[9].ud[0] = getRegU32(&input, 5) + 32;
+                        if (i == 24)
+                            input.r[16].ud[0] = 31;
+                    }
+                    input.cycleLimit = item.loop.cycles * (1 + i % 4);
+                }
                 if (!item.resumes.empty())
                 {
                     flow = static_cast<Flow>(i % 6);
@@ -333,6 +565,8 @@ int main()
                             input.cycleLimit += item.resumes[j].cycles;
                     }
                     callResult = 0x810000;
+                    floatResult = 0xbf800000;
+                    alternateFloats = false;
                     if (pattern == 0 && i < 24)
                     {
                         constexpr uint32_t small[] = {0, 1, 0x1000, 0x10000};
@@ -340,60 +574,17 @@ int main()
                             input.r[j].ud[0] = small[i / 6];
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
-                    }
-                    if (item.cleanup && pattern == 0 && i < 12)
-                    {
-                        const bool alternate = i >= 6;
-                        constexpr uint32_t base = 0x810000;
-                        for (auto *image : {ram.data(), actual.data()})
+                        if (item.guardedBlock)
                         {
-                            using bozo::decomp::store;
-                            switch (item.address)
-                            {
-                            case 0x1958c0: input.r[6].ud[0] = !alternate; break;
-                            case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
-                            case 0x1a23b0:
-                            case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
-                            case 0x1b01d8:
-                                store<uint16_t>(image, 0x4ed708, !alternate);
-                                store<uint32_t>(image, 0x4ed7ec, 1);
-                                store<uint32_t>(image, 0x4ed7dc, base);
-                                break;
-                            case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
-                            case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
-                            case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
-                            case 0x290cb0:
-                            case 0x30b240:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
-                                break;
-                            case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
-                            case 0x2c2910:
-                                input.r[4].ud[0] = 0;
-                                store<uint32_t>(image, 0x5324d0, base);
-                                store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
-                                break;
-                            case 0x30fc20:
-                            case 0x44f5b8:
-                                input.r[4].ud[0] = base;
-                                store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
-                                break;
-                            case 0x3c2b80:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 0x1fc0, 0x820000);
-                                store<uint32_t>(image, 0x821144, alternate);
-                                break;
-                            case 0x3e9d08:
-                                input.r[4].ud[0] = base;
-                                store<uint32_t>(image, base + 4, alternate ? 0 : 3);
-                                break;
-                            case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
-                            case 0x40b278: store<uint32_t>(image, 0x5741e0, !alternate); break;
-                            case 0x43b3e0: store<uint32_t>(image, 0x5792c8, alternate ? 0 : 0xffffffffu); break;
-                            case 0x43ba70: store<uint32_t>(image, 0x5792c4, alternate ? 0 : 0xffffffffu); break;
-                            }
+                            constexpr uint64_t returns[] = {0, 1, ~uint64_t{}, 0x810000};
+                            constexpr uint32_t floats[] = {0xbf800000, 0x3f800000, 0x40800000, 0x41900000};
+                            input.r[2].ud[0] = callResult = returns[i / 6];
+                            input.fu[0] = floatResult = floats[i / 6];
+                            alternateFloats = i < 12;
                         }
                     }
+                    if (item.cleanup && pattern == 0 && i < 12)
+                        prepareGuard(item, i, input, ram.data(), actual.data());
                     if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
                         input.r[29].ud[0] = 0x400000;
@@ -440,7 +631,29 @@ int main()
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
                 bool skipCalls = false;
-                if (item.resumes.empty())
+                bool skipLoop = false;
+                if (item.loop.step)
+                {
+                    probe.pc = entry ? entry : item.address;
+                    if (!entry)
+                        item.leaf(memory, probe);
+                    skipLoop = item.loop.cleanup && (entry == item.loop.cleanup || memory.transfer);
+                    if (skipLoop)
+                        item.loop.finish(memory, probe);
+                    while (memory.valid && !skipLoop)
+                    {
+                        memory.transfer = 0;
+                        item.loop.step(memory, probe);
+                        if (!memory.transfer)
+                        {
+                            item.loop.finish(memory, probe);
+                            break;
+                        }
+                        if (bozo::checkpoint(actual.data(), &probe, nullptr, item.loop.cycles, item.loop.pc))
+                            break;
+                    }
+                }
+                else if (item.resumes.empty())
                     item.leaf(memory, probe);
                 else
                 {
@@ -451,7 +664,7 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    skipCalls = !first && item.cleanup && memory.transfer;
+                    skipCalls = item.cleanup && first == item.guardedBlock && memory.transfer;
                     bool finished = true;
                     for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
                     {
@@ -466,9 +679,11 @@ int main()
                             finished = false;
                             break;
                         }
+                        memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
+                        skipCalls = item.cleanup && j + 1 == item.guardedBlock && memory.transfer;
                     }
-                    if (item.cleanup && finished)
+                    if (item.cleanup && finished && (!item.joinsResume || skipCalls))
                         item.cleanup(memory, probe);
                 }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
@@ -504,9 +719,10 @@ int main()
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
                     if (skipCalls)
-                        count = 0;
+                        count = item.guardedBlock - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
-                    if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
+                    const auto transfer = item.guarded ? memory.transfer : item.tails;
+                    if (expectedCalls != count || expectedTails != (finishes ? transfer : 0))
                     {
                         std::fprintf(stderr, "unexpected call count at 0x%x round %d\n", item.address, i);
                         return 1;
@@ -538,6 +754,16 @@ int main()
                     return 1;
                 }
                 ++checked[n];
+                if (item.loop.step)
+                {
+                    if (skipLoop)
+                        loopPaths[n] |= entry ? 16u : 32u;
+                    else
+                    {
+                        loopPaths[n] |= entry ? 1u : 2u;
+                        loopPaths[n] |= copy.leaving ? 4u : 8u;
+                    }
+                }
                 if (skipCalls)
                     bypassed[n] = true;
                 else if (!item.resumes.empty())
@@ -554,6 +780,11 @@ int main()
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
     {
+        if (cases[i].loop.step && loopPaths[i] != (cases[i].loop.cleanup ? 63u : 15u))
+        {
+            std::fprintf(stderr, "no valid loop path at 0x%x (mask 0x%x)\n", cases[i].address, loopPaths[i]);
+            ++missed;
+        }
         if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
         {
             std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);

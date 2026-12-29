@@ -21,9 +21,10 @@ def tail_case(pair, source):
 CHECKPOINT = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+u|target)\)\) return; '
                         r'(\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_call_indirect\(rdram, ctx, rt, \2\)); '
                         r'if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
+TRANSFER = r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));'
 
 
-def call_case(pair, source, address, *, tail=False):
+def call_case(pair, source, address, *, tail=False, routes=False):
     calls = CHECKPOINT.findall(source)
     if not calls or len(calls) > 16 or len(calls) != source.count('bozo::checkpoint('):
         raise ValueError('expected direct calls at all checkpoints')
@@ -31,11 +32,14 @@ def call_case(pair, source, address, *, tail=False):
         raise ValueError('changed call order, cycle charge, destination or resume point')
     if tail:
         destination = pair.rsplit('\n', 2)[1].strip()
-        match = re.search(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;', source)
+        match = re.search(TRANSFER + ' return;', source)
         if not match or match[0] != destination + ' return;':
             raise ValueError('changed final transfer')
         original = source[:match.start()] + '++tailCalls;'
         pair = pair.rsplit('\n', 2)[0] + '\n    ++tailCalls;\n}'
+    elif routes:
+        original = re.sub(r'\n\s*' + TRANSFER + r'\s*\Z', '', source)
+        pair, original = stub_transfers(pair, original)
     else:
         end = 'ctx->pc = target; return; }'
         original = source[:source.rindex(end) + len(end)]
@@ -51,10 +55,8 @@ def call_case(pair, source, address, *, tail=False):
     return code, f'resumes_0x{address}'
 
 
-def guarded_case(pair, source, address):
-    end = 'ctx->pc = target; return; }'
-    original = source[:source.rindex(end) + len(end)]
-    transfer = re.compile(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;')
+def stub_transfers(pair, original):
+    transfer = re.compile(TRANSFER + ' return;')
     calls = transfer.findall(original)
     if not calls or transfer.findall(pair) != calls:
         raise ValueError('changed conditional destinations')
@@ -63,8 +65,31 @@ def guarded_case(pair, source, address):
         numbers = iter(range(1, len(calls) + 1))
         return transfer.sub(lambda _: f'tailCalls = {next(numbers)}; return;', code)
 
+    return replace(pair), replace(original)
+
+
+def guarded_case(pair, source, address):
+    end = 'ctx->pc = target; return; }'
+    pair, original = stub_transfers(pair, source[:source.rindex(end) + len(end)])
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
-    return reference + '{' + replace(original) + '\n}\n' + replace(pair)
+    return reference + '{' + original + '\n}\n' + pair
+
+
+def loop_case(pair, source, address):
+    checkpoint = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+)u\)')
+    edges = checkpoint.findall(source)
+    if len(edges) != 1 or checkpoint.findall(pair) != edges:
+        raise ValueError('changed loop checkpoint or cycle charge')
+    cycles, pc = edges[0]
+    end = 'ctx->pc = target; return; }'
+    original = source[:source.rindex(end) + len(end)]
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    entries = re.findall(r'case (0x[0-9a-f]+)u: goto L_', original)
+    if not entries or entries[0] != pc or len(entries) > 2:
+        raise ValueError('unexpected loop entries')
+    cleanup = entries[1] if len(entries) == 2 else '0'
+    loop = f'{{step_0x{address}, continuation_0x{address}, {pc}, {cycles}, {cleanup}}}'
+    return reference + '{' + original + '\n}\n' + pair, loop
 
 
 def write_cases(folder, count, out):
@@ -73,7 +98,8 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'call-dispatch', 'guarded', 'conditional', 'loop',
+                    'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -86,15 +112,21 @@ def write_cases(folder, count, out):
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
             tail = expected.get(start) in ('tail', 'call-tail')
-            call = expected.get(start) in ('call', 'call-tail', 'call-guard')
+            routes = expected.get(start) == 'call-dispatch'
+            call = routes or expected.get(start) in ('call', 'call-tail', 'call-guard')
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
             guarded = expected.get(start) == 'guarded'
-            if tail or call or guarded:
+            loop = expected.get(start) == 'loop'
+            if tail or call or guarded or loop:
                 if originals is None:
                     source = folder.parent / 'sc3_gen' / path.name
                     originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+            if loop:
+                pair, steps = loop_case(pair, originals[address], address)
+                original = f'reference_0x{address}'
+                extra = ', {}, false, nullptr, false, 0, ' + steps
             if guarded:
                 pair = guarded_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
@@ -102,12 +134,23 @@ def write_cases(folder, count, out):
             if tail and not call:
                 pair = tail_case(pair, originals[address])
             if call:
-                pair, resumes = call_case(pair, originals[address], address, tail=tail)
+                pair, resumes = call_case(pair, originals[address], address, tail=tail, routes=routes)
                 original = f'reference_0x{address}'
                 extra = f', {resumes}'
+                if routes:
+                    extra += ', true'
                 if expected[start] == 'call-guard':
-                    index = originals[address].count('bozo::checkpoint(') + 1
-                    extra += f', false, continuation_0x{address}_{index}'
+                    source = originals[address]
+                    calls = CHECKPOINT.findall(source)
+                    target = re.findall(r'case 0x([0-9a-f]+)u: goto L_', source)[-1]
+                    joined = target == calls[-1][-1]
+                    before, jump, _ = source.split('default: bozo_resume_failed')[-1].partition(f'goto L_{target};')
+                    block = before.count('bozo::checkpoint(')
+                    if not jump or block >= len(calls):
+                        raise ValueError('missing checkpoint guard')
+                    index = len(calls) if joined else len(calls) + 1
+                    suffix = f'_{index}' if index > 1 else ''
+                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}, {block}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():

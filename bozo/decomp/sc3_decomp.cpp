@@ -57,7 +57,12 @@ namespace sc3::decomp
 
     Memory::View Memory::record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size)
     {
-        const uint32_t address = getRegU32(&cpu, reg) + displacement;
+        return record(getRegU32(&cpu, reg), displacement, size);
+    }
+
+    Memory::View Memory::record(uint32_t base, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = base + displacement;
         return bindings ? cached(bindings->record, address, size) : view(address, size);
     }
 
@@ -177,10 +182,16 @@ namespace sc3::decomp
                     store = stores[count];
                 continue;
             }
-            if (start < prior + store.size && prior < start + size)
+            if (prior < start && start < prior + store.size)
             {
-                valid = false;
-                return;
+                store.size = static_cast<uint32_t>(start - prior);
+            }
+            else if (start < prior && prior < start + size)
+            {
+                const auto covered = static_cast<uint32_t>(start + size - prior);
+                store.target = View::shifted(store.target, covered);
+                store.size -= covered;
+                std::memmove(store.bytes, store.bytes + covered, store.size);
             }
         }
         if (count == PendingStores::capacity)
@@ -246,9 +257,9 @@ namespace sc3::decomp
             memory.write(dstColours, i * 16, row);
         }
         setRegU32(&cpu, 4, header + 0x80u);
-        setRegU32(&cpu, 6, bozo::kScratchpadAt + directions);
+        Scratchpad<directions>::writeAddress(cpu, 6);
         setRegU32(&cpu, 7, header + 0x40u);
-        setRegU32(&cpu, 8, bozo::kScratchpadAt + colours);
+        Scratchpad<colours>::writeAddress(cpu, 8);
     }
 
     struct RingHeader
@@ -349,7 +360,7 @@ namespace sc3::decomp
                                    : trial.read<uint32_t>(heap, offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);
         setReturnU32(&cpu, start);
-        setRegU32(&cpu, 3, cursor.guestAddress());
+        cursor.writeAddress(cpu, 3);
         setRegU32(&cpu, 4, end);
         trial.write(cursor, end);
     }
@@ -360,12 +371,12 @@ namespace sc3::decomp
         if (getRegU64(&cpu, 5) != 0xffffu)
             return;
         constexpr HeapField<0> allocator;
-        setReturnU32(&cpu, allocator.guestAddress() & 0xffff0000u);
+        allocator.writeBase(cpu, 2);
         if (getRegU64(&cpu, 4) != 1)
             return;
 
-        setReturnU32(&cpu, allocator.guestAddress());
-        setRegU32(&cpu, 3, allocator.guestAddress() - 0x60u);
+        allocator.writeAddress(cpu, 2);
+        DataField<memory::heapStateBase - memory::dataBase - 0x60>::writeAddress(cpu, 3);
         if (auto *state = nativeHeap(trial))
         {
             state->reset([&]<typename T>(T &field, uint32_t value) { trial.assign(field, static_cast<T>(value)); });
@@ -414,7 +425,7 @@ namespace sc3::decomp
         leaf(memory, result);
         if (exit == Exit::Tail || (exit == Exit::Return && memory.transfer))
             result.pc = address;
-        else if (exit == Exit::Return)
+        else if (exit == Exit::Return || (exit == Exit::Dispatch && !memory.transfer))
             result.pc = getRegU32(&result, 31);
         if (selected == Mode::Check)
         {

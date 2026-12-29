@@ -22,6 +22,16 @@ namespace sc3::decomp
         {
             return (Area == Section::Data ? memory::dataBase : bozo::kScratchpadAt) + Offset;
         }
+
+        static void writeAddress(R5900Context &cpu, unsigned reg)
+        {
+            setRegU32(&cpu, reg, guestAddress());
+        }
+
+        static void writeBase(R5900Context &cpu, unsigned reg)
+        {
+            setRegU32(&cpu, reg, (guestAddress() + 0x8000u) & 0xffff0000u);
+        }
     };
 
     template<uint32_t Offset>
@@ -131,7 +141,28 @@ namespace sc3::decomp
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
+        View record(uint32_t base, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
+
+        struct AlignedView : View
+        {
+            uint32_t lane;
+        };
+
+        template<uint32_t Width>
+        AlignedView aligned(uint32_t base, uint32_t skew, int32_t displacement, uint32_t size)
+        {
+            static_assert(Width == 4 || Width == 8 || Width == 16);
+            constexpr uint32_t mask = Width - 1;
+            const uint32_t address = base + skew;
+            return {record(address & ~mask, displacement, size), address & mask};
+        }
+
+        template<uint32_t Width>
+        AlignedView aligned(const R5900Context &cpu, unsigned reg, uint32_t skew, int32_t displacement, uint32_t size)
+        {
+            return aligned<Width>(getRegU32(&cpu, reg), skew, displacement, size);
+        }
 
         template<uint32_t Size, Section Area, uint32_t Offset>
         View view(Field<Area, Offset> field)
@@ -341,7 +372,7 @@ namespace sc3::decomp
     void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
-    enum class Exit { Return, Tail, Continue };
+    enum class Exit { Return, Tail, Continue, Dispatch };
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                         Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,

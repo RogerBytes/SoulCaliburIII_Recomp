@@ -82,6 +82,131 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_middle_guard_does_not_skip_the_first_dispatch(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100030; } }'
+        source = chain_body().replace(WRITE, guard)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('bozo::checkpoint('), driver.index('runGuarded('))
+        self.assertLess(driver.index('runGuarded('), driver.rindex('bozo::checkpoint('))
+        self.assertEqual(driver.count('runGuarded('), 1)
+        self.assertIn('goto L_100030;', driver.split('runGuarded(', 1)[1])
+        self.assertIn('static unsigned finish_0x100008(', text)
+        self.assertIn('static void original_0x100008(', text)
+        self.assertEqual(lift.lift('100008', source.replace('goto L_100030; }', 'goto L_100020; }')),
+                         ('checkpoint', None))
+
+    def test_guard_can_join_the_final_resume_without_extra_cleanup(self):
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100030; } }'
+        source = chain_body().replace(READ, guard, 1)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('goto L_100030;', driver.split('runGuarded(', 1)[1])
+        self.assertEqual(driver.count('L_100030:;'), 1)
+        self.assertEqual(driver.count('continuation_0x100008_2'), 1)
+        self.assertNotIn('continuation_0x100008_3', driver)
+        self.assertEqual(driver.count('bozo::checkpoint('), 2)
+
+    def test_only_known_inert_pipeline_markers_elide(self):
+        baseline = lift.lift('100008', body(READ + '\n' + WRITE + '\n'))
+        for marker in ('/* vnop */', '/* vwaitq: Q is ready at once */', '/* no caches, no pipeline to drain */'):
+            source = body('\n'.join([READ, marker, WRITE, '']))
+            self.assertEqual(lift.lift('100008', source), baseline)
+            self.assertEqual(lift.lift('100008', source.replace(marker, marker + ' unknown();'))[0], 'unsupported')
+        self.assertEqual(lift.lift('100008', body('/* other */\n' + READ + '\n'))[0], 'unsupported')
+
+    def test_dead_address_calculations_leave_the_bound_load_and_register_writes(self):
+        steps = ['BZ_D(4) = 0x470000ull;',
+                 'BZ_D(4) = bozo::sx32(BZ_W(4) + 0xffffe608u);',
+                 READ.replace('(BZ_W(4) + 0x20u)', 'BZ_W(4)'),
+                 'BZ_D(4) = BZ_D(5);']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
+        self.assertNotIn('0x470000', text)
+        self.assertNotIn('0xffffe608', text)
+        self.assertIn('cpu.r[4].ud[0] = value3;', text)
+        _, live = lift.lift('100008', body('\n'.join(steps[:-1]) + '\n'))
+        self.assertNotIn('0x470000ull', live)
+        self.assertIn('globals::frameNumber.writeAddress(cpu, 4);', live)
+
+    def test_live_high_half_uses_the_bound_field_and_preserves_wide_sources(self):
+        source = body('BZ_D(4) = 0x470000ull;\n' + READ.replace('0x20u', '0xffffe608u') + '\n')
+        _, text = lift.lift('100008', source)
+        self.assertIn('globals::frameNumber.writeBase(cpu, 4);', text)
+        self.assertNotIn('0x470000ull', text)
+        _, wide = lift.lift('100008', source.replace('0x470000ull', '0x100470000ull'))
+        self.assertIn('globals::frameNumber)', wide)
+        self.assertIn('0x100470000ull', wide)
+        self.assertNotIn('writeBase(', wide)
+
+    def test_split_arguments_use_field_offsets_without_rewriting_device_values(self):
+        for high, operation, field in (
+                ('0x470000', 'bozo::sx32(BZ_W(4) + 0xffffe608u)', 'FrameField<0x48u>'),
+                ('0x470000', 'bozo::sx32(BZ_W(4) + 0xfe0u)', 'HeapField<0x0u>'),
+                ('0x70000000', 'BZ_D(4) | 0x24ull', 'Scratchpad<0x24u>')):
+            setup = f'BZ_D(4) = {high}ull;\nBZ_D(4) = {operation};\n'
+            _, text = lift.lift('100008', body(setup))
+            self.assertIn(field + '{}.writeAddress(cpu, 4);', text)
+            self.assertNotIn(high + 'ull', text)
+        for base in ('0x12000000', '0x170000000'):
+            _, text = lift.lift('100008', body(f'BZ_D(4) = {base}ull;\nBZ_D(4) = BZ_D(4) | 0x24ull;\n'))
+            self.assertIn(base + 'ull', text)
+            self.assertNotIn('writeAddress', text)
+
+    def test_overwritten_loads_keep_faults_and_store_operands(self):
+        steps = [READ, 'BZ_D(2) = 0x470000ull;', WRITE, 'BZ_D(2) = BZ_D(5);']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.read<uint32_t>', text)
+        self.assertIn('value1 = 0x470000ull;', text)
+        self.assertIn('memory.write<uint32_t>', text)
+
+    def test_loop_guard_can_bypass_all_iterations_and_resume_at_cleanup(self):
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100030; } }'
+        branch = ('{ const bool c = BZ_D(2) != BZ_D(0); if (c) { BZ_D(2) = BZ_D(3); '
+                  'if (bozo::checkpoint(rdram, ctx, rt, 32, 0x100020u)) return; goto L_100020; } }')
+        source = body('\n'.join([guard, READ, 'L_100020:;', branch, 'L_100030:;', WRITE, '']))
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100020u: goto L_100020;\n        case 0x100030u: goto L_100030;\n'
+                                '        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'loop')
+        self.assertLess(text.index('if (repeat)'), text.index('cpu.r[3]'))
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('if (sc3::decomp::runGuarded(', driver)
+        self.assertLess(driver.index('bozo::checkpoint('), driver.index('L_100030:;'))
+        self.assertLess(driver.index('L_100030:;'), driver.index('continuation_0x100008'))
+        _, steps = verify.loop_case(text, source, '100008')
+        self.assertIn('0x100020, 32, 0x100030', steps)
+        bad = source.replace('L_100030:;', WRITE + '\nL_100030:;')
+        self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
+    def test_loop_iteration_samples_before_delay_and_checks_only_on_repeat(self):
+        branch = ('{ const bool c = BZ_D(2) != BZ_D(0); BZ_D(2) = BZ_D(3); if (c) { '
+                  'if (bozo::checkpoint(rdram, ctx, rt, 32, 0x100020u)) return; goto L_100020; } }')
+        source = body('\n'.join([READ, 'L_100020:;', WRITE, branch, '']))
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'loop')
+        self.assertLess(text.index('const bool repeat'), text.index('cpu.r[3]'))
+        self.assertIn('memory.transfer = repeat;', text)
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('leaf_0x100008'), driver.index('L_100020:;'))
+        self.assertLess(driver.index('while ('), driver.index('bozo::checkpoint('))
+        self.assertLess(driver.index('bozo::checkpoint('), driver.index('continuation_0x100008'))
+        self.assertEqual(driver.count('bozo::checkpoint('), 1)
+        _, steps = verify.loop_case(text, source, '100008')
+        self.assertIn('0x100020, 32', steps)
+        with self.assertRaises(ValueError):
+            verify.loop_case(text.replace('rt, 32,', 'rt, 64,'), source, '100008')
+        for bad in (source.replace('rt, 32,', 'rt, 0,'), source.replace('32, 0x100020u', '32, 0x100024u'),
+                    source.replace('goto L_100020; }', 'goto L_100030; }')):
+            self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
     def test_setup_join_preserves_internal_entry_before_the_call(self):
         guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100018; } }'
         setup = '\n'.join([guard, WRITE, 'L_100018:;'])
@@ -195,8 +320,44 @@ class LiftTests(unittest.TestCase):
                  'bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(5));']
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view((uint32_t(value1) & ~15u), 0x10u)', text)
+        self.assertIn('memory.aligned<16>(uint32_t(value1), 0u, 0, 0x10u)', text)
         self.assertNotIn('memory.indexed', text)
+
+    def test_conditional_transfer_after_call_preserves_the_resume_pc(self):
+        guard = ('{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100040; } }\n'
+                 'BZ_D(31) = BZ_D(6); func_0x300008(rdram, ctx, rt); return;\n'
+                 'L_100040:;\nBZ_D(31) = BZ_D(7);')
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-dispatch')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100040u: goto dispatch;', driver)
+        self.assertIn('L_100020:;\n    entry = 0;\ndispatch:;', driver)
+        self.assertIn('sc3::decomp::Exit::Dispatch, &bindings', driver)
+        self.assertEqual(text.count('func_0x300008(rdram, ctx, rt);'), 1)
+        self.assertIn('return 0u;', text)
+        checked, _ = verify.call_case(text, source, '100008', routes=True)
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        with self.assertRaises(ValueError):
+            verify.call_case(text.replace('func_0x300008', 'func_0x300010'), source, '100008', routes=True)
+
+    def test_two_destinations_after_a_checkpoint_can_share_the_callee(self):
+        guard = ('{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100040; } }\n'
+                 'func_0x200008(rdram, ctx, rt); return;\nL_100040:;\n' + WRITE)
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        source = source[:source.rindex('{ const uint32_t target')] + (
+            'bozo_tail_call(rdram, ctx, rt, 0x300008u); return;\nfunc_0x400008(rdram, ctx, rt);\n')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-dispatch')
+        checked, _ = verify.call_case(text, source, '100008', routes=True)
+        self.assertEqual(checked.count('simulateCall(ctx);'), 2)
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        self.assertEqual(checked.count('tailCalls = 2;'), 2)
+        self.assertNotIn('func_0x400008', checked)
+        broken = source.replace('goto L_100040; }', 'goto L_100020; }')
+        self.assertEqual(lift.lift('100008', broken), ('checkpoint', None))
 
     def test_return_block_branch_preserves_internal_resume_entry(self):
         guard = ('{ const bool c = BZ_D(2) == BZ_D(0); if (c) { ' + WRITE + ' goto L_100040; } }\n' +
@@ -321,7 +482,7 @@ class LiftTests(unittest.TestCase):
                  WRITE.replace('BZ_W(4)', 'BZ_W(29)'), WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view(uint32_t(value1), 0x4u)', text)
+        self.assertIn('memory.record(uint32_t(value1), 0, 0x4u)', text)
         self.assertIn('memory.frame(cpu, 0, 0x4u)', text)
 
     def test_stack_cache_lives_outside_resume_switch_and_is_shared_by_the_chain(self):
@@ -341,8 +502,8 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x470008: 'field0', 0x470000: 'field1'})
         self.assertIn('bozo::unaligned::ldl(memory.read<uint64_t>(sc3::decomp::globals::field0), 2u,', text)
         self.assertIn('bozo::unaligned::ldr(memory.read<uint64_t>(sc3::decomp::globals::field1), 3u, value1)', text)
-        self.assertIn('memory.view(((uint32_t(cpu.r[5].ud[0]) + 3u) & ~3u) - 0x4u, 0x4u)', text)
-        self.assertIn('bozo::unaligned::swr(memory.read<uint32_t>(object0, 0x0u)', text)
+        self.assertIn('memory.aligned<4>(cpu, 5, 3u, -4, 0x4u)', text)
+        self.assertIn('bozo::unaligned::swr(memory.read<uint32_t>(object0, 0x0u), object0.lane', text)
 
     def test_scalar_write_preserves_the_loaded_high_lane_for_packed_and_memory_uses(self):
         steps = ['bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(2));',
@@ -351,7 +512,7 @@ class LiftTests(unittest.TestCase):
                  'bozo::store128(rdram, ctx, rt, (BZ_W(4) + 0x10u), &BZ_Q(2));']
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view((uint32_t(cpu.r[4].ud[0]) & ~15u), 0x20u)', text)
+        self.assertIn('memory.aligned<16>(cpu, 4, 0u, 0, 0x20u)', text)
         self.assertIn('value1 = value0.ud[0] + cpu.r[5].ud[0];', text)
         self.assertEqual(text.count('Gpr128{{value1, value0.ud[1]}}'), 2)
         self.assertLess(text.index('cpu.r[2] = value0;'), text.index('cpu.r[2].ud[0] = value1;'))
@@ -364,7 +525,7 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {})
-        self.assertIn('uint32_t(value1.ud[0]) & ~15u', text)
+        self.assertIn('memory.aligned<16>(uint32_t(value1.ud[0]), 0u, 0, 0x10u)', text)
         self.assertIn('memory.write<Vu0Vector>(object1, 0x0u, value2);', text)
         self.assertNotIn('cpu.r[4].ud[0] =', text)
 
@@ -719,13 +880,13 @@ class LiftTests(unittest.TestCase):
                  'BZ_D(4) = BZ_D(2);', WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertEqual(text.count('memory.record('), 2)
-        self.assertEqual(text.count('memory.view('), 1)
+        self.assertEqual(text.count('memory.record(cpu,'), 2)
+        self.assertEqual(text.count('memory.record(uint32_t('), 1)
         self.assertIn('object0 = memory.record(cpu, 4, -4, 0x28u)', text)
         self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
         self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
         self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
-        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value2)'))
+        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.record(uint32_t(value2)'))
         self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
 
     def test_signed_shifts_and_comparisons_use_current_register_width(self):
@@ -768,7 +929,7 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
         self.assertEqual(kind, 'leaf')
         self.assertIn('value2 = value1 != 0 ? value1 : value0;', text)
-        self.assertIn('memory.view(uint32_t(value2)', text)
+        self.assertIn('memory.record(uint32_t(value2)', text)
         self.assertEqual(symbols, {})
 
     def test_scalar_accumulator_and_condition_are_read_at_instruction_time(self):
@@ -856,7 +1017,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x70000024: 'shadowTask', 0x70000030: 'movieState', 0x70003fff: 'field2'})
         self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::shadowTask)', text)
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::movieState', text)
-        self.assertEqual(text.count('memory.view('), 2)
+        self.assertEqual(text.count('memory.record('), 2)
 
     def test_mesh_lighting_requires_the_matching_body(self):
         kind, text = lift.lift('10af28', body(READ + '\n').replace('0x100008u', '0x10af28u'))
@@ -884,7 +1045,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
         self.assertEqual(text.count('memory.record('), 1)
         self.assertIn('memory.record(cpu, 6, -6648, 0x4u)', text)
-        self.assertIn('cpu.r[2].ud[0] = value1;', text)
+        self.assertIn('FrameField<0x48u>{}.writeAddress(cpu, 2);', text)
 
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',

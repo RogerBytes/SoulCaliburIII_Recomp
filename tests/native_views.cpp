@@ -47,8 +47,9 @@ static void checkStores(uint8_t *ram)
     assert(writes.valid && writes.count == 1);
     writes.commit();
     assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
-    writes.write<uint16_t>(block + 3, 0);
-    assert(!writes.valid);
+    writes.write<uint16_t>(block + 3, 0xabcd);
+    assert(writes.valid && writes.read<uint32_t>(block) == 0xcd000017u);
+    assert(writes.read<uint8_t>(block + 4) == 0xab);
 
     sc3::decomp::Memory invalid{ram};
     cpu.r[8].ud[0] = bozo::kRamSize;
@@ -328,6 +329,19 @@ static void checkGlobals(uint8_t *ram, bool native)
     assert(!beyond.valid && !beyond.count);
     constexpr FrameField<offsetof(sc3::memory::FrameState, number)> frameNumber;
     constexpr HeapField<offsetof(sc3::memory::HeapState, cursor)> cursor;
+    R5900Context cpu{};
+    cpu.r[4].ud[1] = 0x1122334455667788ull;
+    frameNumber.writeAddress(cpu, 4);
+    assert(getRegU64(&cpu, 4) == 0x46e608 && cpu.r[4].ud[1] == 0x1122334455667788ull);
+    frameNumber.writeBase(cpu, 4);
+    assert(getRegU64(&cpu, 4) == 0x470000 && cpu.r[4].ud[1] == 0x1122334455667788ull);
+    cursor.writeBase(cpu, 5);
+    assert(getRegU64(&cpu, 5) == 0x470000);
+    shadowTask.writeAddress(cpu, 6);
+    assert(getRegU64(&cpu, 6) == bozo::kScratchpadAt + 0x24);
+    sc3::decomp::DataField<0x467fff - sc3::memory::dataBase>::writeBase(cpu, 7);
+    sc3::decomp::DataField<0x468000 - sc3::memory::dataBase>::writeBase(cpu, 8);
+    assert(getRegU64(&cpu, 7) == 0x460000 && getRegU64(&cpu, 8) == 0x470000);
     constexpr sc3::decomp::DataField<0> first;
     constexpr sc3::decomp::DataField<sc3::memory::dataSize - 2> last;
     sc3::decomp::Memory fields{ram};
@@ -400,7 +414,11 @@ static void checkMeshLights(uint8_t *ram)
     cpu.r[4].ud[0] = 0x800001;
     sc3::decomp::Memory partial{ram};
     sc3::decomp::copyMeshLights(partial, cpu);
-    assert(!partial.valid);
+    assert(partial.valid);
+    for (unsigned i = 0; i < 63; ++i)
+        assert(partial.read<uint8_t>(0x800041 + i) == bozo::decomp::load<uint8_t>(ram, src + i));
+    for (unsigned i = 64; i < 128; ++i)
+        assert(partial.read<uint8_t>(0x800040 + i) == bozo::decomp::load<uint8_t>(ram, src + i));
 }
 
 static void checkPacketBuffer(uint8_t *scratchpad)
@@ -483,6 +501,63 @@ static void checkIndexedFields(uint8_t *ram, bool native)
     const auto outside = trial.indexed<4>(Scratchpad<0x40>{}, bozo::kScratchpadSize - 0x42);
     trial.read<uint32_t>(outside, 0);
     assert(!trial.valid);
+}
+
+static void checkOverlappingStores(uint8_t *ram)
+{
+    for (uint32_t edge : {sc3::memory::frameBase, bozo::kRamSize - 0x40000, bozo::kRamSize - 0x1000})
+    {
+        const uint32_t base = edge - 12;
+        uint8_t expected[24], saved[24];
+        for (uint32_t i = 0; i < sizeof(expected); ++i)
+            saved[i] = expected[i] = bozo::decomp::load<uint8_t>(ram, base + i);
+        for (uint32_t first = 0; first <= 16; ++first)
+            for (uint32_t second = 0; second <= 16; ++second)
+            {
+                sc3::decomp::Memory trial{ram};
+                const uint64_t a = 0x123456789abcdef0ull + first;
+                const uint64_t b = 0xfedcba9876543200ull + second;
+                trial.write<uint64_t>(base + first, a);
+                trial.write<uint64_t>(0x30000000u + base + second, b);
+                std::memcpy(expected + first, &a, sizeof(a));
+                std::memcpy(expected + second, &b, sizeof(b));
+                for (uint32_t i = 0; i < sizeof(expected); ++i)
+                    assert(trial.read<uint8_t>(base + i) == expected[i]);
+                assert(trial.valid);
+                trial.commit();
+                assert(trial.matches());
+            }
+        for (uint32_t i = 0; i < sizeof(saved); ++i)
+            bozo::decomp::store<uint8_t>(ram, base + i, saved[i]);
+    }
+}
+
+static void checkAlignedRecords(uint8_t *ram)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t edge = bozo::kRamSize - 0x40000;
+    R5900Context cpu{};
+    Memory::Bindings bindings;
+    for (unsigned lane = 0; lane < 16; ++lane)
+    {
+        Memory trial{ram};
+        trial.bindings = &bindings;
+        cpu.r[4].ud[0] = 0x30000000u + edge + lane;
+        const auto quad = trial.aligned<16>(cpu, 4, 0, -16, 32);
+        assert(quad.lane == lane);
+        trial.write<uint64_t>(quad, 12, 0x0123456789abcdefull);
+        const auto word = trial.aligned<4>(edge + lane, 3, -4, 4);
+        const auto pair = trial.aligned<8>(cpu, 4, 7, -8, 8);
+        const uint32_t address = edge + lane - 1;
+        assert(word.lane == (address & 3) && pair.lane == (address & 7));
+        assert(trial.read<uint32_t>(word, 0) == trial.read<uint32_t>(address & ~3u));
+        assert(trial.read<uint64_t>(pair, 0) == trial.read<uint64_t>(address & ~7u));
+        assert(trial.valid);
+    }
+    Memory wrapped{ram};
+    const auto first = wrapped.aligned<8>(0xffffffffu, 3, 0, 8);
+    wrapped.write<uint32_t>(first, 0, 0x1234);
+    assert(first.lane == 2 && wrapped.read<uint32_t>(0) == 0x1234 && wrapped.valid);
 }
 
 static void checkStack(uint8_t *ram, bool native)
@@ -582,6 +657,8 @@ static void check(bool native)
     checkRedirectedStores(ram);
     checkIndexedFields(ram, native);
     checkStack(ram, native);
+    checkAlignedRecords(ram);
+    checkOverlappingStores(ram);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
     sc3::decomp::Memory split{ram};
