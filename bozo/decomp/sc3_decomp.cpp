@@ -345,7 +345,8 @@ namespace sc3::decomp
         memory.write(getRegU32(&cpu, 4) & ~15u, cpu.vu0_vf[1]);
     }
 
-    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf)
+    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
+             Leaf leaf, Exit exit)
     {
         static const Mode selected = mode();
         if (selected == Mode::Original || entry)
@@ -355,7 +356,7 @@ namespace sc3::decomp
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
         leaf(memory, result);
-        result.pc = getRegU32(ctx, 31);
+        result.pc = exit == Exit::Return ? getRegU32(ctx, 31) : address;
         if (selected == Mode::Check)
         {
             static thread_local Coverage coverage;

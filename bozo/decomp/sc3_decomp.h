@@ -311,5 +311,7 @@ namespace sc3::decomp
     void advanceHeapCursor(Memory &memory, R5900Context &cpu);
     void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
-    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf);
+    enum class Exit { Return, Tail };
+    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
+             Leaf leaf, Exit exit = Exit::Return);
 }
