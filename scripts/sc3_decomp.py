@@ -188,6 +188,13 @@ class Leaf:
             if constant is not None:
                 self.constants[index] = constant
 
+    def statements(self, lines):
+        for line in lines:
+            statement = line.strip()
+            if not statement.endswith(';'):
+                raise Unsupported
+            self.statement(statement[:-1])
+
     def emit(self):
         bindings = [view.emit(self.lines) for view in self.views.values()]
         for line, declaration in reversed(bindings):
@@ -241,17 +248,14 @@ def lift(address, body, symbols=None):
     ret = RETURN.fullmatch(lines.pop().strip()) if lines else None
     if not ret:
         return 'control-flow', None
-    statements = [line.strip() for line in lines]
+    statements = lines
     if ret[1].strip():
         statements.append(ret[1].strip())
     if not statements:
         return 'empty', None
     leaf = Leaf({} if symbols is None else symbols)
     try:
-        for statement in statements:
-            if not statement.endswith(';'):
-                raise Unsupported
-            leaf.statement(statement[:-1])
+        leaf.statements(statements)
         return 'leaf', leaf.emit()
     except Unsupported:
         return 'unsupported', None
