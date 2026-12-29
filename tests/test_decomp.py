@@ -181,6 +181,29 @@ class LiftTests(unittest.TestCase):
                        chain_body().replace('L_100030:;', 'L_100030:;\nunsupported();')):
             self.assertIsNone(lift.lift('100008', source)[1])
 
+    def test_tail_after_multiple_checkpoints_shares_one_final_transfer(self):
+        prefix = chain_body().split('{ const uint32_t target')[0].rstrip()
+        for dispatch in ('func_0x200008(rdram, ctx, rt);', 'bozo_tail_call(rdram, ctx, rt, 0x210000u);'):
+            source = prefix + '\n    BZ_D(31) = BZ_D(6); ' + dispatch + ' return;\n    func_0x100040(rdram, ctx, rt);\n'
+            kind, text = lift.lift('100008', source)
+            self.assertEqual(kind, 'call-tail')
+            self.assertTrue(text.endswith('    ' + dispatch + '\n}'))
+            self.assertEqual(text.count('Exit::Continue'), 3)
+            self.assertNotIn('func_0x100040', text)
+            checked, _ = verify.call_case(text, source, '100008', tail=True)
+            self.assertEqual(checked.count('simulateCall(ctx);'), 4)
+            self.assertEqual(checked.count('++tailCalls;'), 2)
+            with self.assertRaises(ValueError):
+                verify.call_case(text, source.replace(dispatch + ' return;', 'func_0x123456(rdram, ctx, rt); return;'),
+                                 '100008', tail=True)
+
+    def test_call_does_not_absorb_fallthrough_or_conditional_tail(self):
+        prefix = call_body().split('{ const uint32_t target')[0].rstrip()
+        for suffix in ('func_0x200008(rdram, ctx, rt);',
+                       'if (BZ_D(2)) func_0x200008(rdram, ctx, rt); return;',
+                       'func_0x200008(rdram, ctx, rt); return;\n' + WRITE):
+            self.assertEqual(lift.lift('100008', prefix + '\n    ' + suffix + '\n')[0], 'checkpoint')
+
     def test_fixed_fields_are_relative_to_the_owning_storage(self):
         for address, expected in [(0x467100, 'DataField<0x0u>'), (0x46e608, 'FrameField<0x48u>'),
                                   (0x471080, 'HeapField<0xa0u>'), (0x70000024, 'Scratchpad<0x24u>'),
