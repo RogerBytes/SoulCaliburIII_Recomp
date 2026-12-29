@@ -152,8 +152,9 @@ earlier calls and any preceding branch effects.
 A guard at entry or between calls may skip the remaining checkpoints and enter
 shared cleanup or the final resume point. The trial samples the condition before
 its delay slot. A bypass preserves the current link and any cycles already charged.
-Only calls that reach a checkpoint incur its charge. The verifier requires both
-a bypass and a path through every checkpoint. It seeds inputs by routine and
+Only calls that reach a checkpoint incur its charge. Several blocks may branch
+to the same cleanup. The verifier requires a bypass from each guarded block
+and a path through every checkpoint. It seeds inputs by routine and
 memory pattern so adding cases cannot change the inputs for existing routines.
 
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
