@@ -425,65 +425,64 @@ def conditional(lines, targets, symbols):
 
 
 def lift_call(address, prologue, code, targets, symbols):
-    call = CALL.search(code)
-    if not call or targets != [call['resume']]:
+    calls = list(CALL.finditer(code))
+    if not calls or targets != [call['resume'] for call in calls]:
         return None
-    setup = code[:call.start()].strip()
-    finish = code[call.end():].strip().splitlines()
+    finish = code[calls[-1].end():].strip().splitlines()
     if finish and re.fullmatch(DISPATCH, finish[-1].strip()):
         finish.pop()
     ret = RETURN.fullmatch(finish.pop().strip()) if finish else None
-    if not setup or not ret or not finish:
+    if not ret or not finish:
         return None
     staged = symbols.copy()
-    before = Leaf(staged, allow_link=True)
-    after = Leaf(staged, allow_link=True)
-    offset = int(call['resume'], 16) - int(address, 16)
-    if offset <= 0 or offset % 4:
-        return None
+    blocks = []
+    start, pc = 0, int(address, 16)
     try:
-        before.statements(setup.splitlines())
-        before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
-        if call['delay'].strip():
-            before.statements([call['delay']])
-        first = before.emit()
+        for call in calls:
+            setup = code[start:call.start()].strip()
+            resume = int(call['resume'], 16)
+            offset = resume - pc
+            if (not start and not setup) or offset <= 0 or offset % 4:
+                return None
+            before = Leaf(staged, allow_link=True)
+            before.statements(setup.splitlines())
+            before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
+            if call['delay'].strip():
+                before.statements([call['delay']])
+            raw = code[start:call.start('transfer')].strip()
+            blocks.append((raw, before.emit(), call['transfer']))
+            start, pc = call.end(), resume
+        after = Leaf(staged, allow_link=True)
         after.statements(finish)
         after.allow_link = False
         if ret[1].strip():
             after.statements([ret[1]])
-        second = after.emit()
+        blocks.append(('\n'.join(finish + ['    ' + ret[0]]), after.emit(), None))
     except Unsupported:
         return None
     symbols.update(staged)
-    start = call.start('transfer')
-    final = '\n'.join(finish + ['    ' + ret[0]])
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
-    return f"""static void original_0x{address}({args})
+    helpers = []
+    driver = [f'static void body_0x{address}({args})\n{{{prologue}']
+    for i, (raw, lifted, transfer) in enumerate(blocks):
+        suffix = '' if i < 2 else f'_{i}'
+        original = ('original' if not i else 'finish') + f'_0x{address}{suffix}'
+        replacement = ('leaf' if not i else 'continuation') + f'_0x{address}{suffix}'
+        helpers.append(f"""static void {original}({args})
 {{
-    {code[:start].rstrip()}
+    {raw}
 }}
 
-static void finish_0x{address}({args})
+static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
-    {final}
+{lifted}
 }}
-
-static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
-{{
-{first}
-}}
-
-static void continuation_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
-{{
-{second}
-}}
-
-static void body_0x{address}({args})
-{{{prologue}
-    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, original_0x{address}, leaf_0x{address}, sc3::decomp::Exit::Tail);
-    {call['transfer']}
-    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, finish_0x{address}, continuation_0x{address});
-}}"""
+""")
+        exit_kind = ', sc3::decomp::Exit::Continue' if transfer else ''
+        driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}{exit_kind});')
+        if transfer:
+            driver.append('    ' + transfer)
+    return '\n'.join(helpers + driver + ['}'])
 
 
 def lift(address, body, symbols=None):
@@ -532,7 +531,7 @@ def lift(address, body, symbols=None):
     if symbols is None:
         symbols = {}
     if 'bozo::checkpoint(' in code:
-        lifted = lift_call(address, prologue, code, targets, symbols) if len(targets) == 1 else None
+        lifted = lift_call(address, prologue, code, targets, symbols)
         return ('call', lifted) if lifted else ('checkpoint', None)
     tail = TAIL.search(code) if not targets else None
     if tail:
