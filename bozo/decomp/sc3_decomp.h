@@ -46,6 +46,8 @@ namespace sc3::decomp
     template<uint32_t Offset>
     using Scratchpad = Field<Section::Scratchpad, Offset>;
 
+    inline constexpr uint64_t skipCall = uint64_t{1} << 32;
+
     struct Memory
     {
 #ifdef SC3_NATIVE_MEMORY

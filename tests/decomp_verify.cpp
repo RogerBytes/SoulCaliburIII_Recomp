@@ -50,6 +50,7 @@ enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
 static Flow flow;
 static unsigned calls, stop;
 static uint64_t callResult;
+static bool alternateReturns;
 static uint32_t floatResult = 0xbf800000;
 static bool alternateFloats;
 static R5900Context arguments[16], expectedArguments[16];
@@ -66,7 +67,7 @@ static void simulateCall(R5900Context *ctx, uint32_t destination = 0)
     std::memcpy(&arguments[calls++], ctx, sizeof(*ctx));
     ctx->pc = getRegU32(ctx, 31) + (selected && flow == Flow::Redirect ? 4 : 0);
     ctx->leaving = selected && flow == Flow::Leave;
-    ctx->r[2].ud[0] = callResult;
+    ctx->r[2].ud[0] = callResult ^ (alternateReturns && !(calls & 1) ? 1u : 0u);
     ctx->r[31].ud[0] = 0x11223344;
     ctx->fu[0] = floatResult ^ (alternateFloats && !(calls & 1) ? 0x80000000u : 0u);
 }
@@ -211,6 +212,10 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[2].ud[0] = callResult = base;
             store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
             break;
+        case 0x202118:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x50, alternate ? 3 : 0);
+            break;
         case 0x2241a0:
         case 0x224a40:
         case 0x224b58:
@@ -220,6 +225,11 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[4].ud[0] = input.r[17].ud[0] = base;
             store<uint32_t>(image, base + 0x18, alternate ? 0 : 0x820000);
             break;
+        case 0x239820:
+            input.r[4].ud[0] = input.r[16].ud[0] = base;
+            store<uint32_t>(image, base + 0x1c8, alternate);
+            store<uint32_t>(image, base + 0x148, alternate);
+            break;
         case 0x2a52a8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
         case 0x2b4378: store<uint32_t>(image, 0x4ee010, alternate ? 41 : 0); break;
         case 0x2c5130:
@@ -228,12 +238,27 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
                             alternate ? 0 : item.address == 0x2c5130 ? 0x40800000 : 0x41900000);
             break;
         case 0x2dac30: input.r[6].ud[0] = 8; break;
+        case 0x2e9760:
+            input.r[4].ud[0] = base;
+            input.r[6].ud[0] = 1;
+            store<uint32_t>(image, base + 0x4c, 0x820000);
+            store<uint32_t>(image, 0x82008c, alternate ? 0xffffffffu : 0);
+            break;
         case 0x2fd5c0:
             input.r[4].ud[0] = input.r[16].ud[0] = base;
             store<uint32_t>(image, base + 0x5c, 0x820000);
             store<uint8_t>(image, 0x8200cc, alternate ? 0 : 2);
             break;
+        case 0x314460:
+            alternateReturns = alternate;
+            if (flow == Flow::Resume)
+                input.r[2].ud[0] = 2;
+            break;
         case 0x316da8: store<uint32_t>(image, 0x4ee010, alternate ? 0 : 6); break;
+        case 0x393150:
+            input.r[4].ud[0] = 0;
+            callResult = alternate ? base : 0;
+            break;
         case 0x3c4290:
             input.r[4].ud[0] = base;
             store<uint32_t>(image, base + 0xa5c, alternate ? 0 : 0xfffffffcu);
@@ -253,6 +278,7 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[16].ud[0] = !alternate;
             store<uint16_t>(image, base + (item.address == 0x446770 ? 0x90 : 0x78), alternate ? 0 : 0x8000);
             break;
+        case 0x45ce40: input.r[2].ud[0] = callResult = alternate ? 2 : 0; break;
         case 0x14dc38:
             store<uint32_t>(image, 0x469234, base);
             store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
@@ -423,6 +449,7 @@ int main()
                 flow = Flow::Return;
                 calls = stop = 0;
                 callResult = 1;
+                alternateReturns = false;
                 floatResult = 0xbf800000;
                 alternateFloats = false;
                 item.original(ram.data(), &expected, nullptr, entry);
@@ -641,6 +668,7 @@ int main()
                             input.cycleLimit += item.resumes[j].cycles;
                     }
                     callResult = 0x810000;
+                    alternateReturns = false;
                     floatResult = 0xbf800000;
                     alternateFloats = false;
                     if (pattern == 0 && i < 24)
@@ -741,7 +769,7 @@ int main()
                     else
                         item.leaf(memory, probe);
                     auto bypass = [&](size_t block) {
-                        return memory.transfer ? item.guards & (1u << block) : 0u;
+                        return memory.transfer == sc3::decomp::skipCall ? item.guards & (1u << block) : 0u;
                     };
                     skipped = bypass(first);
                     bool finished = true;

@@ -285,7 +285,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'call-guard')
         self.assertLess(text.index('const bool skip'), text.index('memory.write'))
         self.assertLess(text.index('memory.write'), text.index('if (skip)'))
-        self.assertLess(text.index('memory.transfer = 1u;'), text.index('cpu.pc + 0x18u;'))
+        self.assertLess(text.index('memory.transfer = sc3::decomp::skipCall;'), text.index('cpu.pc + 0x18u;'))
         driver = text.split('static void body_0x100008', 1)[1]
         self.assertLess(driver.index('runGuarded'), driver.index('bozo::checkpoint'))
         self.assertLess(driver.index('L_100020:;'), driver.index('L_100040:;'))
@@ -633,13 +633,28 @@ class LiftTests(unittest.TestCase):
         self.assertLess(link, text.index('cpu.r[4].ud[0] =', link))
         self.assertIn('return target; }', text)
         driver = text.split('static void body_0x100008', 1)[1]
-        self.assertIn('const uint32_t target = sc3::decomp::runGuarded(', driver)
+        self.assertIn('const auto destination = sc3::decomp::runGuarded(', driver)
         self.assertEqual(driver.count('bozo_call_indirect('), 1)
         checked, _ = verify.call_case(text, source, '100008')
         self.assertEqual(checked.count('simulateCall(ctx, target);'), 2)
         for bad in (source.replace('5, target', '5, 0x200008u'), source.replace('rt, target);', 'rt, 0x200008u);'),
                     source.replace('target = BZ_W(4)', 'target = BZ_W(32)')):
             self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
+    def test_guarded_indirect_capture_distinguishes_bypass_from_any_destination(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100030; } }'
+        source = indirect_second_call(chain_body().replace(WRITE, guard))
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        self.assertIn('return sc3::decomp::skipCall;', text)
+        self.assertIn('static uint64_t finish_0x100008(', text)
+        self.assertLess(text.index('memory.transfer = sc3::decomp::skipCall;'),
+                        text.index('memory.transfer = uint32_t(cpu.r[4].ud[0]);'))
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('destination == sc3::decomp::skipCall'),
+                        driver.index('static_cast<uint32_t>(destination)'))
+        self.assertLess(driver.index('static_cast<uint32_t>(destination)'), driver.rindex('bozo::checkpoint('))
+        self.assertEqual(driver.count('bozo_call_indirect('), 1)
 
     def test_verifier_resumes_guarded_chain_at_indirect_call(self):
         compiler = shutil.which('g++') or shutil.which('clang++')

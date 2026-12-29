@@ -758,7 +758,7 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
     return code
 
 
-def guarded_prefix(setup, guard, staged):
+def guarded_prefix(setup, guard, staged, *, bypass='1u'):
     branch = next((i for i, line in enumerate(setup) if line.strip().startswith('{ const bool c = ')), None)
     if branch is None:
         raise Unsupported
@@ -783,7 +783,7 @@ def guarded_prefix(setup, guard, staged):
         taken.stores = head.stores
         taken.statements([likely])
         code.append(indent(taken.emit(), '        '))
-    code.append('        memory.transfer = 1u;\n        return;\n    }')
+    code.append(f'        memory.transfer = {bypass};\n        return;\n    }}')
     return '\n'.join(code), setup[branch + 1:], head.stores
 
 
@@ -1008,7 +1008,7 @@ def lift_call(address, prologue, code, targets, symbols):
             transfer = call['transfer']
             register = call['register']
             guarded_setup = len(blocks) in guarded_blocks
-            if register and (local or guarded_setup or int(register) > 31):
+            if register and (local or int(register) > 31):
                 return None
             if local:
                 lifted = conditional([line.strip() for line in lines], local, staged, allow_link=True,
@@ -1024,7 +1024,7 @@ def lift_call(address, prologue, code, targets, symbols):
                 before = Leaf(staged, allow_link=True)
                 prefix = None
                 if guarded_setup:
-                    prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
+                    prefix, lines, before.stores = guarded_prefix(lines, guard, staged, bypass='sc3::decomp::skipCall')
                 before.statements(lines)
                 if register:
                     destination = before.value(f'BZ_W({register})')
@@ -1033,7 +1033,9 @@ def lift_call(address, prologue, code, targets, symbols):
                 prepare_link(before, offset, call['delay'])
                 lifted = before.emit()
                 if prefix:
-                    raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
+                    raw = raw.replace(f'goto L_{guard};', 'return sc3::decomp::skipCall;')
+                    if not register:
+                        raw += '\n    return 0u;'
                     lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
             blocks.append((raw, lifted, transfer))
             start, pc = call.end(), resume
@@ -1104,8 +1106,11 @@ dispatch:;
             continue
         if indirect:
             driver.append('    {')
-            driver.append(f'        const uint32_t target = sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, '
+            driver.append(f'        const auto destination = sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, '
                           f'{original}, {replacement}, sc3::decomp::Exit::Continue, &bindings);')
+            if i in guarded_blocks:
+                driver.append(f'        if (destination == sc3::decomp::skipCall) goto L_{guard};')
+            driver.append('        const auto target = static_cast<uint32_t>(destination);')
             driver.append('        ' + transfer)
             continue
         if i in guarded_blocks:
