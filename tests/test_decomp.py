@@ -45,7 +45,59 @@ def conditional_body(prefix='', delay='', likely='', fallthrough='', suffix='', 
                           '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
 
 
+def call_body(setup=READ, finish=WRITE, delay='BZ_D(4) = BZ_D(2);', ret=''):
+    call = (f'BZ_D(31) = 0x100020ull; {delay} if (bozo::checkpoint(rdram, ctx, rt, 8, 0x200008u)) return; '
+            'func_0x200008(rdram, ctx, rt); if (BOZO_UNLIKELY(ctx->pc != 0x100020u || ctx->leaving)) return;')
+    lines = [setup, call, 'L_100020:;', finish]
+    source = body('\n'.join(lines) + '\n', ret)
+    return source.replace('        case 0x100008u:',
+                          '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
+
+
 class LiftTests(unittest.TestCase):
+    def test_call_bindings_are_shared_but_registers_are_reloaded(self):
+        symbols = {}
+        setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
+        finish = 'BZ_D(4) = 0x480000ull;\n' + WRITE
+        kind, text = lift.lift('100008', call_body(setup, finish), symbols)
+        self.assertEqual(kind, 'call')
+        self.assertEqual(symbols, {0x470000: 'field0', 0x480000: 'field1'})
+        self.assertIn('cpu.pc + 0x18u;', text)
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::field1, uint32_t(cpu.r[2].ud[0]));', text)
+        self.assertEqual(text.count('bozo::checkpoint('), 1)
+        self.assertEqual(text.count('func_0x200008('), 1)
+
+    def test_call_driver_keeps_both_exit_guards_and_resume_point(self):
+        source = call_body(finish='BZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));',
+                           delay='BZ_D(5) = BZ_D(31);', ret='BZ_D(29) = bozo::sx32(BZ_W(29) + 0x10u); ')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('goto L_100020;'), driver.index('original_0x100008'))
+        self.assertLess(driver.index('checkpoint('), driver.index('func_0x200008'))
+        self.assertLess(driver.index('ctx->pc != 0x100020u || ctx->leaving'), driver.index('L_100020:;'))
+        self.assertLess(driver.index('L_100020:;'), driver.index('finish_0x100008'))
+        self.assertIn('value2 = value1;', text)
+        self.assertIn('cpu.r[31].ud[0] = value0;', text)
+        checked, resume = verify.call_case(text, source, '100008')
+        self.assertEqual(resume, '100020')
+        self.assertEqual(checked.count('simulateCall(ctx);'), 2)
+        with self.assertRaises(ValueError):
+            verify.call_case(text.replace('func_0x200008', 'func_0x200018'), source, '100008')
+
+    def test_rejected_calls_publish_no_bindings(self):
+        setup = 'BZ_D(4) = 0x470000ull;\n' + WRITE
+        valid = call_body(setup)
+        for source in (valid.replace('0x100020ull', '0x100024ull'),
+                       valid.replace('func_0x200008', 'func_0x200010'),
+                       valid.replace('ctx->pc != 0x100020u', 'ctx->pc != 0x100024u'),
+                       valid.replace(' || ctx->leaving', ''),
+                       call_body(setup, finish='unknown();'),
+                       call_body(setup, ret='BZ_D(31) = BZ_D(4); ')):
+            symbols = {}
+            self.assertEqual(lift.lift('100008', source, symbols), ('checkpoint', None))
+            self.assertEqual(symbols, {})
+
     def test_fixed_fields_are_relative_to_the_owning_storage(self):
         for address, expected in [(0x467100, 'DataField<0x0u>'), (0x46e608, 'FrameField<0x48u>'),
                                   (0x471080, 'HeapField<0xa0u>'), (0x70000024, 'Scratchpad<0x24u>'),

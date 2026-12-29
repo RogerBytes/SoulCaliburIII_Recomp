@@ -12,6 +12,11 @@ BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S |
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
 DISPATCH = r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));'
 TAIL = re.compile(r'(?P<call>' + DISPATCH + r') return;\s*(?:' + DISPATCH + r')?\s*\Z')
+CALL = re.compile(
+    r'BZ_D\(31\) = 0x(?P<resume>[0-9a-f]+)ull; (?P<delay>.*?)'
+    r'(?P<transfer>if \(bozo::checkpoint\(rdram, ctx, rt, (?P<cycles>\d+), 0x(?P<target>[0-9a-f]+)u\)\) return; '
+    r'(?P<callee>\w+_0x(?P=target))\(rdram, ctx, rt\); '
+    r'if \(BOZO_UNLIKELY\(ctx->pc != 0x(?P=resume)u \|\| ctx->leaving\)\) return;\nL_(?P=resume):;)')
 RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
 BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0|'
                     r'!?bozo::fcond\(ctx\)); '
@@ -124,9 +129,9 @@ class ObjectView:
 
 
 class Leaf:
-    def __init__(self, symbols, *, tail=False):
+    def __init__(self, symbols, *, allow_link=False):
         self.symbols = symbols
-        self.tail = tail
+        self.allow_link = allow_link
         self.pending = {}
         self.lines = []
         self.values = {}
@@ -247,7 +252,7 @@ class Leaf:
         self.define(kind, index, expr, constant, origin)
 
     def define(self, kind, index, expr, constant=None, origin=None):
-        if kind == 'D' and (index == '0' or (index == '31' and not self.tail)):
+        if kind == 'D' and (index == '0' or (index == '31' and not self.allow_link)):
             raise Unsupported
         name = f'value{len(self.lines)}'
         width = 'uint32_t' if kind == 'F' else 'uint64_t'
@@ -339,6 +344,68 @@ def conditional(lines, targets, symbols):
     return code
 
 
+def lift_call(address, prologue, code, targets, symbols):
+    call = CALL.search(code)
+    if not call or targets != [call['resume']]:
+        return None
+    setup = code[:call.start()].strip()
+    finish = code[call.end():].strip().splitlines()
+    if finish and re.fullmatch(DISPATCH, finish[-1].strip()):
+        finish.pop()
+    ret = RETURN.fullmatch(finish.pop().strip()) if finish else None
+    if not setup or not ret or not finish:
+        return None
+    staged = symbols.copy()
+    before = Leaf(staged, allow_link=True)
+    after = Leaf(staged, allow_link=True)
+    offset = int(call['resume'], 16) - int(address, 16)
+    if offset <= 0 or offset % 4:
+        return None
+    try:
+        before.statements(setup.splitlines())
+        before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
+        if call['delay'].strip():
+            before.statements([call['delay']])
+        first = before.emit()
+        after.statements(finish)
+        after.allow_link = False
+        if ret[1].strip():
+            after.statements([ret[1]])
+        second = after.emit()
+    except Unsupported:
+        return None
+    symbols.update(staged)
+    start = call.start('transfer')
+    final = '\n'.join(finish + ['    ' + ret[0]])
+    args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
+    return f"""static void original_0x{address}({args})
+{{
+    {code[:start].rstrip()}
+}}
+
+static void finish_0x{address}({args})
+{{
+    {final}
+}}
+
+static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
+{{
+{first}
+}}
+
+static void continuation_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
+{{
+{second}
+}}
+
+static void body_0x{address}({args})
+{{{prologue}
+    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, original_0x{address}, leaf_0x{address}, sc3::decomp::Exit::Tail);
+    {call['transfer']}
+    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, finish_0x{address}, continuation_0x{address});
+}}"""
+
+
 def lift(address, body, symbols=None):
     if address == '10af28' and hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == MESH_LIGHTS:
         return 'mesh-lights', '    sc3::decomp::copyMeshLights(memory, cpu);'
@@ -382,16 +449,17 @@ def lift(address, body, symbols=None):
         return 'syscall', None
     if '0x10000000ull;' in code:
         return 'device-base', None
-    if 'bozo::checkpoint(' in code:
-        return 'checkpoint', None
     if symbols is None:
         symbols = {}
+    if 'bozo::checkpoint(' in code:
+        lifted = lift_call(address, prologue, code, targets, symbols) if len(targets) == 1 else None
+        return ('call', lifted) if lifted else ('checkpoint', None)
     tail = TAIL.search(code) if not targets else None
     if tail:
         setup = code[:tail.start()].strip()
         if not setup:
             return 'control-flow', None
-        leaf = Leaf(symbols, tail=True)
+        leaf = Leaf(symbols, allow_link=True)
         try:
             leaf.statements(setup.splitlines())
             return 'tail', leaf.emit()
@@ -428,6 +496,8 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
+        if kind == 'call':
+            return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
         continuation = ''

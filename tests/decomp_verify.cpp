@@ -14,8 +14,29 @@ struct Case
     sc3::decomp::Original original, replacement;
     sc3::decomp::Leaf leaf;
     unsigned tails;
+    sc3::decomp::Leaf continuation = nullptr;
+    uint32_t resume = 0;
 };
 static unsigned tailCalls;
+enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
+static Flow flow;
+static unsigned calls;
+static uint32_t callResult;
+static R5900Context arguments;
+
+void bozo_yield(uint8_t *, R5900Context *ctx, Runtime *) { ctx->leaving = 1; }
+
+static void simulateCall(R5900Context *ctx)
+{
+    ++calls;
+    std::memcpy(&arguments, ctx, sizeof(arguments));
+    ctx->pc = getRegU32(ctx, 31) + (flow == Flow::Redirect ? 4 : 0);
+    ctx->leaving = flow == Flow::Leave;
+    ctx->r[2].ud[0] = callResult;
+    ctx->r[31].ud[0] = 0x11223344;
+    ctx->fu[0] = 0xbf800000;
+}
+
 #include "leaf_cases.inc"
 
 #ifdef SC3_NATIVE_MEMORY
@@ -76,6 +97,7 @@ int main()
     std::mt19937 rng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
+    std::vector<unsigned> paths(std::size(cases));
     unsigned total = 0;
     for (int pattern : {-1, 1, 0})
     {
@@ -207,11 +229,40 @@ int main()
                         bozo::decomp::store<uint8_t>(image, base + 0x216e, 0x34);
                     }
                 }
+                uint32_t entry = 0;
+                if (item.continuation)
+                {
+                    flow = static_cast<Flow>(i % 6);
+                    entry = flow == Flow::Resume ? item.resume : flow == Flow::Enter ? item.address : 0;
+                    input.cycleLimit = flow == Flow::Yield ? 0 : 1000;
+                    callResult = 0x810000;
+                    if (pattern == 0 && i < 24)
+                    {
+                        constexpr uint32_t small[] = {0, 1, 0x1000, 0x10000};
+                        for (int j = 1; j < 32; ++j)
+                            input.r[j].ud[0] = small[i / 6];
+                        input.r[29].ud[0] = 0x400000;
+                        callResult = i / 6;
+                    }
+                }
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
-                item.leaf(memory, probe);
+                if (!item.continuation)
+                    item.leaf(memory, probe);
+                else
+                {
+                    probe.pc = entry ? entry : item.address;
+                    if (entry != item.resume)
+                    {
+                        item.leaf(memory, probe);
+                        if (flow != Flow::Yield)
+                            simulateCall(&probe);
+                    }
+                    if (probe.pc == item.resume && !probe.leaving)
+                        item.continuation(memory, probe);
+                }
                 if ((sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
                                     memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
@@ -229,10 +280,17 @@ int main()
                     const auto &store = memory.stores[j];
                     std::memcpy(before[j], memory.destination(store), store.size);
                 }
-                item.original(ram.data(), &input, nullptr, 0);
-                tailCalls = 0;
-                item.replacement(actual.data(), &copy, nullptr, 0);
-                bool mismatch = tailCalls != item.tails || std::memcmp(&copy, &input, sizeof(input)) != 0;
+                calls = 0;
+                item.original(ram.data(), &input, nullptr, entry);
+                const auto expectedCalls = calls;
+                R5900Context expectedArguments;
+                if (calls)
+                    std::memcpy(&expectedArguments, &arguments, sizeof(arguments));
+                tailCalls = calls = 0;
+                item.replacement(actual.data(), &copy, nullptr, entry);
+                bool mismatch = tailCalls != item.tails || calls != expectedCalls ||
+                                (calls && std::memcmp(&expectedArguments, &arguments, sizeof(arguments))) ||
+                                std::memcmp(&copy, &input, sizeof(input)) != 0;
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
@@ -247,6 +305,8 @@ int main()
                     return 1;
                 }
                 ++checked[n];
+                if (item.continuation)
+                    paths[n] |= 1u << static_cast<unsigned>(flow);
                 ++total;
             }
         }
@@ -258,9 +318,9 @@ int main()
     }
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
-        if (!checked[i])
+        if (!checked[i] || (cases[i].continuation && paths[i] != 0x3f))
         {
-            std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
+            std::fprintf(stderr, "no valid inputs for one or more paths at 0x%x (mask 0x%x)\n", cases[i].address, paths[i]);
             ++missed;
         }
     std::printf("%u calls, %u routines missed, %zu total\n", total, missed, checked.size());

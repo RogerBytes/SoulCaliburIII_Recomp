@@ -18,13 +18,27 @@ def tail_case(pair, source):
     return pair.rsplit('\n', 2)[0] + '\n        ++tailCalls;\n}'
 
 
+def call_case(pair, source, address):
+    call = re.search(r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u', source)
+    if not call or source.count('bozo::checkpoint(') != 1:
+        raise ValueError('expected one direct call')
+    destination = call[1] + '(rdram, ctx, rt);'
+    if pair.count(destination) != 1:
+        raise ValueError('changed call destination')
+    end = 'ctx->pc = target; return; }'
+    original = source[:source.rindex(end) + len(end)]
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    code = reference + '{' + original + '\n}\n' + pair
+    return code.replace(destination, 'simulateCall(ctx);'), call[2]
+
+
 def write_cases(folder, count, out):
     if (folder / 'sc3_globals.h').exists():
         out.write('#include "sc3_globals.h"\n')
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -37,13 +51,21 @@ def write_cases(folder, count, out):
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
             tail = expected.get(start) == 'tail'
+            call = expected.get(start) == 'call'
             pair = match[0]
-            if tail:
+            original = f'original_0x{address}'
+            extra = ''
+            if tail or call:
                 if originals is None:
                     source = folder.parent / 'sc3_gen' / path.name
                     originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+            if tail:
                 pair = tail_case(pair, originals[address])
-            cases[start] = f'    {{0x{address}, original_0x{address}, body_0x{address}, {leaf}, {int(tail)}}},'
+            if call:
+                pair, resume = call_case(pair, originals[address], address)
+                original = f'reference_0x{address}'
+                extra = f', continuation_0x{address}, 0x{resume}'
+            cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
         raise ValueError('lifted sources and coverage.txt disagree')

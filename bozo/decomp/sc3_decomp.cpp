@@ -356,7 +356,7 @@ namespace sc3::decomp
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
         leaf(memory, result);
-        result.pc = exit == Exit::Return ? getRegU32(ctx, 31) : address;
+        result.pc = exit == Exit::Return ? getRegU32(&result, 31) : address;
         if (selected == Mode::Check)
         {
             static thread_local Coverage coverage;
