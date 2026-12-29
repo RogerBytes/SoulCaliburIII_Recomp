@@ -564,6 +564,14 @@ static void body_0x{address}({args})
 }}"""
 
 
+def branch_prefix(leaf, condition, delay):
+    test = REGISTER.sub(leaf.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
+    leaf.lines.append(f'const bool taken = {test};')
+    if delay:
+        leaf.statements([delay])
+    return leaf.emit()
+
+
 def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
@@ -619,11 +627,7 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, lin
         if not branch < split <= end or (delay and likely):
             raise Unsupported
         prefix.statements(lines[start:branch])
-        test = REGISTER.sub(prefix.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
-        prefix.lines.append(f'const bool taken = {test};')
-        if delay:
-            prefix.statements([delay])
-        code = [prefix.emit()]
+        code = [branch_prefix(prefix, condition, delay)]
         jump = JUMP.fullmatch(lines[split - 1]) if branch + 1 < split else None
         if jump:
             join = positions.get(jump[2], -1)
