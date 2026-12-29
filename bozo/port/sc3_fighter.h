@@ -46,6 +46,17 @@ namespace sc3::memory
         float shadowLight;
         uint8_t remaining[0x1d780 - 0x4218];
 
+        static bool computerControlled(uint32_t by) { return by >= 2 && by != 0x40; }
+
+        bool computerControlled() const { return computerControlled(controller); }
+
+        void setHealthAndGauges(float value)
+        {
+            health = value;
+            gaugeHealth = value;
+            delayedHealth = value;
+        }
+
         bool human(uint16_t expected) const
         {
             return controller < 2 && style == expected && activeStyle == expected;
