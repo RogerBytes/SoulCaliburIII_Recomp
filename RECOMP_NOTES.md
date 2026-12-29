@@ -85,12 +85,12 @@ the caller's program counter until the transfer. Native, checked and fallback pa
 one dispatch to the original destination. Coverage counts the setup separately from any
 converted code at that destination.
 
-For a single direct call with one resume point the setup and continuation run as
-separate trials. The setup computes the link from the caller's PC and the offset to
-the resume point. It commits before the scheduler checkpoint. A yield, changed PC or
-leaving thread skips the continuation. Resuming at the return label starts directly
-in the continuation with fresh bindings. A failed trial repeats only its own block,
-so the callee runs at most once. The check log counts both blocks under the caller.
+Straight-line chains of up to 16 direct calls execute one trial per block. Each block
+computes its link from the current PC and the distance to the next resume point. It
+commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
+the remaining blocks. Resumption enters the selected block with fresh bindings. A
+failed trial repeats only that block, preserving all earlier calls. The check log
+counts the individual block comparisons under the caller.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
 including the return delay slot. Integer products and division use BozoEngine's helpers with
@@ -230,9 +230,11 @@ The first command compiles the original and lifted leaves with the engine's test
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
 chains and small indices. For tail calls it checks the setup and destination against the original shard
 and substitutes a counter for the final dispatch. Each valid input must reach that counter once.
-For single-call wrappers the original shard and the replacement call the same test
-callee. The verifier compares the incoming arguments, call count and final state across
-normal returns, checkpoint yields, early exits, redirected returns and both resume entries.
+For wrappers the verifier checks the ordered destinations, cycle charges and resume
+points against the original shard. Both implementations then call the same test
+callee. At each checkpoint the verifier exercises normal return, yield, early exit,
+redirected return, explicit entry and resumption. It compares all argument contexts
+in order, the call count and the final state.
 It uses the build's memory size and exercises high addresses in extended builds.
 An address with no valid inputs fails the test. The second command repeats this check with separate
 native storage objects for the original and the replacement. It exercises the generated global bindings
