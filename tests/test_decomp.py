@@ -71,6 +71,37 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_guard_can_skip_checkpoint_chain_without_skipping_cleanup(self):
+        guard = ('{ const bool c = BZ_D(4) == BZ_D(0); ' + WRITE + ' if (c) { goto L_100040; } }')
+        finish = READ + '\nL_100040:;\nBZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));'
+        source = call_body(setup=guard, finish=finish).replace(
+            '        case 0x100008u:', '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        self.assertLess(text.index('const bool skip'), text.index('memory.write'))
+        self.assertLess(text.index('memory.write'), text.index('if (skip)'))
+        self.assertLess(text.index('memory.transfer = 1u;'), text.index('cpu.pc + 0x18u;'))
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('runGuarded'), driver.index('bozo::checkpoint'))
+        self.assertLess(driver.index('L_100020:;'), driver.index('L_100040:;'))
+        self.assertLess(driver.index('L_100040:;'), driver.index('continuation_0x100008_2'))
+        self.assertEqual(driver.count('func_0x200008('), 1)
+
+    def test_guard_likely_delay_only_runs_on_bypass(self):
+        guard = ('{ const bool c = BZ_D(4) == BZ_D(0); if (c) { ' + WRITE + ' goto L_100040; } }')
+        source = call_body(setup=guard, finish=READ + '\nL_100040:;\n' + WRITE).replace(
+            '        case 0x100008u:', '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        self.assertLess(text.index('if (skip)'), text.index('memory.write'))
+        self.assertLess(text.index('memory.write'), text.index('memory.transfer'))
+        reflexive = 'bozo::fcompare(ctx, bozo::ps2f::eq(BZ_F(1), BZ_F(1)));\n'
+        for invalid in (source.replace(guard, reflexive + guard.replace('BZ_D(4) == BZ_D(0)', 'bozo::fcond(ctx)')),
+                        source.replace('goto L_100040; }', 'goto L_100020; }'),
+                        source.replace('L_100040:;', 'L_100048:;'),
+                        source.replace(guard, guard + '\n' + guard)):
+            self.assertEqual(lift.lift('100008', invalid), ('checkpoint', None))
+
     def test_forward_jump_executes_delay_on_left_and_merges_constant_bindings(self):
         for alternate, shared in (('0x46e608', True), ('0x46e60c', False)):
             source = diamond_body('BZ_D(4) = 0x46e608ull;', f'BZ_D(4) = {alternate}ull;', WRITE)
