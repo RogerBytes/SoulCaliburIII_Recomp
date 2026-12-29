@@ -205,6 +205,11 @@ A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves
 previous frame. The pass reads the two fighters' caster and light fields independently. Its task
 link and bounds remain in the scratchpad, and the frame record supplies the blend selector.
 
+Offscreen hooks use the storage passed to each call. `ShadowColour` copies two unaligned
+64-bit lanes in order and passes the slot address to the game's colour routines.
+`EffectPacket` reads heat-haze GIF writes from a DMA packet, including the return packet
+that supplies the blend settings. Depth image writes can cross a sparse page.
+
 `RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
 code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
 Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to
