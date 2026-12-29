@@ -112,13 +112,16 @@ From the source root, with `build/decomp` as the experimental build directory:
 
 ```sh
 python3 tests/verify_decomp.py build/decomp
+python3 tests/verify_decomp.py build/decomp --native
 python3 scripts/sc3_decomp_libraries.py build/decomp
 ```
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
 chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
-An address with no valid inputs fails the test. The second command uses the engine's
+An address with no valid inputs fails the test. The second command repeats this check with separate
+native storage objects for the original and the replacement. It exercises the generated global bindings
+and checks the complete memory images after each input pattern. The third command uses the engine's
 `decomp_sig.py` with the disc ELF, the existing symbol map and the generated function ranges. It lists name and
 signature matches outside existing externals for review. It does not install any bindings.
 
