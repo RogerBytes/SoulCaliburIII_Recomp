@@ -159,7 +159,7 @@ class LiftTests(unittest.TestCase):
         self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
         self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
         self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
-        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value3)'))
+        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value2)'))
         self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
 
     def test_signed_shifts_and_comparisons_use_current_register_width(self):
@@ -225,7 +225,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {0x46e608: 'frameNumber'})
         self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
-        self.assertIn('memory.view(uint32_t(value2), 0x4u)', text)
+        self.assertIn('memory.view(uint32_t(cpu.r[6].ud[0]), 0x4u)', text)
         self.assertIn('memory.write<uint32_t>(object0, 0x0u,', text)
         kind, text = lift.lift('100008', body('BZ_D(4) = 0x46e608ull;\n', WRITE + ' '), symbols)
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
@@ -270,7 +270,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
         self.assertEqual(text.count('memory.view('), 1)
-        self.assertIn('memory.view(uint32_t(value7)', text)
+        self.assertIn('memory.view(uint32_t(cpu.r[6].ud[0]) - 0x19f8u', text)
         self.assertIn('cpu.r[2].ud[0] = value1;', text)
 
     def test_unsupported_effects_keep_original(self):

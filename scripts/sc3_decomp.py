@@ -52,6 +52,7 @@ class Unsupported(Exception):
 
 DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
 ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
+COPY = re.compile(r'BZ_D\((\d+)\)(?: \+ BZ_D\(0\))?')
 OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
 
@@ -91,7 +92,7 @@ class ObjectView:
         self.fields = []
 
     def use(self, line, displacement, width):
-        offset = int(displacement or '0', 16)
+        offset = displacement
         if offset >= 0x80000000:
             offset -= 0x100000000
         self.fields.append((line, offset, int(width[4:-2]) // 8))
@@ -118,12 +119,13 @@ class Leaf:
         self.values = {}
         self.stores = 0
         self.constants = {'0': 0}
+        self.origins = {}
         self.views = {}
 
     def constant_word(self, expr):
         if re.fullmatch(r'0x[0-9a-f]+ull', expr):
             return int(expr[:-3], 16) & 0xffffffff
-        copy = re.fullmatch(r'BZ_D\((\d+)\)', expr)
+        copy = COPY.fullmatch(expr)
         if copy:
             return self.constants.get(copy[1])
         add = ADD_IMMEDIATE.fullmatch(expr)
@@ -134,22 +136,40 @@ class Leaf:
             return (self.constants[union[1]] | int(union[2], 16)) & 0xffffffff
         return None
 
+    def origin(self, reg):
+        if reg in self.origins:
+            return self.origins[reg]
+        return self.value(f'BZ_W({reg})'), 0
+
+    def derived_pointer(self, expr):
+        copy = COPY.fullmatch(expr)
+        if copy:
+            return self.origin(copy[1])
+        add = ADD_IMMEDIATE.fullmatch(expr)
+        if add:
+            base, offset = self.origin(add[1])
+            return base, (offset + int(add[2], 16)) & 0xffffffff
+        return None
+
     def address(self, expr, width):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
-            value = self.constants.get(reg or base)
+            reg = reg or base
+            displacement = int(displacement or '0', 16)
+            value = self.constants.get(reg)
             if value is not None:
-                addr = (value + int(displacement or '0', 16)) & 0xffffffff
+                addr = (value + displacement) & 0xffffffff
                 if DATA <= addr < DATA_END or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
                     return f'sc3::decomp::globals::{name}'
-            source = self.value(f'BZ_W({reg or base})')
+            source, offset = self.origin(reg)
+            displacement = (offset + displacement) & 0xffffffff
         else:
-            source, displacement = self.value(expr), None
+            source, displacement = self.value(expr), 0
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
         return self.views[source].use(len(self.lines), displacement, width)
@@ -193,6 +213,7 @@ class Leaf:
         if kind == 'D' and index in ('0', '31'):
             raise Unsupported
         constant = self.constant_word(expr) if kind == 'D' else None
+        origin = self.derived_pointer(expr) if kind == 'D' and constant is None else None
         load = LOAD.search(expr)
         if load:
             width, address = load.groups()
@@ -206,6 +227,9 @@ class Leaf:
         self.lines.append(f'const {width} {name} = {expr};')
         self.values[kind, index] = name
         if kind == 'D':
+            self.origins.pop(index, None)
+            if origin is not None:
+                self.origins[index] = origin
             self.constants.pop(index, None)
             if constant is not None:
                 self.constants[index] = constant
