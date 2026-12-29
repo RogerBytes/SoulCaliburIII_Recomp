@@ -2,17 +2,21 @@
 
 #include "sc3_draw_data.h"
 
+#include <algorithm>
 #include <array>
 
 namespace sc3::memory
 {
     class DepthImage
     {
-        std::array<uint32_t, 64 * 64> pixels{};
+        std::array<uint32_t, 64 * 64> pixels;
         uint32_t width, height;
 
     public:
-        DepthImage(uint32_t w, uint32_t h) : width(w <= 64 ? w : 0), height(h <= 64 ? h : 0) {}
+        DepthImage(uint32_t w, uint32_t h) : width(w <= 64 ? w : 0), height(h <= 64 ? h : 0)
+        {
+            std::fill_n(pixels.begin(), width * height, 0u);
+        }
 
         void store(uint32_t x, uint32_t y, uint32_t value)
         {
