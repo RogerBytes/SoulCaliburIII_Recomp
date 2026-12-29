@@ -340,8 +340,51 @@ static void check(bool native)
     assert(redirected[0] == 56);
 }
 
-int main()
+static void checkDispatch(bool native, const char *expected)
 {
+    sc3::memory::enabled = native;
+    sc3::memory::Storage storage;
+    static int originals = 0, replacements = 0;
+    auto original = [](uint8_t *, R5900Context *cpu, Runtime *, uint32_t) {
+        ++originals;
+        cpu->pc = getRegU32(cpu, 31);
+        cpu->r[2].ud[0] = 77;
+    };
+    auto leaf = [](sc3::decomp::Memory &trial, R5900Context &cpu) {
+        ++replacements;
+        cpu.r[2].ud[0] = 77;
+        if (cpu.r[4].ud[0])
+        {
+            trial.write<uint32_t>(0x1000, 99);
+            trial.read<uint32_t>(bozo::kRamSize);
+        }
+    };
+    R5900Context cpu{};
+    cpu.r[31].ud[0] = 0x1234;
+    auto call = [&](uint32_t entry) {
+        cpu.r[2].ud[0] = 0;
+        sc3::decomp::run(0x100008, storage.handle(), &cpu, nullptr, entry, original, leaf);
+        assert(cpu.r[2].ud[0] == 77 && cpu.pc == 0x1234);
+    };
+    const int usesOriginal = std::strcmp(expected, "on") != 0;
+    const int usesLeaf = std::strcmp(expected, "off") != 0;
+    call(0);
+    assert(originals == usesOriginal && replacements == usesLeaf);
+    call(0x10000c);
+    assert(originals == usesOriginal + 1 && replacements == usesLeaf);
+    cpu.r[4].ud[0] = 1;
+    call(0);
+    assert(originals == usesOriginal + 2 && replacements == 2 * usesLeaf);
+    assert(sc3::memory::load<uint32_t>(storage.handle(), 0x1000) == 0);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3)
+    {
+        checkDispatch(!std::strcmp(argv[1], "native"), argv[2]);
+        return 0;
+    }
     check(true);
     check(false);
 }
