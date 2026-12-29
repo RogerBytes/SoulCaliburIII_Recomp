@@ -405,10 +405,10 @@ namespace sc3::decomp
         memory.write(getRegU32(&cpu, 4) & ~15u, cpu.vu0_vf[1]);
     }
 
-    static unsigned execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+    static uint64_t execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                             Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        const auto reference = [&]() -> unsigned {
+        const auto reference = [&]() -> uint64_t {
             if (guarded)
                 return guarded(ram, ctx, rt, entry);
             original(ram, ctx, rt, entry);
@@ -460,7 +460,7 @@ namespace sc3::decomp
         execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, bindings);
     }
 
-    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+    uint64_t runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                         Guarded original, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
         return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, bindings);

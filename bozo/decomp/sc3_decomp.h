@@ -46,6 +46,8 @@ namespace sc3::decomp
     template<uint32_t Offset>
     using Scratchpad = Field<Section::Scratchpad, Offset>;
 
+    inline constexpr uint64_t skipCall = uint64_t{1} << 32;
+
     struct Memory
     {
 #ifdef SC3_NATIVE_MEMORY
@@ -93,7 +95,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
-        unsigned transfer = 0;
+        uint64_t transfer = 0;
         PendingStores stores;
         size_t count = 0;
 
@@ -207,6 +209,18 @@ namespace sc3::decomp
             visit(object, offset, sizeof(T), [&](Binding target, uint32_t at, uint32_t n) {
                 stage(target, reinterpret_cast<const uint8_t *>(&value) + at, n);
             });
+        }
+
+        template<Section Area, uint32_t Offset>
+        void writeAddress(const View &object, uint32_t offset, Field<Area, Offset> field)
+        {
+            write<uint32_t>(object, offset, field.guestAddress());
+        }
+
+        template<Section Dest, uint32_t At, Section Area, uint32_t Offset>
+        void writeAddress(Field<Dest, At> target, Field<Area, Offset> field)
+        {
+            write<uint32_t>(target, field.guestAddress());
         }
 
         uint8_t *destination(const Store &store) const { return store.target.write(); }
@@ -361,7 +375,7 @@ namespace sc3::decomp
     };
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
-    using Guarded = unsigned (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
+    using Guarded = uint64_t (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
@@ -373,7 +387,7 @@ namespace sc3::decomp
     void colourLerp(Memory &memory, R5900Context &cpu);
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
     enum class Exit { Return, Tail, Continue, Dispatch };
-    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+    uint64_t runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                         Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
              Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);

@@ -42,7 +42,7 @@ struct Case
     bool guarded = false;
     sc3::decomp::Leaf cleanup = nullptr;
     bool joinsResume = false;
-    size_t guardedBlock = 0;
+    unsigned guards = 0;
     Loop loop{};
 };
 static unsigned tailCalls;
@@ -50,6 +50,7 @@ enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
 static Flow flow;
 static unsigned calls, stop;
 static uint64_t callResult;
+static bool alternateReturns;
 static uint32_t floatResult = 0xbf800000;
 static bool alternateFloats;
 static R5900Context arguments[16], expectedArguments[16];
@@ -66,7 +67,7 @@ static void simulateCall(R5900Context *ctx, uint32_t destination = 0)
     std::memcpy(&arguments[calls++], ctx, sizeof(*ctx));
     ctx->pc = getRegU32(ctx, 31) + (selected && flow == Flow::Redirect ? 4 : 0);
     ctx->leaving = selected && flow == Flow::Leave;
-    ctx->r[2].ud[0] = callResult;
+    ctx->r[2].ud[0] = callResult ^ (alternateReturns && !(calls & 1) ? 1u : 0u);
     ctx->r[31].ud[0] = 0x11223344;
     ctx->fu[0] = floatResult ^ (alternateFloats && !(calls & 1) ? 0x80000000u : 0u);
 }
@@ -135,6 +136,33 @@ static void prepareLoop(const Case &item, int i, R5900Context &input, uint8_t *r
         using bozo::decomp::store;
         switch (item.address)
         {
+        case 0x15e7f8:
+            store<uint32_t>(image, base + 0x5c, length);
+            store<uint32_t>(image, base + 0x60, 0);
+            store<uint32_t>(image, base + 0x68, 0);
+            break;
+        case 0x1dd280:
+            input.r[5].ud[0] = 0;
+            store<uint16_t>(image, base + 10, i == 2 ? 0xffff : 0);
+            break;
+        case 0x29e368:
+        case 0x29e3c8:
+            input.r[5].ud[0] = 0x830000;
+            store<uint32_t>(image, base + 0x54, 0x820000);
+            store<uint8_t>(image, 0x820001, length);
+            store<uint32_t>(image, 0x820010, 0x840000);
+            store<uint32_t>(image, 0x820014, 0x840010);
+            break;
+        case 0x3da150: store<uint32_t>(image, 0x63bafc, length); break;
+        case 0x3db4c0: store<uint32_t>(image, 0x63f390, length); break;
+        case 0x41bec8: store<uint32_t>(image, base + 0xa00, length); break;
+        case 0x42b5a8:
+            input.r[6].ud[0] = 0x820000;
+            input.r[7].ud[0] = 0x830000;
+            store<uint32_t>(image, base, length ? 12 : 0);
+            store<uint32_t>(image, base + 16, length == 2 ? 12 : 0);
+            store<uint32_t>(image, base + 32, 0);
+            break;
         case 0x1a02a0:
             store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
             store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
@@ -184,6 +212,10 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[2].ud[0] = callResult = base;
             store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
             break;
+        case 0x202118:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x50, alternate ? 3 : 0);
+            break;
         case 0x2241a0:
         case 0x224a40:
         case 0x224b58:
@@ -193,18 +225,52 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[4].ud[0] = input.r[17].ud[0] = base;
             store<uint32_t>(image, base + 0x18, alternate ? 0 : 0x820000);
             break;
+        case 0x239820:
+            input.r[4].ud[0] = input.r[16].ud[0] = base;
+            store<uint32_t>(image, base + 0x1c8, alternate);
+            store<uint32_t>(image, base + 0x148, alternate);
+            break;
+        case 0x2a52a8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
         case 0x2b4378: store<uint32_t>(image, 0x4ee010, alternate ? 41 : 0); break;
         case 0x2c5130:
         case 0x2c5180:
             store<uint32_t>(image, flow == Flow::Resume ? 0x400000 : 0x3fffe0,
                             alternate ? 0 : item.address == 0x2c5130 ? 0x40800000 : 0x41900000);
             break;
+        case 0x2dac30: input.r[6].ud[0] = 8; break;
+        case 0x2e9760:
+            input.r[4].ud[0] = base;
+            input.r[6].ud[0] = 1;
+            store<uint32_t>(image, base + 0x4c, 0x820000);
+            store<uint32_t>(image, 0x82008c, alternate ? 0xffffffffu : 0);
+            break;
         case 0x2fd5c0:
             input.r[4].ud[0] = input.r[16].ud[0] = base;
             store<uint32_t>(image, base + 0x5c, 0x820000);
             store<uint8_t>(image, 0x8200cc, alternate ? 0 : 2);
             break;
+        case 0x314460:
+            alternateReturns = alternate;
+            if (flow == Flow::Resume)
+                input.r[2].ud[0] = 2;
+            break;
         case 0x316da8: store<uint32_t>(image, 0x4ee010, alternate ? 0 : 6); break;
+        case 0x393150:
+            input.r[4].ud[0] = 0;
+            callResult = alternate ? base : 0;
+            break;
+        case 0x3c4290:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0xa5c, alternate ? 0 : 0xfffffffcu);
+            break;
+        case 0x3c4db0:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x48, alternate);
+            break;
+        case 0x3cbca8: input.r[2].ud[0] = callResult = alternate ? 0xe0 : 0; break;
+        case 0x4196f0: callResult = alternate ? 0xffffffff80000000ull : 0; break;
+        case 0x43bdf8:
+        case 0x43f668: input.r[2].ud[0] = 1; break;
         case 0x4463e8:
         case 0x4465a8:
         case 0x446770:
@@ -212,6 +278,7 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[16].ud[0] = !alternate;
             store<uint16_t>(image, base + (item.address == 0x446770 ? 0x90 : 0x78), alternate ? 0 : 0x8000);
             break;
+        case 0x45ce40: input.r[2].ud[0] = callResult = alternate ? 2 : 0; break;
         case 0x14dc38:
             store<uint32_t>(image, 0x469234, base);
             store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
@@ -312,7 +379,7 @@ int main()
     std::mt19937 imageRng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
-    std::vector<bool> bypassed(std::size(cases));
+    std::vector<unsigned> bypassed(std::size(cases));
     std::vector<unsigned> loopPaths(std::size(cases));
     std::vector<std::vector<unsigned>> paths;
     for (const auto &item : cases)
@@ -335,6 +402,25 @@ int main()
             const auto &item = cases[n];
             std::seed_seq seed{31u, item.address, static_cast<uint32_t>(pattern)};
             std::mt19937 rng(seed);
+            if (item.address == 0x1305f8)
+            {
+                constexpr uint32_t entry = 0x130620;
+                R5900Context expected{}, result{};
+                expected.r[3].ud[0] = 1;
+                expected.r[4].ud[0] = 3;
+                expected.r[5].ud[0] = 0x810000;
+                expected.cycleLimit = 64;
+                std::memcpy(&result, &expected, sizeof(result));
+                item.original(ram.data(), &expected, nullptr, entry);
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (std::memcmp(&result, &expected, sizeof(result)) || result.leaving ||
+                    result.r[4].ud[0] != 1 || result.r[5].ud[0] != 0x810004)
+                {
+                    std::fprintf(stderr, "loop resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
             if (item.address == 0x118b00)
             {
                 constexpr uint32_t entry = 0x118b50;
@@ -363,6 +449,7 @@ int main()
                 flow = Flow::Return;
                 calls = stop = 0;
                 callResult = 1;
+                alternateReturns = false;
                 floatResult = 0xbf800000;
                 alternateFloats = false;
                 item.original(ram.data(), &expected, nullptr, entry);
@@ -473,15 +560,22 @@ int main()
                 }
 
                 const bool sharedExit = item.address == 0x2cbfc8 && i < 4;
+                const bool advance = item.address == 0x2cbf50 && i < 4;
                 constexpr uint32_t record = bozo::kRamSize - 0x40008;
-                if (sharedExit)
+                if (sharedExit || advance)
                 {
                     constexpr uint32_t object = bozo::kRamSize - 0x100, table = 0x800000;
                     input.r[4].ud[0] = record;
                     for (auto *image : {ram.data(), actual.data()})
                     {
                         bozo::decomp::store<uint32_t>(image, record, object);
-                        bozo::decomp::store<uint32_t>(image, record + 4, 1 + (i & 1));
+                        const unsigned index = advance ? (i == 3 ? 3 : 1) : 1 + (i & 1);
+                        bozo::decomp::store<uint32_t>(image, record + 4, index);
+                        if (advance)
+                        {
+                            bozo::decomp::store<uint32_t>(image, record + 8, i == 1 ? 0x1235 : 0x1220);
+                            bozo::decomp::store<uint32_t>(image, table + 8, 0x789a);
+                        }
                         bozo::decomp::store<uint8_t>(image, object + 0x26, i >> 1);
                         bozo::decomp::store<uint32_t>(image, 0x53cc8c, table);
                         bozo::decomp::store<uint32_t>(image, table, 0x1234);
@@ -495,6 +589,9 @@ int main()
                     input.r[4].ud[0] = counts[i] > 0 ? bozo::kRamSize - 0x14 : 0x10000000;
                     input.r[5].ud[0] = counts[i];
                 }
+                const bool crossing = item.address == 0x18db48 && i < 3;
+                if (crossing)
+                    input.r[4].ud[0] = i == 2 ? 7 : i;
                 const bool chooseByte = item.address == 0x1d8270 && i < 2;
                 if (chooseByte)
                 {
@@ -545,6 +642,12 @@ int main()
                     if (i % 5 == 4)
                     {
                         entry = item.loop.pc;
+                        if (i == 4 && item.address == 0x15e7f8)
+                            input.r[8].ud[0] = input.r[7].ud[0] = 0;
+                        if (i == 4 && item.address == 0x2f11c8)
+                            input.r[9].ud[0] = 0;
+                        if (i == 4 && item.address == 0x447880)
+                            input.r[8].ud[0] = 0;
                         if (i <= 14)
                             input.r[4 + i / 5].ud[0] = 0;
                         if (i == 19)
@@ -565,6 +668,7 @@ int main()
                             input.cycleLimit += item.resumes[j].cycles;
                     }
                     callResult = 0x810000;
+                    alternateReturns = false;
                     floatResult = 0xbf800000;
                     alternateFloats = false;
                     if (pattern == 0 && i < 24)
@@ -574,7 +678,7 @@ int main()
                             input.r[j].ud[0] = small[i / 6];
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
-                        if (item.guardedBlock)
+                        if (item.guards > 1)
                         {
                             constexpr uint64_t returns[] = {0, 1, ~uint64_t{}, 0x810000};
                             constexpr uint32_t floats[] = {0xbf800000, 0x3f800000, 0x40800000, 0x41900000};
@@ -630,7 +734,7 @@ int main()
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
-                bool skipCalls = false;
+                unsigned skipped = 0;
                 bool skipLoop = false;
                 if (item.loop.step)
                 {
@@ -664,9 +768,12 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    skipCalls = item.cleanup && first == item.guardedBlock && memory.transfer;
+                    auto bypass = [&](size_t block) {
+                        return memory.transfer == sc3::decomp::skipCall ? item.guards & (1u << block) : 0u;
+                    };
+                    skipped = bypass(first);
                     bool finished = true;
-                    for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
+                    for (size_t j = first; !skipped && j < item.resumes.size(); ++j)
                     {
                         if (flow == Flow::Yield && j == stop)
                         {
@@ -681,10 +788,23 @@ int main()
                         }
                         memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
-                        skipCalls = item.cleanup && j + 1 == item.guardedBlock && memory.transfer;
+                        skipped = bypass(j + 1);
                     }
-                    if (item.cleanup && finished && (!item.joinsResume || skipCalls))
+                    if (item.cleanup && finished && (!item.joinsResume || skipped))
                         item.cleanup(memory, probe);
+                }
+                if (advance)
+                {
+                    constexpr uint32_t indices[] = {1, 1, 2, 3};
+                    constexpr uint32_t positions[] = {0x1220, 0x1234, 0x5664, 0x1220};
+                    constexpr uint32_t limits[] = {0x1234, 0x1234, 0x5678, 0x789a};
+                    if (!memory.valid || memory.read<uint32_t>(record + 4) != indices[i] ||
+                        memory.read<uint32_t>(record + 8) != positions[i] ||
+                        memory.read<uint32_t>(record + 12) != limits[i])
+                    {
+                        std::fprintf(stderr, "incorrect record advance at 0x%x round %d\n", item.address, i);
+                        return 1;
+                    }
                 }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
@@ -692,6 +812,8 @@ int main()
                                     memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
                                     memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
                     (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
+                    (crossing && (!memory.valid || probe.r[2].ud[0] != (i == 2 ? 18u : 17u) ||
+                                  probe.r[3].ud[0] != 7)) ||
                     (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
                 {
                     std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);
@@ -718,8 +840,8 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
-                    if (skipCalls)
-                        count = item.guardedBlock - (flow == Flow::Resume ? stop + 1 : 0);
+                    if (skipped)
+                        count = std::countr_zero(skipped) - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     const auto transfer = item.guarded ? memory.transfer : item.tails;
                     if (expectedCalls != count || expectedTails != (finishes ? transfer : 0))
@@ -764,8 +886,8 @@ int main()
                         loopPaths[n] |= copy.leaving ? 4u : 8u;
                     }
                 }
-                if (skipCalls)
-                    bypassed[n] = true;
+                if (skipped)
+                    bypassed[n] |= skipped;
                 else if (!item.resumes.empty())
                     paths[n][stop] |= 1u << static_cast<unsigned>(flow);
                 ++total;
@@ -785,9 +907,10 @@ int main()
             std::fprintf(stderr, "no valid loop path at 0x%x (mask 0x%x)\n", cases[i].address, loopPaths[i]);
             ++missed;
         }
-        if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
+        if (!checked[i] || bypassed[i] != cases[i].guards)
         {
-            std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
+            std::fprintf(stderr, "no valid inputs at 0x%x (guards 0x%x, hit 0x%x)\n",
+                         cases[i].address, cases[i].guards, bypassed[i]);
             ++missed;
         }
         for (size_t j = 0; j < paths[i].size(); ++j)

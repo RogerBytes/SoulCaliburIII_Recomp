@@ -105,6 +105,11 @@ when the second argument is zero. At a join, a register keeps its constant bindi
 every path reaching the join agrees on its value. An early return runs its own delay slot
 and skips the rest of the routine.
 
+When forward branches cross, the generator emits one scope per straight-line
+block and uses local labels for the joins. Each edge carries the known register
+values and pending store count into its destination. The same rules apply to
+checkpoint setup and return paths. Backward jumps require a recognized loop.
+
 Single loops with a conditional backward branch use separate trials for setup,
 each iteration and cleanup. An optional initial guard can jump to cleanup.
 The branch samples its condition before the delay slot. Each iteration commits
@@ -112,6 +117,11 @@ before the scheduler charges a taken branch. A yield resumes at the loop header
 without repeating setup. The differential tests bound execution with a cycle
 limit and require ordinary entry, resumption, a yield and a normal exit. Guarded
 loops must also exercise a bypass and a direct resume at cleanup.
+
+An iteration can contain forward branches. The final test and delay slot inherit
+the largest pending store count from those paths. Resuming at a label inside the
+iteration runs the original suffix once. The next iteration starts at the native
+loop header, with the same scheduler charge as a normal pass.
 
 For a straight-line routine ending in a tail call, the generator lifts the setup through
 the jump's delay slot. The setup may save and reload the return register. The trial keeps
@@ -152,9 +162,14 @@ earlier calls and any preceding branch effects.
 A guard at entry or between calls may skip the remaining checkpoints and enter
 shared cleanup or the final resume point. The trial samples the condition before
 its delay slot. A bypass preserves the current link and any cycles already charged.
-Only calls that reach a checkpoint incur its charge. The verifier requires both
-a bypass and a path through every checkpoint. It seeds inputs by routine and
+Only calls that reach a checkpoint incur its charge. Several blocks may branch
+to the same cleanup. The verifier requires a bypass from each guarded block
+and a path through every checkpoint. It seeds inputs by routine and
 memory pattern so adding cases cannot change the inputs for existing routines.
+
+An indirect call can also be guarded. The trial returns either the full 32-bit
+destination or a separate skip value above that range. The driver checks for a
+bypass before narrowing the destination, charging the scheduler or dispatching.
 
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
@@ -174,7 +189,10 @@ remain. When a register must retain a data or scratchpad pointer, the field supp
 the address at register writeback. A base used with a signed 16-bit displacement
 rounds up when the low half begins at 0x8000. A bitwise OR uses an unadjusted base.
 These substitutions require a known word value and preserve the upper 64 bits of
-the register. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
+the register. A 32-bit store of a reconstructed pointer passes the data or scratchpad
+field to the memory layer. Only the store encodes the address in the record. Copies
+retain this binding until reassignment. Other store widths keep the scalar value.
+The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
 and cache synchronization markers. Unrecognized statements keep the original code.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,

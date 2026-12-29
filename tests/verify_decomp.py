@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PAIR = re.compile(r'^static (?:void|unsigned) original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
+PAIR = re.compile(r'^static (?:void|uint64_t) original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
 ORIGINAL = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.M | re.S)
 
 
@@ -85,9 +85,12 @@ def loop_case(pair, source, address):
     original = source[:source.rindex(end) + len(end)]
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     entries = re.findall(r'case (0x[0-9a-f]+)u: goto L_', original)
-    if not entries or entries[0] != pc or len(entries) > 2:
+    if not entries or entries[0] != pc:
         raise ValueError('unexpected loop entries')
-    cleanup = entries[1] if len(entries) == 2 else '0'
+    labels = re.findall(r'L_([0-9a-f]+):;', original[checkpoint.search(original).end():])
+    if len(labels) > 1:
+        raise ValueError('unexpected loop cleanup')
+    cleanup = '0x' + labels[0] if labels else '0'
     loop = f'{{step_0x{address}, continuation_0x{address}, {pc}, {cycles}, {cleanup}}}'
     return reference + '{' + original + '\n}\n' + pair, loop
 
@@ -144,13 +147,15 @@ def write_cases(folder, count, out):
                     calls = CHECKPOINT.findall(source)
                     target = re.findall(r'case 0x([0-9a-f]+)u: goto L_', source)[-1]
                     joined = target == calls[-1][-1]
-                    before, jump, _ = source.split('default: bozo_resume_failed')[-1].partition(f'goto L_{target};')
-                    block = before.count('bozo::checkpoint(')
-                    if not jump or block >= len(calls):
+                    code = source.split('default: bozo_resume_failed')[-1]
+                    blocks = {code.count('bozo::checkpoint(', 0, jump.start())
+                              for jump in re.finditer(f'goto L_{target};', code)}
+                    if not blocks or max(blocks) >= len(calls):
                         raise ValueError('missing checkpoint guard')
+                    guards = sum(1 << block for block in blocks)
                     index = len(calls) if joined else len(calls) + 1
                     suffix = f'_{index}' if index > 1 else ''
-                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}, {block}'
+                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}, {guards}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
