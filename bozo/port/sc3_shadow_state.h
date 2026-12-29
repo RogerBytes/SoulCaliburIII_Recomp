@@ -1,7 +1,7 @@
 #pragma once
 
 #include "sc3_fight_state.h"
-#include "sc3_ram.h"
+#include "sc3_draw_data.h"
 
 namespace sc3::memory
 {
@@ -71,6 +71,43 @@ namespace sc3::memory
     {
         return globalRecord<ShadowEnvironment, addr::EnvState>(ram);
     }
+
+    class ShadowTask : private DrawData<uint8_t>
+    {
+    public:
+        explicit ShadowTask(uint8_t *ram) : DrawData(ram, shadowTask(ram)) {}
+
+        bool checkFighters() const { return field<uint32_t, 1>(0x40) == 0; }
+        void finish() const { setField<uint8_t>(0x25, 1); }
+    };
+
+    class ShadowColour : private DrawData<uint8_t>
+    {
+    public:
+        ShadowColour(uint8_t *ram, uint32_t slot) : DrawData(ram, slot) {}
+
+        uint32_t address() const { return base; }
+        float weight() const { return field<float, 1>(0xc); }
+
+        void copyFrom(ShadowColour source) const
+        {
+            setField<uint64_t, 1>(0, source.field<uint64_t, 1>(0));
+            setField<uint64_t, 1>(8, source.field<uint64_t, 1>(8));
+        }
+    };
+
+    class ShadowScene : private DrawData<uint8_t>
+    {
+    public:
+        explicit ShadowScene(uint8_t *ram) : DrawData(ram, 0) {}
+
+        bool enabled() const
+        {
+            return shadowEnvironment(ram).allowsShadows([this](uint32_t at) { return field<uint32_t, 1>(at); });
+        }
+
+        ShadowColour colour(uint32_t index) const { return {ram, shadowEnvironment(ram).colourSlot(index)}; }
+    };
 
     struct FighterShadow
     {

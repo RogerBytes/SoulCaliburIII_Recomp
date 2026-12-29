@@ -44,6 +44,7 @@ namespace sc3::memory
 
         auto row(unsigned i) const { return field<std::array<float, 4>>(16 * i); }
         float element(unsigned i) const { return field<float>(4 * i); }
+        float unalignedElement(unsigned i) const { return field<float, 1>(4 * i); }
     };
 
     class DrawView : private DrawData<const uint8_t>

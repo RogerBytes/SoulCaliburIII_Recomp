@@ -33,7 +33,6 @@ namespace sc3::offscreen
         constexpr float kOffsetX = 2048.0f - 320.0f - 0.5f, kOffsetY = 2048.0f - 224.0f - 0.5f;
         constexpr uint8_t kHalf = kGlowHalf, kQuarter = 2u, kBlur = 3u;
 
-        constexpr uint32_t kSpr = 0x70000000u;
         constexpr float kFadeOn = 1.0f / 255.0f;
 
         uint32_t load32(const uint8_t *rdram, uint32_t address)
@@ -43,28 +42,7 @@ namespace sc3::offscreen
             return value;
         }
 
-        uint8_t *g_rdram = nullptr;
         uint64_t g_frames = 0, g_glows = 0, g_setups = 0, g_volumes = 0, g_volumesDropped = 0, g_triangles = 0, g_darkens = 0;
-
-        uint32_t guestOffset(uint32_t address)
-        {
-            return (address & 0xF0000000u) == kSpr ? bozo::kRamSize + (address & 0x3FFFu) : (address & kRamMask);
-        }
-
-        template <typename T>
-        T peek(uint32_t address)
-        {
-            return sc3::memory::load<T>(g_rdram, guestOffset(address));
-        }
-
-        template <typename T>
-        void poke(uint32_t address, T value)
-        {
-            sc3::memory::write(g_rdram, guestOffset(address), &value, sizeof(T));
-        }
-
-        uint32_t peek32(uint32_t address) { return peek<uint32_t>(address); }
-        float peekFloat(uint32_t address) { return peek<float>(address); }
 
         void returnFrom(R5900Context *ctx) { ctx->pc = getRegU32(ctx, 31); }
 
@@ -362,8 +340,6 @@ namespace sc3::offscreen
 
         // ---- the shadows
 
-        void taskDone() { poke<uint8_t>(memory::shadowTask(g_rdram) + 0x25u, 1u); }
-
         bozo::render::Material volumeMaterial()
         {
             bozo::render::Material m;
@@ -383,11 +359,11 @@ namespace sc3::offscreen
             const auto &frame = memory::frameState(rdram);
             if (!shadow.begin(frame.inlineEffects != 0u))
             {
-                taskDone();
+                memory::ShadowTask(rdram).finish();
                 return;
             }
-            const bool enabled = frame.noPackets == 0u && memory::shadowEnvironment(rdram).allowsShadows(peek32);
-            const bool checkFighters = peek32(memory::shadowTask(rdram) + 0x40u) == 0u;
+            const bool enabled = frame.noPackets == 0u && memory::ShadowScene(rdram).enabled();
+            const bool checkFighters = memory::ShadowTask(rdram).checkFighters();
             if (!shadow.select(enabled, checkFighters, memory::fighterShadow<1>(rdram).caster != 0u,
                                memory::fighterShadow<2>(rdram).caster != 0u))
                 return;
@@ -422,7 +398,7 @@ namespace sc3::offscreen
             if (!strip || !strip.aligned())
                 return;
             float m[16];
-            uint32_t matrix = memory::DrawView::active(g_rdram).offscreenMatrixLink();
+            uint32_t matrix = memory::DrawView::active(rdram).offscreenMatrixLink();
             const uint32_t sp = getRegU32(ctx, 29) - 0x90u;
             if (object.transform() != 0u)
             {
@@ -431,8 +407,9 @@ namespace sc3::offscreen
                 setRegU32(ctx, 29, sp + 0x90u);
                 matrix = sp;
             }
+            const memory::ViewMatrix transform(rdram, matrix);
             for (int i = 0; i < 16; ++i)
-                m[i] = peekFloat(matrix + static_cast<uint32_t>(i) * 4u);
+                m[i] = transform.unalignedElement(i);
             const bool firstAdds = object.rawAlpha() == 0x42u;
             auto up = std::make_shared<std::vector<bozo::render::Vertex>>(), down = std::make_shared<std::vector<bozo::render::Vertex>>();
             bozo::render::Vertex history[2];
@@ -513,11 +490,11 @@ namespace sc3::offscreen
         }
 
         // 0x1F7530: the count target read as Z16S: nothing to draw with a stencil.
-        void shadowResolve(uint8_t *, R5900Context *ctx, Runtime *)
+        void shadowResolve(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
             returnFrom(ctx);
-            if (memory::shadowState(g_rdram).flags == 0u)
-                taskDone();
+            if (memory::shadowState(rdram).flags == 0u)
+                memory::ShadowTask(rdram).finish();
         }
 
         // 0x1F6C48: the shadow colour (two of the environment's colour slots, mixed by which of two lights is on, or by their
@@ -525,34 +502,29 @@ namespace sc3::offscreen
         void shadowDarken(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             returnFrom(ctx);
-            const auto environment = memory::shadowEnvironment(rdram);
-            if (memory::frameState(rdram).noPackets != 0u || !environment.allowsShadows(peek32))
+            const memory::ShadowScene environment(rdram);
+            if (memory::frameState(rdram).noPackets != 0u || !environment.enabled())
                 return;
             const uint8_t flags = memory::shadowState(rdram).flags;
             if (flags == 0u)
             {
-                taskDone();
+                memory::ShadowTask(rdram).finish();
                 return;
             }
             if (flags & 4u)
                 return;
-            const auto slot = [&](uint32_t which) { return environment.colourSlot(callGame(addr::EnvSlot, rdram, ctx, runtime, {which})); };
-            const auto copy16 = [&](uint32_t from, uint32_t to)
-            {
-                poke<uint64_t>(to, peek<uint64_t>(from));
-                poke<uint64_t>(to + 8u, peek<uint64_t>(from + 8u));
-            };
+            const auto slot = [&](uint32_t which) { return environment.colour(callGame(addr::EnvSlot, rdram, ctx, runtime, {which})); };
             if ((flags & 3u) == 2u)
             {
-                const uint32_t from = slot(0x80000002u);
-                copy16(from, slot(0x80000004u));
+                const auto from = slot(0x80000002u);
+                slot(0x80000004u).copyFrom(from);
             }
             else if ((flags & 3u) == 3u)
             {
-                const uint32_t from = slot(0x80000004u);
-                copy16(from, slot(0x80000002u));
+                const auto from = slot(0x80000004u);
+                slot(0x80000002u).copyFrom(from);
             }
-            uint32_t a = slot(0x80000002u), b = slot(0x80000004u);
+            auto a = slot(0x80000002u), b = slot(0x80000004u);
             uint32_t lights = memory::fighterShadow<1>(rdram).light < -1.0f ? 1u : 0u;
             if (memory::fighterShadow<2>(rdram).light < -1.0f)
                 lights |= 2u;
@@ -561,19 +533,19 @@ namespace sc3::offscreen
             else if (lights == 2u)
                 b = a;
             const uint32_t sp = getRegU32(ctx, 29) - 0x60u;
-            const uint32_t mixed = sp + 0x10u;
+            const memory::ShadowColour mixed(rdram, sp + 0x10u);
             setRegU32(ctx, 29, sp);
-            const float wa = peekFloat(a + 0xCu), wb = peekFloat(b + 0xCu);
-            const auto lerp = [&](float t) { callGame(addr::ColourLerp, rdram, ctx, runtime, {mixed, a, b}, t); };
-            if (memory::frameState(g_rdram).shadowBlendMode < 2u)
+            const float wa = a.weight(), wb = b.weight();
+            const auto lerp = [&](float t) { callGame(addr::ColourLerp, rdram, ctx, runtime, {mixed.address(), a.address(), b.address()}, t); };
+            if (memory::frameState(rdram).shadowBlendMode < 2u)
                 lerp(wb < wa ? 0.75f : 0.25f);
             else if (wa < 1.0f / 128.0f)
-                copy16(b, mixed);
+                mixed.copyFrom(b);
             else if (wb < 1.0f / 128.0f)
-                copy16(a, mixed);
+                mixed.copyFrom(a);
             else
                 lerp(wa < wb ? 0.75f : 0.25f);
-            const uint32_t colour = callGame(addr::ColourBytes, rdram, ctx, runtime, {mixed}, 255.0f);
+            const uint32_t colour = callGame(addr::ColourBytes, rdram, ctx, runtime, {mixed.address()}, 255.0f);
             setRegU32(ctx, 29, sp + 0x60u);
             ++g_darkens;
             if (ot::hidden(addr::ShadowDarken))
@@ -589,13 +561,6 @@ namespace sc3::offscreen
                               m.colourMask = 7u;
                               wholeTarget(renderer, m, colour, 0.0f, 0.0f);
                           });
-        }
-
-        template <void (*Hook)(uint8_t *, R5900Context *, Runtime *)>
-        void hooked(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
-        {
-            g_rdram = rdram;
-            Hook(rdram, ctx, runtime);
         }
     }
 
@@ -650,15 +615,15 @@ namespace sc3::offscreen
 
     void install(Registry &runtime)
     {
-        runtime.registerFunction(addr::ShadowSetup, &hooked<shadowSetup>);
-        runtime.registerFunction(addr::ShadowVolumes, &hooked<shadowVolumes>);
-        runtime.registerFunction(addr::ShadowResolve, &hooked<shadowResolve>);
-        runtime.registerFunction(addr::ShadowDarken, &hooked<shadowDarken>);
+        runtime.registerFunction(addr::ShadowSetup, &shadowSetup);
+        runtime.registerFunction(addr::ShadowVolumes, &shadowVolumes);
+        runtime.registerFunction(addr::ShadowResolve, &shadowResolve);
+        runtime.registerFunction(addr::ShadowDarken, &shadowDarken);
         runtime.registerFunction(addr::StoreImage, &storeImage);
-        runtime.registerFunction(addr::GlowLayerEnd, &hooked<glowLayerEnd>);
-        runtime.registerFunction(addr::GlowBufferBuild, &hooked<glowBufferBuild>);
-        runtime.registerFunction(addr::GlowBufferDraw, &hooked<glowBufferDraw>);
-        runtime.registerFunction(addr::HazeDraw, &hooked<hazeDraw>);
-        runtime.registerFunction(addr::SunFlare, &hooked<sunFlare>);
+        runtime.registerFunction(addr::GlowLayerEnd, &glowLayerEnd);
+        runtime.registerFunction(addr::GlowBufferBuild, &glowBufferBuild);
+        runtime.registerFunction(addr::GlowBufferDraw, &glowBufferDraw);
+        runtime.registerFunction(addr::HazeDraw, &hazeDraw);
+        runtime.registerFunction(addr::SunFlare, &sunFlare);
     }
 }
