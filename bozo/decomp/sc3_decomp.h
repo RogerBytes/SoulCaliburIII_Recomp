@@ -7,6 +7,9 @@
 
 namespace sc3::decomp
 {
+    template<uint32_t Address>
+    struct Global {};
+
     struct Memory
     {
 #ifdef SC3_NATIVE_MEMORY
@@ -53,6 +56,21 @@ namespace sc3::decomp
                 stage(fieldBinding(field), &value, sizeof(T));
         }
 
+        template <typename T, uint32_t Address>
+        T read(Global<Address> field)
+        {
+            return sample<T>(global<T>(field));
+        }
+
+        template <typename T, uint32_t Address>
+        void write(Global<Address> field, T value)
+        {
+            static_assert(sizeof(T) <= sizeof(Store::bytes));
+            const Binding target = global<T>(field);
+            if (valid)
+                stage(target, &value, sizeof(T));
+        }
+
         template <typename T>
         T read(uint32_t address)
         {
@@ -69,6 +87,23 @@ namespace sc3::decomp
         }
 
     private:
+        template<typename T, uint32_t Address>
+        Binding global(Global<Address>)
+        {
+#ifdef SC3_NATIVE_MEMORY
+            if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
+            {
+                auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+                Binding field{};
+                field.direct = storage->global<Address, sizeof(T)>();
+                if (!field.direct)
+                    valid = false;
+                return field;
+            }
+#endif
+            return bind(Address, sizeof(T));
+        }
+
         template <typename T>
         static Binding fieldBinding(T &field)
         {
