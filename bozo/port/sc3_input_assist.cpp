@@ -15,14 +15,13 @@ namespace sc3::assist
     {
         bool g_log = false;
 
-        unsigned side(const uint8_t *ram, uint32_t fighter) { return (read<uint8_t>(ram, fighter + 0x20c0) & 1u) + 1u; }
+        unsigned side(const uint8_t *ram, uint32_t fighter) { return (fighterInput(ram, fighter).side & 1u) + 1u; }
 
         void condition(uint8_t *ram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t fighter = getRegU32(ctx, 4), count = getRegU32(ctx, 5), args = getRegU32(ctx, 6);
             const int result = adjust(ram, fighter, count, args);
-            const uint16_t move = result >= 0 ? read<uint16_t>(ram, fighter + 0x312) : 0;
-            const float time = result >= 0 ? read<float>(ram, fighter + 0x318) : 0.0f;
+            const auto action = result >= 0 ? fighterInput(ram, fighter).action : FighterInput::Action{};
             func_0x189920(ram, ctx, runtime);
             // Preserve the original's side effects and any transfer out of the function.
             if (result >= 0 && !ctx->leaving && ctx->pc == getRegU32(ctx, 31))
@@ -31,7 +30,7 @@ namespace sc3::assist
                 {
                     const std::string last = count == 3 ? ", " + std::to_string(read<uint16_t>(ram, args + 4)) : "";
                     std::fprintf(stderr, "[sc3:assist] frame %u: %uP move 0x%x at %.0f: test %u(%u%s) answered %d, the game's %u\n",
-                                 read<uint32_t>(ram, frameNumber), side(ram, fighter), move, time, read<uint16_t>(ram, args),
+                                 currentFrame(ram), side(ram, fighter), action.move, action.time, read<uint16_t>(ram, args),
                                  read<uint16_t>(ram, args + 2), last.c_str(), result, getRegU32(ctx, 2));
                 }
                 setReturnU64(ctx, result);
@@ -47,7 +46,7 @@ namespace sc3::assist
                 char replaced[40] = "";
                 if (chosen != asked)
                     std::snprintf(replaced, sizeof(replaced), " in place of 0x%llx", static_cast<unsigned long long>(asked));
-                std::fprintf(stderr, "[sc3:assist] frame %u: %uP action 0x%llx%s\n", read<uint32_t>(ram, frameNumber), side(ram, fighter),
+                std::fprintf(stderr, "[sc3:assist] frame %u: %uP action 0x%llx%s\n", currentFrame(ram), side(ram, fighter),
                              static_cast<unsigned long long>(chosen), replaced);
             }
             setRegU64(ctx, 6, chosen);
