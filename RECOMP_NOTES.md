@@ -69,6 +69,14 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
+Stack slots use signed offsets from the block's incoming stack pointer. A copied
+pointer to a local keeps its frame binding even if later code replaces the stack
+pointer. Each call chain owns a binding for its current contiguous sparse stack
+range. A continuation can reuse a contained range on the same storage, reading
+the current bytes after the callee returns. A different stack range binds afresh.
+Frames spanning pages use segmented views, and custom resolvers still see each
+access. Resuming through a new invocation starts with an empty binding.
+
 The generator handles straight-line code and leaf routines with nested or sequential forward
 integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
