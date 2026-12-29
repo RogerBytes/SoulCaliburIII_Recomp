@@ -227,60 +227,64 @@ class Leaf:
         return '\n'.join('    ' + line for line in self.lines)
 
 
-def conditional(lines, target, symbols):
-    branch = next((i for i, line in enumerate(lines) if line.startswith('{ const bool c = ')), None)
-    label = f'L_{target}:;'
-    if branch is None or label not in lines:
+def conditional(lines, targets, symbols):
+    labels = {f'L_{target}:;': target for target in targets}
+    positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
+    if len(positions) != len(targets):
         raise Unsupported
-    split = lines.index(label)
-    match = BRANCH.fullmatch(lines[branch])
-    if not match or match[4] != target or split <= branch:
-        raise Unsupported
-    condition, delay, likely, _ = (part.strip() for part in match.groups())
-    if delay and likely:
-        raise Unsupported
-
     staged = symbols.copy()
-    prefix = Leaf(staged)
-    prefix.statements(lines[:branch])
-    prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
-    if delay:
-        prefix.statements([delay])
-    code = [prefix.emit()]
 
-    def arm(statements):
-        block = Leaf(staged)
-        block.constants = prefix.constants.copy()
-        block.stores = prefix.stores
-        block.statements(statements)
-        return block
+    def block(previous):
+        leaf = Leaf(staged)
+        if previous is not None:
+            leaf.constants = previous.constants.copy()
+            leaf.stores = previous.stores
+        return leaf
 
-    fallthrough = lines[branch + 1:split]
-    early = RETURN.fullmatch(fallthrough[-1]) if fallthrough else None
-    if early:
-        fallthrough.pop()
-        if early[1].strip():
-            fallthrough.append(early[1])
-    skipped = arm(fallthrough)
-    code.append('    if (!taken)\n    {')
-    code.append(indent(skipped.emit(), '    '))
-    if early:
-        code.append('        return;')
-    code.append('    }')
-    jumped = arm([likely] if likely else [])
-    if likely:
-        code.extend(['    else\n    {', indent(jumped.emit(), '    '), '    }'])
+    def span(start, end, previous):
+        prefix = block(previous)
+        branch = next((i for i in range(start, end) if lines[i].startswith('{ const bool c = ')), None)
+        if branch is None:
+            early = RETURN.fullmatch(lines[end - 1]) if start < end else None
+            prefix.statements(lines[start:end - 1] if early else lines[start:end])
+            if early:
+                if early[1].strip():
+                    prefix.statements([early[1]])
+                return prefix.emit() + '\n    return;', None
+            return prefix.emit(), prefix
 
-    suffix = Leaf(staged)
-    suffix.constants = jumped.constants.copy()
-    suffix.stores = jumped.stores
-    if not early:
-        suffix.constants = {k: v for k, v in jumped.constants.items() if skipped.constants.get(k) == v}
-        suffix.stores = max(skipped.stores, jumped.stores)
-    suffix.statements(lines[split + 1:])
-    code.extend(['    {', indent(suffix.emit(), '    '), '    }'])
+        match = BRANCH.fullmatch(lines[branch])
+        if not match:
+            raise Unsupported
+        condition, delay, likely, target = (part.strip() for part in match.groups())
+        split = positions.get(target, -1)
+        if not branch < split <= end or (delay and likely):
+            raise Unsupported
+        prefix.statements(lines[start:branch])
+        prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
+        if delay:
+            prefix.statements([delay])
+        code = [prefix.emit()]
+        fallthrough, skipped = span(branch + 1, split, prefix)
+        if fallthrough:
+            code.extend(['    if (!taken)\n    {', indent(fallthrough, '    '), '    }'])
+        joined = block(prefix)
+        if likely:
+            joined.statements([likely])
+            guard = 'else' if fallthrough else 'if (taken)'
+            code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
+        if skipped is not None:
+            joined.constants = {k: v for k, v in joined.constants.items() if skipped.constants.get(k) == v}
+            joined.stores = max(skipped.stores, joined.stores)
+        if split < end:
+            suffix, joined = span(split + 1, end, joined)
+            if suffix:
+                code.extend(['    {', indent(suffix, '    '), '    }'])
+        return '\n'.join(code), joined
+
+    code, _ = span(0, len(lines), None)
     symbols.update(staged)
-    return '\n'.join(code)
+    return code
 
 
 def lift(address, body, symbols=None):
@@ -309,12 +313,14 @@ def lift(address, body, symbols=None):
         }}
     }}
 """
-    resume = None
+    targets = []
     if not body.startswith(prologue):
-        resume = RESUME.search(body)
-        if not resume:
+        resumes = list(RESUME.finditer(body))
+        targets = [match[1] for match in resumes]
+        if not targets or len(targets) > 16 or body.count('const bool c = ') > 32:
             return 'other-entry', None
-        prologue = prologue.replace('        case ', resume[0] + '        case ')
+        cases = ''.join(match[0] for match in resumes)
+        prologue = prologue.replace('        case ', cases + '        case ')
         if not body.startswith(prologue):
             return 'other-entry', None
     code = body[len(prologue):].strip()
@@ -340,8 +346,8 @@ def lift(address, body, symbols=None):
     if symbols is None:
         symbols = {}
     try:
-        if resume:
-            return 'conditional', conditional(statements, resume[1], symbols)
+        if targets:
+            return 'conditional', conditional(statements, targets, symbols)
         leaf = Leaf(symbols)
         leaf.statements(statements)
         return 'leaf', leaf.emit()
