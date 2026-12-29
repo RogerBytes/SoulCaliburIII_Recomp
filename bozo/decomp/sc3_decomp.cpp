@@ -44,6 +44,20 @@ namespace sc3::decomp
         };
     }
 
+    Memory::View Memory::view(uint32_t address, uint32_t size)
+    {
+        if (valid && !bozo::decomp::g_nativeAt && size &&
+            ((address < bozo::kRamSize && size <= bozo::kRamSize - address) ||
+             (size <= bozo::kScratchpadSize && address - bozo::kScratchpadAt <= bozo::kScratchpadSize - size)))
+        {
+            uint32_t available = size;
+            Binding start = bind(address, available);
+            if (available == size && valid)
+                return {start, size, 0};
+        }
+        return {{}, size, address};
+    }
+
     Memory::Binding Memory::bind(uint32_t address, uint32_t &size)
     {
         if (!valid)
