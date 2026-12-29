@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import re
 from textwrap import indent
+from typing import NamedTuple
 
 
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
@@ -105,6 +106,7 @@ class Unsupported(Exception):
 
 DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
 ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
+ADD_REGISTERS = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ BZ_W\((\d+)\)\)')
 COPY = re.compile(r'BZ_D\((\d+)\)(?: \+ BZ_D\(0\))?')
 OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
@@ -138,6 +140,11 @@ def binding(address):
     raise Unsupported
 
 
+class Indexed(NamedTuple):
+    base: int
+    index: str
+
+
 class ObjectView:
     def __init__(self, index, base):
         self.name = f'object{index}'
@@ -157,15 +164,18 @@ class ObjectView:
         if end - start > 0xffffffff:
             raise Unsupported
         if self.base is None:
-            binding = f'memory.frame(cpu, {start}, 0x{end - start:x}u)'
+            expression = f'memory.frame(cpu, {start}, 0x{end - start:x}u)'
+        elif isinstance(self.base, Indexed):
+            field = binding((self.base.base + start) & 0xffffffff)
+            expression = f'memory.indexed<0x{end - start:x}u>(sc3::decomp::{field}{{}}, {self.base.index})'
         else:
             base = self.base
             if start:
                 base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
-            binding = f'memory.view({base}, 0x{end - start:x}u)'
+            expression = f'memory.view({base}, 0x{end - start:x}u)'
         for line, offset, _ in self.fields:
             lines[line] = lines[line].replace('{offset}', f'0x{offset - start:x}u')
-        return self.fields[0][0], f'const auto {self.name} = {binding};'
+        return self.fields[0][0], f'const auto {self.name} = {expression};'
 
 
 class Leaf:
@@ -209,6 +219,12 @@ class Leaf:
         if add:
             base, offset = self.origin(add[1])
             return base, (offset + int(add[2], 16)) & 0xffffffff
+        pair = ADD_REGISTERS.fullmatch(expr)
+        if pair:
+            for base, index in (pair.groups(), pair.groups()[::-1]):
+                value = self.constants.get(base)
+                if value is not None and index not in self.constants:
+                    return Indexed(value, self.value(f'BZ_W({index})')), 0
         return None
 
     def address(self, expr, width):
@@ -232,6 +248,10 @@ class Leaf:
                     name = self.symbols.get(addr) or self.pending[addr]
                     return f'sc3::decomp::globals::{name}', f'{lane}u'
             source, offset = self.origin(reg)
+            if isinstance(source, Indexed):
+                address = (source.base + offset + displacement) & 0xffffffff
+                if mask or not (DATA <= address < DATA_END or SCRATCHPAD <= address < SCRATCHPAD_END):
+                    source, offset = self.value(f'BZ_W({reg})'), 0
             displacement = (offset + displacement) & 0xffffffff
         else:
             source, displacement = self.value(expr), 0
