@@ -299,6 +299,42 @@ class LiftTests(unittest.TestCase):
         self.assertIn('memory.aligned<16>(uint32_t(value1), 0u, 0, 0x10u)', text)
         self.assertNotIn('memory.indexed', text)
 
+    def test_conditional_transfer_after_call_preserves_the_resume_pc(self):
+        guard = ('{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100040; } }\n'
+                 'BZ_D(31) = BZ_D(6); func_0x300008(rdram, ctx, rt); return;\n'
+                 'L_100040:;\nBZ_D(31) = BZ_D(7);')
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-dispatch')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100040u: goto dispatch;', driver)
+        self.assertIn('L_100020:;\n    entry = 0;\ndispatch:;', driver)
+        self.assertIn('sc3::decomp::Exit::Dispatch, &bindings', driver)
+        self.assertEqual(text.count('func_0x300008(rdram, ctx, rt);'), 1)
+        self.assertIn('return 0u;', text)
+        checked, _ = verify.call_case(text, source, '100008', routes=True)
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        with self.assertRaises(ValueError):
+            verify.call_case(text.replace('func_0x300008', 'func_0x300010'), source, '100008', routes=True)
+
+    def test_two_destinations_after_a_checkpoint_can_share_the_callee(self):
+        guard = ('{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100040; } }\n'
+                 'func_0x200008(rdram, ctx, rt); return;\nL_100040:;\n' + WRITE)
+        source = call_body(finish=guard).replace('        case 0x100008u:',
+                                               '        case 0x100040u: goto L_100040;\n        case 0x100008u:')
+        source = source[:source.rindex('{ const uint32_t target')] + (
+            'bozo_tail_call(rdram, ctx, rt, 0x300008u); return;\nfunc_0x400008(rdram, ctx, rt);\n')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-dispatch')
+        checked, _ = verify.call_case(text, source, '100008', routes=True)
+        self.assertEqual(checked.count('simulateCall(ctx);'), 2)
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        self.assertEqual(checked.count('tailCalls = 2;'), 2)
+        self.assertNotIn('func_0x400008', checked)
+        broken = source.replace('goto L_100040; }', 'goto L_100020; }')
+        self.assertEqual(lift.lift('100008', broken), ('checkpoint', None))
+
     def test_return_block_branch_preserves_internal_resume_entry(self):
         guard = ('{ const bool c = BZ_D(2) == BZ_D(0); if (c) { ' + WRITE + ' goto L_100040; } }\n' +
                  READ + '\nL_100040:;\nBZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));')
