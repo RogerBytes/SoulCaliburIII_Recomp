@@ -55,6 +55,8 @@ The generator handles straight-line integer and float-bit operations and up to s
 return delay slot. Each register definition becomes a local value. Loads see the bytes from earlier stores in
 the same trial, including reads spanning several writes. A later write inside a pending write replaces just
 those bytes. An overlapping write that extends beyond the earlier one discards the trial.
+An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
+piece occupies a store slot. If they exceed the sixteen slots, the original routine handles the entire call.
 
 The bridge resolves each access when the routine issues it. The trial keeps a host pointer for a direct
 destination or a page and byte offset for sparse storage. Reads, comparisons and commits use those same
