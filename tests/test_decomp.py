@@ -82,6 +82,29 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_loop_iteration_samples_before_delay_and_checks_only_on_repeat(self):
+        branch = ('{ const bool c = BZ_D(2) != BZ_D(0); BZ_D(2) = BZ_D(3); if (c) { '
+                  'if (bozo::checkpoint(rdram, ctx, rt, 32, 0x100020u)) return; goto L_100020; } }')
+        source = body('\n'.join([READ, 'L_100020:;', WRITE, branch, '']))
+        source = source.replace('        case 0x100008u:',
+                                '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'loop')
+        self.assertLess(text.index('const bool repeat'), text.index('cpu.r[3]'))
+        self.assertIn('memory.transfer = repeat;', text)
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('leaf_0x100008'), driver.index('L_100020:;'))
+        self.assertLess(driver.index('while ('), driver.index('bozo::checkpoint('))
+        self.assertLess(driver.index('bozo::checkpoint('), driver.index('continuation_0x100008'))
+        self.assertEqual(driver.count('bozo::checkpoint('), 1)
+        _, steps = verify.loop_case(text, source, '100008')
+        self.assertIn('0x100020, 32', steps)
+        with self.assertRaises(ValueError):
+            verify.loop_case(text.replace('rt, 32,', 'rt, 64,'), source, '100008')
+        for bad in (source.replace('rt, 32,', 'rt, 0,'), source.replace('32, 0x100020u', '32, 0x100024u'),
+                    source.replace('goto L_100020; }', 'goto L_100030; }')):
+            self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
     def test_setup_join_preserves_internal_entry_before_the_call(self):
         guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100018; } }'
         setup = '\n'.join([guard, WRITE, 'L_100018:;'])
