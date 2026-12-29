@@ -822,8 +822,10 @@ def lift_call(address, prologue, code, targets, symbols):
     internal = targets[targets.index(resumes[-1]) + 1:]
     head = code[:calls[0].start()]
     guard = internal[0] if len(internal) == 1 and f'goto L_{internal[0]};' in head else None
+    if not internal and f'goto L_{resumes[-1]};' in head:
+        guard = resumes[-1]
     tail = TAIL.search(final)
-    if tail and internal:
+    if tail and (internal or guard):
         return None
     if tail:
         finish = final[:tail.start()].strip().splitlines()
@@ -883,7 +885,7 @@ def lift_call(address, prologue, code, targets, symbols):
                     lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
             blocks.append((raw, lifted, transfer))
             start, pc = call.end(), resume
-        if guard:
+        if guard and internal:
             location = next((i for i, line in enumerate(finish) if line.strip() == f'L_{guard}:;'), None)
             if not location or location + 1 == len(finish):
                 return None

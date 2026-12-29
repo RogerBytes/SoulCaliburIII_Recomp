@@ -117,7 +117,7 @@ def write_cases(folder, count, out):
             if loop:
                 pair, steps = loop_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
-                extra = ', {}, false, nullptr, ' + steps
+                extra = ', {}, false, nullptr, false, ' + steps
             if guarded:
                 pair = guarded_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
@@ -129,8 +129,13 @@ def write_cases(folder, count, out):
                 original = f'reference_0x{address}'
                 extra = f', {resumes}'
                 if expected[start] == 'call-guard':
-                    index = originals[address].count('bozo::checkpoint(') + 1
-                    extra += f', false, continuation_0x{address}_{index}'
+                    calls = CHECKPOINT.findall(originals[address])
+                    resume = calls[-1][-1]
+                    setup = originals[address].split('default: bozo_resume_failed')[-1].split('bozo::checkpoint(')[0]
+                    joined = f'goto L_{resume};' in setup
+                    index = len(calls) if joined else len(calls) + 1
+                    suffix = f'_{index}' if index > 1 else ''
+                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
