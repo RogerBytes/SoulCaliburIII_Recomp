@@ -84,6 +84,16 @@ static void checkHeapCursor(uint8_t *ram)
         step.commit();
         assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 64 * (i + 1));
     }
+    sc3::decomp::Memory pending{ram};
+    for (uint32_t i = 2; i < 4; ++i)
+    {
+        cpu.r[4].ud[0] = heap;
+        sc3::decomp::advanceHeapCursor(pending, cpu);
+        assert(cpu.r[2].ud[0] == start + 64 * i);
+    }
+    assert(pending.valid && pending.count == 1);
+    assert(pending.read<uint32_t>(cursor) == start + 256);
+    assert(bozo::decomp::load<uint32_t>(ram, cursor) == start + 128);
 }
 
 static void checkForwarding(uint8_t *ram, uint32_t address)
