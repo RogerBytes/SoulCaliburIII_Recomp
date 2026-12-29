@@ -82,6 +82,21 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_middle_guard_does_not_skip_the_first_dispatch(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100030; } }'
+        source = chain_body().replace(WRITE, guard)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertLess(driver.index('bozo::checkpoint('), driver.index('runGuarded('))
+        self.assertLess(driver.index('runGuarded('), driver.rindex('bozo::checkpoint('))
+        self.assertEqual(driver.count('runGuarded('), 1)
+        self.assertIn('goto L_100030;', driver.split('runGuarded(', 1)[1])
+        self.assertIn('static unsigned finish_0x100008(', text)
+        self.assertIn('static void original_0x100008(', text)
+        self.assertEqual(lift.lift('100008', source.replace('goto L_100030; }', 'goto L_100020; }')),
+                         ('checkpoint', None))
+
     def test_guard_can_join_the_final_resume_without_extra_cleanup(self):
         guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100030; } }'
         source = chain_body().replace(READ, guard, 1)
