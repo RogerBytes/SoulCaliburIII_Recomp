@@ -20,6 +20,11 @@ static void checkFrame(uint8_t *ram, uint32_t sp)
     frame.argument() = 0x2220;
     assert(read(sp) == 0x1110 && read(sp + 4) == 0x2220);
 
+    set(0x1110, uint8_t{0xfb});
+    set(0x1111, uint8_t{0x00});
+    assert(frame.nextCode() == 0xfb && frame.input() == 0x1111);
+    assert(frame.nextCode() == 0 && frame.input() == 0x1112);
+
     auto &state = memory::textState(ram);
     state.cursor = {3.5f, -2.0f, 4.0f, 0xdeadbeef};
     set(layout + 0x44, 0xffffffffu);
@@ -47,6 +52,7 @@ static void checkFrame(uint8_t *ram, uint32_t sp)
     set(sp + 0x11, uint8_t{'B'});
     frame.append('C', unexpected);
     frame.terminate();
+    assert(frame.text() == "ABC" && frame.glyph(1) == 0x42);
     assert(read(sp + 0x10) == 0x434241 && frame.output() == sp + 0x13);
     set(layout, 0x12345678u);
     frame.clearBuffer();
@@ -54,6 +60,10 @@ static void checkFrame(uint8_t *ram, uint32_t sp)
         frame.append('x', unexpected);
     frame.terminate();
     assert(read(frame.buffer() + 1020) == 0x00787878 && read(layout) == 0x12345678u);
+    assert(frame.text() == std::string(1023, 'x'));
+    set(frame.buffer() + 1023, uint8_t{'x'});
+    assert(frame.text() == std::string(1024, 'x'));
+    frame.terminate();
     unsigned runs = 0;
     frame.append('y', [&] {
         assert(frame.output() == layout - 1);
@@ -105,9 +115,13 @@ static void check(uint8_t *ram)
     }
     set(addr::GlyphShift + 255, int8_t{-1});
     set(addr::Accents, 0x80000042u);
+    set(0x43, uint8_t{0xf2});
+    assert(tables.accent(0xc1) == 0xf2);
     set(addr::InsertMode, 7u);
     assert(tables.shift(255) == -1 && tables.accents() == 0x80000042 && tables.insertMode() == 7);
     set(addr::AlphaTable + 24, 0x100000001ull);
+    set(addr::AlphaTable - 8, 0xfeedfaceull);
+    assert(tables.labelAlpha(3) == 0x100000001ull && tables.labelAlpha(0xffffffffu) == 0xfeedface);
     const auto fallback = [](uint32_t address) { return uint64_t{address}; };
     assert(tables.labelAlpha(3, fallback) == 0x100000001ull);
     assert(tables.labelAlpha(0xffffffffu, fallback) == addr::AlphaTable - 8);
@@ -119,6 +133,8 @@ static void check(uint8_t *ram)
 
     checkFrame(ram, 0x807ffbc0);
     checkFrame(ram, 0x70003bc0);
+    checkFrame(ram, 0x807ffef0);
+    checkFrame(ram, 0x70003ef0);
 }
 
 int main()

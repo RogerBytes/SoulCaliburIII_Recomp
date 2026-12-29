@@ -190,10 +190,25 @@ writes through to the same storage the game reads. Shadow volumes share the head
 preserve unaligned scalar accesses. Texture coordinates use four word reads so a row can wrap
 inside the scratchpad. The two label passes read the signed pass number from each label.
 
+`TextureFile` reads the page count from bytes 5 and 7. A draw past the end uses the last page,
+while a size query for a missing page returns zero used pixels and a 2 by 2 texture. Gallery
+pictures can combine inline pixels with DMA references. `PictureSource` keeps those pieces in
+upload order and reads their current contents each time the picture is checked.
+
+The 2D builders use `DrawVector` for word-aligned inputs and `Projection` for the shared
+scratchpad result. A projection updates the first three lanes and leaves W intact. Text
+listeners receive a copy of the current run, bounded by the 1,024-byte frame buffer.
+A run may cross a heap page or wrap inside the scratchpad.
+
 `ShadowState` in `sc3_shadow_state.h` shares the signed request count and flags with the game.
 A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves bit 0 from the
 previous frame. The pass reads the two fighters' caster and light fields independently. Its task
 link and bounds remain in the scratchpad, and the frame record supplies the blend selector.
+
+Offscreen hooks use the storage passed to each call. `ShadowColour` copies two unaligned
+64-bit lanes in order and passes the slot address to the game's colour routines.
+`EffectPacket` reads heat-haze GIF writes from a DMA packet, including the return packet
+that supplies the blend settings. Depth image writes can cross a sparse page.
 
 `RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
 code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.

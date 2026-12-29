@@ -7,6 +7,8 @@
 #include "sc3_draw_tables.h"
 #include "sc3_view.h"
 #include "sc3_draw_item.h"
+#include "sc3_draw_input.h"
+#include "sc3_texture_file.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
@@ -18,7 +20,7 @@
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
 #include "sc3_plugins.h"
-#include "sc3_live_picture.h"
+#include "sc3_picture_source.h"
 #include "sc3_strip_clip.h"
 
 #include "bozo/render/mesh_pack.h"
@@ -56,7 +58,6 @@ namespace sc3
         constexpr uint64_t kMovieKey = 1ull << 63;
         constexpr uint32_t kGlowPage = 0x2C40u;
         constexpr uint32_t kMovieSlots = 3u; // pictures a draw may still be waiting to use from the GS thread
-        constexpr uint32_t kScratchpad = 0x70000000u;
         constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kTagRegs = 0x100u;
         constexpr uint32_t kTexelsReg = 0x101u, kPaletteReg = 0x102u; // the page's records in the 2D texture pack
@@ -195,7 +196,7 @@ namespace sc3
             std::map<uint64_t, pcsx2::Image> clearedMovies;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
-            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, live::Pieces> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
             std::map<std::pair<uint32_t, uint32_t>, LivePicture> livePictures; // (file base, TBP)
         };
 
@@ -230,43 +231,6 @@ namespace sc3
         }
 
         void callOriginal(uint32_t address, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { originalOf(address)(rdram, ctx, runtime); }
-
-        // EE memory or the scratchpad (the game keeps stacks and packets there), aligned to the access.
-        uint8_t *guest(uint32_t address, uint32_t size)
-        {
-            if ((address & 0xF0000000u) == kScratchpad)
-                return g_state.scratchpad + (address & 0x3FFFu & ~(size - 1u));
-            return sc3::memory::at(g_state.rdram, address & kRamMask & ~(size - 1u), size);
-        }
-
-        template <typename T>
-        T peek(uint32_t address)
-        {
-            T value;
-            std::memcpy(&value, guest(address, sizeof(T)), sizeof(T));
-            return value;
-        }
-
-        template <typename T>
-        void poke(uint32_t address, T value)
-        {
-            std::memcpy(guest(address, sizeof(T)), &value, sizeof(T));
-        }
-
-        uint8_t peek8(uint32_t address) { return peek<uint8_t>(address); }
-        uint16_t peek16(uint32_t address) { return peek<uint16_t>(address); }
-        uint32_t peek32(uint32_t address) { return peek<uint32_t>(address); }
-        uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
-        float peekFloat(uint32_t address) { return peek<float>(address); }
-        void poke32(uint32_t address, uint32_t value) { poke(address, value); }
-        void poke64(uint32_t address, uint64_t value) { poke(address, value); }
-
-        void pokeFloat(uint32_t address, float value)
-        {
-            uint32_t bits;
-            std::memcpy(&bits, &value, 4);
-            poke32(address, bits);
-        }
 
         // ---- where the game loaded ROOT.OLK's leaves (the 2D pack's register blocks are keyed by leaf and offset)
 
@@ -342,14 +306,14 @@ namespace sc3
 
         // ---- the game's texture files: 0x117760 (an address the file layer accepts), 0x117A38 (its upload CALLs)
 
-        bool fileAddress(uint32_t address) { return address > 0x000FFFFFu && address <= 0x07FFFFFFu; }
+        memory::TextureFile textureFile(uint32_t address) { return {g_state.rdram, address}; }
 
         // 0x118E18 (a0 -> texture file): byte 0 2 or 3 marks a file not relocated yet (its tables are offsets); it relocates
         // the tables, then byte 0 = 0 and byte 3 the old kind. The upload of an item (0x117A38) runs it first.
         void relocateItemFile(memory::DrawItem item, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t file = item.file();
-            if (item.uploads() == 0u || item.head() != 0u || !fileAddress(file) || (peek8(file) != 2u && peek8(file) != 3u))
+            if (item.uploads() == 0u || item.head() != 0u || !textureFile(file).valid() || !textureFile(file).needsRelocation())
                 return;
             const R5900Context saved = *ctx;
             setRegU32(ctx, 4, file);
@@ -369,19 +333,10 @@ namespace sc3
 
         bool pageBlock(uint32_t file, uint32_t index, uint32_t &block, BuilderStats &stats)
         {
-            if (!fileAddress(file))
-            {
-                ++stats.noFile;
-                return false;
-            }
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
-            if (pages == 0u)
-            {
-                ++stats.noFile;
-                return false;
-            }
-            block = peek32(peek32(file + 0xCu) + std::min(index, pages - 1u) * 4u) & ~0xFu;
-            return true;
+            if (textureFile(file).pageBlock(index, block))
+                return true;
+            ++stats.noFile;
+            return false;
         }
 
         bool page(uint32_t file, uint32_t index, Page &out, BuilderStats &stats, uint32_t cbp = ~0u)
@@ -452,27 +407,6 @@ namespace sc3
             return imagePage(found ? &image : nullptr, block, out, stats, cbp);
         }
 
-        // The A+D writes after a BITBLTBUF: TRXPOS at the page's origin and TRXREG of the page's size.
-        bool wholePage(uint32_t q, uint32_t w, uint32_t h)
-        {
-            bool sized = false;
-            for (uint32_t r = q; r < q + 48u; r += 16u)
-            {
-                const uint64_t value = peek64(r), reg = peek64(r + 8u);
-                if (reg == 0x51u && (value & 0x07FF07FF00000000ull) != 0u)
-                    return false;
-                if (reg == 0x52u)
-                {
-                    if ((value & 0xFFFu) != w || ((value >> 32) & 0xFFFu) != h)
-                        return false;
-                    sized = true;
-                }
-                if (reg != 0x51u && reg != 0x52u && reg != 0x53u)
-                    break;
-            }
-            return sized;
-        }
-
         // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
         // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them is transparent black but
         // for a few texels; a page with any alpha is not one). Its texels are taken from the game's memory, from the
@@ -498,39 +432,10 @@ namespace sc3
             if (!blank->second)
                 return nullptr;
             auto [upload, scanned] = s.liveUploads.try_emplace({image.index, image.base, tbp});
-            std::vector<std::pair<uint32_t, uint32_t>> &pieces = upload->second;
+            auto &pieces = upload->second;
+            const memory::PictureSource source(s.rdram, image.base);
             if (scanned)
-            {
-                const uint32_t end = image.base + image.size;
-                uint32_t got = 0;
-                bool found = false;
-                for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
-                {
-                    const uint64_t lo = peek64(q), hi = peek64(q + 8u);
-                    if (!found)
-                    {
-                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u && wholePage(q + 16u, w, h);
-                        continue;
-                    }
-                    if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
-                        continue;
-                    const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
-                    const uint64_t next = peek64(q + 16u);
-                    if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
-                    {
-                        pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
-                        q += 16u; // past the REF
-                    }
-                    else
-                    {
-                        pieces.push_back({q + 16u, n});
-                        q += n;
-                    }
-                    got += n;
-                }
-                if (got < want)
-                    pieces.clear();
-            }
+                pieces = source.upload(image.size, tbp, w, h);
             if (pieces.empty())
                 return nullptr;
             LivePicture &picture = s.livePictures[{image.base, tbp}];
@@ -538,22 +443,12 @@ namespace sc3
             if (fits && picture.frame == s.frames)
                 return picture.texture;
             picture.frame = s.frames;
-            const uint64_t sample = live::pictureHash(pieces, peek64);
+            const uint64_t sample = source.hash(pieces);
             if (fits && picture.sample == sample)
                 return picture.texture;
-            std::vector<uint8_t> texels;
-            texels.reserve(want);
-            for (const auto &[at, bytes] : pieces)
-            {
-                if ((at & kRamMask) + static_cast<uint64_t>(bytes) > kRamMask + 1ull)
-                    return nullptr;
-                const uint32_t start = static_cast<uint32_t>(texels.size());
-                const uint32_t count = std::min(bytes, want - start);
-                texels.resize(start + count);
-                sc3::memory::read(s.rdram, at & kRamMask, texels.data() + start, count);
-                if (texels.size() >= want)
-                    break;
-            }
+            auto texels = source.texels(pieces, want);
+            if (texels.empty())
+                return nullptr;
             packs::TextureRecord record;
             record.psm = 0u, record.width = w, record.height = h;
             record.texels = std::move(texels);
@@ -888,12 +783,12 @@ namespace sc3
             const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
-            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !fileAddress(file))
+            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !textureFile(file).valid())
                 return;
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
+            const uint32_t pages = textureFile(file).pageCount();
             for (uint32_t i = 0; i < pages; ++i)
             {
-                const uint32_t block = peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu;
+                const uint32_t block = textureFile(file).page(i).block();
                 if (it != s.movieDests.end())
                     s.moviePages[block] = it->second;
                 if (pages == 1 && it != s.movieDests.end())
@@ -1006,8 +901,7 @@ namespace sc3
                 out[i] = acc + m[12 + i];
             }
             out[2] = std::max(out[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             return GsPoint{ftoi4(out[0]), ftoi4(out[1]), ftoi4(out[2])};
         }
 
@@ -1107,7 +1001,7 @@ namespace sc3
             float m[16];
             viewMatrix(m);
             const float z = memory::labelState(g_state.rdram).depth;
-            const uint64_t alpha = drawTables().labelAlpha(alphaIndex, peek64);
+            const uint64_t alpha = drawTables().labelAlpha(alphaIndex);
             std::vector<std::vector<Sprite>> sprites;
             std::vector<GsVertex> triangles;
             for (uint32_t pass = 0; pass < 2u; ++pass)
@@ -1247,8 +1141,7 @@ namespace sc3
                 out[i] = acc + m[12 + i];
             }
             out[2] = std::max(out[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             for (int i = 0; i < 3; ++i)
                 t.projected[i] = out[i] * 16.0f;
             t.projectedW = 0u;
@@ -1369,9 +1262,9 @@ namespace sc3
             const float kernScale = t.kernScale;
             const bool kerned = t.kerning != 0u;
             float x = t.cursor.x;
-            for (uint32_t at = c.buffer();; ++at)
+            for (uint32_t at = 0;; ++at)
             {
-                const uint8_t code = peek8(at);
+                const uint8_t code = c.glyph(at);
                 if (code == 0u)
                     break;
                 if (code == 0x0Au)
@@ -1433,17 +1326,13 @@ namespace sc3
             const float advance = t.advance, worldAdvance = t.worldAdvance, kernScale = t.kernScale;
             float x0 = c.left(), y0f = c.top(), x1 = c.right(), y1f = c.bottom(), world = t.cursor.x;
             const bool kerned = t.kerning != 0u;
-            uint32_t at = c.buffer();
-            if (peek8(at) == 0u)
+            uint32_t at = 0;
+            if (!c.hasText())
                 return;
             if (!call.dry && plugins::wantsText())
             {
-                const bool scratch = (at & 0xF0000000u) == kScratchpad;
-                const size_t room = std::min<size_t>(4096u, scratch ? 0x4000u - (at & 0x3FFFu) : kRamMask + 1u - (at & kRamMask));
-                const char *bytes = reinterpret_cast<const char *>(guest(at, 1u));
-                const void *end = std::memchr(bytes, 0, room);
-                plugins::text(bytes, end ? static_cast<size_t>(static_cast<const char *>(end) - bytes) : room, (x0 - 27648.0f) / 16.0f,
-                              (y0f - 29184.0f) / 16.0f);
+                const auto text = c.text();
+                plugins::text(text.data(), text.size(), (x0 - 27648.0f) / 16.0f, (y0f - 29184.0f) / 16.0f);
             }
             while (true)
             {
@@ -1475,11 +1364,11 @@ namespace sc3
                 bool full = false;
                 if (((static_cast<uint32_t>(y0) | static_cast<uint32_t>(lowered1)) & 0xFFFF0000u) != 0u)
                 {
-                    while (peek8(at) != 0u)
+                    while (c.glyph(at) != 0u)
                         ++at;
                     break;
                 }
-                for (uint8_t code = peek8(at); code != 0u; code = peek8(++at))
+                for (uint8_t code = c.glyph(at); code != 0u; code = c.glyph(++at))
                 {
                     if (r.limit - r.cursor < 6u)
                     {
@@ -1540,7 +1429,7 @@ namespace sc3
                             }
                             textGlyph(call, code, gx0, gy0, gx1, gy1);
                             if (code >= 0xC0u && accented)
-                                if (const uint8_t accent = peek8(drawTables().accents() + (code - 0xC0u)); accent != 0u)
+                                if (const uint8_t accent = drawTables().accent(code); accent != 0u)
                                     textGlyph(call, accent, gx0, y0, gx1, y1);
                         }
                         drawn = true;
@@ -1579,7 +1468,7 @@ namespace sc3
                     textFlush(call);
                     c.packetWords() = 0u;
                 }
-                if (peek8(at) == 0u)
+                if (c.glyph(at) == 0u)
                     break;
             }
             c.left() = x0;
@@ -1650,7 +1539,7 @@ namespace sc3
             c.kerning() = font.kerning;
             c.resetLayout(t);
             float scale = 1.0f;
-            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) != 0u)
+            if (memory::displayState(g_state.rdram).mode(g_state.rdram).wide())
             {
                 const uint32_t bits = 0x3F4DB9CCu;
                 float k;
@@ -1682,9 +1571,7 @@ namespace sc3
             }
             for (;;)
             {
-                const uint32_t str = c.input();
-                const uint8_t code = peek8(str);
-                c.input() = str + 1u;
+                const uint8_t code = c.nextCode();
                 if (code == 0u)
                     break;
                 if (code < 0x23u || code >= 0x26u)
@@ -1884,9 +1771,7 @@ namespace sc3
             uint32_t xyz[3][4], rgba[3][4];
             for (int i = 0; i < 3; ++i)
             {
-                const uint32_t at = getRegU32(ctx, 4 + i);
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(at + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
                 word4(ctx, 7 + i, rgba[i]);
             }
             const uint64_t key = newKey();
@@ -1929,7 +1814,6 @@ namespace sc3
             State &s = g_state;
             BuilderStats &stats = s.quads;
             ++stats.calls;
-            const uint32_t p = getRegU32(ctx, 4);
             uint32_t rgba = getRegU32(ctx, 5);
             uint64_t alpha = reg64(ctx, 6);
             if (alpha == 0u)
@@ -1938,13 +1822,13 @@ namespace sc3
                 rgba = (rgba & 0x00FFFFFFu) | 0x80000000u;
             }
             const float dx = ctx->f[12], dy = ctx->f[13];
-            const float x = peekFloat(p), y = peekFloat(p + 4u), z = peekFloat(p + 8u), w = peekFloat(p + 12u);
+            const auto [x, y, z, w] = memory::DrawVector(rdram, getRegU32(ctx, 4)).components();
             float m[16];
             viewMatrix(m);
             const GsPoint p0 = toGs(m, x, y, z);
-            const float q0 = peekFloat(kScratchpad + 0x58u);
+            const float q0 = memory::Projection(g_state.rdram).q();
             const GsPoint p1 = toGs(m, x + dx, y + dy, z + 0.0f);
-            const float q1 = peekFloat(kScratchpad + 0x58u);
+            const float q1 = memory::Projection(g_state.rdram).q();
             float depth = (q0 + q1) * 0.5f;
             depth = w < 0.0f ? -w : depth * w;
             const uint32_t colour[4] = {rgba & 0xFFu, (rgba >> 8) & 0xFFu, (rgba >> 16) & 0xFFu, rgba >> 24};
@@ -1981,8 +1865,7 @@ namespace sc3
             ++stats.calls;
             uint32_t xyz[2][4];
             for (int i = 0; i < 2; ++i)
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(getRegU32(ctx, 4 + i) + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
             const uint32_t rgba = getRegU32(ctx, 6);
             const uint64_t alpha = reg64(ctx, 7);
             const uint64_t key = newKey();
@@ -2028,8 +1911,7 @@ namespace sc3
             uint32_t xyz[2][4], rgba[2][4];
             for (int i = 0; i < 2; ++i)
             {
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(getRegU32(ctx, 4 + i) + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
                 word4(ctx, 6 + i, rgba[i]);
             }
             const uint64_t alpha = reg64(ctx, 8);
@@ -2072,11 +1954,11 @@ namespace sc3
         // builder, 0x127AD8) and the first call (the file's set-up, 0x128038) are the game's.
 
         // 0x11AAA0 (colour, scale): a float colour's RGBAQ words, int(c.xyz * scale), int(c.w * 128), each at most 255.
-        void colourWords(uint32_t colour, float scale, uint32_t out[4])
+        void colourWords(const std::array<float, 4> &colour, float scale, uint32_t out[4])
         {
             for (int i = 0; i < 4; ++i)
             {
-                const float c = peekFloat(colour + static_cast<uint32_t>(i) * 4u);
+                const float c = colour[i];
                 out[i] = static_cast<uint32_t>(std::min(ps2FpuCvtWS(ps2_fmul(c, i < 3 ? scale : 128.0f)), 255));
             }
         }
@@ -2126,11 +2008,10 @@ namespace sc3
                 at[i] = acc + m[12 + i];
             }
             at[2] = std::max(at[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             const float sx = width * 21.0f, sy = height * 21.0f;
             uint32_t colour[4];
-            colourWords(colourVec, 128.0f, colour);
+            colourWords(memory::DrawVector(rdram, colourVec).components(), 128.0f, colour);
             const auto &st = drawTables().icon(index);
             const GsPoint p0{ftoi4(at[0]), ftoi4(at[1]), ftoi4(at[2])};
             const GsPoint p1{ftoi4(at[0] + sx), ftoi4(at[1] + sy), ftoi4(at[2] + 0.0f)};
@@ -2182,8 +2063,8 @@ namespace sc3
             State &s = g_state;
             const uint32_t file = memory::DrawItem(rdram, getRegU32(ctx, 4)).file();
             const uint64_t seen = s.uploadFilesSeen.try_emplace(file, s.frames).first->second;
-            bool packed = fileAddress(file) && seen + 2u <= s.frames;
-            const uint32_t pages = packed ? peek8(file + 5u) + peek8(file + 7u) * 256u : 0u;
+            bool packed = textureFile(file).valid() && seen + 2u <= s.frames;
+            const uint32_t pages = packed ? textureFile(file).pageCount() : 0u;
             packed = packed && pages != 0u;
             BuilderStats unused;
             for (uint32_t i = 0; packed && i < pages; ++i)
@@ -2742,15 +2623,6 @@ namespace sc3
             ctx->vu0_q = vu.q;
         }
 
-        // The REF 0x1177E0 puts in front: the page's register block (the last page past the file's count).
-        Qword pageRef(uint32_t file, uint32_t index)
-        {
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
-            const uint32_t entry = peek32(peek32(file + 0xCu) + (index < pages ? index : pages - 1u) * 4u);
-            const uint32_t qwc = (entry & 0xFu) + 1u;
-            return {0x30000000u | qwc, entry & ~0xFu, 0u, 0x51000000u | qwc};
-        }
-
         // ---- copies of a texture file's page block (TEX1, TEX0, CLAMP) into draw items (their head 2), (file, out, page):
         // 0x1191D0 as it is (0x1FB128's table of 15 pages, 0x13BB08), 0x119318 with a CLUT offset a3 added to TEX0's CBP
         // (times 4 for 8-bit pages; 0x215998, 0x36C3D0 and others), 0x119248 with CBP a3 + (t1 ? the file's CLUT t0's
@@ -2768,7 +2640,7 @@ namespace sc3
             {
                 uint32_t base = getRegU32(ctx, 10);
                 if (getRegU32(ctx, 9) != 0u)
-                    base = peek16(peek32(file + 0x10u) + getRegU32(ctx, 8) * 8u + 4u) + base * 4u;
+                    base = textureFile(file).clutBase(getRegU32(ctx, 8)) + base * 4u;
                 copy.clut = (getRegU32(ctx, 7) + base) & 0x3FFFu;
                 copy.absolute = true;
             }
@@ -2855,14 +2727,14 @@ namespace sc3
                 callOriginal(address, rdram, ctx, runtime);
                 return;
             }
-            if (uploads != 0u && head != 1u && fileAddress(file) && (peek8(file) == 2u || peek8(file) == 3u))
+            if (uploads != 0u && head != 1u && textureFile(file).valid() && textureFile(file).needsRelocation())
             {
                 ++stats.toGs;
                 callOriginal(address, rdram, ctx, runtime);
                 return;
             }
             Page pageRegs;
-            if (item.active() && fileAddress(file) &&
+            if (item.active() && textureFile(file).valid() &&
                 !(head == 2u   ? copiedPage(file, pageRegs, stats)
                   : head == 1u ? blockPage(file, pageRegs, stats, ~0u) && pageRegs.hasAlpha
                                : page(file, item.page(), pageRegs, stats)))
@@ -2992,10 +2864,7 @@ namespace sc3
         // +0x108 are set.
         uint64_t effectTestAfter()
         {
-            const uint32_t g = memory::displayState(g_state.rdram).settings;
-            if (peek32(g + 0x10u) == 0u)
-                return 0x30000u;
-            return ((peek64(g + 0x108u) >> 2) & 3u) != 0u ? 0x30000u : 0x5002Du;
+            return memory::displayState(g_state.rdram).effects(g_state.rdram).testAfter();
         }
 
         // 0x13CDC0 (packet, mode, x0, y0, x1, y1 (12.4, XYOFFSET (0x6C00, 0x7200) frame), colour vec4, &count): one colour
@@ -3081,14 +2950,8 @@ namespace sc3
         // (0x117E30: the used size in the page block's tag, centred on 0x8000), mode = A | B << 1.
         void effectFill(EffectBuild &b, uint32_t file, const float colour[4], uint32_t flagA, uint32_t flagB)
         {
-            int32_t width = 0, height = 0;
-            if (fileAddress(file) && (peek8(file + 5u) + peek8(file + 7u) * 256u) > 0u)
-            {
-                const uint32_t block = peek32(peek32(file + 0xCu)) & ~0xFu;
-                const uint32_t used = peek32(block + 0xCu);
-                width = static_cast<int32_t>(used & 0xFFFFu);
-                height = static_cast<int32_t>(used >> 16);
-            }
+            const auto size = textureFile(file).firstPageSize();
+            const int32_t width = size.width, height = size.height;
             const uint32_t mode = (flagA & 1u) | ((flagB & 1u) << 1);
             effectRect(b, mode, (0x1000 - width) << 3, (0x1000 - height) << 3, (width << 3) + 0x8000, (height << 3) + 0x8000, colour);
         }
@@ -3216,12 +3079,10 @@ namespace sc3
             const uint32_t lightAt = frame + 0x100u;
             callGame(addr::Light, rdram, ctx, runtime, addr::EffectCamera, lightAt, frame);
             const auto &camera = memory::effectCamera(g_state.rdram);
-            float light[4], dir[4];
+            auto light = memory::DrawVector(rdram, lightAt).components();
+            float dir[4];
             for (int i = 0; i < 4; ++i)
-            {
-                light[i] = peekFloat(lightAt + static_cast<uint32_t>(i) * 4u);
                 dir[i] = camera.position[i];
-            }
             for (int i = 0; i < 3; ++i)
                 dir[i] = dir[i] - light[i];
             dir[1] = 0.0f;
@@ -3336,13 +3197,12 @@ namespace sc3
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
-            const uint32_t wanted = peek32(display.settings + 0x70u);
+            const uint32_t wanted = display.effects(rdram).horizon();
             if (frame.inlineEffects == 0u && wanted != 0u)
             {
                 display.effectSlot = memory::rendererState(s.rdram).gifListCursor + (cursor - packet::buffer(s.scratchpad).writeAt);
                 s.effectSlot = ot::gifSlot(rdram);
-                poke64(cursor, 0x10000000ull);
-                poke64(cursor + 8u, 0u);
+                memory::EffectMarker(rdram, cursor).writeTag();
                 setReturnU32(ctx, cursor + 16u);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
@@ -3363,8 +3223,7 @@ namespace sc3
             const uint64_t key = newKey();
             effectDraw(b, key);
             ot::appendGif(rdram, takeKeyed(key));
-            poke64(cursor, 0x10000000ull);
-            poke64(cursor + 8u, 0u);
+            memory::EffectMarker(rdram, cursor).writeTag();
             stats.sprites += b.draws.size();
             ++stats.markers;
             ++stats.native;
@@ -3452,36 +3311,16 @@ namespace sc3
             std::vector<ObjectSprite> sprites;
         };
 
-        // 0x118020
-        void pageSizes(uint32_t file, uint32_t index, int32_t &width, int32_t &height, int32_t &tw, int32_t &th)
-        {
-            const int32_t count = static_cast<int32_t>(peek8(file + 7u) * 256u + peek8(file + 5u));
-            if (static_cast<int32_t>(index) >= count)
-            {
-                width = height = 0;
-                tw = th = 2;
-                return;
-            }
-            const uint32_t block = peek32(peek32(file + 0xCu) + index * 4u) & ~0xFu;
-            const uint32_t size = peek32(block + 0xCu);
-            const uint64_t tex0 = peek64(block + 0x20u);
-            width = static_cast<int32_t>(size & 0xFFFFu);
-            height = static_cast<int32_t>(size >> 16);
-            tw = 1 << ((tex0 >> 26) & 0xFu);
-            th = 1 << ((tex0 >> 30) & 0xFu);
-        }
-
         void scalePageSt(uint32_t file, uint32_t index)
         {
-            int32_t width = 0, height = 0, tw = 0, th = 0;
-            pageSizes(file, index, width, height, tw, th);
-            const float sw = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(width)), FPU_CVT_S_W(static_cast<uint32_t>(tw)));
-            const float sh = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(height)), FPU_CVT_S_W(static_cast<uint32_t>(th)));
+            const auto size = textureFile(file).pageSize(index);
+            const float sw = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(size.width)), FPU_CVT_S_W(static_cast<uint32_t>(size.textureWidth)));
+            const float sh = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(size.height)), FPU_CVT_S_W(static_cast<uint32_t>(size.textureHeight)));
             memory::spriteTables(g_state.rdram).scalePage(sw, sh);
         }
 
         // The sprites 0x110E50 builds for `item` (false: none), VU0 on a copy that ends as the game's.
-        bool objectBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool objectBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             const uint32_t count = item.count();
             const auto entries = item.sprites();
@@ -3538,7 +3377,7 @@ namespace sc3
                 if (!projected)
                     vf[3] = put(vf[3], ps2_vmul(vf[3], lane(vf[5], 0)), 4u);
                 vf[3] = put(vf[3], ps2_vsub(vf[3], lane(vf[3], 3)), 8u);
-                std::memcpy(guest(kScratchpad + 0x50u, 16), &point, 16);
+                memory::Projection(g_state.rdram).setPoint(point);
                 if (!FPU_C_OLT_S(0.08f, w))
                 {
                     e.setW(w);
@@ -3736,8 +3575,8 @@ namespace sc3
             relocateItemFile(item, rdram, ctx, runtime);
             const uint32_t file = item.file();
             Page pageRegs;
-            if (head > 2u || (item.options() & 1u) != 0u || !fileAddress(file) || (head != 0u && !item.stTable()) ||
-                (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
+            if (head > 2u || (item.options() & 1u) != 0u || !textureFile(file).valid() || (head != 0u && !item.stTable()) ||
+                (uploads != 0u && head == 0u && textureFile(file).needsRelocation()))
             {
                 ++stats.toGs;
                 callOriginal(addr::Objects, rdram, ctx, runtime);
@@ -3763,7 +3602,7 @@ namespace sc3
             auto &tables = memory::spriteTables(g_state.rdram);
             tables.insertion = tables.insertionFor(item.mode());
             ObjectCall call;
-            if (!objectBuild(rdram, ctx, runtime, item, vu, call, pageRegs))
+            if (!objectBuild(rdram, ctx, runtime, item, vu, call))
             {
                 storeVu0(vu, ctx);
                 ++stats.native;
@@ -3885,7 +3724,7 @@ namespace sc3
         // screen.
         bool objectsAspect()
         {
-            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) == 0u)
+            if (!memory::displayState(g_state.rdram).mode(g_state.rdram).wide())
                 return false;
             if (twoD::wide2d() <= 0.0f)
                 return true;
@@ -3903,8 +3742,7 @@ namespace sc3
         }
 
         // The sprites 0x1107E0 builds for `item` (false: none): one rotated quad (four vertices of a strip) per entry.
-        bool screenObjectsBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call,
-                                const Page &pageRegs)
+        bool screenObjectsBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             const uint32_t count = item.count();
             const auto entries = item.sprites();
@@ -3936,8 +3774,8 @@ namespace sc3
                 Vec point = screenPoint(vu, p);
                 vu.q = ps2_fdiv(1.0f, vecLane(p, 2));
                 point = put(point, ps2_vadd(vf[24], lane(p, 2)), 8u);
-                std::memcpy(guest(kScratchpad + 0x50u, 16), &point, 16);
-                const uint32_t outW = peek32(kScratchpad + 0x5Cu);
+                memory::Projection(g_state.rdram).setPoint(point);
+                const uint32_t outW = memory::Projection(g_state.rdram).wBits();
                 Vec screen = put(point, ps2_vmul(point, _mm_set1_ps(depthScale)), 4u);
                 screen = put(screen, ps2_vsub(screen, lane(screen, 3)), 8u);
                 vf[3] = screen;
@@ -4019,7 +3857,7 @@ namespace sc3
 
         // The sprites 0x110258 builds for `item` (false: none, also when the heap is near full: 0x10D528): one GS sprite (two
         // corners) per entry, its size +0x30 / +0x34 times +0x40, its anchor by +0x4A >> 4 & 3; dropped off the GS's range.
-        bool screenSpritesBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool screenSpritesBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
@@ -4143,7 +3981,7 @@ namespace sc3
         // its position (+0 plus +0x10, w +0xC) through the view's 3D matrix, w out to +0x1C, drawn when w is over 0.08; its
         // half size +0x30 / +0x34 times the view's +0x388 / +0x38C, +0x40 and Q times the view's +0x380, centred; Z times
         // +0x38, the depth Q times +0x38. Dropped off the GS's range.
-        bool billboardsBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool billboardsBuild(memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
             if (memory::rendererState(g_state.rdram).spriteWouldOverflow())
                 return false;
@@ -4306,24 +4144,24 @@ namespace sc3
         {
             const uint32_t file = item.file();
             const uint32_t uploads = item.uploads(), head = item.head();
-            if (head > 2u || !fileAddress(file) || (head != 0u && !item.stTable()) || item.mode() > 3u ||
-                (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
+            if (head > 2u || !textureFile(file).valid() || (head != 0u && !item.stTable()) || item.mode() > 3u ||
+                (uploads != 0u && head == 0u && textureFile(file).needsRelocation()))
                 return false;
             return head == 0u ? page(file, item.page(), pageRegs, stats)
                    : head == 2u ? copiedPage(file, pageRegs, stats)
                                 : blockPage(file, pageRegs, stats, ~0u) && pageRegs.hasAlpha;
         }
 
-        using ScreenBuild = bool (*)(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem, Vu0 &, ObjectCall &, const Page &);
+        using ScreenBuild = bool (*)(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem, Vu0 &, ObjectCall &);
 
-        bool screenSpritesBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool screenSpritesBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
-            return screenSpritesBuild(item, vu, call, pageRegs);
+            return screenSpritesBuild(item, vu, call);
         }
 
-        bool billboardsBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call, const Page &pageRegs)
+        bool billboardsBuildHook(uint8_t *, R5900Context *, PS2Runtime *, memory::DrawItem item, Vu0 &vu, ObjectCall &call)
         {
-            return billboardsBuild(item, vu, call, pageRegs);
+            return billboardsBuild(item, vu, call);
         }
 
         void screenItemDraw(uint32_t address, ScreenBuild build, ObjectWords words, const char *name, BuilderStats &stats,
@@ -4359,7 +4197,7 @@ namespace sc3
             Vu0 vu;
             loadVu0(vu, ctx);
             ObjectCall call;
-            const bool built = build(rdram, ctx, runtime, item, vu, call, pageRegs);
+            const bool built = build(rdram, ctx, runtime, item, vu, call);
             if (call.staleSt)
             {
                 ++stats.toGs;
@@ -4776,8 +4614,8 @@ namespace sc3
             g_bootOver = true;
         if (startUp && !g_bootOver)
             return g_bootWide;
-        const uint32_t mode = memory::displayState(g_state.rdram).screenMode;
-        const bool wide = mode != 0u && peek32(mode + 0x50u) != 0u;
+        const auto &display = memory::displayState(g_state.rdram);
+        const bool wide = display.screenMode != 0u && display.mode(g_state.rdram).wide();
         noteSetting(wide);
         return wide;
     }

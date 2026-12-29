@@ -34,6 +34,15 @@ class NativeMemory(unittest.TestCase):
     def test_shadow_layout(self):
         self.check_region_layout('native_shadows.cpp')
 
+    def test_offscreen_layout(self):
+        self.check_region_layout('native_offscreen.cpp')
+
+    def test_texture_file_layout(self):
+        self.check_region_layout('native_texture_file.cpp')
+
+    def test_draw_input_layout(self):
+        self.check_region_layout('native_draw_input.cpp')
+
     def test_draw_item_layout(self):
         self.check_region_layout('native_draw_item.cpp')
 

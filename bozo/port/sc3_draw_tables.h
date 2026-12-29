@@ -1,5 +1,6 @@
 #pragma once
 
+#include "sc3_draw_data.h"
 #include "sc3_sprite_state.h"
 #include "sc3_text_state.h"
 
@@ -15,10 +16,8 @@ namespace sc3::memory
         float s0, t0, s1, t1;
     };
 
-    class DrawTables
+    class DrawTables : private DrawData<const uint8_t>
     {
-        const uint8_t *ram;
-
         template <class T, uint32_t Base, uint32_t Count>
         T entry(uint32_t index, auto read) const
         {
@@ -32,7 +31,7 @@ namespace sc3::memory
         static_assert(addr::FontDescs + 28 * fontCount == addr::TextTex2);
         static_assert(addr::IconSt + sizeof(IconCoordinates) * iconCount <= addr::TwoD);
 
-        explicit DrawTables(const uint8_t *ram) : ram(ram) {}
+        explicit DrawTables(const uint8_t *ram) : DrawData(ram, 0) {}
 
         FontLinks font(uint8_t index) const
         {
@@ -53,8 +52,14 @@ namespace sc3::memory
 
         int8_t shift(uint8_t code) const { return globalRecord<int8_t[256], addr::GlyphShift>(ram)[code]; }
         uint32_t accents() const { return globalRecord<uint32_t, addr::Accents>(ram); }
+        uint8_t accent(uint8_t code) const { return field<uint8_t>(accents() + (code - 0xc0u)); }
         uint32_t insertMode() const { return globalRecord<uint32_t, addr::InsertMode>(ram); }
         uint64_t labelAlpha(uint32_t index, auto read) const { return entry<uint64_t, addr::AlphaTable, 4>(index, read); }
+
+        uint64_t labelAlpha(uint32_t index) const
+        {
+            return labelAlpha(index, [this](uint32_t at) { return field<uint64_t>(at); });
+        }
 
         const IconCoordinates &icon(uint32_t index) const
         {
