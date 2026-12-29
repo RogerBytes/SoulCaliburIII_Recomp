@@ -2,6 +2,7 @@
 
 #include "sc3_global_record.h"
 #include "sc3_region.h"
+#include "sc3_ram.h"
 
 namespace sc3::memory
 {
@@ -9,6 +10,29 @@ namespace sc3::memory
     {
         int8_t wanted;
         uint8_t flags;
+
+        bool begin(bool inlineEffects)
+        {
+            if (!inlineEffects && wanted > 0)
+                return true;
+            wanted = 0;
+            flags = 0;
+            return false;
+        }
+
+        bool select(bool enabled, bool checkFighters, bool first, bool second)
+        {
+            if (!enabled || (checkFighters && !first && !second))
+            {
+                flags = 4u | (flags & 1u);
+                return false;
+            }
+            if (!checkFighters || (first && second))
+                flags = 1u;
+            else
+                flags = first ? 2u : 3u;
+            return true;
+        }
     };
 
     static_assert(addr::ShadowWanted + offsetof(ShadowState, flags) == addr::ShadowFlags);
@@ -16,6 +40,21 @@ namespace sc3::memory
     inline ShadowState &shadowState(uint8_t *ram)
     {
         return globalRecord<ShadowState, addr::ShadowWanted>(ram);
+    }
+
+    struct ShadowBounds
+    {
+        uint32_t minX, minY, maxX, maxY;
+    };
+
+    inline ShadowBounds &shadowBounds(uint8_t *ram)
+    {
+        return *reinterpret_cast<ShadowBounds *>(at(ram, kRamBytes + 0x60, sizeof(ShadowBounds)));
+    }
+
+    inline uint32_t shadowTask(const uint8_t *ram)
+    {
+        return load<uint32_t>(ram, kRamBytes + 0x24);
     }
 
     struct ShadowEnvironment

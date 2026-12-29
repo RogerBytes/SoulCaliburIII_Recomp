@@ -402,7 +402,7 @@ namespace sc3::offscreen
 
         // ---- the shadows
 
-        void taskDone() { poke<uint8_t>(peek32(kSpr + 0x24u) + 0x25u, 1u); }
+        void taskDone() { poke<uint8_t>(memory::shadowTask(g_rdram) + 0x25u, 1u); }
 
         bozo::render::Material volumeMaterial()
         {
@@ -420,38 +420,17 @@ namespace sc3::offscreen
         {
             returnFrom(ctx);
             auto &shadow = memory::shadowState(rdram);
-            const uint8_t before = shadow.flags;
-            uint8_t flags = memory::frameState(g_rdram).inlineEffects == 0u && shadow.wanted > 0 ? 1u : 0u;
-            shadow.flags = flags;
-            if (flags == 0u)
+            const auto &frame = memory::frameState(rdram);
+            if (!shadow.begin(frame.inlineEffects != 0u))
             {
-                shadow.wanted = 0;
                 taskDone();
                 return;
             }
-            if (memory::frameState(g_rdram).noPackets != 0u || peek32(memory::shadowEnvironment(g_rdram).state + 0x158u) == 0u)
-                shadow.flags = flags | 4u;
-            if (peek32(peek32(kSpr + 0x24u) + 0x40u) == 0u)
-            {
-                flags = shadow.flags;
-                uint32_t which = memory::fighterShadow<1>(rdram).caster == 0u ? 1u : 0u;
-                if (memory::fighterShadow<2>(rdram).caster == 0u)
-                    which |= 2u;
-                if ((flags & 4u) == 0u)
-                {
-                    if (which == 1u)
-                        shadow.flags = flags | 3u;
-                    else if (which == 2u)
-                        shadow.flags = static_cast<uint8_t>((flags & ~3u) | 2u);
-                    else if (which == 3u)
-                        shadow.flags = flags | 4u;
-                }
-            }
-            if (shadow.flags & 4u)
-            {
-                shadow.flags = static_cast<uint8_t>((shadow.flags & 0xFEu) | (before & 1u));
+            const bool enabled = frame.noPackets == 0u && peek32(memory::shadowEnvironment(rdram).state + 0x158u) != 0u;
+            const bool checkFighters = peek32(memory::shadowTask(rdram) + 0x40u) == 0u;
+            if (!shadow.select(enabled, checkFighters, memory::fighterShadow<1>(rdram).caster != 0u,
+                               memory::fighterShadow<2>(rdram).caster != 0u))
                 return;
-            }
             ++g_setups;
             ot::appendGif(rdram, [](bozo::render::Renderer &renderer)
                           {
@@ -460,10 +439,7 @@ namespace sc3::offscreen
                               m.stencilClear = true;
                               wholeTarget(renderer, m, 0u, 0.0f, 0.0f);
                           });
-            poke<uint32_t>(kSpr + 0x64u, 0xFFFFu);
-            poke<uint32_t>(kSpr + 0x6Cu, 0u);
-            poke<uint32_t>(kSpr + 0x60u, 0xFFFFu);
-            poke<uint32_t>(kSpr + 0x68u, 0u);
+            memory::shadowBounds(rdram) = {0xffff, 0xffff, 0, 0};
         }
 
         struct V4
