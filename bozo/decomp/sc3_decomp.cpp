@@ -166,6 +166,44 @@ namespace sc3::decomp
             std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
     }
 
+    struct RingHeader
+    {
+        uint16_t reserved, cursor, mask, padding;
+        uint32_t data;
+    };
+    static_assert(sizeof(RingHeader) == 12);
+
+    void pushRing16(Memory &memory, R5900Context &cpu)
+    {
+        const auto ring = memory.view(getRegU32(&cpu, 4), sizeof(RingHeader));
+        const auto cursor = memory.read<uint16_t>(ring, offsetof(RingHeader, cursor));
+        const auto mask = memory.read<uint16_t>(ring, offsetof(RingHeader, mask));
+        const auto data = memory.read<uint32_t>(ring, offsetof(RingHeader, data));
+        const auto previous = static_cast<int16_t>((cursor - 1u) & mask);
+        const uint32_t slot = data + previous * 2;
+        memory.write<uint16_t>(memory.view(slot, 2), 0, getRegU32(&cpu, 5));
+        memory.write<uint16_t>(ring, offsetof(RingHeader, cursor), previous);
+        setReturnU32(&cpu, slot);
+        setRegU32(&cpu, 3, previous);
+        setRegU32(&cpu, 6, data);
+    }
+
+    void popRing16(Memory &memory, R5900Context &cpu)
+    {
+        const auto ring = memory.view(getRegU32(&cpu, 4), sizeof(RingHeader));
+        const auto cursor = memory.read<int16_t>(ring, offsetof(RingHeader, cursor));
+        const auto data = memory.read<uint32_t>(ring, offsetof(RingHeader, data));
+        const auto mask = memory.read<uint16_t>(ring, offsetof(RingHeader, mask));
+        const uint32_t slot = data + cursor * 2;
+        const auto next = static_cast<uint16_t>((cursor + 1) & mask);
+        const auto value = memory.read<int16_t>(memory.view(slot, 2), 0);
+        memory.write(ring, offsetof(RingHeader, cursor), next);
+        setReturnS32(&cpu, value);
+        setRegU32(&cpu, 3, slot);
+        setRegU32(&cpu, 5, next);
+        setRegU32(&cpu, 6, cursor + 1);
+    }
+
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag)
     {
         using sc3::memory::HeapBlock;

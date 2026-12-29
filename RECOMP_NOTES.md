@@ -83,6 +83,11 @@ At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x
 current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
 heap fields when called with 1 and 0xFFFF.
 
+The 16-bit ring at 0x1B5100 (push) and 0x1B5130 (pop) uses a signed slot index and a wrap mask.
+Push decrements and masks before writing. Pop reads a signed value before advancing and masking.
+The routines bind the header and selected slot independently. The stored data pointer and the slot
+address returned in the CPU context retain the representation expected by the caller.
+
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
 original paths.

@@ -26,6 +26,10 @@ HEAP_HEADERS = {
     '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
     '14f110': ('67873e95c2ae8544b0eaa13bdff6efdd95d8bc1de719a921406afc646294f794', 0x444d3250),
 }
+RING_OPERATIONS = {
+    '1b5100': ('54eb4f4bfa4e54015da28e275720726c7c469acb41c149e37326a6d3286baf30', 'pushRing16'),
+    '1b5130': ('e4519c1836b3aca2c753d52f4d859fc53690a9d1e726b03ffa9c3f73934079db', 'popRing16'),
+}
 HEAP_OPERATIONS = {
     '14f148': ('45c9281a979039f52a7cee32f15efd23b46648e97c1ba85835be3dd48dbde19e', 'unlinkHeapBlock'),
     '14f318': ('c9b2d98244a414de662c1367e7e3cff4d2c0ecd3aa674b4626af271c95f0050c', 'advanceHeapCursor'),
@@ -189,6 +193,10 @@ class Leaf:
 
 
 def lift(address, body, symbols=None):
+    if address in RING_OPERATIONS:
+        expected, function = RING_OPERATIONS[address]
+        if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
+            return 'ring-operation', f'    sc3::decomp::{function}(memory, cpu);'
     if address in HEAP_OPERATIONS:
         expected, function = HEAP_OPERATIONS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -253,7 +261,7 @@ def convert(source, ranges, externals, report, symbols):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header', 'heap-operation'):
+        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
