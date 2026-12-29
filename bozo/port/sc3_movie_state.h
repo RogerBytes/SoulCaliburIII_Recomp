@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sc3_global_record.h"
+#include "sc3_ram.h"
 #include "sc3_region.h"
 
 #include <array>
@@ -75,5 +76,47 @@ namespace sc3::memory
     inline MovieSlots &movieSlots(uint8_t *ram)
     {
         return globalRecord<MovieSlots, addr::MwPlySlots>(ram);
+    }
+
+    struct MovieFrame
+    {
+        uint32_t buffer, number, reserved;
+        uint32_t width, height, imageWidth, imageHeight;
+        uint32_t reserved2[2];
+        uint32_t imageNumber;
+        uint8_t reserved3[0x90 - 0x28];
+
+        void set(const MovieParameters &parameters, uint32_t w, uint32_t h, uint32_t n)
+        {
+            buffer = parameters.buffer();
+            width = imageWidth = w;
+            height = imageHeight = h;
+            number = imageNumber = n;
+        }
+
+        void store(uint8_t *ram, uint32_t offset) const { write(ram, offset, this, sizeof(*this)); }
+    };
+
+    static_assert(offsetof(MovieFrame, width) == 0x0c);
+    static_assert(offsetof(MovieFrame, imageNumber) == 0x24);
+    static_assert(sizeof(MovieFrame) == 0x90);
+
+    inline uint32_t movieState(const uint8_t *ram)
+    {
+        return load<uint32_t>(ram, kRamBytes + 0x30);
+    }
+
+    inline void releaseMovieJob(uint8_t *ram, uint32_t state, uint32_t job)
+    {
+        if (load<uint32_t>(ram, state + 8) == job)
+        {
+            const uint32_t stopped = 0;
+            write(ram, state + 8, &stopped, sizeof(stopped));
+        }
+    }
+
+    inline uint32_t moviePlayer(const uint8_t *ram, uint32_t job)
+    {
+        return load<uint32_t>(ram, job + 0x58);
     }
 }
