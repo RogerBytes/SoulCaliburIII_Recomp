@@ -7,6 +7,7 @@
 #include "sc3_pcsx2.h"
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
+#include "sc3_mesh_header.h"
 #include "sc3_mesh_tracking.h"
 #include "sc3_state.h"
 #include "sc3_textures.h"
@@ -47,45 +48,7 @@ namespace sc3
         constexpr uint32_t kTagRegs = 0x100u;
         constexpr uint32_t kSkipPartList = 0x0C290019u;
 
-        constexpr uint32_t kFlagProgramA = 0x40000u, kFlagRaw = 0x20000u, kFlagShineA = 0x1000000u, kFlagShineB = 0x2000000u;
-        constexpr uint32_t kFlagLights = 0x800000u, kFlagNoLights = 0x8000000u, kFlagLightRows = 0x20000000u, kFlagColourScale = 0x400000u;
-
         namespace packs = bozo::render::packs;
-
-        // What 0x10AD18 sends to VU TOP + 0x1AD for a part: 19 quadwords, the VU1 setups load them into vf14-vf31 and
-        // vi1 / vi3 / vi12 / vi15, which later parts without one keep using.
-        struct Header
-        {
-            uint32_t q[19][4] = {};
-            bool valid = false;
-            bool shine = false; // 0x10AFE8's layout, loaded by A:0x1C80
-            // As the VU reads a float: no infinity or NaN (exponent 255 is the largest magnitude), no denormals.
-            float f(int qword, int lane) const
-            {
-                uint32_t bits = q[qword][lane];
-                const uint32_t exponent = (bits >> 23) & 0xFFu;
-                if (exponent == 0xFFu)
-                    bits = (bits & 0x80000000u) | 0x7F7FFFFFu;
-                else if (exponent == 0u)
-                    bits &= 0x80000000u;
-                float v;
-                std::memcpy(&v, &bits, 4);
-                return v;
-            }
-            struct Floats
-            {
-                float v[19][4];
-                float f(int qword, int lane) const { return v[qword][lane]; }
-            };
-            Floats floats() const
-            {
-                Floats out;
-                for (int qword = 0; qword < 19; ++qword)
-                    for (int lane = 0; lane < 4; ++lane)
-                        out.v[qword][lane] = f(qword, lane);
-                return out;
-            }
-        };
 
         struct Material
         {
@@ -402,7 +365,6 @@ namespace sc3
                     h.q[qword + i][l] = sp32(scratch + 16u * static_cast<uint32_t>(i) + 4u * static_cast<uint32_t>(l));
         }
 
-        void setFloat(Header &h, int qword, int lane, float v) { std::memcpy(&h.q[qword][lane], &v, 4); }
         float spf(uint32_t offset)
         {
             const uint32_t bits = sp32(offset);
@@ -1596,9 +1558,6 @@ namespace sc3
             const bool header = sp32(0x368u) != 0u, materialSent = sp32(0x36Cu) != 0u;
             noteState(flags, routine >> 3);
             noteBones();
-            if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace part %#x qwc %u flags %#x ra %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", address, qwc, flags,
-                             getRegU32(ctx, 31), sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
             if (const char *why = refusal(flags, mode, header))
             {
                 noteRefusal(flags, why);
@@ -1858,9 +1817,6 @@ namespace sc3
             State &s = g_state;
             const uint32_t list = getRegU32(ctx, 4) & kRamMask, flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
-            if (false)
-                std::fprintf(stderr, "[sc3:mesh] trace chain %#x flags %#x 368 %#x 36c %#x 384 %#x/%#x 350 %#x\n", list, flags,
-                             sp32(0x368u), sp32(0x36Cu), sp32(0x384u), sp32(0x388u), sp32(0x350u));
             const bool header = sp32(0x368u) != 0u, materialSent = sp32(0x36Cu) != 0u;
             noteState(flags, (flags & 0xFFFFu) >> 3);
             noteBones();
