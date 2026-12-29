@@ -119,6 +119,11 @@ resume at the last checkpoint runs the lifted block. A resume at a label inside
 that block enters the original suffix at that exact label, skipping both the
 earlier calls and any preceding branch effects.
 
+An initial guard may skip all checkpoints and enter shared cleanup. The trial
+samples the condition before its delay slot. On the bypass path it leaves the
+caller's link intact and the scheduler receives no call charge. The verifier
+requires a bypass and a path through every checkpoint.
+
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
