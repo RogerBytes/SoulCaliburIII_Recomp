@@ -14,6 +14,8 @@ MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
+FLOAT_ARITHMETIC = re.compile(r'bozo::f(?:add|sub|mul|div)\(ctx, BZ_F\(\d+\), BZ_F\(\d+\)\)')
+FLOAT_CONVERSION = re.compile(r'bozo::ps2f::(?:fromInt|toInt)\(BZ_F\(\d+\)\)')
 PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
                        r'BZ_SD\(\d+\) < (?:BZ_SD\(\d+\)|-?\d+ll)) \? 1u : 0u')
 VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
@@ -119,6 +121,10 @@ class Leaf:
         return f'uint32_t({value})' if kind == 'W' else value
 
     def value(self, expr):
+        if FLOAT_ARITHMETIC.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, '))
+        if FLOAT_CONVERSION.fullmatch(expr):
+            return REGISTER.sub(self.operand, expr)
         if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr):
             raise Unsupported
         return REGISTER.sub(self.operand, expr)
