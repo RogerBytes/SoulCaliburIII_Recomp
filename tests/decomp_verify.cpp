@@ -42,7 +42,7 @@ struct Case
     bool guarded = false;
     sc3::decomp::Leaf cleanup = nullptr;
     bool joinsResume = false;
-    size_t guardedBlock = 0;
+    unsigned guards = 0;
     Loop loop{};
 };
 static unsigned tailCalls;
@@ -193,18 +193,32 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
             input.r[4].ud[0] = input.r[17].ud[0] = base;
             store<uint32_t>(image, base + 0x18, alternate ? 0 : 0x820000);
             break;
+        case 0x2a52a8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
         case 0x2b4378: store<uint32_t>(image, 0x4ee010, alternate ? 41 : 0); break;
         case 0x2c5130:
         case 0x2c5180:
             store<uint32_t>(image, flow == Flow::Resume ? 0x400000 : 0x3fffe0,
                             alternate ? 0 : item.address == 0x2c5130 ? 0x40800000 : 0x41900000);
             break;
+        case 0x2dac30: input.r[6].ud[0] = 8; break;
         case 0x2fd5c0:
             input.r[4].ud[0] = input.r[16].ud[0] = base;
             store<uint32_t>(image, base + 0x5c, 0x820000);
             store<uint8_t>(image, 0x8200cc, alternate ? 0 : 2);
             break;
         case 0x316da8: store<uint32_t>(image, 0x4ee010, alternate ? 0 : 6); break;
+        case 0x3c4290:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0xa5c, alternate ? 0 : 0xfffffffcu);
+            break;
+        case 0x3c4db0:
+            input.r[4].ud[0] = base;
+            store<uint32_t>(image, base + 0x48, alternate);
+            break;
+        case 0x3cbca8: input.r[2].ud[0] = callResult = alternate ? 0xe0 : 0; break;
+        case 0x4196f0: callResult = alternate ? 0xffffffff80000000ull : 0; break;
+        case 0x43bdf8:
+        case 0x43f668: input.r[2].ud[0] = 1; break;
         case 0x4463e8:
         case 0x4465a8:
         case 0x446770:
@@ -312,7 +326,7 @@ int main()
     std::mt19937 imageRng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
-    std::vector<bool> bypassed(std::size(cases));
+    std::vector<unsigned> bypassed(std::size(cases));
     std::vector<unsigned> loopPaths(std::size(cases));
     std::vector<std::vector<unsigned>> paths;
     for (const auto &item : cases)
@@ -574,7 +588,7 @@ int main()
                             input.r[j].ud[0] = small[i / 6];
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
-                        if (item.guardedBlock)
+                        if (item.guards > 1)
                         {
                             constexpr uint64_t returns[] = {0, 1, ~uint64_t{}, 0x810000};
                             constexpr uint32_t floats[] = {0xbf800000, 0x3f800000, 0x40800000, 0x41900000};
@@ -630,7 +644,7 @@ int main()
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
-                bool skipCalls = false;
+                unsigned skipped = 0;
                 bool skipLoop = false;
                 if (item.loop.step)
                 {
@@ -664,9 +678,12 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    skipCalls = item.cleanup && first == item.guardedBlock && memory.transfer;
+                    auto bypass = [&](size_t block) {
+                        return memory.transfer ? item.guards & (1u << block) : 0u;
+                    };
+                    skipped = bypass(first);
                     bool finished = true;
-                    for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
+                    for (size_t j = first; !skipped && j < item.resumes.size(); ++j)
                     {
                         if (flow == Flow::Yield && j == stop)
                         {
@@ -681,9 +698,9 @@ int main()
                         }
                         memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
-                        skipCalls = item.cleanup && j + 1 == item.guardedBlock && memory.transfer;
+                        skipped = bypass(j + 1);
                     }
-                    if (item.cleanup && finished && (!item.joinsResume || skipCalls))
+                    if (item.cleanup && finished && (!item.joinsResume || skipped))
                         item.cleanup(memory, probe);
                 }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
@@ -718,8 +735,8 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
-                    if (skipCalls)
-                        count = item.guardedBlock - (flow == Flow::Resume ? stop + 1 : 0);
+                    if (skipped)
+                        count = std::countr_zero(skipped) - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     const auto transfer = item.guarded ? memory.transfer : item.tails;
                     if (expectedCalls != count || expectedTails != (finishes ? transfer : 0))
@@ -764,8 +781,8 @@ int main()
                         loopPaths[n] |= copy.leaving ? 4u : 8u;
                     }
                 }
-                if (skipCalls)
-                    bypassed[n] = true;
+                if (skipped)
+                    bypassed[n] |= skipped;
                 else if (!item.resumes.empty())
                     paths[n][stop] |= 1u << static_cast<unsigned>(flow);
                 ++total;
@@ -785,9 +802,10 @@ int main()
             std::fprintf(stderr, "no valid loop path at 0x%x (mask 0x%x)\n", cases[i].address, loopPaths[i]);
             ++missed;
         }
-        if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
+        if (!checked[i] || bypassed[i] != cases[i].guards)
         {
-            std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
+            std::fprintf(stderr, "no valid inputs at 0x%x (guards 0x%x, hit 0x%x)\n",
+                         cases[i].address, cases[i].guards, bypassed[i]);
             ++missed;
         }
         for (size_t j = 0; j < paths[i].size(); ++j)

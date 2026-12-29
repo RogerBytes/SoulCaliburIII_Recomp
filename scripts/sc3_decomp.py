@@ -856,13 +856,12 @@ def lift_call(address, prologue, code, targets, symbols):
     final = code[calls[-1].end():].strip()
     internal = targets[targets.index(resumes[-1]) + 1:]
     guard = None
-    guarded_block = None
+    guarded_blocks = set()
     if len(internal) <= 1:
         target = internal[0] if internal else resumes[-1]
-        branch = code.find(f'goto L_{target};', 0, calls[-1].start())
-        if branch != -1:
+        for jump in re.finditer(f'goto L_{target};', code[:calls[-1].start()]):
             guard = target
-            guarded_block = sum(call.end() <= branch for call in calls)
+            guarded_blocks.add(sum(call.end() <= jump.start() for call in calls))
     dispatch = {}
     tail = TAIL.search(final) if not internal else None
     if tail and guard:
@@ -898,7 +897,7 @@ def lift_call(address, prologue, code, targets, symbols):
             raw = code[start:call.start('transfer')].strip()
             transfer = call['transfer']
             register = call['register']
-            guarded_setup = len(blocks) == guarded_block
+            guarded_setup = len(blocks) in guarded_blocks
             if register and (local or guarded_setup or int(register) > 31):
                 return None
             if local:
@@ -973,7 +972,7 @@ def lift_call(address, prologue, code, targets, symbols):
         replacement = block_name(address, i, original=False)
         indirect = i < len(calls) and calls[i]['register']
         routes = dispatch and i == len(calls)
-        result = 'unsigned' if indirect or i == guarded_block or routes else 'void'
+        result = 'unsigned' if indirect or i in guarded_blocks or routes else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
     {raw}
@@ -999,7 +998,7 @@ dispatch:;
                           f'{original}, {replacement}, sc3::decomp::Exit::Continue, &bindings);')
             driver.append('        ' + transfer)
             continue
-        if i == guarded_block:
+        if i in guarded_blocks:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
                           f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')
             driver.append('    ' + transfer)
