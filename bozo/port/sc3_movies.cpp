@@ -6,7 +6,7 @@
 // scripts/sc3_movies_extract.py) shows that file's pictures instead, one for each of the disc's, its sound the disc's: a
 // full-screen one any size, a texture one (the menus' previews, a mask movie's alpha in its bottom half) a whole number of
 // times the disc's size each way, the 2D drawing it where the game's texture is (twoD's scale).
-#include "sc3_memory.h"
+#include "sc3_movie_state.h"
 #include "sc3_crc32.h"
 #include "sc3_draw.h"
 #include "sc3_film.h"
@@ -53,12 +53,6 @@ namespace sc3::movies
 {
     namespace
     {
-        constexpr uint32_t kMwPlySlotCount = 8u;
-        constexpr uint32_t kMwPlySlotSize = 0x304u;
-        constexpr uint32_t kMwPlyParameters = 0x08u;
-        constexpr uint32_t kMwPlyParametersSize = 0x30u;
-        constexpr uint32_t kMwPlyPaused = 0x40u;
-        constexpr uint32_t kMwPlyLastEntry = 0x2FCu;
         constexpr uint32_t kFrameObjectSize = 0x90u;
         constexpr int32_t kMwPlyStatPlayEnd = 3;
         constexpr int32_t kMoviePlayStatFinished = 4;
@@ -997,21 +991,10 @@ namespace sc3::movies
         void create(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t parameters = getRegU32(ctx, 4);
-            uint32_t created = 0u;
-            for (uint32_t i = 0u; parameters != 0u && i < kMwPlySlotCount && created == 0u; ++i)
-            {
-                const uint32_t handle = addr::MwPlySlots + i * kMwPlySlotSize;
-                uint32_t used = 0u;
-                std::memcpy(&used, sc3::memory::at(rdram, handle, 4), 4);
-                if (used == 1u)
-                    continue;
-                std::memset(sc3::memory::at(rdram, handle, kMwPlySlotSize), 0, kMwPlySlotSize);
-                sc3::memory::read(rdram, parameters, sc3::memory::at(rdram, handle + kMwPlyParameters, kMwPlyParametersSize), kMwPlyParametersSize);
-                const uint32_t usedNow = 1u, noEntry = ~0u;
-                std::memcpy(sc3::memory::at(rdram, handle, 4), &usedNow, 4);
-                std::memcpy(sc3::memory::at(rdram, handle + kMwPlyLastEntry, 4), &noEntry, 4);
-                created = handle;
-            }
+            const auto offset = bozo::GuestMemory::flatOffset(parameters, sizeof(memory::MovieParameters));
+            const auto created = parameters && offset >= 0
+                                     ? memory::movieSlots(rdram).create(memory::load<memory::MovieParameters>(rdram, static_cast<uint32_t>(offset)))
+                                     : 0u;
             setReturnU32(ctx, created);
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -1020,23 +1003,22 @@ namespace sc3::movies
         {
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
-            if (handle != 0u)
-                std::memset(sc3::memory::at(rdram, handle, kMwPlySlotSize), 0, kMwPlySlotSize);
+            if (auto *slot = memory::movieSlots(rdram).find(handle))
+                *slot = {};
             ctx->pc = getRegU32(ctx, 31);
         }
 
         void pause(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            const uint32_t paused = getRegU32(ctx, 5);
-            std::memcpy(sc3::memory::at(rdram, getRegU32(ctx, 4) + kMwPlyPaused, 4), &paused, 4);
+            if (auto *slot = memory::movieSlots(rdram).find(getRegU32(ctx, 4)))
+                slot->paused = getRegU32(ctx, 5);
             ctx->pc = getRegU32(ctx, 31);
         }
 
         void isPause(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            uint32_t paused = 0u;
-            std::memcpy(&paused, sc3::memory::at(rdram, getRegU32(ctx, 4) + kMwPlyPaused, 4), 4);
-            setReturnU32(ctx, paused);
+            const auto *slot = memory::movieSlots(rdram).find(getRegU32(ctx, 4));
+            setReturnU32(ctx, slot ? slot->paused : 0u);
             ctx->pc = getRegU32(ctx, 31);
         }
     }
