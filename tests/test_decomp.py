@@ -36,7 +36,69 @@ READ = 'BZ_D(2) = bozo::sx32(bozo::load<uint32_t>(rdram, ctx, rt, (BZ_W(4) + 0x2
 WRITE = 'bozo::store<uint32_t>(rdram, ctx, rt, BZ_W(4), BZ_W(2));'
 
 
+def conditional_body(prefix='', delay='', likely='', fallthrough='', suffix='', ret=''):
+    branch = ('{ const bool c = BZ_D(4) == BZ_D(0); ' + delay +
+              ' if (c) { ' + likely + 'goto L_100020; } }')
+    lines = [prefix, branch, fallthrough, 'L_100020:;', suffix]
+    source = body('\n'.join(filter(None, lines)) + '\n', ret)
+    return source.replace('        case 0x100008u:',
+                          '        case 0x100020u: goto L_100020;\n        case 0x100008u:')
+
+
 class LiftTests(unittest.TestCase):
+    def test_branch_uses_register_before_delay_and_binds_only_on_access(self):
+        source = conditional_body(prefix='BZ_D(4) = BZ_D(6);', delay='BZ_D(4) = BZ_D(5);',
+                                  fallthrough=READ, ret=WRITE + ' ')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'conditional')
+        self.assertIn('const bool taken = value0 == 0ull;', text)
+        self.assertLess(text.index('const bool taken'), text.index('cpu.r[5]'))
+        self.assertLess(text.index('cpu.r[4].ud[0] ='), text.index('if (!taken)'))
+        self.assertLess(text.index('if (!taken)'), text.index('memory.view('))
+        self.assertEqual(text.count('memory.view('), 2)
+
+    def test_taken_delay_and_early_return_have_separate_stores(self):
+        early = '{ const uint32_t target = BZ_W(31); ' + WRITE + ' ctx->pc = target; return; }'
+        source = conditional_body(likely='BZ_D(4) = 0x46e608ull; ', fallthrough=early, suffix=WRITE)
+        symbols = {}
+        kind, text = lift.lift('100008', source, symbols)
+        self.assertEqual(kind, 'conditional')
+        self.assertEqual(symbols, {0x46e608: 'frameNumber'})
+        self.assertLess(text.index('memory.write'), text.index('return;'))
+        self.assertLess(text.index('return;'), text.index('else'))
+        self.assertLess(text.index('else'), text.index('0x46e608ull'))
+        self.assertIn('globals::frameNumber', text)
+
+    def test_join_keeps_only_constants_shared_by_both_paths(self):
+        for alternate, expected in [('0x46e608', True), ('0x46e60c', False)]:
+            source = conditional_body(prefix='BZ_D(4) = 0x46e608ull;',
+                                      fallthrough=f'BZ_D(4) = {alternate}ull;', suffix=WRITE)
+            kind, text = lift.lift('100008', source)
+            self.assertEqual(kind, 'conditional')
+            self.assertEqual('globals::frameNumber' in text, expected)
+            self.assertEqual('memory.view(' in text, not expected)
+
+    def test_conditional_store_limit_is_per_path(self):
+        source = conditional_body(fallthrough='\n'.join([WRITE] * 127), likely=WRITE + ' ', suffix=WRITE)
+        self.assertEqual(lift.lift('100008', source)[0], 'conditional')
+        self.assertIsNone(lift.lift('100008', source.replace('L_100020:;', 'L_100020:;\n' + WRITE))[1])
+
+    def test_unsupported_branches_leave_no_bindings(self):
+        source = conditional_body(prefix='BZ_D(4) = 0x46e608ull;\n' + WRITE, fallthrough=READ)
+        for invalid in (source.replace('goto L_100020;', 'goto L_100024;', 1),
+                        source.replace('L_100020:;', '').replace(WRITE, 'L_100020:;\n' + WRITE),
+                        source.replace(READ, 'BZ_D(31) = BZ_D(2);'),
+                        source.replace(READ, 'goto L_100020;'),
+                        source.replace('L_100020:;', 'L_100020:;\nbozo::mystery();')):
+            symbols = {}
+            self.assertIsNone(lift.lift('100008', invalid, symbols)[1])
+            self.assertEqual(symbols, {})
+
+    def test_tail_dispatch_must_follow_unconditional_return(self):
+        tail = '    bozo_tail_call(rdram, ctx, rt, 0x100020u);\n'
+        self.assertEqual(lift.lift('100008', body(READ + '\n') + tail)[0], 'leaf')
+        self.assertIsNone(lift.lift('100008', body(tail + READ + '\n'))[1])
+
     def test_verifier_ignores_removed_shards_and_rejects_live_duplicates(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

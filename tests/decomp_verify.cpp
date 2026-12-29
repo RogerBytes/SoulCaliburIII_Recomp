@@ -164,11 +164,36 @@ int main()
                     }
                 }
 
+                const bool guardedStore = item.address == 0x3c98f8 && i < 4;
+                if (guardedStore)
+                {
+                    constexpr int64_t counts[] = {-1, 0, 1, 0x100000000ll};
+                    input.r[4].ud[0] = counts[i] > 0 ? bozo::kRamSize - 0x14 : 0x10000000;
+                    input.r[5].ud[0] = counts[i];
+                }
+                const bool chooseByte = item.address == 0x1d8270 && i < 2;
+                if (chooseByte)
+                {
+                    const auto base = bozo::kRamSize - 0x21a9u;
+                    input.r[4].ud[0] = base;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint8_t>(image, base + 0x21a8, i);
+                        bozo::decomp::store<uint8_t>(image, base + 0x21a1, 0x12);
+                        bozo::decomp::store<uint8_t>(image, base + 0x216e, 0x34);
+                    }
+                }
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
                 item.leaf(memory, probe);
+                if ((guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
+                    (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
+                {
+                    std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);
+                    return 1;
+                }
                 if (!memory.valid)
                     continue;
                 uint8_t before[sc3::decomp::Memory::PendingStores::capacity][16];
