@@ -87,7 +87,9 @@ The generator handles straight-line code and leaf routines with nested or sequen
 integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
-while a branch-likely slot executes only on the taken path. Each path binds its own memory
+while a branch-likely slot executes only on the taken path. A forward jump over the
+alternate arm becomes an if/else. Its delay slot ends the first arm. The two arms
+share the suffix and use the larger store count at the join. Each path binds its own memory
 views. For example, the texture scroll routine at 0x10B2F8 skips all four scratchpad reads
 when the second argument is zero. At a join, a register keeps its constant binding only if
 every path reaching the join agrees on its value. An early return runs its own delay slot
