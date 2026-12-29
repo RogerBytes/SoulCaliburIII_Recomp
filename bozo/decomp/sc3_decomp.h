@@ -64,6 +64,14 @@ namespace sc3::decomp
 
         View view(uint32_t address, uint32_t size);
 
+        template<uint32_t Size, uint32_t Address>
+        View view(Global<Address> field)
+        {
+            if (auto *data = global<uint8_t[Size]>(field))
+                return {fieldBinding(*data), Size, 0};
+            return view(Address, Size);
+        }
+
         template <typename T>
         T read(const View &object, uint32_t offset)
         {
@@ -216,6 +224,7 @@ namespace sc3::decomp
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
+    void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
     void popRing16(Memory &memory, R5900Context &cpu);
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag);

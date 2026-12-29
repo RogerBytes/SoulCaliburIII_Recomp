@@ -21,6 +21,7 @@ PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
 VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
+MESH_LIGHTS = 'bd4fe8c088891d40a45320e980b62a89df14f86389c2337fb2a8de4378abad03'
 HEAP_HEADERS = {
     '14f0a0': ('0d90c1bcbe42b2bcdbd66d45910cdef6e593ad71a77ffe83acd3eead06d47466', 0x4e4d3250),
     '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
@@ -198,6 +199,8 @@ class Leaf:
 
 
 def lift(address, body, symbols=None):
+    if address == '10af28' and hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == MESH_LIGHTS:
+        return 'mesh-lights', '    sc3::decomp::copyMeshLights(memory, cpu);'
     if address in RING_OPERATIONS:
         expected, function = RING_OPERATIONS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -266,7 +269,7 @@ def convert(source, ranges, externals, report, symbols):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation'):
+        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{

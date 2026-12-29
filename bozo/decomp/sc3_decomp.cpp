@@ -1,4 +1,5 @@
 #include "sc3_decomp.h"
+#include "../port/sc3_mesh_header.h"
 #include "../port/sc3_records.h"
 
 #include <algorithm>
@@ -164,6 +165,35 @@ namespace sc3::decomp
     {
         for (size_t i = 0; i < count; ++i)
             std::memcpy(destination(stores[i]), stores[i].bytes, stores[i].size);
+    }
+
+    void copyMeshLights(Memory &memory, R5900Context &cpu)
+    {
+        using meshes::MeshSetup;
+        constexpr uint32_t directions = meshes::setupOffset + offsetof(MeshSetup, lightDirections);
+        constexpr uint32_t colours = meshes::setupOffset + offsetof(MeshSetup, lightColours);
+        const auto srcDirections = memory.view<sizeof(MeshSetup::lightDirections)>(Scratchpad<directions>{});
+        const auto srcColours = memory.view<sizeof(MeshSetup::lightColours)>(Scratchpad<colours>{});
+        const uint32_t header = getRegU32(&cpu, 4);
+        const auto dstDirections = memory.view(header + 0x40u, sizeof(MeshSetup::lightDirections));
+        const auto dstColours = memory.view((header + 0x80u) & ~15u, sizeof(MeshSetup::lightColours));
+        for (uint32_t i = 0; i < sizeof(MeshSetup::lightDirections); i += 8)
+        {
+            const auto pair = memory.read<uint64_t>(srcDirections, i);
+            memory.write(dstDirections, i, pair);
+            if (i + 8 == sizeof(MeshSetup::lightDirections))
+                cpu.r[5].ud[0] = pair;
+        }
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            auto &row = cpu.r[2 + (i & 1)];
+            row = memory.read<Gpr128>(srcColours, i * 16);
+            memory.write(dstColours, i * 16, row);
+        }
+        setRegU32(&cpu, 4, header + 0x80u);
+        setRegU32(&cpu, 6, bozo::kScratchpadAt + directions);
+        setRegU32(&cpu, 7, header + 0x40u);
+        setRegU32(&cpu, 8, bozo::kScratchpadAt + colours);
     }
 
     struct RingHeader
