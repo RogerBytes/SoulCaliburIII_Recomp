@@ -3,21 +3,12 @@
 #include "sc3_port.h"
 #include "sc3_scratchpad.h"
 #include "sc3_renderer.h"
+#include "sc3_packet_buffer.h"
 
 namespace sc3::packet
 {
     namespace
     {
-        constexpr uint32_t kScratchpad = 0x70000000u;
-        constexpr uint32_t kWriteAt = kScratchpad + 0x00u;
-        constexpr uint32_t kHalf = kScratchpad + 0x04u;
-        constexpr uint32_t kHalfBases = kScratchpad + 0x08u;
-        constexpr uint32_t kFixedArea = kScratchpad + 0x10u;
-        constexpr uint32_t kHalfOffset = kScratchpad + 0x14u;
-        constexpr uint32_t kHalfSize = kScratchpad + 0x18u;
-        constexpr uint32_t kFixedSize = kScratchpad + 0x1Cu;
-        constexpr uint32_t kMaxHalfSize = 0x1FC0u;
-
         constexpr uint32_t kRefTag = 0x20000000u;
         constexpr uint32_t kOtBuckets = 0x2000u;
         constexpr uint32_t kOne = 0x3F800000u;
@@ -30,15 +21,14 @@ namespace sc3::packet
             R5900Context *ctx;
             PS2Runtime *rt;
 
+            PacketBuffer &packet() const { return buffer(rt->memory.scratchpad()); }
             uint32_t lw(uint32_t address) const { return bozo::load<uint32_t>(rdram, ctx, rt, address); }
             void sw(uint32_t address, uint32_t value) const { bozo::store<uint32_t>(rdram, ctx, rt, address, value); }
         };
 
         void flipHalf(const Guest &g)
         {
-            const uint32_t half = g.lw(kHalf) ^ 1u;
-            g.sw(kHalf, half);
-            g.sw(kWriteAt, g.lw(kHalfBases + half * 4u));
+            g.packet().flip([&g](uint32_t offset) { return g.lw(bozo::kScratchpadBase + offset); });
         }
 
         void linkIntoBucket(const Guest &g, uint32_t bucket, uint32_t tagAt, uint32_t tagWord, uint32_t from,
@@ -61,30 +51,9 @@ namespace sc3::packet
 
         void returnToCaller(R5900Context *ctx) { ctx->pc = getRegU32(ctx, 31); }
 
-        void begin(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+        void begin(uint8_t *, R5900Context *ctx, PS2Runtime *rt)
         {
-            const Guest g{rdram, ctx, rt};
-            const uint32_t size = (getRegU32(ctx, 4) + 0xFu) & ~0xFu;
-            int32_t result = 0;
-            if (g.lw(kHalfSize) != size)
-            {
-                if (size > kMaxHalfSize)
-                    result = -1;
-                else
-                {
-                    const uint32_t offset = 0x4000u - size * 2u;
-                    const uint32_t fixedSize = offset - 0x80u;
-                    g.sw(kFixedSize, fixedSize);
-                    g.sw(kFixedArea, fixedSize != 0u ? kScratchpad + 0x80u : 0u);
-                    g.sw(kHalf, 0u);
-                    g.sw(kHalfBases, kScratchpad + offset);
-                    g.sw(kHalfBases + 4u, kScratchpad + offset + size);
-                    g.sw(kHalfOffset, offset);
-                    g.sw(kWriteAt, kScratchpad + offset);
-                    g.sw(kHalfSize, size);
-                }
-            }
-            setReturnS32(ctx, result);
+            setReturnS32(ctx, buffer(rt->memory.scratchpad()).begin(getRegU32(ctx, 4)));
             returnToCaller(ctx);
         }
 
@@ -94,7 +63,7 @@ namespace sc3::packet
             uint32_t destination = 0;
             if (memory::rendererState(g.rdram).off == 0u)
             {
-                const uint32_t start = g.lw(kWriteAt);
+                const uint32_t start = g.packet().writeAt;
                 const uint32_t quadwords = (getRegU32(ctx, 4) - start) >> 4;
                 destination = memory::rendererState(g.rdram).reserveChain(quadwords);
                 copyScratchpad(rt, destination, start, quadwords, false);
@@ -139,7 +108,7 @@ namespace sc3::packet
         const uint32_t bucket = bozo::ps2f::toInt(bozo::fmul(ctx, z, memory::rendererState(g.rdram).scaleBits));
         if (bucket >= kOtBuckets)
             return;
-        const uint32_t start = g.lw(kWriteAt);
+        const uint32_t start = g.packet().writeAt;
         linkIntoBucket(g, bucket, getRegU32(ctx, 5), getRegU32(ctx, 6), start, (getRegU32(ctx, 4) - start) >> 4, true);
         flipHalf(g);
     }
@@ -163,7 +132,7 @@ namespace sc3::packet
         returnToCaller(ctx);
         if (memory::rendererState(g.rdram).off != 0u)
             return;
-        const uint32_t start = g.lw(kWriteAt);
+        const uint32_t start = g.packet().writeAt;
         linkIntoBucket(g, memory::rendererState(g.rdram).bucketsPerLayer - 1u, getRegU32(ctx, 5), getRegU32(ctx, 6), start, (getRegU32(ctx, 4) - start) >> 4, true);
         flipHalf(g);
     }

@@ -1,6 +1,7 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
 #include "sc3_renderer.h"
+#include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
@@ -904,21 +905,12 @@ namespace sc3
         // A CNT with no data (the GIF channel ignores the tag's upper 64 bits: the marker's key there), then a NEXT to the
         // bucket's previous head, at the frame heap's next place, linked as the bucket's new head.
         // fromLayer: a bucket of the current layer (0x10D9A0's, from +0x50), else of the whole table (0x10DDF8's, +0x54).
-        // The game's insertions end by switching the scratchpad's packet half (0x70000004 ^= 1, the packet base
-        // *(0x70000000) = that half's start): the next builder's packet goes in the other half.
-        void switchScratchHalf()
-        {
-            const uint32_t half = peek32(kScratchpad + 4u) ^ 1u;
-            poke32(kScratchpad + 4u, half);
-            poke32(kScratchpad, peek32(kScratchpad + 8u + half * 4u));
-        }
-
         bool linkMarker(uint64_t key, int bucket, bool fromLayer = false)
         {
             ot::Draw draw = takeKeyed(key);
             const bool linked = fromLayer ? ot::linkLayerBucket(g_state.rdram, bucket, std::move(draw)) : ot::linkBucket(g_state.rdram, bucket, std::move(draw));
             if (linked)
-                switchScratchHalf();
+                packet::flipBuffer(g_state.scratchpad);
             return linked;
         }
 
@@ -926,7 +918,7 @@ namespace sc3
         {
             const bool linked = ot::appendGif(g_state.rdram, takeKeyed(key));
             if (linked)
-                switchScratchHalf();
+                packet::flipBuffer(g_state.scratchpad);
             return linked;
         }
 
@@ -3383,7 +3375,7 @@ namespace sc3
             const uint32_t wanted = peek32(peek32(addr::EffectGlobals) + 0x70u);
             if (peek8(addr::InlineByte) == 0u && wanted != 0u)
             {
-                poke32(addr::EffectSlot, memory::rendererState(g_state.rdram).gifListCursor + (cursor - peek32(kScratchpad)));
+                poke32(addr::EffectSlot, memory::rendererState(g_state.rdram).gifListCursor + (cursor - packet::buffer(g_state.scratchpad).writeAt));
                 s.effectSlot = ot::gifSlot(rdram);
                 poke64(cursor, 0x10000000ull);
                 poke64(cursor + 8u, 0u);
