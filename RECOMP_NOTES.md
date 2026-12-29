@@ -64,9 +64,10 @@ For dynamic references the generator groups accesses by the source object within
 block. Copies and constant pointer adjustments retain the original base and accumulate a displacement.
 The first access binds a view covering the lowest through highest byte used, including negative
 displacements. Loading a new pointer starts a separate view. Each contiguous view holds a host
-pointer or a sparse page and offset. A view crossing a storage boundary or using a custom resolver
-retains the original base and resolves each field independently. Only the accessed fields need to
-be valid, so unused padding may extend past the end of RAM.
+pointer or a sparse page and offset. A view spanning several records or heap pages keeps a binding
+for each piece. Subsequent reads and writes use those bindings directly. Binding a missing page
+does not allocate it. A custom resolver or a view with padding outside memory still resolves each
+field separately, so only the bytes actually accessed must be valid.
 
 The generator handles straight-line code and leaf routines with nested or sequential forward integer
 branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
@@ -99,7 +100,9 @@ Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three 
 0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte `HeapBlock` through a bounded view. They write seven words, leave the last
 word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
-current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
+current allocation cursor and advances it by the requested amount. The active heap supplies the top
+and starting position. The cursor belongs to the global allocator even if the caller passes a different
+heap. The reset at 0x14F5D0 initializes the
 heap fields when called with 1 and 0xFFFF.
 
 The mesh lighting copy at 0x10AF28 reads the four light directions and colours in
