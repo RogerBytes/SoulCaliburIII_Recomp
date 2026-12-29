@@ -71,13 +71,17 @@ class NativeMemory(unittest.TestCase):
         if not compiler or not (engine / 'include/bozo/ram_size.h').is_file():
             self.skipTest('requires BozoEngine and a C++20 compiler')
         with tempfile.TemporaryDirectory() as folder:
-            exe = Path(folder) / 'flat.exe'
+            out = Path(folder)
+            (out / 'sc3_functions.h').write_text('')
+            (out / 'sc3_region.h').write_text('namespace sc3::region { inline constexpr char kBootElf[] = "SCES_533.12"; }\n')
+            exe = out / 'flat.exe'
             for size in (32, 64, 128):
-                with self.subTest(megabytes=size):
-                    subprocess.run([compiler, '-std=c++20', f'-DBOZO_EE_RAM_MB={size}',
-                                    '-I', engine / 'include', root / 'tests/chronicle_test.cpp',
-                                    '-o', exe], check=True)
-                    subprocess.run([exe], cwd=folder, check=True, timeout=30)
+                for source in ('chronicle_test.cpp', 'rae_ram.cpp'):
+                    with self.subTest(megabytes=size, source=source):
+                        subprocess.run([compiler, '-std=c++20', f'-DBOZO_EE_RAM_MB={size}',
+                                        '-I', out, '-I', root / 'bozo/port', '-I', engine / 'include',
+                                        root / 'tests' / source, '-o', exe], check=True)
+                        subprocess.run([exe], cwd=out, check=True, timeout=30)
 
     def test_engine_views(self):
         root = Path(__file__).resolve().parents[1]
