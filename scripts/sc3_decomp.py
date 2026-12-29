@@ -468,6 +468,7 @@ class Leaf:
         return '\n'.join('    ' + line for line in self.lines)
 
 
+JUMP = re.compile(r'(?:(.*?;) )?goto L_([0-9a-f]+);$')
 TERMINAL = re.compile(r'(?P<call>' + DISPATCH + r') return;$')
 
 
@@ -567,6 +568,28 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
         if delay:
             prefix.statements([delay])
         code = [prefix.emit()]
+        jump = JUMP.fullmatch(lines[split - 1]) if branch + 1 < split else None
+        if jump:
+            join = positions.get(jump[2], -1)
+            if not split < join <= end:
+                raise Unsupported
+            left = block(prefix)
+            left.statements(lines[branch + 1:split - 1])
+            if jump[1]:
+                left.statements([jump[1]])
+            code.extend(['    if (!taken)\n    {', indent(left.emit(), '    '), '    }'])
+            right = block(prefix)
+            if likely:
+                right.statements([likely])
+            first = right.emit()
+            alternate, reached = span(split + 1, join, right)
+            code.append('    else\n    {')
+            if first:
+                code.extend([indent(first, '    '), '        {', indent(alternate, '        '), '        }'])
+            else:
+                code.append(indent(alternate, '    '))
+            code.append('    }')
+            return suffix(code, join, end, merge(left, reached))
         fallthrough, skipped = span(branch + 1, split, prefix)
         if fallthrough:
             code.extend(['    if (!taken)\n    {', indent(fallthrough, '    '), '    }'])
