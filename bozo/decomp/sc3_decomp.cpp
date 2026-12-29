@@ -15,6 +15,10 @@ namespace sc3::decomp
         Mode mode()
         {
             const char *s = std::getenv("SC3_DECOMP");
+#ifdef SC3_NATIVE_MEMORY
+            if (!s && memory::enabled)
+                return Mode::Native;
+#endif
             if (!s || !std::strcmp(s, "off"))
                 return Mode::Original;
             if (!std::strcmp(s, "on"))
