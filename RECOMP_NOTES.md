@@ -359,6 +359,9 @@ so they are drawn but unchecked.
 
 ## Movies
 
+- `MovieSlots` in `sc3_movie_state.h` binds the eight player records for each region. The game
+  still passes a slot address as its handle. The decoder array uses the slot index, so a handle
+  between slots cannot select a player. Frame metadata can span two native heap pages.
 - `sc3_movies.cpp` answers Sofdec at the `mwPly*` level. `mwPlyStartAfs`/`AfsLp` on partition 1 start an FFmpeg
   decoder on `MOVIE.AFS`'s entry, read from the disc image. Full-screen pictures go to `Renderer::setBackdrop`;
   previews go to the 2D builders as RGBA pictures. `mwPlyCreate` 0x3AA698 and `mwPlyDestroy` 0x3AAC38 are C++ slots
