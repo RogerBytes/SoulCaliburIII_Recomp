@@ -24,6 +24,7 @@ struct Case
     unsigned tails;
     std::span<const Resume> resumes{};
     bool guarded = false;
+    sc3::decomp::Leaf cleanup = nullptr;
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
@@ -107,6 +108,7 @@ int main()
     std::mt19937 rng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
+    std::vector<bool> bypassed(std::size(cases));
     std::vector<std::vector<unsigned>> paths;
     for (const auto &item : cases)
         paths.emplace_back(item.resumes.size());
@@ -301,6 +303,56 @@ int main()
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
                     }
+                    if (item.cleanup && pattern == 0 && i < 12)
+                    {
+                        const bool alternate = i >= 6;
+                        constexpr uint32_t base = 0x810000;
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            using bozo::decomp::store;
+                            switch (item.address)
+                            {
+                            case 0x1958c0: input.r[6].ud[0] = !alternate; break;
+                            case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
+                            case 0x1a23b0:
+                            case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
+                            case 0x1b01d8:
+                                store<uint16_t>(image, 0x4ed708, !alternate);
+                                store<uint32_t>(image, 0x4ed7ec, 1);
+                                store<uint32_t>(image, 0x4ed7dc, base);
+                                break;
+                            case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
+                            case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
+                            case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
+                            case 0x290cb0:
+                            case 0x30b240:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
+                                break;
+                            case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
+                            case 0x2c2910:
+                                input.r[4].ud[0] = 0;
+                                store<uint32_t>(image, 0x5324d0, base);
+                                store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+                                break;
+                            case 0x30fc20:
+                            case 0x44f5b8:
+                                input.r[4].ud[0] = base;
+                                store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
+                                break;
+                            case 0x3c2b80:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 0x1fc0, 0x820000);
+                                store<uint32_t>(image, 0x821144, alternate);
+                                break;
+                            case 0x3e9d08:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 4, alternate ? 0 : 3);
+                                break;
+                            case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
+                            }
+                        }
+                    }
                     if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
                         input.r[29].ud[0] = 0x400000;
@@ -346,6 +398,7 @@ int main()
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
+                bool skipCalls = false;
                 if (item.resumes.empty())
                     item.leaf(memory, probe);
                 else
@@ -357,15 +410,25 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    for (size_t j = first; j < item.resumes.size(); ++j)
+                    skipCalls = item.cleanup && memory.transfer;
+                    bool finished = true;
+                    for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
                     {
                         if (flow == Flow::Yield && j == stop)
+                        {
+                            finished = false;
                             break;
+                        }
                         simulateCall(&probe);
                         if (probe.pc != item.resumes[j].pc || probe.leaving)
+                        {
+                            finished = false;
                             break;
+                        }
                         item.resumes[j].continuation(memory, probe);
                     }
+                    if (item.cleanup && finished)
+                        item.cleanup(memory, probe);
                 }
                 if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
                                      memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
@@ -399,6 +462,8 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
+                    if (skipCalls)
+                        count = 0;
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
                     {
@@ -429,7 +494,9 @@ int main()
                     return 1;
                 }
                 ++checked[n];
-                if (!item.resumes.empty())
+                if (skipCalls)
+                    bypassed[n] = true;
+                else if (!item.resumes.empty())
                     paths[n][stop] |= 1u << static_cast<unsigned>(flow);
                 ++total;
             }
@@ -443,7 +510,7 @@ int main()
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
     {
-        if (!checked[i])
+        if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
         {
             std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
             ++missed;

@@ -71,7 +71,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -84,7 +84,7 @@ def write_cases(folder, count, out):
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
             tail = expected.get(start) in ('tail', 'call-tail')
-            call = expected.get(start) in ('call', 'call-tail')
+            call = expected.get(start) in ('call', 'call-tail', 'call-guard')
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
@@ -103,6 +103,9 @@ def write_cases(folder, count, out):
                 pair, resumes = call_case(pair, originals[address], address, tail=tail)
                 original = f'reference_0x{address}'
                 extra = f', {resumes}'
+                if expected[start] == 'call-guard':
+                    index = originals[address].count('bozo::checkpoint(') + 1
+                    extra += f', false, continuation_0x{address}_{index}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():

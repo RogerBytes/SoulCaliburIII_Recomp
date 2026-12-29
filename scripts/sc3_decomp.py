@@ -605,12 +605,43 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
     return code
 
 
+def guarded_prefix(setup, guard, staged):
+    branch = next((i for i, line in enumerate(setup) if line.strip().startswith('{ const bool c = ')), None)
+    if branch is None:
+        raise Unsupported
+    match = BRANCH.fullmatch(setup[branch].strip())
+    if not match or match[4] != guard:
+        raise Unsupported
+    condition, delay, likely = (part.strip() for part in match.groups()[:3])
+    if delay and likely:
+        raise Unsupported
+    if 'fcond(ctx)' in condition and any(
+            re.search(r'bozo::ps2f::eq\((BZ_F\(\d+\)), \1\)', line) for line in setup[:branch]):
+        raise Unsupported
+    head = Leaf(staged, allow_link=True)
+    head.statements(setup[:branch])
+    test = REGISTER.sub(head.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
+    head.lines.append(f'const bool skip = {test};')
+    if delay:
+        head.statements([delay])
+    code = [head.emit(), '    if (skip)\n    {']
+    if likely:
+        taken = Leaf(staged, allow_link=True)
+        taken.stores = head.stores
+        taken.statements([likely])
+        code.append(indent(taken.emit(), '        '))
+    code.append('        memory.transfer = 1u;\n        return;\n    }')
+    return '\n'.join(code), setup[branch + 1:], head.stores
+
+
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
     if not calls or targets[:len(calls)] != [call['resume'] for call in calls]:
         return None
     internal = targets[len(calls):]
     final = code[calls[-1].end():].strip()
+    head = code[:calls[0].start()]
+    guard = internal[0] if len(internal) == 1 and f'goto L_{internal[0]};' in head else None
     tail = TAIL.search(final)
     if tail and internal:
         return None
@@ -637,14 +668,30 @@ def lift_call(address, prologue, code, targets, symbols):
             if (not start and not setup) or offset <= 0 or offset % 4:
                 return None
             before = Leaf(staged, allow_link=True)
-            before.statements(setup.splitlines())
+            lines = setup.splitlines()
+            prefix = None
+            if guard and not start:
+                prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
+            before.statements(lines)
             before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
             if call['delay'].strip():
                 before.statements([call['delay']])
             raw = code[start:call.start('transfer')].strip()
-            blocks.append((raw, before.emit(), call['transfer']))
+            lifted = before.emit()
+            if prefix:
+                raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
+                lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
+            blocks.append((raw, lifted, call['transfer']))
             start, pc = call.end(), resume
-        if internal:
+        if guard:
+            location = next((i for i, line in enumerate(finish) if line.strip() == f'L_{guard}:;'), None)
+            if not location or location + 1 == len(finish):
+                return None
+            last = Leaf(staged, allow_link=True)
+            last.statements(finish[:location])
+            blocks.append(('\n'.join(finish[:location]), last.emit(), f'L_{guard}:;'))
+            finish = finish[location + 1:]
+        if internal and not guard:
             finish.append('    ' + ret[0])
             lifted = conditional([line.strip() for line in finish], internal, staged, allow_link=True)
             helper = 'finish_0x' + address + (f'_{len(calls)}' if len(calls) > 1 else '')
@@ -683,7 +730,8 @@ def lift_call(address, prologue, code, targets, symbols):
         suffix = '' if i < 2 else f'_{i}'
         original = ('original' if not i else 'finish') + f'_0x{address}{suffix}'
         replacement = ('leaf' if not i else 'continuation') + f'_0x{address}{suffix}'
-        helpers.append(f"""static void {original}({args})
+        result = 'unsigned' if guard and not i else 'void'
+        helpers.append(f"""static {result} {original}({args})
 {{
     {raw}
 }}
@@ -693,12 +741,18 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {lifted}
 }}
 """)
+        if guard and not i:
+            driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
+                          f'{replacement}, sc3::decomp::Exit::Continue, &stack)) goto L_{guard};')
+            driver.append('    ' + transfer)
+            continue
         exit_kind = 'Continue' if transfer else 'Return'
         driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}, '
                       f'sc3::decomp::Exit::{exit_kind}, &stack);')
         if transfer:
             driver.append('    ' + transfer)
-    return '\n'.join(helpers + driver + ['}'])
+    kind = 'call-guard' if guard else 'call-tail' if tail else 'call'
+    return kind, '\n'.join(helpers + driver + ['}'])
 
 
 def lift(address, body, symbols=None):
@@ -750,7 +804,7 @@ def lift(address, body, symbols=None):
         lifted = lift_call(address, prologue, code, targets, symbols)
         if not lifted:
             return 'checkpoint', None
-        return ('call-tail' if TAIL.search(code) else 'call'), lifted
+        return lifted
     tail = TAIL.search(code) if not targets else None
     if tail:
         setup = code[:tail.start()].strip()
@@ -800,7 +854,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind in ('call', 'call-tail', 'guarded'):
+        if kind in ('call', 'call-tail', 'call-guard', 'guarded'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
