@@ -241,34 +241,6 @@ namespace sc3
             return sc3::memory::at(g_state.rdram, address & kRamMask & ~(size - 1u), size);
         }
 
-        template <typename T>
-        T peek(uint32_t address)
-        {
-            T value;
-            std::memcpy(&value, guest(address, sizeof(T)), sizeof(T));
-            return value;
-        }
-
-        template <typename T>
-        void poke(uint32_t address, T value)
-        {
-            std::memcpy(guest(address, sizeof(T)), &value, sizeof(T));
-        }
-
-        uint8_t peek8(uint32_t address) { return peek<uint8_t>(address); }
-        uint32_t peek32(uint32_t address) { return peek<uint32_t>(address); }
-        uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
-        float peekFloat(uint32_t address) { return peek<float>(address); }
-        void poke32(uint32_t address, uint32_t value) { poke(address, value); }
-        void poke64(uint32_t address, uint64_t value) { poke(address, value); }
-
-        void pokeFloat(uint32_t address, float value)
-        {
-            uint32_t bits;
-            std::memcpy(&bits, &value, 4);
-            poke32(address, bits);
-        }
-
         // ---- where the game loaded ROOT.OLK's leaves (the 2D pack's register blocks are keyed by leaf and offset)
 
         Leaf *leafAt(uint64_t olk)
@@ -1038,7 +1010,7 @@ namespace sc3
             float m[16];
             viewMatrix(m);
             const float z = memory::labelState(g_state.rdram).depth;
-            const uint64_t alpha = drawTables().labelAlpha(alphaIndex, peek64);
+            const uint64_t alpha = drawTables().labelAlpha(alphaIndex);
             std::vector<std::vector<Sprite>> sprites;
             std::vector<GsVertex> triangles;
             for (uint32_t pass = 0; pass < 2u; ++pass)
@@ -1299,9 +1271,9 @@ namespace sc3
             const float kernScale = t.kernScale;
             const bool kerned = t.kerning != 0u;
             float x = t.cursor.x;
-            for (uint32_t at = c.buffer();; ++at)
+            for (uint32_t at = 0;; ++at)
             {
-                const uint8_t code = peek8(at);
+                const uint8_t code = c.glyph(at);
                 if (code == 0u)
                     break;
                 if (code == 0x0Au)
@@ -1363,11 +1335,12 @@ namespace sc3
             const float advance = t.advance, worldAdvance = t.worldAdvance, kernScale = t.kernScale;
             float x0 = c.left(), y0f = c.top(), x1 = c.right(), y1f = c.bottom(), world = t.cursor.x;
             const bool kerned = t.kerning != 0u;
-            uint32_t at = c.buffer();
-            if (peek8(at) == 0u)
+            uint32_t at = 0;
+            if (!c.hasText())
                 return;
             if (!call.dry && plugins::wantsText())
             {
+                const uint32_t at = c.buffer();
                 const bool scratch = (at & 0xF0000000u) == kScratchpad;
                 const size_t room = std::min<size_t>(4096u, scratch ? 0x4000u - (at & 0x3FFFu) : kRamMask + 1u - (at & kRamMask));
                 const char *bytes = reinterpret_cast<const char *>(guest(at, 1u));
@@ -1405,11 +1378,11 @@ namespace sc3
                 bool full = false;
                 if (((static_cast<uint32_t>(y0) | static_cast<uint32_t>(lowered1)) & 0xFFFF0000u) != 0u)
                 {
-                    while (peek8(at) != 0u)
+                    while (c.glyph(at) != 0u)
                         ++at;
                     break;
                 }
-                for (uint8_t code = peek8(at); code != 0u; code = peek8(++at))
+                for (uint8_t code = c.glyph(at); code != 0u; code = c.glyph(++at))
                 {
                     if (r.limit - r.cursor < 6u)
                     {
@@ -1470,7 +1443,7 @@ namespace sc3
                             }
                             textGlyph(call, code, gx0, gy0, gx1, gy1);
                             if (code >= 0xC0u && accented)
-                                if (const uint8_t accent = peek8(drawTables().accents() + (code - 0xC0u)); accent != 0u)
+                                if (const uint8_t accent = drawTables().accent(code); accent != 0u)
                                     textGlyph(call, accent, gx0, y0, gx1, y1);
                         }
                         drawn = true;
@@ -1509,7 +1482,7 @@ namespace sc3
                     textFlush(call);
                     c.packetWords() = 0u;
                 }
-                if (peek8(at) == 0u)
+                if (c.glyph(at) == 0u)
                     break;
             }
             c.left() = x0;
@@ -1612,9 +1585,7 @@ namespace sc3
             }
             for (;;)
             {
-                const uint32_t str = c.input();
-                const uint8_t code = peek8(str);
-                c.input() = str + 1u;
+                const uint8_t code = c.nextCode();
                 if (code == 0u)
                     break;
                 if (code < 0x23u || code >= 0x26u)

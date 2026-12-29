@@ -1,34 +1,27 @@
 #pragma once
 
-#include "sc3_ram.h"
+#include "sc3_draw_data.h"
 #include "sc3_text_state.h"
 
 #include <cstring>
 
 namespace sc3::memory
 {
-    class TextFrame
+    class TextFrame : private DrawData<uint8_t>
     {
-        uint8_t *ram;
-        uint32_t sp;
-
         template <class T>
         T &word(uint32_t address)
         {
-            const uint32_t aligned = address & ~(uint32_t(sizeof(T)) - 1u);
-            const uint32_t offset = (aligned & 0xf0000000u) == 0x70000000u
-                                        ? kRamBytes + (aligned & 0x3fffu)
-                                        : aligned & kRamMask;
-            return *reinterpret_cast<T *>(at(ram, offset, sizeof(T)));
+            return *reinterpret_cast<T *>(at(ram, fieldOffset<sizeof(T)>(address), sizeof(T)));
         }
 
     public:
-        TextFrame(uint8_t *ram, uint32_t callerSp) : ram(ram), sp(callerSp - 0x4d0) {}
+        TextFrame(uint8_t *ram, uint32_t callerSp) : DrawData(ram, callerSp - 0x4d0) {}
 
-        uint32_t stack() const { return sp; }
-        uint32_t argumentSlot() const { return sp + 4; }
-        uint32_t buffer() const { return sp + 0x10; }
-        uint32_t layout() const { return sp + 0x410; }
+        uint32_t stack() const { return base; }
+        uint32_t argumentSlot() const { return base + 4; }
+        uint32_t buffer() const { return base + 0x10; }
+        uint32_t layout() const { return base + 0x410; }
         uint32_t outputSlot() const { return layout() + 0x60; }
 
         uint32_t &input() { return word<uint32_t>(stack()); }
@@ -68,7 +61,16 @@ namespace sc3::memory
             word<uint64_t>(buffer()) = 0;
         }
 
-        bool hasText() { return word<uint8_t>(buffer()) != 0; }
+        uint8_t nextCode()
+        {
+            const uint32_t address = input();
+            const auto code = load<uint8_t>(ram, fieldOffset<1>(address));
+            input() = address + 1;
+            return code;
+        }
+
+        uint8_t glyph(uint32_t index) const { return field<uint8_t>(0x10 + index); }
+        bool hasText() const { return glyph(0) != 0; }
 
         void validateOutput()
         {
