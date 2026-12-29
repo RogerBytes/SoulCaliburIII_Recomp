@@ -100,6 +100,11 @@ in its delay slot. Each general or floating-point register definition becomes a 
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
 completely. A partial overlap with neither write containing the other discards the trial.
+Left and right word and doubleword operations bind the aligned word and pass its contents
+and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending writes,
+even when the two words lie on different heap pages. Quadword transfers round the effective
+address down to 16 bytes. Packed operations and scalar writes share the same general
+registers, so replacing a low doubleword preserves the previous upper lane.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
 allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards
