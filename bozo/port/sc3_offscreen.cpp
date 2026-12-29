@@ -7,6 +7,7 @@
 // count is the Renderer's stencil.
 #include "sc3_display_state.h"
 #include "sc3_view.h"
+#include "sc3_draw_item.h"
 #include "sc3_shadow_state.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
@@ -454,26 +455,26 @@ namespace sc3::offscreen
         void shadowVolumes(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
         {
             returnFrom(ctx);
-            const uint32_t object = getRegU32(ctx, 4);
-            if (peek<uint8_t>(object + 0x1Eu) == 0u)
+            const memory::ShadowVolume object(rdram, getRegU32(ctx, 4));
+            if (!object.active())
                 return;
-            uint32_t entry = peek32(object + 0xCu);
-            const uint32_t count = std::min<uint32_t>(peek<uint16_t>(object + 8u), 0xF7u);
+            uint32_t entry = object.entries();
+            const uint32_t count = std::min<uint32_t>(object.count(), 0xF7u);
             if (entry == 0u || (entry & 0xFu) != 0u)
                 return;
             float m[16];
             uint32_t matrix = memory::DrawView::active(g_rdram).offscreenMatrixLink();
             const uint32_t sp = getRegU32(ctx, 29) - 0x90u;
-            if (peek<uint8_t>(object + 0x1Du) != 0u)
+            if (object.transform() != 0u)
             {
                 setRegU32(ctx, 29, sp);
-                callGame(addr::MatrixMul, rdram, ctx, runtime, {sp, matrix, peek32(object + 0x10u)});
+                callGame(addr::MatrixMul, rdram, ctx, runtime, {sp, matrix, object.matrix()});
                 setRegU32(ctx, 29, sp + 0x90u);
                 matrix = sp;
             }
             for (int i = 0; i < 16; ++i)
                 m[i] = peekFloat(matrix + static_cast<uint32_t>(i) * 4u);
-            const bool firstAdds = peek<uint64_t>(object) == 0x42u;
+            const bool firstAdds = object.rawAlpha() == 0x42u;
             auto up = std::make_shared<std::vector<bozo::render::Vertex>>(), down = std::make_shared<std::vector<bozo::render::Vertex>>();
             bozo::render::Vertex history[2];
             V4 p17, p18;
@@ -487,7 +488,7 @@ namespace sc3::offscreen
                 v.w = m[15] + m[3] * x + m[7] * y + m[11] * z;
                 if (v.w < 0.08f)
                 {
-                    poke<float>(object + 0x2Cu, -1.0f);
+                    object.setMeanW(-1.0f);
                     ++g_volumesDropped;
                     return;
                 }
@@ -498,7 +499,7 @@ namespace sc3::offscreen
                 const int32_t ix = fp::ps2FpuCvtWS(v.x * 16.0f), iy = fp::ps2FpuCvtWS(v.y * 16.0f), iz = fp::ps2FpuCvtWS(v.z * 16.0f);
                 if (((static_cast<uint32_t>(ix) >> 16) | (static_cast<uint32_t>(iy) >> 16)) != 0u)
                 {
-                    poke<float>(object + 0x2Cu, -1.0f);
+                    object.setMeanW(-1.0f);
                     ++g_volumesDropped;
                     return;
                 }
@@ -528,7 +529,7 @@ namespace sc3::offscreen
                 history[0] = history[1];
                 history[1] = g;
             }
-            poke<float>(object + 0x2Cu, 1.0f);
+            object.setMeanW(1.0f);
             ++g_volumes;
             g_triangles += (up->size() + down->size()) / 3u;
             ot::Draw draw = [up, down](bozo::render::Renderer &renderer)
@@ -541,7 +542,7 @@ namespace sc3::offscreen
                 if (!down->empty())
                     renderer.draw(m, draw::kIdentity, down->data(), static_cast<uint32_t>(down->size()));
             };
-            if (peek<uint8_t>(object + 0xAu) == 0u)
+            if (object.mode() == 0u)
                 ot::appendGif(rdram, std::move(draw));
             else
             {
