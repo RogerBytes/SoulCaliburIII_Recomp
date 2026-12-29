@@ -201,6 +201,8 @@ namespace sc3::decomp
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
+    void pushRing16(Memory &memory, R5900Context &cpu);
+    void popRing16(Memory &memory, R5900Context &cpu);
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag);
     void unlinkHeapBlock(Memory &memory, R5900Context &cpu);
     void advanceHeapCursor(Memory &memory, R5900Context &cpu);
