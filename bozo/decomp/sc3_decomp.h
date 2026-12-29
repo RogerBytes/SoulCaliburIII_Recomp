@@ -22,6 +22,16 @@ namespace sc3::decomp
         {
             return (Area == Section::Data ? memory::dataBase : bozo::kScratchpadAt) + Offset;
         }
+
+        static void writeAddress(R5900Context &cpu, unsigned reg)
+        {
+            setRegU32(&cpu, reg, guestAddress());
+        }
+
+        static void writeBase(R5900Context &cpu, unsigned reg)
+        {
+            setRegU32(&cpu, reg, (guestAddress() + 0x8000u) & 0xffff0000u);
+        }
     };
 
     template<uint32_t Offset>

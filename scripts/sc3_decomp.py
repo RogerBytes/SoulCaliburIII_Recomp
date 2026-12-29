@@ -199,6 +199,8 @@ class Leaf:
         self.lines = []
         self.values = {}
         self.elidable = {}
+        self.word_values = set()
+        self.writebacks = {}
         self.stores = 0
         self.constants = {'0': 0}
         self.origins = {}
@@ -224,6 +226,18 @@ class Leaf:
         if reg != '0' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
             return (None if reg == '29' else int(reg)), 0
         return self.value(f'BZ_W({reg})'), 0
+
+    def split_field(self, expr, constant):
+        if constant is None or not (DATA <= constant < DATA_END or SCRATCHPAD <= constant < SCRATCHPAD_END):
+            return None
+        add = ADD_IMMEDIATE.fullmatch(expr)
+        if add and self.constants.get(add[1]) == (constant + 0x8000) & 0xffff0000:
+            return binding(constant)
+        union = OR_IMMEDIATE.fullmatch(expr)
+        if union and self.values.get(('D', union[1])) in self.word_values and int(union[2], 16) <= 0xffff:
+            if self.constants.get(union[1]) == constant & 0xffff0000:
+                return binding(constant)
+        return None
 
     def derived_pointer(self, expr):
         copy = COPY.fullmatch(expr)
@@ -260,7 +274,14 @@ class Leaf:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
-                    return f'sc3::decomp::globals::{name}', f'{lane}u'
+                    field = f'sc3::decomp::globals::{name}'
+                    local = self.values.get(('D', reg))
+                    if local in self.word_values:
+                        if value == addr:
+                            self.writebacks[local] = f'{field}.writeAddress(cpu, {reg});'
+                        elif value == (addr + 0x8000) & 0xffff0000:
+                            self.writebacks[local] = f'{field}.writeBase(cpu, {reg});'
+                    return field, f'{lane}u'
             source, offset = self.origin(reg)
             if isinstance(source, Indexed):
                 address = (source.base + offset + displacement) & 0xffffffff
@@ -424,6 +445,7 @@ class Leaf:
             raise Unsupported
         kind, index, expr = assign.groups()
         constant = self.constant_word(expr) if kind == 'D' else None
+        field = self.split_field(expr, constant)
         origin = self.derived_pointer(expr) if kind == 'D' and constant is None else None
         load = LOAD.search(expr)
         if load:
@@ -434,6 +456,11 @@ class Leaf:
         else:
             expr = self.value(expr)
         self.define(kind, index, expr, constant, origin)
+        if field or constant is not None and constant <= 0x7fffffff and (
+                expr == f'0x{constant:x}ull' or expr.startswith('bozo::sx32(')):
+            self.word_values.add(self.values[kind, index])
+        if field:
+            self.writebacks[self.values[kind, index]] = f'sc3::decomp::{field}{{}}.writeAddress(cpu, {index});'
 
     def define(self, kind, index, expr, constant=None, origin=None):
         if kind != 'F' and index == '0':
@@ -475,7 +502,7 @@ class Leaf:
             self.lines.insert(line, declaration)
         self.symbols.update(self.pending)
         for key, name in self.values.items():
-            self.lines.append(f'{register(*key)} = {name};')
+            self.lines.append(self.writebacks.get(name, f'{register(*key)} = {name};'))
         if self.elidable:
             live = set()
             kept = []

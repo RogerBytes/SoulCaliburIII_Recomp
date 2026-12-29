@@ -129,8 +129,32 @@ class LiftTests(unittest.TestCase):
         self.assertNotIn('0xffffe608', text)
         self.assertIn('cpu.r[4].ud[0] = value3;', text)
         _, live = lift.lift('100008', body('\n'.join(steps[:-1]) + '\n'))
-        self.assertIn('0x470000ull', live)
-        self.assertIn('cpu.r[4].ud[0] = value1;', live)
+        self.assertNotIn('0x470000ull', live)
+        self.assertIn('globals::frameNumber.writeAddress(cpu, 4);', live)
+
+    def test_live_high_half_uses_the_bound_field_and_preserves_wide_sources(self):
+        source = body('BZ_D(4) = 0x470000ull;\n' + READ.replace('0x20u', '0xffffe608u') + '\n')
+        _, text = lift.lift('100008', source)
+        self.assertIn('globals::frameNumber.writeBase(cpu, 4);', text)
+        self.assertNotIn('0x470000ull', text)
+        _, wide = lift.lift('100008', source.replace('0x470000ull', '0x100470000ull'))
+        self.assertIn('globals::frameNumber)', wide)
+        self.assertIn('0x100470000ull', wide)
+        self.assertNotIn('writeBase(', wide)
+
+    def test_split_arguments_use_field_offsets_without_rewriting_device_values(self):
+        for high, operation, field in (
+                ('0x470000', 'bozo::sx32(BZ_W(4) + 0xffffe608u)', 'FrameField<0x48u>'),
+                ('0x470000', 'bozo::sx32(BZ_W(4) + 0xfe0u)', 'HeapField<0x0u>'),
+                ('0x70000000', 'BZ_D(4) | 0x24ull', 'Scratchpad<0x24u>')):
+            setup = f'BZ_D(4) = {high}ull;\nBZ_D(4) = {operation};\n'
+            _, text = lift.lift('100008', body(setup))
+            self.assertIn(field + '{}.writeAddress(cpu, 4);', text)
+            self.assertNotIn(high + 'ull', text)
+        for base in ('0x12000000', '0x170000000'):
+            _, text = lift.lift('100008', body(f'BZ_D(4) = {base}ull;\nBZ_D(4) = BZ_D(4) | 0x24ull;\n'))
+            self.assertIn(base + 'ull', text)
+            self.assertNotIn('writeAddress', text)
 
     def test_overwritten_loads_keep_faults_and_store_operands(self):
         steps = [READ, 'BZ_D(2) = 0x470000ull;', WRITE, 'BZ_D(2) = BZ_D(5);']
@@ -1021,7 +1045,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
         self.assertEqual(text.count('memory.record('), 1)
         self.assertIn('memory.record(cpu, 6, -6648, 0x4u)', text)
-        self.assertIn('cpu.r[2].ud[0] = value1;', text)
+        self.assertIn('FrameField<0x48u>{}.writeAddress(cpu, 2);', text)
 
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
