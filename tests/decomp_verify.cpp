@@ -138,6 +138,32 @@ int main()
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
+            if (item.address == 0x445098 || item.address == 0x235ee8)
+            {
+                const bool second = item.address == 0x235ee8;
+                const uint32_t entry = second ? 0x235f30 : 0x4450b0;
+                R5900Context expected{}, result{};
+                expected.r[29].ud[0] = 0x400000;
+                expected.r[4].ud[0] = 0x810000;
+                std::memcpy(&result, &expected, sizeof(result));
+                flow = Flow::Return;
+                calls = stop = 0;
+                callResult = 1;
+                item.original(ram.data(), &expected, nullptr, entry);
+                if (calls != 1)
+                    return 1;
+                std::memcpy(expectedArguments, arguments, sizeof(arguments[0]));
+                calls = 0;
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (calls != 1 || std::memcmp(&result, &expected, sizeof(result)) ||
+                    std::memcmp(expectedArguments, arguments, sizeof(arguments[0])) ||
+                    (second && bozo::decomp::load<uint32_t>(actual.data(), 0x810058) != 0))
+                {
+                    std::fprintf(stderr, "setup resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
             const auto passes = std::max<size_t>(1, item.resumes.size());
             for (size_t trial = 0; trial < 40 * passes; ++trial)
             {

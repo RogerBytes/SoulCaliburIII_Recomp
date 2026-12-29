@@ -71,6 +71,38 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_setup_join_preserves_internal_entry_before_the_call(self):
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100018; } }'
+        setup = '\n'.join([guard, WRITE, 'L_100018:;'])
+        source = call_body(setup=setup, delay='BZ_D(4) = BZ_D(31);').replace(
+            '        case 0x100020u:', '        case 0x100018u: goto L_100018;\n        case 0x100020u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100018u: original_0x100008(rdram, ctx, rt, entry); goto checkpoint_0;', driver)
+        self.assertLess(driver.index('sc3::decomp::run('), driver.index('checkpoint_0:;'))
+        self.assertLess(driver.index('checkpoint_0:;'), driver.index('bozo::checkpoint('))
+        self.assertLess(text.index('memory.write'), text.index('cpu.pc + 0x18u;'))
+        self.assertEqual(text.count('bozo::checkpoint('), 1)
+        for bad in (source.replace('goto L_100018; }', 'goto L_100020; }'),
+                    source.replace(WRITE + '\nL_', WRITE + '\n{ const uint32_t target = BZ_W(31); '
+                                   'ctx->pc = target; return; }\nL_'),
+                    source.replace(WRITE + '\nL_', (WRITE + '\n') * 128 + 'L_').replace('BZ_D(4) = BZ_D(31);', WRITE)):
+            self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
+
+    def test_branch_between_checkpoints_skips_only_local_setup(self):
+        guard = '{ const bool c = BZ_D(2) == BZ_D(0);  if (c) { goto L_100028; } }'
+        source = chain_body().replace(WRITE, '\n'.join([guard, WRITE, 'L_100028:;'])).replace(
+            '        case 0x100030u:', '        case 0x100028u: goto L_100028;\n        case 0x100030u:')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('case 0x100028u: finish_0x100008(rdram, ctx, rt, entry); goto checkpoint_1;', driver)
+        self.assertEqual(driver.count('bozo::checkpoint('), 2)
+        self.assertLess(driver.index('L_100020:;'), driver.index('checkpoint_1:;'))
+        self.assertLess(driver.index('checkpoint_1:;'), driver.index('L_100030:;'))
+        self.assertIn('cpu.pc + 0x10u;', text)
+
     def test_guard_can_skip_checkpoint_chain_without_skipping_cleanup(self):
         guard = ('{ const bool c = BZ_D(4) == BZ_D(0); ' + WRITE + ' if (c) { goto L_100040; } }')
         finish = READ + '\nL_100040:;\nBZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));'
