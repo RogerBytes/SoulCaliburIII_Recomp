@@ -124,9 +124,9 @@ class ObjectView:
 
 
 class Leaf:
-    def __init__(self, symbols, *, tail=False):
+    def __init__(self, symbols, *, allow_link=False):
         self.symbols = symbols
-        self.tail = tail
+        self.allow_link = allow_link
         self.pending = {}
         self.lines = []
         self.values = {}
@@ -247,7 +247,7 @@ class Leaf:
         self.define(kind, index, expr, constant, origin)
 
     def define(self, kind, index, expr, constant=None, origin=None):
-        if kind == 'D' and (index == '0' or (index == '31' and not self.tail)):
+        if kind == 'D' and (index == '0' or (index == '31' and not self.allow_link)):
             raise Unsupported
         name = f'value{len(self.lines)}'
         width = 'uint32_t' if kind == 'F' else 'uint64_t'
@@ -391,7 +391,7 @@ def lift(address, body, symbols=None):
         setup = code[:tail.start()].strip()
         if not setup:
             return 'control-flow', None
-        leaf = Leaf(symbols, tail=True)
+        leaf = Leaf(symbols, allow_link=True)
         try:
             leaf.statements(setup.splitlines())
             return 'tail', leaf.emit()
