@@ -184,6 +184,12 @@ The horizon uses the active camera after the game updates its lighting. `ViewMat
 scalar or vector row at its own alignment, so a matrix can span heap pages or wrap around the
 scratchpad. Offscreen drawing keeps the original matrix link for the game's matrix multiply.
 
+`DrawItem` in `sc3_draw_item.h` reads the current texture file after relocation. It binds the list
+once when a builder starts walking its vertices or sprites. Updating PRIM, mean W or a sprite's W
+writes through to the same storage the game reads. Shadow volumes share the header layout but
+preserve unaligned scalar accesses. Texture coordinates use four word reads so a row can wrap
+inside the scratchpad. The two label passes read the signed pass number from each label.
+
 `ShadowState` in `sc3_shadow_state.h` shares the signed request count and flags with the game.
 A disabled request clears both bytes. A suppressed pass sets bit 2 and preserves bit 0 from the
 previous frame. The pass reads the two fighters' caster and light fields independently. Its task
