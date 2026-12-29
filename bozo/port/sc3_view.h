@@ -1,0 +1,64 @@
+#pragma once
+
+#include "sc3_global_record.h"
+#include "sc3_ram.h"
+#include "sc3_region.h"
+
+#include <array>
+
+namespace sc3::memory
+{
+    struct Camera
+    {
+        uint8_t reserved[0x20];
+        float position[4];
+    };
+
+    inline const Camera &effectCamera(const uint8_t *ram)
+    {
+        return globalRecord<Camera, addr::EffectCamera>(ram);
+    }
+
+    struct ScreenOffset
+    {
+        uint16_t x, reservedX, y, reservedY;
+    };
+
+    inline const ScreenOffset &contextOffset(const uint8_t *ram)
+    {
+        return globalRecord<ScreenOffset, addr::XyoffsetShadow + 0x28>(ram);
+    }
+
+    class DrawView
+    {
+        const uint8_t *ram;
+        uint32_t base;
+
+        template <class T>
+        T field(uint32_t offset) const
+        {
+            const uint32_t at = (base + offset) & ~(uint32_t(sizeof(T)) - 1u);
+            if ((at & 0xf0000000u) == 0x70000000u)
+                return load<T>(ram, kRamBytes + (at & 0x3fffu));
+            return load<T>(ram, at & kRamMask);
+        }
+
+    public:
+        DrawView(const uint8_t *ram, uint32_t base) : ram(ram), base(base) {}
+
+        static DrawView active(const uint8_t *ram)
+        {
+            return {ram, globalRecord<uint32_t, addr::View>(ram)};
+        }
+
+        uint32_t matrix3dSlot() const { return base + 0x448; }
+        uint32_t matrix3d() const { return field<uint32_t>(0x448); }
+        uint32_t projection() const { return field<uint32_t>(0x454); }
+        uint32_t matrix2d() const { return field<uint32_t>(0x460); }
+        float horizonY() const { return field<float>(0x3d4); }
+        float width() const { return field<float>(0x380); }
+        auto scale() const { return field<std::array<float, 4>>(0x380); }
+        auto colourScale() const { return field<std::array<int16_t, 8>>(0x390); }
+        int16_t colourScale(unsigned channel) const { return field<int16_t>(0x390 + channel * 4); }
+    };
+}

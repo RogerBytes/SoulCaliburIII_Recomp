@@ -5,6 +5,7 @@
 #include "sc3_renderer.h"
 #include "sc3_text_state.h"
 #include "sc3_sprite_state.h"
+#include "sc3_view.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
@@ -54,7 +55,6 @@ namespace sc3
         constexpr uint64_t kMovieKey = 1ull << 63;
         constexpr uint32_t kGlowPage = 0x2C40u;
         constexpr uint32_t kMovieSlots = 3u; // pictures a draw may still be waiting to use from the GS thread
-        constexpr uint32_t kView2dMatrix = 0x460u, kView3dMatrix = 0x448u; // the view's matrix slots
         constexpr uint32_t kScratchpad = 0x70000000u;
         constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kTagRegs = 0x100u;
@@ -1012,7 +1012,7 @@ namespace sc3
 
         void viewMatrix(float m[16])
         {
-            const uint32_t matrix = peek32(peek32(addr::View) + 0x460u);
+            const uint32_t matrix = memory::DrawView::active(g_state.rdram).matrix2d();
             for (int i = 0; i < 16; ++i)
                 m[i] = peekFloat(matrix + static_cast<uint32_t>(i) * 4u);
         }
@@ -2360,14 +2360,14 @@ namespace sc3
             call.alpha = peek64(item);
             if (call.alpha == 0u)
                 call.alpha = 0x2Au;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             Vec matrix[4];
             const uint32_t kind = peek8(item + 0x1Du);
             if (kind == 1u || kind == 2u)
-                matrixMultiply(vu, peek32(view + (kind == 1u ? 0x448u : 0x454u)), peek32(item + 0x10u), matrix);
+                matrixMultiply(vu, kind == 1u ? view.matrix3d() : view.projection(), peek32(item + 0x10u), matrix);
             else
                 for (int i = 0; i < 4; ++i)
-                    matrix[i] = loadVec(peek32(view + 0x448u) + static_cast<uint32_t>(i) * 16u);
+                    matrix[i] = loadVec(view.matrix3d() + static_cast<uint32_t>(i) * 16u);
             Vec *vf = vu.vf;
             const Vec one = lane(vf[0], 3);
             vf[23] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).clip);
@@ -2375,7 +2375,7 @@ namespace sc3
             vf[25] = ps2_vsub(vf[0], one);
             vf[24] = put(vf[24], ps2_vadd(vf[0], lane(vf[23], 2)), 8u);
             vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
-            vf[27] = loadVec(view + 0x380u);
+            vf[27] = _mm_loadu_ps(view.scale().data());
             for (int i = 0; i < 4; ++i)
                 vf[28 + i] = matrix[i];
             vf[24] = put(vf[24], ftoiVec(vf[24], 1.0f), 8u);
@@ -2384,7 +2384,7 @@ namespace sc3
             bool fixedDepth = false;
             if (projected)
             {
-                const uint32_t projection = peek32(view + 0x454u);
+                const uint32_t projection = view.projection();
                 vf[18] = _mm_loadu_ps(memory::globalRecord<float[4], addr::StripDepthMin>(g_state.rdram));
                 vf[21] = loadVec(projection + 0x20u);
                 vf[22] = loadVec(projection + 0x30u);
@@ -2602,14 +2602,14 @@ namespace sc3
             call.alpha = peek64(item);
             if (call.alpha == 0u)
                 call.alpha = 0x2Au;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             Vec matrix[4];
             const uint32_t kind = peek8(item + 0x1Du);
             if (kind == 1u || kind == 2u)
-                matrixMultiply(vu, peek32(view + kView2dMatrix), peek32(item + 0x10u), matrix);
+                matrixMultiply(vu, view.matrix2d(), peek32(item + 0x10u), matrix);
             else
                 for (int i = 0; i < 4; ++i)
-                    matrix[i] = loadVec(peek32(view + kView2dMatrix) + static_cast<uint32_t>(i) * 16u);
+                    matrix[i] = loadVec(view.matrix2d() + static_cast<uint32_t>(i) * 16u);
             const float fixed = peekFloat(item + 0x28u);
             const bool fixedDepth = FPU_C_OLT_S(fixed, 0.0f);
             Vec *vf = vu.vf;
@@ -2622,7 +2622,7 @@ namespace sc3
             vu.q = ps2_fdiv(1.0f, vecLane(vf[24], 2));
             vf[24] = put(vf[24], ps2_vadd(vf[0], lane(vf[23], 2)), 8u);
             vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
-            vf[27] = loadVec(view + 0x380u);
+            vf[27] = _mm_loadu_ps(view.scale().data());
             for (int i = 0; i < 4; ++i)
                 vf[28 + i] = matrix[i];
             vf[24] = put(vf[24], ftoiVec(vf[24], 1.0f), 8u);
@@ -3074,8 +3074,9 @@ namespace sc3
                 b.draws.push_back(std::move(d));
                 return;
             }
-            const int32_t ox = 0x6C00 - static_cast<int32_t>(peek16(addr::XyoffsetShadow + 0x28u));
-            const int32_t oy = 0x7200 - static_cast<int32_t>(peek16(addr::XyoffsetShadow + 0x2Cu));
+            const auto &offset = memory::contextOffset(g_state.rdram);
+            const int32_t ox = 0x6C00 - offset.x;
+            const int32_t oy = 0x7200 - offset.y;
             const auto clamp = [](int32_t v) { return std::min(std::max(v, 0), 0xFFFF); };
             int32_t a = clamp(x0 - ox), c = clamp(x1 - ox);
             const int32_t top = clamp(y0 - oy), bottom = clamp(y1 - oy);
@@ -3244,11 +3245,12 @@ namespace sc3
                 return false;
             const uint32_t lightAt = frame + 0x100u;
             callGame(addr::Light, rdram, ctx, runtime, addr::EffectCamera, lightAt, frame);
+            const auto &camera = memory::effectCamera(g_state.rdram);
             float light[4], dir[4];
             for (int i = 0; i < 4; ++i)
             {
                 light[i] = peekFloat(lightAt + static_cast<uint32_t>(i) * 4u);
-                dir[i] = peekFloat(addr::EffectCamera + 0x20u + static_cast<uint32_t>(i) * 4u);
+                dir[i] = camera.position[i];
             }
             for (int i = 0; i < 3; ++i)
                 dir[i] = dir[i] - light[i];
@@ -3261,8 +3263,8 @@ namespace sc3
             for (int i = 0; i < 3; ++i)
                 p[i] = light[i] + dir[i] * 10000.0f;
             p[3] = 1.0f;
-            const uint32_t view = peek32(addr::View);
-            const uint32_t m = peek32(view + 0x448u);
+            const auto view = memory::DrawView::active(g_state.rdram);
+            const uint32_t m = view.matrix3d();
             float q[4];
             for (int i = 0; i < 4; ++i)
             {
@@ -3277,7 +3279,7 @@ namespace sc3
             if (q[3] < 0.08f)
                 split = q[1] < 0.0f ? yTop : yBottom + 1;
             else
-                split = ps2FpuCvtWS(ps2_fmul(ps2_fsub(ps2_fadd(ps2_fdiv(q[1], q[3]), peekFloat(view + 0x3D4u)), 224.0f), 16.0f));
+                split = ps2FpuCvtWS(ps2_fmul(ps2_fsub(ps2_fadd(ps2_fdiv(q[1], q[3]), view.horizonY()), 224.0f), 16.0f));
             if (yBottom < split)
             {
                 effectFill(b, file, above, flagA, flagB);
@@ -3536,7 +3538,7 @@ namespace sc3
             uint32_t e = peek32(item + 0xCu);
             if (count == 0u || e == 0u)
                 return false;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             call.alpha = peek64(item);
             if (call.alpha == 0u)
                 call.alpha = 0x2Au;
@@ -3555,13 +3557,12 @@ namespace sc3
             Vec *vf = vu.vf;
             const Vec one = lane(vf[0], 3);
             vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
-            vf[27] = loadVec(view + 0x380u);
-            const uint32_t matrix = peek32(view + 0x448u);
+            vf[27] = _mm_loadu_ps(view.scale().data());
+            const uint32_t matrix = view.matrix3d();
             for (int i = 0; i < 4; ++i)
                 vf[28 + i] = loadVec(matrix + static_cast<uint32_t>(i) * 16u);
-            uint16_t scale[8];
-            std::memcpy(scale, guest(view + 0x390u, 16), 16);
-            const float width = peekFloat(view + 0x380u);
+            const auto scale = view.colourScale();
+            const float width = view.width();
             for (int i = 10; i <= 13; ++i)
                 vf[i] = put(vf[i], ps2_vsub(vf[i], vf[i]), 8u);
             const bool projected = (peek8(item + 0x1Fu) & 0xFu) != 0u;
@@ -3628,7 +3629,7 @@ namespace sc3
                     for (int i = 0; i < 4; ++i)
                     {
                         const int32_t product = static_cast<int32_t>(static_cast<int16_t>(((rgba >> (i * 8)) & 0xFFu) + 1u)) *
-                                                static_cast<int32_t>(static_cast<int16_t>(scale[i * 2]));
+                                                static_cast<int32_t>(scale[i * 2]);
                         sprite.colour[i] = static_cast<uint32_t>(product) >> 8;
                     }
                 }
@@ -3691,7 +3692,7 @@ namespace sc3
                 }
                 else
                 {
-                    const uint32_t projection = peek32(view + 0x454u);
+                    const uint32_t projection = view.projection();
                     const Qword p = vecWords(point);
                     vf[18] = _mm_castsi128_ps(_mm_setr_epi32(static_cast<int32_t>(p[2]), 0, static_cast<int32_t>(p[3]), 0));
                     vf[19] = loadVec(addr::ObjectDepthClamp);
@@ -3862,11 +3863,10 @@ namespace sc3
         // +0x4A & 0x40 with +0x1F & 0x80 or *(*(0x469230) +0x50) (the display's aspect) picks the width correction.
 
         // 0x10FD78: the colour cap, the view's +0x380 and a matrix in vf26 .. vf31, the 2D one (a3 = 1) or the 3D one (a3 = 0).
-        void screenView(Vu0 &vu, uint32_t view, uint32_t slot)
+        void screenView(Vu0 &vu, const memory::DrawView &view, uint32_t matrix)
         {
             vu.vf[26] = _mm_loadu_ps(memory::spriteTables(g_state.rdram).colourMax);
-            vu.vf[27] = loadVec(view + 0x380u);
-            const uint32_t matrix = peek32(view + slot);
+            vu.vf[27] = _mm_loadu_ps(view.scale().data());
             for (int i = 0; i < 4; ++i)
                 vu.vf[28 + i] = loadVec(matrix + static_cast<uint32_t>(i) * 16u);
         }
@@ -3917,12 +3917,12 @@ namespace sc3
                 return vecWords(ftoiVec(c, 1.0f));
             }
             const uint32_t rgba = peek32(e + 0x20u);
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             Qword out;
             for (int i = 0; i < 4; ++i)
             {
                 const uint32_t b = ((rgba >> (i * 8)) & 0xFFu) + 1u;
-                out[i] = halve ? b >> 1 : static_cast<uint32_t>(static_cast<int32_t>(b) * static_cast<int16_t>(peek16(view + 0x390u + i * 4u))) >> 8;
+                out[i] = halve ? b >> 1 : static_cast<uint32_t>(static_cast<int32_t>(b) * view.colourScale(i)) >> 8;
             }
             return out;
         }
@@ -3977,7 +3977,7 @@ namespace sc3
             uint32_t e = peek32(item + 0xCu);
             if (count == 0u || e == 0u)
                 return false;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             screenCall(item, call);
             uint32_t prim = 0x254u;
             if (peek8(item + 0x1Cu) == 1u)
@@ -3985,7 +3985,7 @@ namespace sc3
             call.tag = (12ull << 60) | (static_cast<uint64_t>(prim) << 47) | (1ull << 46) | 1u;
             call.regs = call.tex1 ? 0x424242421EFEull : 0x424242421EFFull;
             Vec *vf = vu.vf;
-            screenView(vu, view, kView2dMatrix);
+            screenView(vu, view, view.matrix2d());
             for (int i = 10; i <= 13; ++i)
                 vf[i] = put(vf[i], ps2_vsub(vf[i], vf[i]), 8u);
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
@@ -4093,7 +4093,7 @@ namespace sc3
             uint32_t e = peek32(item + 0xCu);
             if (count == 0u || e == 0u)
                 return false;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             screenCall(item, call);
             uint64_t prim = 0x95A0ull << 41;
             if (peek8(item + 0x1Cu) == 1u)
@@ -4101,7 +4101,7 @@ namespace sc3
             call.tag = ((call.tex1 ? 7ull : 6ull) << 60) | prim | 0x8000u | 1u;
             call.regs = call.tex1 ? 0x042421EEull : 0x0042421Eull;
             Vec *vf = vu.vf;
-            screenView(vu, view, kView2dMatrix);
+            screenView(vu, view, view.matrix2d());
             const bool wideFlag = (peek8(item + 0x1Fu) & 0x80u) != 0u;
             const bool aspect = objectsAspect();
             // The gallery (scene 0x1F) lays out all its 2D narrowed by the game's factor (its words, shadows and glow by its own
@@ -4216,7 +4216,7 @@ namespace sc3
             uint32_t e = peek32(item + 0xCu);
             if (count == 0u || e == 0u)
                 return false;
-            const uint32_t view = peek32(addr::View);
+            const auto view = memory::DrawView::active(g_state.rdram);
             screenCall(item, call);
             uint64_t prim = 0x95A0ull << 41;
             if (peek8(item + 0x1Cu) == 1u)
@@ -4224,7 +4224,7 @@ namespace sc3
             call.tag = ((call.tex1 ? 7ull : 6ull) << 60) | prim | 0x8000u | 1u;
             call.regs = call.tex1 ? 0x042421EEull : 0x0042421Eull;
             Vec *vf = vu.vf;
-            screenView(vu, view, kView3dMatrix);
+            screenView(vu, view, view.matrix3d());
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
                 if (peek8(e + 0x4Cu) == 0u)
@@ -4616,13 +4616,13 @@ namespace sc3
         dx = dy = 0.0f;
         if (!g_state.ready || g_state.rdram == nullptr)
             return;
-        const uint32_t ofx = peek16(addr::XyoffsetShadow + 0x28u), ofy = peek16(addr::XyoffsetShadow + 0x2Cu);
-        if (ofx == 0u && ofy == 0u)
+        const auto &offset = memory::contextOffset(g_state.rdram);
+        if (offset.x == 0u && offset.y == 0u)
             return; // not written yet
         // Against the frame's origin, not the stored XYOFFSET_1: at the character select 0x12CB40 writes both to
         // (0x7600, 0x77E0).
-        dx = (static_cast<float>(ofx) - static_cast<float>(0x6C00)) / 16.0f;
-        dy = (static_cast<float>(ofy) - static_cast<float>(0x7200)) / 16.0f;
+        dx = (static_cast<float>(offset.x) - static_cast<float>(0x6C00)) / 16.0f;
+        dy = (static_cast<float>(offset.y) - static_cast<float>(0x7200)) / 16.0f;
     }
 
     void twoD::state(bozo::state::Archive &a, Runtime *runtime)

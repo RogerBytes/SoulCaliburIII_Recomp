@@ -6,6 +6,7 @@
 // count target), 0x1F7530 (the count resolved) and 0x1F6C48 (the frame blended toward the shadow colour where it counted): the
 // count is the Renderer's stencil.
 #include "sc3_display_state.h"
+#include "sc3_view.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_packet_buffer.h"
@@ -483,7 +484,7 @@ namespace sc3::offscreen
             if (entry == 0u || (entry & 0xFu) != 0u)
                 return;
             float m[16];
-            uint32_t matrix = peek32(peek32(addr::View) + 0x448u);
+            uint32_t matrix = peek32(memory::DrawView::active(g_rdram).matrix3dSlot());
             const uint32_t sp = getRegU32(ctx, 29) - 0x90u;
             if (peek<uint8_t>(object + 0x1Du) != 0u)
             {
