@@ -164,6 +164,8 @@ namespace sc3
         void setPackFolders(std::vector<std::filesystem::path> folders);
         // At every frame end: the movies' clocks, pictures and soundtracks.
         void tick(PS2Runtime *runtime);
+        // Whether a movie is playing (Sofdec answered here: the game's own wait for its pictures never runs)
+        bool anyPlaying();
         // A smaller movie's current picture by Sofdec handle, for the 2D builders: RGBA rows (alpha 0x80 = 1.0), nothing copied while `known` is
         // its number.
         bool picture(PS2Runtime *runtime, uint32_t handle, uint32_t known, std::vector<uint32_t> &rgba, uint32_t &width, uint32_t &height, uint32_t &number,

@@ -265,6 +265,17 @@ namespace sc3::frame
             }();
             if (!noPad && fieldCycles > clock::kNtscFieldCycles && elapsed < fieldCycles)
                 bozo::port::accountCycles(runtime, ctx, fieldCycles - elapsed);
+            // (30/12, bench: A836) with no fill, a movie (Sofdec answered here, its player's waits gone) let the game's
+            // frames run on unpaced: 10 a field in SC3's Sofdec logo, its logo's frame count over 10 times too soon (the
+            // scene 0x31 at the counter 1307, PCSX2's at 3210). On the console the game's frame waits for its picture,
+            // a vblank: here the frame's end goes on to the next vblank's start (taken there, on time)
+            if (noPad && movies::anyPlaying())
+                if (bozo::ee::Dispatcher *d = bozo::port::libraries(runtime).dispatcher())
+                {
+                    const uint64_t now = bozo::port::now(runtime), next = d->kernel().nextVblankStart();
+                    if (next > now)
+                        bozo::port::accountCycles(runtime, ctx, next - now);
+                }
             g_lastFrameEnd = bozo::port::now(runtime);
             bozo::port::frameEnd(runtime, ctx);
             clock::anchor(runtime);

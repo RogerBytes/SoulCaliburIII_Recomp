@@ -1244,6 +1244,15 @@ namespace sc3::movies
         return {};
     }
 
+    bool anyPlaying()
+    {
+#ifdef SC3_HAVE_FFMPEG
+        return playing();
+#else
+        return false;
+#endif
+    }
+
     std::shared_ptr<const bozo::render::Texture> fullScreenPicture(const float *placement, float rect[4], float view[4])
     {
 #ifdef SC3_HAVE_FFMPEG
