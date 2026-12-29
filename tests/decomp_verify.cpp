@@ -124,6 +124,14 @@ int main()
                     }
                     input.fcr31 = i & 1 ? 0x01000001u : 0u;
                 }
+                if (item.address == 0x10af28 && i < 6)
+                {
+                    constexpr uint32_t headers[] = {
+                        0x800000, 0x83ffa0, 0x83ff81, bozo::kRamSize - 0xc0,
+                        bozo::kScratchpadAt + 0x1a8, bozo::kScratchpadAt + 0x1e0
+                    };
+                    input.r[4].ud[0] = headers[i];
+                }
                 if (item.address == 0x14f5d0 && i < 3)
                 {
                     input.r[4].ud[0] = i;
