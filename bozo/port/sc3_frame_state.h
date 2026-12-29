@@ -3,6 +3,8 @@
 #include "sc3_global_record.h"
 #include "sc3_region.h"
 
+#include <utility>
+
 namespace sc3::memory
 {
     constexpr uint32_t frameAddress = addr::FrameNumber - offsetof(FrameState, number);
@@ -25,6 +27,11 @@ namespace sc3::memory
     inline auto &frameState(Byte *ram)
     {
         return globalRecord<FrameState, frameAddress>(ram);
+    }
+
+    inline uint32_t setPadCallback(uint8_t *ram, uint32_t callback)
+    {
+        return std::exchange(globalRecord<uint32_t, addr::PadCallback>(ram), callback);
     }
 
     inline uint32_t &kickedFrame(uint8_t *ram)

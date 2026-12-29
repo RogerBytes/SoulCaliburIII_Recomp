@@ -370,9 +370,7 @@ namespace sc3::frame
 
         void padSetCallback(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            auto *current = reinterpret_cast<uint32_t *>(sc3::memory::at(rdram, addr::PadCallback, sizeof(uint32_t)));
-            setReturnU32(ctx, *current);
-            *current = getRegU32(ctx, 4);
+            setReturnU32(ctx, memory::setPadCallback(rdram, getRegU32(ctx, 4)));
             ctx->pc = getRegU32(ctx, 31);
         }
 
