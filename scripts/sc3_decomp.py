@@ -21,6 +21,7 @@ PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
 VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
+MESH_LIGHTS = 'bd4fe8c088891d40a45320e980b62a89df14f86389c2337fb2a8de4378abad03'
 HEAP_HEADERS = {
     '14f0a0': ('0d90c1bcbe42b2bcdbd66d45910cdef6e593ad71a77ffe83acd3eead06d47466', 0x4e4d3250),
     '14f0d8': ('b33c9361fabd40ebcb847368e615ef35312582d7f42a398329fe1dc7e0ec8ecc', 0x454d3250),
@@ -50,9 +51,14 @@ ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
 OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
 
+SCRATCHPAD = 0x70000000
+SCRATCHPAD_END = SCRATCHPAD + 0x4000
+
 GLOBAL_NAMES = {
     0x46e5ce: 'finished', 0x46e5d1: 'inlineByte', 0x46e5db: 'noPackets', 0x46e5dc: 'overBudget',
     0x46e5dd: 'skipped', 0x46e608: 'frameNumber', 0x46e60c: 'finishCount',
+    SCRATCHPAD + 0x24: 'shadowTask', SCRATCHPAD + 0x30: 'movieState',
+    SCRATCHPAD + 0x2b0: 'scrollU', SCRATCHPAD + 0x2b4: 'scrollV', SCRATCHPAD + 0x1bfc: 'partFlags',
 }
 
 
@@ -113,7 +119,7 @@ class Leaf:
             value = self.constants.get(reg or base)
             if value is not None:
                 addr = (value + int(displacement or '0', 16)) & 0xffffffff
-                if 0x467100 <= addr < 0x6556c0:
+                if 0x467100 <= addr < 0x6556c0 or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
@@ -193,6 +199,8 @@ class Leaf:
 
 
 def lift(address, body, symbols=None):
+    if address == '10af28' and hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == MESH_LIGHTS:
+        return 'mesh-lights', '    sc3::decomp::copyMeshLights(memory, cpu);'
     if address in RING_OPERATIONS:
         expected, function = RING_OPERATIONS[address]
         if hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == expected:
@@ -261,7 +269,7 @@ def convert(source, ranges, externals, report, symbols):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation'):
+        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
@@ -295,7 +303,9 @@ def generate(folder, out, sources):
         raise ValueError(f'missing bodies: {len(ranges.keys() - report.keys())}')
     header = ['#pragma once', '#include "sc3_decomp.h"', '', 'namespace sc3::decomp::globals', '{']
     for address, name in symbols.items():
-        header.append(f'    inline constexpr Global<0x{address:x}u> {name}{{}};')
+        binding = (f'Scratchpad<0x{address - SCRATCHPAD:x}u>' if SCRATCHPAD <= address < SCRATCHPAD_END
+                   else f'Global<0x{address:x}u>')
+        header.append(f'    inline constexpr {binding} {name}{{}};')
     header.append('}')
     (out / 'sc3_globals.h').write_text('\n'.join(header) + '\n', encoding='utf-8')
     lines = [f'0x{a:08x} 0x{ranges[a]:08x} {report[a]}\n' for a in sorted(report)]

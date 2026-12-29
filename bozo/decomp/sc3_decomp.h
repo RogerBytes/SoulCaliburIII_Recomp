@@ -10,6 +10,9 @@ namespace sc3::decomp
     template<uint32_t Address>
     struct Global {};
 
+    template<uint32_t Offset>
+    using Scratchpad = Global<bozo::kScratchpadAt + Offset>;
+
     struct Memory
     {
 #ifdef SC3_NATIVE_MEMORY
@@ -60,6 +63,14 @@ namespace sc3::decomp
         };
 
         View view(uint32_t address, uint32_t size);
+
+        template<uint32_t Size, uint32_t Address>
+        View view(Global<Address> field)
+        {
+            if (auto *data = global<uint8_t[Size]>(field))
+                return {fieldBinding(*data), Size, 0};
+            return view(Address, Size);
+        }
 
         template <typename T>
         T read(const View &object, uint32_t offset)
@@ -167,8 +178,20 @@ namespace sc3::decomp
         template<typename T, uint32_t Address>
         uint8_t *global(Global<Address>)
         {
+            constexpr uint32_t offset = Address - bozo::kScratchpadAt;
+            if constexpr (offset < bozo::kScratchpadSize)
+            {
+                if (bozo::decomp::g_nativeAt || sizeof(T) > bozo::kScratchpadSize - offset)
+                    return nullptr;
+                constexpr uint32_t at = bozo::kScratchpadInFlat + offset;
 #ifdef SC3_NATIVE_MEMORY
-            if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
+                if (sc3::memory::enabled)
+                    return reinterpret_cast<sc3::memory::Storage *>(ram)->span(at, sizeof(T));
+#endif
+                return ram + at;
+            }
+#ifdef SC3_NATIVE_MEMORY
+            else if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
                 return reinterpret_cast<sc3::memory::Storage *>(ram)->global<Address, sizeof(T)>();
 #endif
             return nullptr;
@@ -201,6 +224,7 @@ namespace sc3::decomp
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
+    void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
     void popRing16(Memory &memory, R5900Context &cpu);
     void heapHeader(Memory &memory, R5900Context &cpu, uint32_t tag);

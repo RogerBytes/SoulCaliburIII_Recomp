@@ -54,6 +54,11 @@ Native builds select the owning record or global block and its field offset at c
 Flat builds and custom resolvers use the original address for these globals.
 The register values left for a generated caller keep their original bit patterns.
 
+Fixed references to the 16 KiB scratchpad use offsets from its own base. The generated
+bindings for shadow tasks, movies, texture scroll and part flags follow the configured RAM
+size. A custom resolver still sees the original address. A field that straddles the end of
+the scratchpad discards the trial before it can touch VU memory.
+
 For dynamic references the generator groups accesses by the register value in use at each instruction.
 The first access binds a view covering the lowest through highest byte used, including negative
 displacements. Reassigning the register starts a separate view. Each contiguous view holds a host
@@ -82,6 +87,11 @@ word untouched and link the previous block when present. The payload starts 32 b
 At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
 current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
 heap fields when called with 1 and 0xFFFF.
+
+The mesh lighting copy at 0x10AF28 reads the four light directions and colours in
+`MeshSetup` order. Each direction takes two 64-bit transfers. Each colour takes one
+128-bit transfer aligned down to 16 bytes. The two passes preserve write order when
+the output overlaps the source.
 
 The 16-bit ring at 0x1B5100 (push) and 0x1B5130 (pop) uses a signed slot index and a wrap mask.
 Push decrements and masks before writing. Pop reads a signed value before advancing and masking.

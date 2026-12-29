@@ -232,6 +232,22 @@ static void checkViews(uint8_t *ram, bool native)
 static void checkGlobals(uint8_t *ram, bool native)
 {
     using sc3::decomp::Global;
+    using sc3::decomp::Scratchpad;
+    constexpr Scratchpad<0x24> shadowTask;
+    constexpr uint32_t taskAddress = bozo::kScratchpadBase + 0x24;
+    sc3::decomp::Memory scratch{ram};
+    scratch.write<uint32_t>(shadowTask, 0x12345678);
+    auto task = scratch.view<4>(shadowTask);
+    assert(task.bound() && scratch.read<uint32_t>(taskAddress) == 0x12345678);
+    scratch.write<uint16_t>(taskAddress + 2, 0x9876);
+    assert(scratch.read<uint32_t>(task, 0) == 0x98765678);
+    scratch.write<uint32_t>(Scratchpad<0x3ffc>{}, 0x11223344);
+    scratch.commit();
+    assert(scratch.matches() && bozo::decomp::load<uint32_t>(ram, taskAddress) == 0x98765678);
+    assert(bozo::decomp::load<uint32_t>(ram, bozo::kScratchpadBase + 0x3ffc) == 0x11223344);
+    sc3::decomp::Memory beyond{ram};
+    beyond.write<uint32_t>(Scratchpad<0x3ffd>{}, 1);
+    assert(!beyond.valid && !beyond.count);
     constexpr Global<0x46e608> frameNumber;
     constexpr Global<0x471080> cursor;
     sc3::decomp::Memory trial{ram};
@@ -258,14 +274,45 @@ static void checkGlobals(uint8_t *ram, bool native)
     static uint32_t redirected;
     redirected = 0;
     bozo::decomp::g_nativeAt = [](uint32_t address, uint32_t n) -> uint8_t * {
-        return address == 0x46e608 && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+        return (address == 0x46e608 || address == taskAddress) && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
     };
     sc3::decomp::Memory hooked{ram};
     hooked.write<uint32_t>(frameNumber, 23);
+    assert(hooked.read<uint32_t>(shadowTask) == 23);
+    auto redirectedTask = hooked.view<4>(shadowTask);
+    assert(!redirectedTask.bound() && hooked.read<uint32_t>(redirectedTask, 0) == 23);
+    hooked.write<uint32_t>(redirectedTask, 0, 29);
+    assert(hooked.count == 1 && hooked.read<uint32_t>(frameNumber) == 29);
     hooked.commit();
-    assert(redirected == 23);
+    assert(redirected == 29);
     bozo::decomp::g_nativeAt = nullptr;
     assert(bozo::decomp::load<uint32_t>(ram, 0x46e608) == 72);
+    assert(bozo::decomp::load<uint32_t>(ram, taskAddress) == 0x98765678);
+}
+
+static void checkMeshLights(uint8_t *ram)
+{
+    constexpr uint32_t src = bozo::kScratchpadBase + 0x1e0;
+    constexpr uint32_t header = bozo::kRamSize - 0x40000 - 0x60;
+    for (uint32_t i = 0; i < 16; ++i)
+        bozo::decomp::store<uint64_t>(ram, src + 8 * i, 0x1234000000000000ull + i);
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = header;
+    sc3::decomp::Memory trial{ram};
+    sc3::decomp::copyMeshLights(trial, cpu);
+    assert(trial.valid && trial.count == 12);
+    assert(getRegU32(&cpu, 4) == header + 0x80 && getRegU32(&cpu, 7) == header + 0x40);
+    assert(getRegU32(&cpu, 6) == src && getRegU32(&cpu, 8) == src + 0x40);
+    assert(cpu.r[5].ud[0] == 0x1234000000000007ull);
+    assert(cpu.r[2].ud[1] == 0x123400000000000dull && cpu.r[3].ud[1] == 0x123400000000000full);
+    trial.commit();
+    for (uint32_t i = 0; i < 16; ++i)
+        assert(bozo::decomp::load<uint64_t>(ram, header + 0x40 + 8 * i) == 0x1234000000000000ull + i);
+
+    cpu.r[4].ud[0] = 0x800001;
+    sc3::decomp::Memory partial{ram};
+    sc3::decomp::copyMeshLights(partial, cpu);
+    assert(!partial.valid);
 }
 
 static void checkPacketBuffer(uint8_t *scratchpad)
@@ -331,6 +378,7 @@ static void check(bool native)
     checkHeapCursor(ram);
     checkRing(ram);
     checkGlobals(ram, native);
+    checkMeshLights(ram);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);
     if (!native)

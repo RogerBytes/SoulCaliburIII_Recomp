@@ -161,6 +161,25 @@ class LiftTests(unittest.TestCase):
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
         self.assertEqual(len(symbols), 1)
 
+    def test_scratchpad_bindings_stop_at_the_device_boundary(self):
+        symbols = {}
+        steps = ['BZ_D(4) = 0x70000004ull;', READ,
+                 'BZ_D(4) = 0x70000030ull;', WRITE,
+                 'BZ_D(4) = 0x70003fffull;', WRITE,
+                 'BZ_D(4) = 0x70004000ull;', WRITE,
+                 'BZ_D(4) = 0x12000000ull;', WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x70000024: 'shadowTask', 0x70000030: 'movieState', 0x70003fff: 'field2'})
+        self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::shadowTask)', text)
+        self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::movieState', text)
+        self.assertEqual(text.count('memory.view('), 2)
+
+    def test_mesh_lighting_requires_the_matching_body(self):
+        kind, text = lift.lift('10af28', body(READ + '\n').replace('0x100008u', '0x10af28u'))
+        self.assertEqual(kind, 'leaf')
+        self.assertNotIn('copyMeshLights', text)
+
     def test_dynamic_heap_and_rejected_bodies_do_not_create_global_symbols(self):
         symbols = {}
         kind, text = lift.lift('100008', body('BZ_D(4) = 0x6556c0ull;\n', WRITE + ' '), symbols)
