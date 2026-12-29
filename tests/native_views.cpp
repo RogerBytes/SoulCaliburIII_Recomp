@@ -490,6 +490,35 @@ static void checkIndexedFields(uint8_t *ram, bool native)
     assert(!trial.valid);
 }
 
+static void checkOverlappingStores(uint8_t *ram)
+{
+    for (uint32_t edge : {sc3::memory::frameBase, bozo::kRamSize - 0x40000, bozo::kRamSize - 0x1000})
+    {
+        const uint32_t base = edge - 12;
+        uint8_t expected[24], saved[24];
+        for (uint32_t i = 0; i < sizeof(expected); ++i)
+            saved[i] = expected[i] = bozo::decomp::load<uint8_t>(ram, base + i);
+        for (uint32_t first = 0; first <= 16; ++first)
+            for (uint32_t second = 0; second <= 16; ++second)
+            {
+                sc3::decomp::Memory trial{ram};
+                const uint64_t a = 0x123456789abcdef0ull + first;
+                const uint64_t b = 0xfedcba9876543200ull + second;
+                trial.write<uint64_t>(base + first, a);
+                trial.write<uint64_t>(0x30000000u + base + second, b);
+                std::memcpy(expected + first, &a, sizeof(a));
+                std::memcpy(expected + second, &b, sizeof(b));
+                for (uint32_t i = 0; i < sizeof(expected); ++i)
+                    assert(trial.read<uint8_t>(base + i) == expected[i]);
+                assert(trial.valid);
+                trial.commit();
+                assert(trial.matches());
+            }
+        for (uint32_t i = 0; i < sizeof(saved); ++i)
+            bozo::decomp::store<uint8_t>(ram, base + i, saved[i]);
+    }
+}
+
 static void checkStack(uint8_t *ram, bool native)
 {
     using sc3::decomp::Memory;
@@ -587,6 +616,7 @@ static void check(bool native)
     checkRedirectedStores(ram);
     checkIndexedFields(ram, native);
     checkStack(ram, native);
+    checkOverlappingStores(ram);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
     sc3::decomp::Memory split{ram};
