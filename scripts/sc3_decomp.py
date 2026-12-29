@@ -1,14 +1,18 @@
-"""Lift straight-line SC3 leaf functions from bozo-recomp's generated C++."""
+"""Lift SC3 leaf functions from bozo-recomp's generated C++."""
 import argparse
 from collections import Counter
 import hashlib
 from pathlib import Path
 import re
+from textwrap import indent
 
 
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
 BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S | re.M)
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
+RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
+BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0); '
+                    r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
 REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
@@ -205,6 +209,62 @@ class Leaf:
         return '\n'.join('    ' + line for line in self.lines)
 
 
+def conditional(lines, target, symbols):
+    branch = next((i for i, line in enumerate(lines) if line.startswith('{ const bool c = ')), None)
+    label = f'L_{target}:;'
+    if branch is None or label not in lines:
+        raise Unsupported
+    split = lines.index(label)
+    match = BRANCH.fullmatch(lines[branch])
+    if not match or match[4] != target or split <= branch:
+        raise Unsupported
+    condition, delay, likely, _ = (part.strip() for part in match.groups())
+    if delay and likely:
+        raise Unsupported
+
+    staged = symbols.copy()
+    prefix = Leaf(staged)
+    prefix.statements(lines[:branch])
+    prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
+    if delay:
+        prefix.statements([delay])
+    code = [prefix.emit()]
+
+    def arm(statements):
+        block = Leaf(staged)
+        block.constants = prefix.constants.copy()
+        block.stores = prefix.stores
+        block.statements(statements)
+        return block
+
+    fallthrough = lines[branch + 1:split]
+    early = RETURN.fullmatch(fallthrough[-1]) if fallthrough else None
+    if early:
+        fallthrough.pop()
+        if early[1].strip():
+            fallthrough.append(early[1])
+    skipped = arm(fallthrough)
+    code.append('    if (!taken)\n    {')
+    code.append(indent(skipped.emit(), '    '))
+    if early:
+        code.append('        return;')
+    code.append('    }')
+    jumped = arm([likely] if likely else [])
+    if likely:
+        code.extend(['    else\n    {', indent(jumped.emit(), '    '), '    }'])
+
+    suffix = Leaf(staged)
+    suffix.constants = jumped.constants.copy()
+    suffix.stores = jumped.stores
+    if not early:
+        suffix.constants = {k: v for k, v in jumped.constants.items() if skipped.constants.get(k) == v}
+        suffix.stores = max(skipped.stores, jumped.stores)
+    suffix.statements(lines[split + 1:])
+    code.extend(['    {', indent(suffix.emit(), '    '), '    }'])
+    symbols.update(staged)
+    return '\n'.join(code)
+
+
 def lift(address, body, symbols=None):
     if address == '10af28' and hashlib.sha256(' '.join(body.split()).encode()).hexdigest() == MESH_LIGHTS:
         return 'mesh-lights', '    sc3::decomp::copyMeshLights(memory, cpu);'
@@ -231,8 +291,14 @@ def lift(address, body, symbols=None):
         }}
     }}
 """
+    resume = None
     if not body.startswith(prologue):
-        return 'other-entry', None
+        resume = RESUME.search(body)
+        if not resume:
+            return 'other-entry', None
+        prologue = prologue.replace('        case ', resume[0] + '        case ')
+        if not body.startswith(prologue):
+            return 'other-entry', None
     code = body[len(prologue):].strip()
     if address == '102fa0' and hashlib.sha256(' '.join(code.split()).encode()).hexdigest() == COLOUR_LERP:
         return 'colour-lerp', 'sc3::decomp::colourLerp'
@@ -243,18 +309,22 @@ def lift(address, body, symbols=None):
     if 'bozo::checkpoint(' in code:
         return 'checkpoint', None
     lines = code.splitlines()
-    if lines and re.fullmatch(r'\s*\w+_0x[0-9a-f]+\(rdram, ctx, rt\);', lines[-1]):
+    if lines and re.fullmatch(r'\s*(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));', lines[-1]):
         lines.pop()
     ret = RETURN.fullmatch(lines.pop().strip()) if lines else None
     if not ret:
         return 'control-flow', None
-    statements = lines
+    statements = [line.strip() for line in lines]
     if ret[1].strip():
         statements.append(ret[1].strip())
     if not statements:
         return 'empty', None
-    leaf = Leaf({} if symbols is None else symbols)
+    if symbols is None:
+        symbols = {}
     try:
+        if resume:
+            return 'conditional', conditional(statements, resume[1], symbols)
+        leaf = Leaf(symbols)
         leaf.statements(statements)
         return 'leaf', leaf.emit()
     except Unsupported:
@@ -273,7 +343,7 @@ def convert(source, ranges, externals, report, symbols):
             return match[0]
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
-        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
+        if kind in ('leaf', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'mesh-lights'):
             function = f"""
 static void leaf_0x{address}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {{
