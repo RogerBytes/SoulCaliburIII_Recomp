@@ -22,6 +22,7 @@
 //   durability, + 0xC its most (250 to 400), + 0x28 its side (0 none; the player's number changes from one chronicle to
 //   another: taken at each map's start as the side holding the fewest fortresses).
 #include "sc3_frame_state.h"
+#include "sc3_fight_state.h"
 #include "sc3_scene.h"
 #include "sc3_memory.h"
 #include "sc3_chronicle.h"
@@ -31,7 +32,6 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -39,11 +39,7 @@ namespace sc3::cheats
 {
     namespace
     {
-        constexpr uint32_t kFighterSize = 0x1D780u;
-        constexpr uint32_t kSide = 0x20C0u, kPlayedBy = 0x2118u, kInput = 0x20D8u, kInputBytes = 0x10u;
-        constexpr uint32_t kHealthFull = 0x37E0u, kHealth = 0x37E4u, kOut = 0x37CCu;
-        constexpr uint32_t kHealthCopies[3] = {0x37E4u, 0x37E8u, 0x37F0u};
-        constexpr uint32_t kFightScene = 8u, kPlayedByOwnBranch = 0x40u;
+        constexpr uint32_t kFightScene = 8u;
         constexpr float kOneHit = 1.0f;
 
         std::atomic<bool> g_noAi{false};
@@ -63,12 +59,6 @@ namespace sc3::cheats
         void put(uint8_t *rdram, uint32_t address, T v)
         {
             sc3::memory::write(rdram, address & kRamMask, &v, sizeof(T));
-        }
-
-        bool computer(const uint8_t *rdram, uint32_t fighter)
-        {
-            const uint32_t by = get<uint32_t>(rdram, fighter + kPlayedBy);
-            return by >= 2u && by != kPlayedByOwnBranch;
         }
 
         // Digits 1 and 2 name the sides (SC3_INFINITE_HEALTH=12: both), any other value but 0 both.
@@ -145,9 +135,8 @@ namespace sc3::cheats
 
         void fighterInput(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t fighter = getRegU32(ctx, 4);
-            if (g_noAi.load(std::memory_order_relaxed) && computer(rdram, fighter))
-                std::memset(sc3::memory::at(rdram, (fighter + kInput) & kRamMask, kInputBytes), 0, kInputBytes);
+            if (g_noAi.load(std::memory_order_relaxed))
+                memory::clearComputerInput(rdram, getRegU32(ctx, 4));
             fn::FighterInput(rdram, ctx, runtime);
         }
     }
@@ -181,39 +170,33 @@ namespace sc3::cheats
         const uint32_t back = g_sendBack.load(std::memory_order_relaxed);
         static float s_before[kSides] = {-1.0f, -1.0f};
         static uint32_t s_given[kSides] = {};
-        uint32_t bySide[kSides] = {};
-        for (uint32_t i = 0; i < kSides; ++i)
-        {
-            const uint32_t fighter = addr::Fighters + i * kFighterSize;
-            bySide[get<uint8_t>(rdram, fighter + kSide) & 1u] = fighter;
-        }
+        auto &state = memory::fightState(rdram);
+        const auto bySide = state.bySide();
         for (uint32_t side = 0; side < kSides && fight && back; ++side)
         {
             if (!(back >> side & 1u))
                 continue;
-            const uint32_t own = bySide[side], other = bySide[side ^ 1u];
+            auto *own = bySide[side], *other = bySide[side ^ 1u];
             if (!own || !other)
                 continue;
-            const uint32_t ownOut = get<uint32_t>(rdram, own + kOut), otherOut = get<uint32_t>(rdram, other + kOut);
+            const uint32_t ownOut = own->out, otherOut = other->out;
             if (ownOut != 0u && ownOut <= 8u && otherOut == 0u && ownOut != s_given[side])
             {
-                put(rdram, own + kOut, 0u);
-                put(rdram, other + kOut, ownOut);
+                own->out = 0u;
+                other->out = ownOut;
                 s_given[side ^ 1u] = ownOut;
                 if (g_log)
                     std::fprintf(stderr, "[sc3:cheats] frame %u: %uP out (%u), made %uP's\n", memory::frameState(rdram).number, side + 1,
                                  ownOut, (side ^ 1u) + 1);
             }
-            const float full = get<float>(rdram, own + kHealthFull), now = get<float>(rdram, own + kHealth);
+            const float full = own->fullHealth, now = own->health;
             if (full > 0.0f && now > 0.0f && s_before[side] > 0.0f && now < s_before[side])
             {
-                for (const uint32_t copy : kHealthCopies)
-                    put(rdram, own + copy, full);
-                if (get<uint32_t>(rdram, other + kOut) == 0u)
+                own->setHealthAndGauges(full);
+                if (other->out == 0u)
                 {
-                    for (const uint32_t copy : kHealthCopies)
-                        put(rdram, other + copy, 0.0f);
-                    put(rdram, other + kOut, 1u);
+                    other->setHealthAndGauges(0.0f);
+                    other->out = 1u;
                     s_given[side ^ 1u] = 1u;
                     if (g_log)
                         std::fprintf(stderr, "[sc3:cheats] frame %u: %uP hit, %uP knocked out\n", memory::frameState(rdram).number, side + 1,
@@ -223,28 +206,27 @@ namespace sc3::cheats
         }
         for (uint32_t side = 0; side < kSides; ++side)
         {
-            s_before[side] = fight && bySide[side] ? get<float>(rdram, bySide[side] + kHealth) : -1.0f;
-            if (!fight || !bySide[side] || get<uint32_t>(rdram, bySide[side] + kOut) == 0u)
+            s_before[side] = fight && bySide[side] ? bySide[side]->health : -1.0f;
+            if (!fight || !bySide[side] || bySide[side]->out == 0u)
                 s_given[side] = 0u;
         }
         bool changed = false;
-        for (uint32_t i = 0; i < kSides; ++i)
+        for (auto &fighter : state.fighters)
         {
-            const uint32_t fighter = addr::Fighters + i * kFighterSize;
-            const uint32_t side = get<uint8_t>(rdram, fighter + kSide) & 1u;
-            const float full = get<float>(rdram, fighter + kHealthFull);
-            const float found = get<float>(rdram, fighter + kHealth);
+            const uint32_t side = fighter.side & 1u;
+            const float full = fighter.fullHealth;
+            const float found = fighter.health;
             float now = found;
             if (fight && full > 0.0f && now > 0.0f)
             {
                 // Held while standing: a fighter already down is left to the game's round.
                 if ((infinite >> side & 1u) && now < full)
-                    put(rdram, fighter + kHealth, now = full);
+                    fighter.health = now = full;
                 else if ((oneHit >> side & 1u) && !(infinite >> side & 1u) && now > kOneHit)
-                    put(rdram, fighter + kHealth, now = kOneHit);
+                    fighter.health = now = kOneHit;
             }
             g_health[side].store(fight && full > 0.0f ? now : -1.0f, std::memory_order_relaxed);
-            g_computer[side].store(fight && computer(rdram, fighter), std::memory_order_relaxed);
+            g_computer[side].store(fight && fighter.computerControlled(), std::memory_order_relaxed);
             changed |= fight && found != s_logged[side];
             s_logged[side] = fight ? found : -1.0f;
         }
