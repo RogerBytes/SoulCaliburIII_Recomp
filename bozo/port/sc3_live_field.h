@@ -1,7 +1,7 @@
 #pragma once
 
 #include "sc3_ram.h"
-#include "sc3_storage.h"
+#include "sc3_memory.h"
 
 #include <optional>
 #include <type_traits>
@@ -41,13 +41,34 @@ namespace sc3::memory
             first.direct = ram + at;
         }
 
-    public:
-        static std::optional<LiveField> bind(uint8_t *ram, uint32_t link, uint32_t offset = 0)
+        static std::optional<uint32_t> location(uint32_t link, uint32_t offset)
         {
             const auto base = link & kRamMask;
             if (offset > kRamBytes - base || sizeof(T) > kRamBytes - base - offset)
                 return {};
-            return LiveField(ram, base + offset);
+            return base + offset;
+        }
+
+    public:
+        static std::optional<LiveField> bind(uint8_t *ram, uint32_t link, uint32_t offset = 0)
+        {
+            if (const auto at = location(link, offset))
+                return LiveField(ram, *at);
+            return {};
+        }
+
+        static std::optional<T> readLink(const uint8_t *ram, uint32_t link, uint32_t offset = 0)
+        {
+            if (const auto at = location(link, offset))
+                return load<T>(ram, *at);
+            return {};
+        }
+
+        static std::optional<LiveField> scratchpad(uint8_t *ram, uint32_t offset)
+        {
+            if (offset > 0x4000 - sizeof(T))
+                return {};
+            return LiveField(ram, kRamBytes + offset);
         }
 
         T read() const

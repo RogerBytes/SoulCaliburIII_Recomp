@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sc3_ram.h"
+#include "sc3_live_field.h"
 #include "sc3_scene.h"
 
 namespace sc3::memory
@@ -60,7 +61,7 @@ namespace sc3::memory
 
         explicit operator bool() const { return address != ~0u; }
         bool inScratchpad() const { return address >= kRamBytes; }
-        uint32_t offset() const { return address & kRamMask; }
+        uint32_t offset() const { return inScratchpad() ? address - kRamBytes : address; }
         bool current(const uint8_t *ram, const SceneEntry &calls) const
         {
             return *this && load<uint32_t>(ram, address + 0x14) == calls.update;
@@ -70,8 +71,12 @@ namespace sc3::memory
 
         void advance(uint8_t *ram, uint32_t last) const
         {
-            if (frames(ram) < last)
-                write(ram, address + 0x40, &last, sizeof(last));
+            if (!*this)
+                return;
+            using Count = LiveField<uint32_t>;
+            const auto count = inScratchpad() ? Count::scratchpad(ram, offset() + 0x40) : Count::bind(ram, address, 0x40);
+            if (count && count->read() < last)
+                count->write(last);
         }
     };
 }
