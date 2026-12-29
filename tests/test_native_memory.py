@@ -8,6 +8,20 @@ import unittest
 
 
 class NativeMemory(unittest.TestCase):
+    def test_fighter_input(self):
+        root = Path(__file__).resolve().parents[1]
+        compiler = shutil.which('g++') or shutil.which('clang++')
+        if not compiler:
+            self.skipTest('requires a C++20 compiler')
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / 'input.exe'
+            for native in (False, True):
+                with self.subTest(native=native):
+                    flags = ['-DSC3_NATIVE_MEMORY'] if native else []
+                    subprocess.run([compiler, '-std=c++20', *flags, root / 'tests/input_assist_test.cpp',
+                                    '-o', exe], check=True)
+                    subprocess.run([exe], cwd=folder, check=True, timeout=30)
+
     def test_scene_layout(self):
         self.check_region_layout('native_scene.cpp')
 
