@@ -26,6 +26,12 @@ struct Resume
     uint32_t pc, cycles;
 };
 
+struct Loop
+{
+    sc3::decomp::Leaf step, finish;
+    uint32_t pc, cycles;
+};
+
 struct Case
 {
     uint32_t address;
@@ -35,6 +41,7 @@ struct Case
     std::span<const Resume> resumes{};
     bool guarded = false;
     sc3::decomp::Leaf cleanup = nullptr;
+    Loop loop{};
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
@@ -121,6 +128,7 @@ int main()
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
     std::vector<bool> bypassed(std::size(cases));
+    std::vector<unsigned> loopPaths(std::size(cases));
     std::vector<std::vector<unsigned>> paths;
     for (const auto &item : cases)
         paths.emplace_back(item.resumes.size());
@@ -322,6 +330,20 @@ int main()
                     }
                 }
                 uint32_t entry = 0;
+                if (item.loop.step)
+                {
+                    if (i % 5 == 4)
+                    {
+                        entry = item.loop.pc;
+                        if (i <= 14)
+                            input.r[4 + i / 5].ud[0] = 0;
+                        if (i == 19)
+                            input.r[8].ud[0] = input.r[9].ud[0] = getRegU32(&input, 5) + 32;
+                        if (i == 24)
+                            input.r[16].ud[0] = 31;
+                    }
+                    input.cycleLimit = item.loop.cycles * (1 + i % 4);
+                }
                 if (!item.resumes.empty())
                 {
                     flow = static_cast<Flow>(i % 6);
@@ -440,7 +462,25 @@ int main()
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
                 bool skipCalls = false;
-                if (item.resumes.empty())
+                if (item.loop.step)
+                {
+                    probe.pc = entry ? entry : item.address;
+                    if (!entry)
+                        item.leaf(memory, probe);
+                    while (memory.valid)
+                    {
+                        memory.transfer = 0;
+                        item.loop.step(memory, probe);
+                        if (!memory.transfer)
+                        {
+                            item.loop.finish(memory, probe);
+                            break;
+                        }
+                        if (bozo::checkpoint(actual.data(), &probe, nullptr, item.loop.cycles, item.loop.pc))
+                            break;
+                    }
+                }
+                else if (item.resumes.empty())
                     item.leaf(memory, probe);
                 else
                 {
@@ -538,6 +578,11 @@ int main()
                     return 1;
                 }
                 ++checked[n];
+                if (item.loop.step)
+                {
+                    loopPaths[n] |= entry ? 1u : 2u;
+                    loopPaths[n] |= copy.leaving ? 4u : 8u;
+                }
                 if (skipCalls)
                     bypassed[n] = true;
                 else if (!item.resumes.empty())
@@ -554,6 +599,11 @@ int main()
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
     {
+        if (cases[i].loop.step && loopPaths[i] != 15u)
+        {
+            std::fprintf(stderr, "no valid loop path at 0x%x (mask 0x%x)\n", cases[i].address, loopPaths[i]);
+            ++missed;
+        }
         if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
         {
             std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);

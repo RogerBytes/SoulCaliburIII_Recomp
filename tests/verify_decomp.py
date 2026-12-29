@@ -67,13 +67,27 @@ def guarded_case(pair, source, address):
     return reference + '{' + replace(original) + '\n}\n' + replace(pair)
 
 
+def loop_case(pair, source, address):
+    checkpoint = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+)u\)')
+    edges = checkpoint.findall(source)
+    if len(edges) != 1 or checkpoint.findall(pair) != edges:
+        raise ValueError('changed loop checkpoint or cycle charge')
+    cycles, pc = edges[0]
+    end = 'ctx->pc = target; return; }'
+    original = source[:source.rindex(end) + len(end)]
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    loop = f'{{step_0x{address}, continuation_0x{address}, {pc}, {cycles}}}'
+    return reference + '{' + original + '\n}\n' + pair, loop
+
+
 def write_cases(folder, count, out):
     if (folder / 'sc3_globals.h').exists():
         out.write('#include "sc3_globals.h"\n')
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'guarded', 'conditional', 'loop',
+                    'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -91,10 +105,15 @@ def write_cases(folder, count, out):
             original = f'original_0x{address}'
             extra = ''
             guarded = expected.get(start) == 'guarded'
-            if tail or call or guarded:
+            loop = expected.get(start) == 'loop'
+            if tail or call or guarded or loop:
                 if originals is None:
                     source = folder.parent / 'sc3_gen' / path.name
                     originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+            if loop:
+                pair, steps = loop_case(pair, originals[address], address)
+                original = f'reference_0x{address}'
+                extra = ', {}, false, nullptr, ' + steps
             if guarded:
                 pair = guarded_case(pair, originals[address], address)
                 original = f'reference_0x{address}'

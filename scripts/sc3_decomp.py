@@ -673,6 +673,112 @@ def block_name(address, index, *, original):
     return f'{prefix}_0x{address}{suffix}'
 
 
+BACK_EDGE = re.compile(
+    r'if \(bozo::checkpoint\(rdram, ctx, rt, ([1-9]\d*), 0x([0-9a-f]+)u\)\) return; goto L_\2;')
+
+
+def loop_step(lines, label, staged):
+    branch = lines[-1]
+    edge = BACK_EDGE.search(branch)
+    if not edge or edge[2] != label:
+        raise Unsupported
+    match = BRANCH.fullmatch(branch.replace(edge[0], f'goto L_{label};'))
+    if not match:
+        raise Unsupported
+    condition, delay, likely = (part.strip() for part in match.groups()[:3])
+    if delay and likely:
+        raise Unsupported
+    step = Leaf(staged, allow_link=True)
+    step.statements(lines[:-1])
+    test = REGISTER.sub(step.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
+    step.lines.append(f'const bool repeat = {test};')
+    if delay:
+        step.statements([delay])
+    emitted = step.emit()
+    if likely:
+        slot = Leaf(staged, allow_link=True)
+        slot.stores = step.stores
+        slot.statements([likely])
+        emitted += '\n    if (repeat)\n    {\n' + indent(slot.emit(), '    ') + '\n    }'
+    original = '\n    '.join(lines[:-1] + [branch.replace(edge[0], 'return 1u;'), 'return 0u;'])
+    return original, emitted + '\n    memory.transfer = repeat;', edge[1]
+
+
+def lift_loop(address, prologue, code, targets, symbols):
+    if len(targets) != 1 or code.count('bozo::checkpoint(') != 1:
+        return None
+    label, = targets
+    lines = [line.strip() for line in code.splitlines()]
+    if re.fullmatch(DISPATCH, lines[-1]):
+        lines.pop()
+    ret = RETURN.fullmatch(lines[-1]) if lines else None
+    if not ret or f'L_{label}:;' not in lines:
+        return None
+    start = lines.index(f'L_{label}:;')
+    end = next(i for i, line in enumerate(lines) if 'bozo::checkpoint(' in line)
+    if end <= start:
+        return None
+    staged = symbols.copy()
+    try:
+        setup = Leaf(staged, allow_link=True)
+        setup.statements(lines[:start])
+        prefix = setup.emit()
+        raw, step, cycles = loop_step(lines[start + 1:end + 1], label, staged)
+        finish = Leaf(staged, allow_link=True)
+        finish.statements(lines[end + 1:-1])
+        finish.allow_link = False
+        if ret[1].strip():
+            finish.statements([ret[1]])
+        suffix = finish.emit()
+    except Unsupported:
+        return None
+    symbols.update(staged)
+    before = '\n    '.join(lines[:start])
+    after = '\n    '.join(lines[end + 1:])
+    args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
+    native = 'sc3::decomp::Memory &memory, R5900Context &cpu'
+    invoke = f'0x{address}u, rdram, ctx, rt, 0'
+    return 'loop', f"""static void original_0x{address}({args})
+{{
+    {before}
+}}
+
+static void leaf_0x{address}({native})
+{{
+{prefix}
+}}
+
+static unsigned originalStep_0x{address}({args})
+{{
+    {raw}
+}}
+
+static void step_0x{address}({native})
+{{
+{step}
+}}
+
+static void finish_0x{address}({args})
+{{
+    {after}
+}}
+
+static void continuation_0x{address}({native})
+{{
+{suffix}
+}}
+
+static void body_0x{address}({args})
+{{
+    sc3::decomp::Memory::Bindings bindings;{prologue}
+    sc3::decomp::run({invoke}, original_0x{address}, leaf_0x{address}, sc3::decomp::Exit::Continue, &bindings);
+L_{label}:;
+    while (sc3::decomp::runGuarded({invoke}, originalStep_0x{address}, step_0x{address}, sc3::decomp::Exit::Continue, &bindings))
+        if (bozo::checkpoint(rdram, ctx, rt, {cycles}, 0x{label}u)) return;
+    sc3::decomp::run({invoke}, finish_0x{address}, continuation_0x{address}, sc3::decomp::Exit::Return, &bindings);
+}}"""
+
+
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
     resumes = [call['resume'] for call in calls]
@@ -856,7 +962,8 @@ def lift(address, body, symbols=None):
     if symbols is None:
         symbols = {}
     if 'bozo::checkpoint(' in code:
-        lifted = lift_call(address, prologue, code, targets, symbols)
+        lifted = lift_loop(address, prologue, code, targets, symbols) or lift_call(
+            address, prologue, code, targets, symbols)
         if not lifted:
             return 'checkpoint', None
         return lifted
@@ -909,7 +1016,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind in ('call', 'call-tail', 'call-guard', 'guarded'):
+        if kind in ('call', 'call-tail', 'call-guard', 'guarded', 'loop'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
