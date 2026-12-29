@@ -56,15 +56,15 @@ namespace sc3::decomp
         if (!memory::enabled)
             return view(address, size);
 #endif
-        if (!stack || !valid || bozo::decomp::g_nativeAt)
+        if (!bindings || !valid || bozo::decomp::g_nativeAt)
             return view(address, size);
-        const uint32_t offset = address - stack->base;
-        if (stack->ram == ram && size && size <= stack->size && offset <= stack->size - size)
-            return {View::shifted(stack->start, offset), size, 0};
+        const uint32_t offset = address - bindings->base;
+        if (bindings->ram == ram && size && size <= bindings->size && offset <= bindings->size - size)
+            return {View::shifted(bindings->start, offset), size, 0};
 
         auto bound = view(address, size);
         if (bound.start.owner() && bound.segments.empty())
-            *stack = {ram, address, size, bound.start};
+            *bindings = {ram, address, size, bound.start};
         return bound;
     }
 
@@ -383,7 +383,7 @@ namespace sc3::decomp
     }
 
     static unsigned execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                            Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::StackBinding *stack)
+                            Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
         const auto reference = [&]() -> unsigned {
             if (guarded)
@@ -398,7 +398,7 @@ namespace sc3::decomp
         R5900Context result;
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
-        memory.stack = stack;
+        memory.bindings = bindings;
         leaf(memory, result);
         if (memory.transfer || exit == Exit::Tail)
             result.pc = address;
@@ -432,14 +432,14 @@ namespace sc3::decomp
     }
 
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit, Memory::StackBinding *stack)
+             Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, stack);
+        execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, bindings);
     }
 
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                        Guarded original, Leaf leaf, Exit exit, Memory::StackBinding *stack)
+                        Guarded original, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, stack);
+        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, bindings);
     }
 }

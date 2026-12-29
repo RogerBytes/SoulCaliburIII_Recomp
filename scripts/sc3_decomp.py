@@ -762,7 +762,7 @@ def lift_call(address, prologue, code, targets, symbols):
     symbols.update(staged)
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     helpers = []
-    driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::StackBinding stack;{prologue}']
+    driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::Bindings bindings;{prologue}']
     for i, (raw, lifted, transfer) in enumerate(blocks):
         original = block_name(address, i, original=True)
         replacement = block_name(address, i, original=False)
@@ -779,12 +779,12 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 """)
         if guard and not i:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
-                          f'{replacement}, sc3::decomp::Exit::Continue, &stack)) goto L_{guard};')
+                          f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')
             driver.append('    ' + transfer)
             continue
         exit_kind = 'Continue' if transfer else 'Return'
         driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}, '
-                      f'sc3::decomp::Exit::{exit_kind}, &stack);')
+                      f'sc3::decomp::Exit::{exit_kind}, &bindings);')
         if transfer:
             driver.append('    ' + transfer)
     kind = 'call-guard' if guard else 'call-tail' if tail else 'call'

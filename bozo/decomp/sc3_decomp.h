@@ -116,14 +116,14 @@ namespace sc3::decomp
             }
         };
 
-        struct StackBinding
+        struct Bindings
         {
             uint8_t *ram = nullptr;
             uint32_t base = 0;
             uint32_t size = 0;
             Binding start{};
         };
-        StackBinding *stack = nullptr;
+        Bindings *bindings = nullptr;
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
@@ -336,7 +336,7 @@ namespace sc3::decomp
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
     enum class Exit { Return, Tail, Continue };
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
+                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
+             Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
 }

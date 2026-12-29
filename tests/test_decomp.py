@@ -316,8 +316,8 @@ class LiftTests(unittest.TestCase):
     def test_stack_cache_lives_outside_resume_switch_and_is_shared_by_the_chain(self):
         kind, text = lift.lift('100008', chain_body())
         self.assertEqual(kind, 'call')
-        self.assertLess(text.index('StackBinding stack;'), text.index('switch (entry)'))
-        self.assertEqual(text.count(', &stack);'), 3)
+        self.assertLess(text.index('Bindings bindings;'), text.index('switch (entry)'))
+        self.assertEqual(text.count(', &bindings);'), 3)
 
     def test_partial_words_bind_aligned_fields_and_forward_merges(self):
         steps = ['BZ_D(4) = 0x470000ull;',
