@@ -125,7 +125,10 @@ address to recognize announcer clips even when the data spans several pages.
 
 New builds use `-DBOZO_EE_RAM_MB=AUTO`. This selects 64 MiB of address space for native storage and
 32 MiB for other configurations. An existing build directory keeps its cached size until configured with
-`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available.
+`-DBOZO_EE_RAM_MB=AUTO`. Explicit sizes of 32, 64 and 128 MiB remain available. Both flat and
+native builds use BozoEngine's configured size for RAM masks and bounds checks. For example, in
+a 64 MiB flat build the port keeps 0x02001234 distinct from 0x1234. The v1 plugin API still
+advertises its original 32 MiB window.
 
 The allocator tries its original range first and
 can allocate at or above 0x02000000 without using the main thread's stack. At startup, 0x14F178 measures
