@@ -69,6 +69,13 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
+An object supplied through a register uses that incoming register and a signed
+displacement. The memory layer resolves the address. A call chain keeps one
+record binding alongside its stack binding. When the next block uses a range
+inside that sparse record, it can reuse the page and offset even through a
+different register or RAM mirror. Pending writes remain local to each trial.
+Changed pointers, page crossings and custom resolvers use fresh lookups.
+
 For a table base plus a variable index, the generator tracks the original index
 through register copies and constant adjustments. A lookup inside the same record
 uses the native field and a byte offset. An index that leaves the record or crosses
