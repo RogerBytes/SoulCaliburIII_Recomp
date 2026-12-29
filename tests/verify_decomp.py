@@ -10,6 +10,8 @@ PAIR = re.compile(r'^static void original_0x([0-9a-f]+)\(.*?^static void body_0x
 
 
 def write_cases(folder, count, out):
+    if (folder / 'sc3_globals.h').exists():
+        out.write('#include "sc3_globals.h"\n')
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
@@ -57,7 +59,8 @@ def main():
         subprocess.run([args.cxx, '-std=c++20', '-O0', f'-DBOZO_EE_RAM_MB={memory[1]}',
                         '-I', args.engine / 'tests/decomp',
                         '-I', args.engine / 'runtime/include', '-I', args.build / 'sc3_gen',
-                        '-I', ROOT / 'bozo/decomp', '-I', folder, ROOT / 'tests/decomp_verify.cpp',
+                        '-I', ROOT / 'bozo/decomp', '-I', args.build / 'sc3_decomp', '-I', folder,
+                        ROOT / 'tests/decomp_verify.cpp',
                         ROOT / 'bozo/decomp/sc3_decomp.cpp', '-o', exe], check=True)
         subprocess.run([exe], check=True)
 
