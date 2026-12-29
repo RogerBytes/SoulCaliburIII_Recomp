@@ -165,6 +165,8 @@ class ObjectView:
             raise Unsupported
         if self.base is None:
             expression = f'memory.frame(cpu, {start}, 0x{end - start:x}u)'
+        elif isinstance(self.base, int):
+            expression = f'memory.record(cpu, {self.base}, {start}, 0x{end - start:x}u)'
         elif isinstance(self.base, Indexed):
             field = binding((self.base.base + start) & 0xffffffff)
             expression = f'memory.indexed<0x{end - start:x}u>(sc3::decomp::{field}{{}}, {self.base.index})'
@@ -207,8 +209,8 @@ class Leaf:
     def origin(self, reg):
         if reg in self.origins:
             return self.origins[reg]
-        if reg == '29' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
-            return None, 0
+        if reg != '0' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
+            return (None if reg == '29' else int(reg)), 0
         return self.value(f'BZ_W({reg})'), 0
 
     def derived_pointer(self, expr):
@@ -257,8 +259,8 @@ class Leaf:
             source, displacement = self.value(expr), 0
         lane = '0u'
         if mask:
-            if source is None:
-                source = f'uint32_t({register("D", "29")})'
+            if source is None or isinstance(source, int):
+                source = f'uint32_t({register("D", str(source or 29))})'
             low = displacement & mask
             displacement &= ~mask
             if low:

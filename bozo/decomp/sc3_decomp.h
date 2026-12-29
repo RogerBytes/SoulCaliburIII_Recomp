@@ -116,16 +116,21 @@ namespace sc3::decomp
             }
         };
 
-        struct Bindings
+        struct BoundSpan
         {
             uint8_t *ram = nullptr;
             uint32_t base = 0;
             uint32_t size = 0;
             Binding start{};
         };
+        struct Bindings
+        {
+            BoundSpan frame, record;
+        };
         Bindings *bindings = nullptr;
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
+        View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
 
         template<uint32_t Size, Section Area, uint32_t Offset>
@@ -226,6 +231,8 @@ namespace sc3::decomp
         }
 
     private:
+        View cached(BoundSpan &span, uint32_t address, uint32_t size);
+
         bool contains(const View &object, uint32_t offset, uint32_t size)
         {
             valid = valid && offset <= object.size && size <= object.size - offset;

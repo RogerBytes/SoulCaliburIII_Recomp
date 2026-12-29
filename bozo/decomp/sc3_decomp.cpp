@@ -52,19 +52,31 @@ namespace sc3::decomp
     Memory::View Memory::frame(const R5900Context &cpu, int32_t displacement, uint32_t size)
     {
         const uint32_t address = getRegU32(&cpu, 29) + displacement;
+        return bindings ? cached(bindings->frame, address, size) : view(address, size);
+    }
+
+    Memory::View Memory::record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = getRegU32(&cpu, reg) + displacement;
+        return bindings ? cached(bindings->record, address, size) : view(address, size);
+    }
+
+    Memory::View Memory::cached(BoundSpan &span, uint32_t address, uint32_t size)
+    {
 #ifdef SC3_NATIVE_MEMORY
         if (!memory::enabled)
             return view(address, size);
 #endif
-        if (!bindings || !valid || bozo::decomp::g_nativeAt)
+        if (!valid || bozo::decomp::g_nativeAt)
             return view(address, size);
-        const uint32_t offset = address - bindings->base;
-        if (bindings->ram == ram && size && size <= bindings->size && offset <= bindings->size - size)
-            return {View::shifted(bindings->start, offset), size, 0};
+        const uint32_t physical = bozo::physicalAddress(address);
+        const uint32_t offset = physical - span.base;
+        if (span.ram == ram && size && size <= span.size && offset <= span.size - size)
+            return {View::shifted(span.start, offset), size, 0};
 
         auto bound = view(address, size);
         if (bound.start.owner() && bound.segments.empty())
-            *bindings = {ram, address, size, bound.start};
+            span = {ram, physical, size, bound.start};
         return bound;
     }
 

@@ -143,7 +143,7 @@ class LiftTests(unittest.TestCase):
             self.assertLess(text.index('0x46e608ull'), text.index('else'))
             self.assertNotIn('goto', text)
             self.assertEqual('globals::frameNumber' in text, shared)
-            self.assertEqual('memory.view(' in text, not shared)
+            self.assertEqual('memory.record(' in text, not shared)
             self.assertEqual(text.count('memory.write'), 1)
 
     def test_likely_delay_precedes_only_the_taken_arm(self):
@@ -177,7 +177,7 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
         self.assertIn('memory.indexed<0x4u>(sc3::decomp::Scratchpad<0x20u>{}, uint32_t(cpu.r[6].ud[0]))', text)
-        self.assertIn('object1 = memory.view(uint32_t(cpu.r[6].ud[0]), 0x4u)', text)
+        self.assertIn('object1 = memory.record(cpu, 6, 0, 0x4u)', text)
 
     def test_aligned_indexed_transfers_use_the_complete_effective_address(self):
         steps = ['BZ_D(3) = 0x470000ull;', 'BZ_D(4) = bozo::sx32(BZ_W(3) + BZ_W(6));',
@@ -476,10 +476,10 @@ class LiftTests(unittest.TestCase):
                  WRITE.replace('BZ_W(4)', 'BZ_W(5)'), WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertEqual(text.count('memory.view('), 2)
-        self.assertIn('memory.view(uint32_t(cpu.r[4].ud[0]) - 0x4u, 0x28u)', text)
+        self.assertEqual(text.count('memory.record('), 2)
+        self.assertIn('memory.record(cpu, 4, -4, 0x28u)', text)
         self.assertIn('memory.write<uint32_t>(object0, 0x4u,', text)
-        self.assertIn('memory.view(uint32_t(cpu.r[6].ud[0]), 0x4u)', text)
+        self.assertIn('memory.record(cpu, 6, 0, 0x4u)', text)
 
     def test_shared_exit_intersects_all_reaching_constants(self):
         guard = '{ const bool c = BZ_D(3) != BZ_D(0);  if (c) { goto L_100020; } }'
@@ -523,8 +523,8 @@ class LiftTests(unittest.TestCase):
         self.assertIn('const bool taken = value0 == 0ull;', text)
         self.assertLess(text.index('const bool taken'), text.index('cpu.r[5]'))
         self.assertLess(text.index('cpu.r[4].ud[0] ='), text.index('if (!taken)'))
-        self.assertLess(text.index('if (!taken)'), text.index('memory.view('))
-        self.assertEqual(text.count('memory.view('), 2)
+        self.assertLess(text.index('if (!taken)'), text.index('memory.record('))
+        self.assertEqual(text.count('memory.record('), 2)
 
     def test_taken_delay_and_early_return_have_separate_stores(self):
         early = '{ const uint32_t target = BZ_W(31); ' + WRITE + ' ctx->pc = target; return; }'
@@ -545,7 +545,7 @@ class LiftTests(unittest.TestCase):
             kind, text = lift.lift('100008', source)
             self.assertEqual(kind, 'conditional')
             self.assertEqual('globals::frameNumber' in text, expected)
-            self.assertEqual('memory.view(' in text, not expected)
+            self.assertEqual('memory.record(' in text, not expected)
 
     def test_conditional_store_limit_is_per_path(self):
         source = conditional_body(fallthrough='\n'.join([WRITE] * 127), likely=WRITE + ' ', suffix=WRITE)
@@ -633,7 +633,7 @@ class LiftTests(unittest.TestCase):
     def test_return_delay_slot_reads_previous_result(self):
         kind, text = lift.lift('100008', body(READ + '\n', WRITE + ' '))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('const auto object0 = memory.view(uint32_t(cpu.r[4].ud[0]), 0x24u);', text)
+        self.assertIn('const auto object0 = memory.record(cpu, 4, 0, 0x24u);', text)
         self.assertIn('bozo::sx32(memory.read<uint32_t>(object0, 0x20u))', text)
         self.assertIn('memory.write<uint32_t>(object0, 0x0u, uint32_t(value0))', text)
         self.assertIn('cpu.r[2].ud[0] = value0;', text)
@@ -650,8 +650,9 @@ class LiftTests(unittest.TestCase):
                  'BZ_D(4) = BZ_D(2);', WRITE]
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
         self.assertEqual(kind, 'leaf')
-        self.assertEqual(text.count('memory.view('), 3)
-        self.assertIn('object0 = memory.view(uint32_t(cpu.r[4].ud[0]) - 0x4u, 0x28u)', text)
+        self.assertEqual(text.count('memory.record('), 2)
+        self.assertEqual(text.count('memory.view('), 1)
+        self.assertIn('object0 = memory.record(cpu, 4, -4, 0x28u)', text)
         self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
         self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
         self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
@@ -749,7 +750,7 @@ class LiftTests(unittest.TestCase):
         steps = [WRITE.replace('BZ_W(4)', f'(BZ_W(4) + 0x{i * 4:x}u)') for i in range(1, 129)]
         kind, text = lift.lift('100008', body('\n'.join(steps[:127]) + '\n', WRITE + ' '))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('memory.view(uint32_t(cpu.r[4].ud[0]), 0x200u)', text)
+        self.assertIn('memory.record(cpu, 4, 0, 0x200u)', text)
         self.assertEqual(text.count('memory.write<uint32_t>'), 128)
         self.assertEqual(lift.lift('100008', body('\n'.join(steps) + '\n', WRITE + ' ')), ('unsupported', None))
 
@@ -768,7 +769,7 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {0x46e608: 'frameNumber'})
         self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
-        self.assertIn('memory.view(uint32_t(cpu.r[6].ud[0]), 0x4u)', text)
+        self.assertIn('memory.record(cpu, 6, 0, 0x4u)', text)
         self.assertIn('memory.write<uint32_t>(object0, 0x0u,', text)
         kind, text = lift.lift('100008', body('BZ_D(4) = 0x46e608ull;\n', WRITE + ' '), symbols)
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
@@ -812,8 +813,8 @@ class LiftTests(unittest.TestCase):
         kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
-        self.assertEqual(text.count('memory.view('), 1)
-        self.assertIn('memory.view(uint32_t(cpu.r[6].ud[0]) - 0x19f8u', text)
+        self.assertEqual(text.count('memory.record('), 1)
+        self.assertIn('memory.record(cpu, 6, -6648, 0x4u)', text)
         self.assertIn('cpu.r[2].ud[0] = value1;', text)
 
     def test_unsupported_effects_keep_original(self):

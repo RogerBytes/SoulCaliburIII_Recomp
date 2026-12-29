@@ -496,9 +496,13 @@ static void checkStack(uint8_t *ram, bool native)
     Memory setup{ram};
     setup.bindings = &bindings;
     const auto frame = setup.frame(cpu, -64, 64);
+    cpu.r[4].ud[0] = 0x30000000u + base + 16;
+    const auto record = setup.record(cpu, 4, -8, 24);
     setup.write<uint32_t>(frame, 16, 0x1234);
     assert(setup.read<uint32_t>(base + 16) == 0x1234);
-    assert((bindings.ram == ram) == native);
+    assert(setup.read<uint32_t>(record, 8) == 0x1234);
+    assert((bindings.frame.ram == ram) == native);
+    assert((bindings.record.ram == ram) == native);
     setup.commit();
 
     bozo::decomp::store<uint32_t>(ram, base + 16, 0x5678);
@@ -507,8 +511,16 @@ static void checkStack(uint8_t *ram, bool native)
     after.bindings = &bindings;
     const auto restored = after.frame(cpu, 16, 8);
     assert(after.read<uint32_t>(restored, 0) == 0x5678);
+    cpu.r[16].ud[0] = base;
+    const auto saved = after.record(cpu, 16, 16, 4);
+    assert(after.read<uint32_t>(saved, 0) == 0x5678);
     if (native)
-        assert(bindings.base == base && bindings.size == 64 && restored.start.owner() == bindings.start.owner());
+    {
+        assert(bindings.frame.base == base && bindings.frame.size == 64);
+        assert(restored.start.owner() == bindings.frame.start.owner());
+        assert(bindings.record.base == base + 8 && bindings.record.size == 24);
+        assert(saved.start.owner() == bindings.record.start.owner());
+    }
 
     static uint32_t redirected = 0x87654321;
     bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
@@ -516,6 +528,8 @@ static void checkStack(uint8_t *ram, bool native)
     };
     const auto custom = after.frame(cpu, 16, 4);
     assert(!custom.bound() && after.read<uint32_t>(custom, 0) == redirected);
+    const auto mapped = after.record(cpu, 4, 0, 4);
+    assert(!mapped.bound() && after.read<uint32_t>(mapped, 0) == redirected);
     bozo::decomp::g_nativeAt = nullptr;
 
     cpu.r[29].ud[0] = edge;
@@ -523,11 +537,19 @@ static void checkStack(uint8_t *ram, bool native)
     assert(split.segments.empty() != native);
     after.write<uint64_t>(split, 4, 0x1122334455667788ull);
     assert(after.read<uint64_t>(edge - 4) == 0x1122334455667788ull);
+    cpu.r[16].ud[0] = edge;
+    const auto across = after.record(cpu, 16, -4, 8);
+    assert(after.read<uint64_t>(across, 0) == 0x1122334455667788ull);
+    cpu.r[16].ud[0] = base + 0x40000;
+    const auto other = after.record(cpu, 16, 0, 4);
+    assert(after.read<uint32_t>(other, 0) == 0);
+    if (native)
+        assert(bindings.record.base == base + 0x40000 && bindings.frame.base == base);
     cpu.r[29].ud[0] = base + 0x40000;
     const auto changed = after.frame(cpu, 16, 8);
     assert(after.read<uint32_t>(changed, 0) == 0);
     if (native)
-        assert(bindings.base == base + 0x40010 && bindings.size == 8);
+        assert(bindings.frame.base == base + 0x40010 && bindings.frame.size == 8);
     cpu.r[29].ud[0] = bozo::kRamSize;
     const auto outside = after.frame(cpu, 0, 4);
     after.read<uint32_t>(outside, 0);
