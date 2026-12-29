@@ -40,6 +40,16 @@ namespace sc3::decomp
         void commit() const;
 
         template <typename T>
+        void assign(T &field, T value)
+        {
+            static_assert(sizeof(T) <= sizeof(Store::bytes));
+            Binding target{};
+            target.direct = reinterpret_cast<uint8_t *>(&field);
+            if (valid)
+                stage(target, &value, sizeof(T));
+        }
+
+        template <typename T>
         T read(uint32_t address)
         {
             const Binding source = bind(address, sizeof(T));

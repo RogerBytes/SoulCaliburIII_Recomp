@@ -1,4 +1,5 @@
 #include "sc3_decomp.h"
+#include "../port/sc3_records.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -173,40 +174,59 @@ namespace sc3::decomp
         }
     }
 
-    void advanceHeapCursor(Memory &memory, R5900Context &cpu)
+    static memory::HeapState *nativeHeap(Memory &trial)
     {
-        constexpr uint32_t cursor = 0x471080;
+#ifdef SC3_NATIVE_MEMORY
+        if (memory::enabled && !bozo::decomp::g_nativeAt)
+            return &reinterpret_cast<memory::Storage *>(trial.ram)->allocator;
+#endif
+        return nullptr;
+    }
+
+    void advanceHeapCursor(Memory &trial, R5900Context &cpu)
+    {
+        using memory::HeapState;
+        constexpr uint32_t cursor = memory::heapStateBase + offsetof(HeapState, cursor);
         const uint32_t heap = getRegU32(&cpu, 4);
-        const uint32_t start = memory.read<uint32_t>(heap + 4u) ? memory.read<uint32_t>(cursor)
-                                                               : memory.read<uint32_t>(heap + 24u);
+        auto *state = nativeHeap(trial);
+        uint32_t start;
+        if (state && heap == memory::heapStateBase)
+            start = state->top ? state->cursor : state->begin;
+        else if (trial.read<uint32_t>(heap + offsetof(HeapState, top)))
+            start = state ? state->cursor : trial.read<uint32_t>(cursor);
+        else
+            start = trial.read<uint32_t>(heap + offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);
         setReturnU32(&cpu, start);
         setRegU32(&cpu, 3, cursor);
         setRegU32(&cpu, 4, end);
-        memory.write(cursor, end);
+        if (state)
+            trial.assign(state->cursor, end);
+        else
+            trial.write(cursor, end);
     }
 
-    void resetHeap(Memory &memory, R5900Context &cpu)
+    void resetHeap(Memory &trial, R5900Context &cpu)
     {
         setReturnU32(&cpu, 1);
         if (getRegU64(&cpu, 5) != 0xffffu)
             return;
-        setReturnU32(&cpu, 0x470000);
+        setReturnU32(&cpu, memory::heapStateBase & 0xffff0000u);
         if (getRegU64(&cpu, 4) != 1)
             return;
 
-        constexpr uint32_t heap = 0x470fe0, state = heap - 0x60;
-        setReturnU32(&cpu, heap);
-        setRegU32(&cpu, 3, state);
-        for (auto offset : {0u, 4u, 8u, 12u, 24u, 36u})
-            memory.write(heap + offset, 0u);
-        for (auto offset : {0x8cu, 0xa4u, 0xa8u, 0xb0u})
-            memory.write(state + offset, 0u);
-        memory.write<uint16_t>(state + 0xa0u, 0);
-        memory.write<uint16_t>(state + 0xa2u, 0);
-        memory.write(state + 0xacu, 1u);
-        memory.write(state + 0xc0u, 1u);
-        memory.write<uint16_t>(state + 0xc4u, 0);
+        setReturnU32(&cpu, memory::heapStateBase);
+        setRegU32(&cpu, 3, memory::heapStateBase - 0x60u);
+        if (auto *state = nativeHeap(trial))
+        {
+            state->reset([&]<typename T>(T &field, uint32_t value) { trial.assign(field, static_cast<T>(value)); });
+            return;
+        }
+        memory::HeapState layout{};
+        layout.reset([&]<typename T>(T &field, uint32_t value) {
+            const auto offset = reinterpret_cast<uintptr_t>(&field) - reinterpret_cast<uintptr_t>(&layout);
+            trial.write<T>(memory::heapStateBase + static_cast<uint32_t>(offset), static_cast<T>(value));
+        });
     }
 
     void colourLerp(Memory &memory, R5900Context &cpu)
