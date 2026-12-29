@@ -170,6 +170,20 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'unsupported')
         self.assertEqual(symbols, {})
 
+    def test_computed_globals_follow_word_wrap_copies_and_reassignment(self):
+        steps = ['BZ_D(2) = 0x470000ull;',
+                 'BZ_D(2) = bozo::sx32(BZ_W(2) + 0xffffe608u);',
+                 'BZ_D(4) = BZ_D(2);', WRITE,
+                 'BZ_D(4) = 0x460000ull;', 'BZ_D(4) = BZ_D(4) | 0xe60cull;', WRITE,
+                 'BZ_D(4) = bozo::sx32(BZ_W(6) + 0xffffe608u);', WRITE]
+        symbols = {}
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(symbols, {0x46e608: 'frameNumber', 0x46e60c: 'finishCount'})
+        self.assertEqual(text.count('memory.view('), 1)
+        self.assertIn('memory.view(uint32_t(value7)', text)
+        self.assertIn('cpu.r[2].ud[0] = value1;', text)
+
     def test_unsupported_effects_keep_original(self):
         for statement in ('bozo_syscall(rdram, ctx, rt, 0x0u);', 'goto L_100014;', 'BZ_D(31) = BZ_D(4);',
                           'BZ_D(2) = bozo::mystery(BZ_W(4));', '\n'.join([WRITE] * 17),
