@@ -451,7 +451,7 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    skipCalls = item.cleanup && memory.transfer;
+                    skipCalls = !first && item.cleanup && memory.transfer;
                     bool finished = true;
                     for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
                     {
