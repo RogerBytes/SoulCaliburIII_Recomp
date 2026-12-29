@@ -16,7 +16,7 @@ TAIL = re.compile(r'(?P<call>' + DISPATCH + r') return;\s*(?:' + DISPATCH + r')?
 CALL = re.compile(
     r'BZ_D\(31\) = 0x(?P<resume>[0-9a-f]+)ull; (?P<delay>.*?)'
     r'(?P<transfer>if \(bozo::checkpoint\(rdram, ctx, rt, (?P<cycles>\d+), 0x(?P<target>[0-9a-f]+)u\)\) return; '
-    r'(?P<callee>\w+_0x(?P=target))\(rdram, ctx, rt\); '
+    r'(?:\w+_0x(?P=target)\(rdram, ctx, rt\)|bozo_call_indirect\(rdram, ctx, rt, 0x(?P=target)u\)); '
     r'if \(BOZO_UNLIKELY\(ctx->pc != 0x(?P=resume)u \|\| ctx->leaving\)\) return;\nL_(?P=resume):;)')
 RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
 BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0|'

@@ -386,6 +386,9 @@ int main()
                                 store<uint32_t>(image, base + 4, alternate ? 0 : 3);
                                 break;
                             case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
+                            case 0x40b278: store<uint32_t>(image, 0x5741e0, !alternate); break;
+                            case 0x43b3e0: store<uint32_t>(image, 0x5792c8, alternate ? 0 : 0xffffffffu); break;
+                            case 0x43ba70: store<uint32_t>(image, 0x5792c4, alternate ? 0 : 0xffffffffu); break;
                             }
                         }
                     }

@@ -19,7 +19,8 @@ def tail_case(pair, source):
 
 
 CHECKPOINT = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+u)\)\) return; '
-                        r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
+                        r'(\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_call_indirect\(rdram, ctx, rt, \2\)); '
+                        r'if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
 
 
 def call_case(pair, source, address, *, tail=False):
@@ -41,8 +42,8 @@ def call_case(pair, source, address, *, tail=False):
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     code = reference + '{' + original + '\n}\n' + pair
     resumes = []
-    for i, (cycles, _, name, resume) in enumerate(calls, 1):
-        code = code.replace(name + '(rdram, ctx, rt);', 'simulateCall(ctx);')
+    for i, (cycles, _, dispatch, resume) in enumerate(calls, 1):
+        code = code.replace(dispatch + ';', 'simulateCall(ctx);')
         suffix = '' if i == 1 else f'_{i}'
         resumes.append(f'    {{continuation_0x{address}{suffix}, 0x{resume}, {cycles}}},')
     code += f'\nstatic const Resume resumes_0x{address}[] = {{\n' + '\n'.join(resumes) + '\n};'
