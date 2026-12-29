@@ -225,7 +225,15 @@ inside the scratchpad. The two label passes read the signed pass number from eac
 `TextureFile` reads the page count from bytes 5 and 7. A draw past the end uses the last page,
 while a size query for a missing page returns zero used pixels and a 2 by 2 texture. Gallery
 pictures can combine inline pixels with DMA references. `PictureSource` keeps those pieces in
-upload order and reads their current contents each time the picture is checked.
+upload order and reads their current contents each time the picture is checked. The scanner
+requires complete tags and inline pixels within the file. A DMA reference may point outside
+the file, provided its entire payload fits in memory.
+
+Mesh and texture lookups share the range of the newest model copy. A second copy can carry
+only the bytes present in the first. `LoadedAsset` keeps the archive leaf's origin separate
+from this range. If a copy starts partway through a leaf, its missing prefix can put the
+origin below zero. Palette and texel offsets still resolve relative to that origin, and the
+entire read must fit in the loaded bytes.
 
 The 2D builders use `DrawVector` for word-aligned inputs and `Projection` for the shared
 scratchpad result. A projection updates the first three lanes and leaves W intact. Text
