@@ -146,6 +146,42 @@ static void checkRedirectedStores(uint8_t *ram)
     assert(bozo::decomp::load<uint64_t>(ram, 0x3000) == 0);
 }
 
+static void checkGlobals(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Global;
+    constexpr Global<0x46e608> frameNumber;
+    constexpr Global<0x471080> cursor;
+    sc3::decomp::Memory trial{ram};
+    trial.write<uint32_t>(frameNumber, 72);
+    trial.write<uint32_t>(cursor, 0x1234);
+    assert(trial.read<uint32_t>(0x46e608) == 72);
+    trial.write<uint16_t>(0x471082, 0x64);
+    assert(trial.read<uint32_t>(cursor) == 0x641234);
+    assert(trial.valid && trial.count == 2);
+    trial.commit();
+    assert(trial.matches());
+    if (native)
+    {
+        auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+        assert(storage->frame.number == 72 && storage->allocator.cursor == 0x641234);
+        sc3::decomp::Memory crossing{ram};
+        crossing.read<uint32_t>(Global<0x46e60e>{});
+        assert(!crossing.valid);
+    }
+
+    static uint32_t redirected;
+    redirected = 0;
+    bozo::decomp::g_nativeAt = [](uint32_t address, uint32_t n) -> uint8_t * {
+        return address == 0x46e608 && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    sc3::decomp::Memory hooked{ram};
+    hooked.write<uint32_t>(frameNumber, 23);
+    hooked.commit();
+    assert(redirected == 23);
+    bozo::decomp::g_nativeAt = nullptr;
+    assert(bozo::decomp::load<uint32_t>(ram, 0x46e608) == 72);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
@@ -173,6 +209,7 @@ static void check(bool native)
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
     checkHeapCursor(ram);
+    checkGlobals(ram, native);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);
     if (!native)
