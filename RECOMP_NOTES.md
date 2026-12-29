@@ -158,6 +158,17 @@ signature matches outside existing externals for review. It does not install any
 
 ## The frame
 
+`FrameState` in `sc3_records.h` owns the frame counter, finish state and packet flags. Frame
+submission, 2D and offscreen drawing, tracing and headless RAM dumps use the same record through
+`sc3_frame_state.h`. The last submitted frame lives in the allocator record. The regional maps
+check both ways the game names the inline effect and packet suppression flags.
+
+`DisplayState` in `sc3_display_state.h` shares one settings pointer between effects, display
+copy, fading and scanline timing. The pointer can change as the game runs. The sprite builders
+use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and screen vectors,
+and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
+links and can observe those updates through their original data layout.
+
 `RendererState` and `FrameLists` in `sc3_renderer.h` share the disc's global data with the generated
 code. The ordering table, 2D and mesh builders, effects and frame submission read the same fields.
 Packet allocation rounds the chain cursor down to a 128-byte boundary and charges the padding to
