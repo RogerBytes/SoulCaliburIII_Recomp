@@ -93,6 +93,12 @@ the caller's program counter until the transfer. Native, checked and fallback pa
 one dispatch to the original destination. Coverage counts the setup separately from any
 converted code at that destination.
 
+When a branch can either return or transfer to a different routine, each exit has
+a local number. Zero means normal return. The selected number distinguishes a
+transfer from a return even if the caller's link happens to equal the current PC.
+Comparison mode checks the choice before a single shared dispatch. A failed trial
+discards its selection along with its writes.
+
 Straight-line chains of up to 16 direct calls execute one trial per block. Each block
 computes its link from the current PC and the distance to the next resume point. It
 commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
