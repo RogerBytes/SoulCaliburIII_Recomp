@@ -177,10 +177,16 @@ namespace sc3::decomp
                     store = stores[count];
                 continue;
             }
-            if (start < prior + store.size && prior < start + size)
+            if (prior < start && start < prior + store.size)
             {
-                valid = false;
-                return;
+                store.size = static_cast<uint32_t>(start - prior);
+            }
+            else if (start < prior && prior < start + size)
+            {
+                const auto covered = static_cast<uint32_t>(start + size - prior);
+                store.target = View::shifted(store.target, covered);
+                store.size -= covered;
+                std::memmove(store.bytes, store.bytes + covered, store.size);
             }
         }
         if (count == PendingStores::capacity)

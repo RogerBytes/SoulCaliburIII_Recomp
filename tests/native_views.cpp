@@ -47,8 +47,9 @@ static void checkStores(uint8_t *ram)
     assert(writes.valid && writes.count == 1);
     writes.commit();
     assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
-    writes.write<uint16_t>(block + 3, 0);
-    assert(!writes.valid);
+    writes.write<uint16_t>(block + 3, 0xabcd);
+    assert(writes.valid && writes.read<uint32_t>(block) == 0xcd000017u);
+    assert(writes.read<uint8_t>(block + 4) == 0xab);
 
     sc3::decomp::Memory invalid{ram};
     cpu.r[8].ud[0] = bozo::kRamSize;
@@ -400,7 +401,11 @@ static void checkMeshLights(uint8_t *ram)
     cpu.r[4].ud[0] = 0x800001;
     sc3::decomp::Memory partial{ram};
     sc3::decomp::copyMeshLights(partial, cpu);
-    assert(!partial.valid);
+    assert(partial.valid);
+    for (unsigned i = 0; i < 63; ++i)
+        assert(partial.read<uint8_t>(0x800041 + i) == bozo::decomp::load<uint8_t>(ram, src + i));
+    for (unsigned i = 64; i < 128; ++i)
+        assert(partial.read<uint8_t>(0x800040 + i) == bozo::decomp::load<uint8_t>(ram, src + i));
 }
 
 static void checkPacketBuffer(uint8_t *scratchpad)
