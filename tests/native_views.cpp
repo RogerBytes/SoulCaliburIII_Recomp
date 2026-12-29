@@ -56,6 +56,31 @@ static void checkStores(uint8_t *ram)
     assert(bozo::decomp::load<uint32_t>(ram, block) == 23);
 }
 
+static void checkRing(uint8_t *ram)
+{
+    constexpr uint32_t header = 0x810000;
+    constexpr uint32_t data = bozo::kRamSize - 0x40000 - 7;
+    bozo::decomp::store<uint16_t>(ram, header + 2, 0);
+    bozo::decomp::store<uint16_t>(ram, header + 4, 3);
+    bozo::decomp::store<uint32_t>(ram, header + 8, data);
+    sc3::decomp::Memory trial{ram};
+    R5900Context cpu{};
+    cpu.r[4].ud[0] = header;
+    cpu.r[5].ud[0] = 0xdead8001;
+    sc3::decomp::pushRing16(trial, cpu);
+    assert(trial.valid && trial.read<uint16_t>(header + 2) == 3);
+    assert(getRegU32(&cpu, 2) == data + 6 && getRegU32(&cpu, 3) == 3);
+    assert(getRegU32(&cpu, 6) == data);
+    assert(bozo::decomp::load<uint16_t>(ram, header + 2) == 0);
+    sc3::decomp::popRing16(trial, cpu);
+    assert(trial.valid && trial.read<uint16_t>(header + 2) == 0);
+    assert(getRegU64(&cpu, 2) == 0xffffffffffff8001ull);
+    assert(getRegU32(&cpu, 3) == data + 6);
+    assert(getRegU32(&cpu, 5) == 0 && getRegU32(&cpu, 6) == 4);
+    trial.commit();
+    assert(trial.matches() && sc3::memory::load<uint16_t>(ram, data + 6) == 0x8001);
+}
+
 static void checkHeapCursor(uint8_t *ram)
 {
     constexpr uint32_t heap = 0x470fe0, cursor = 0x471080;
@@ -278,6 +303,7 @@ static void check(bool native)
     checkForwarding(ram, bozo::kScratchpadBase + 0x100);
     checkStores(ram);
     checkHeapCursor(ram);
+    checkRing(ram);
     checkGlobals(ram, native);
     assert(ram == memory.flat());
     assert((memory.hostPointer(0, bozo::kRamSize) == nullptr) == native);

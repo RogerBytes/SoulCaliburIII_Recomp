@@ -138,6 +138,24 @@ int main()
                     std::memcpy(bozo::decomp::at(actual.data(), block + 20, sizeof(links)), links, sizeof(links));
                 }
 
+                if ((item.address == 0x1b5100 || item.address == 0x1b5130) && i < 8)
+                {
+                    constexpr uint32_t header = 0x810000;
+                    constexpr uint16_t cursors[] = {0, 1, 7, 0xffff, 0x8000, 0x7fff, 0, 0};
+                    const uint16_t mask = i < 3 ? 7 : i == 7 ? 0 : 0xffff;
+                    const uint32_t data = i == 7 ? header + 2 : 0x910000;
+                    input.r[4].ud[0] = header;
+                    input.r[5].ud[0] = 0xfacebeef;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint16_t>(image, header + 2, cursors[i]);
+                        bozo::decomp::store<uint16_t>(image, header + 4, mask);
+                        bozo::decomp::store<uint32_t>(image, header + 8, data);
+                        if (i != 7)
+                            bozo::decomp::store<uint16_t>(image, data + 2 * static_cast<int16_t>(cursors[i]), 0x8001);
+                    }
+                }
+
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));

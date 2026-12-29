@@ -136,7 +136,7 @@ class LiftTests(unittest.TestCase):
         self.assertIn('uint32_t(value7)', text)
 
     def test_header_address_alone_does_not_select_a_replacement(self):
-        for address in lift.HEAP_HEADERS.keys() | lift.HEAP_OPERATIONS.keys():
+        for address in lift.HEAP_HEADERS.keys() | lift.HEAP_OPERATIONS.keys() | lift.RING_OPERATIONS.keys():
             changed = body(READ + '\n').replace('100008', address)
             self.assertEqual(lift.lift(address, changed)[0], 'leaf')
 
