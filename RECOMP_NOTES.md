@@ -106,6 +106,11 @@ the remaining blocks. Resumption enters the selected block with fresh bindings. 
 failed trial repeats only that block, preserving all earlier calls. The check log
 counts the individual block comparisons under the caller.
 
+The final block may use forward branches and early returns. A normal call or a
+resume at the last checkpoint runs the lifted block. A resume at a label inside
+that block enters the original suffix at that exact label, skipping both the
+earlier calls and any preceding branch effects.
+
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
