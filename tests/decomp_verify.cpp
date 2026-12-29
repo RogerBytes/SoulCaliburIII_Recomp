@@ -42,13 +42,16 @@ struct Case
     bool guarded = false;
     sc3::decomp::Leaf cleanup = nullptr;
     bool joinsResume = false;
+    size_t guardedBlock = 0;
     Loop loop{};
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
 static Flow flow;
 static unsigned calls, stop;
-static uint32_t callResult;
+static uint64_t callResult;
+static uint32_t floatResult = 0xbf800000;
+static bool alternateFloats;
 static R5900Context arguments[16], expectedArguments[16];
 static uint32_t destinations[16], expectedDestinations[16];
 
@@ -65,7 +68,7 @@ static void simulateCall(R5900Context *ctx, uint32_t destination = 0)
     ctx->leaving = selected && flow == Flow::Leave;
     ctx->r[2].ud[0] = callResult;
     ctx->r[31].ud[0] = 0x11223344;
-    ctx->fu[0] = 0xbf800000;
+    ctx->fu[0] = floatResult ^ (alternateFloats && !(calls & 1) ? 0x80000000u : 0u);
 }
 
 #include "leaf_cases.inc"
@@ -176,6 +179,39 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
         using bozo::decomp::store;
         switch (item.address)
         {
+        case 0x1212f8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
+        case 0x1d2660:
+            input.r[2].ud[0] = callResult = base;
+            store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
+            break;
+        case 0x2241a0:
+        case 0x224a40:
+        case 0x224b58:
+        case 0x224cc0:
+        case 0x224e58: store<uint16_t>(image, 0x4ed708, !alternate); break;
+        case 0x22deb8:
+            input.r[4].ud[0] = input.r[17].ud[0] = base;
+            store<uint32_t>(image, base + 0x18, alternate ? 0 : 0x820000);
+            break;
+        case 0x2b4378: store<uint32_t>(image, 0x4ee010, alternate ? 41 : 0); break;
+        case 0x2c5130:
+        case 0x2c5180:
+            store<uint32_t>(image, flow == Flow::Resume ? 0x400000 : 0x3fffe0,
+                            alternate ? 0 : item.address == 0x2c5130 ? 0x40800000 : 0x41900000);
+            break;
+        case 0x2fd5c0:
+            input.r[4].ud[0] = input.r[16].ud[0] = base;
+            store<uint32_t>(image, base + 0x5c, 0x820000);
+            store<uint8_t>(image, 0x8200cc, alternate ? 0 : 2);
+            break;
+        case 0x316da8: store<uint32_t>(image, 0x4ee010, alternate ? 0 : 6); break;
+        case 0x4463e8:
+        case 0x4465a8:
+        case 0x446770:
+            input.r[4].ud[0] = base;
+            input.r[16].ud[0] = !alternate;
+            store<uint16_t>(image, base + (item.address == 0x446770 ? 0x90 : 0x78), alternate ? 0 : 0x8000);
+            break;
         case 0x14dc38:
             store<uint32_t>(image, 0x469234, base);
             store<uint32_t>(image, bozo::kScratchpadAt + 0x24, 0x820000);
@@ -310,6 +346,8 @@ int main()
                 flow = Flow::Return;
                 calls = stop = 0;
                 callResult = 1;
+                floatResult = 0xbf800000;
+                alternateFloats = false;
                 item.original(ram.data(), &expected, nullptr, entry);
                 if (calls != 1)
                     return 1;
@@ -510,6 +548,8 @@ int main()
                             input.cycleLimit += item.resumes[j].cycles;
                     }
                     callResult = 0x810000;
+                    floatResult = 0xbf800000;
+                    alternateFloats = false;
                     if (pattern == 0 && i < 24)
                     {
                         constexpr uint32_t small[] = {0, 1, 0x1000, 0x10000};
@@ -517,6 +557,14 @@ int main()
                             input.r[j].ud[0] = small[i / 6];
                         input.r[29].ud[0] = 0x400000;
                         callResult = i / 6;
+                        if (item.guardedBlock)
+                        {
+                            constexpr uint64_t returns[] = {0, 1, ~uint64_t{}, 0x810000};
+                            constexpr uint32_t floats[] = {0xbf800000, 0x3f800000, 0x40800000, 0x41900000};
+                            input.r[2].ud[0] = callResult = returns[i / 6];
+                            input.fu[0] = floatResult = floats[i / 6];
+                            alternateFloats = i < 12;
+                        }
                     }
                     if (item.cleanup && pattern == 0 && i < 12)
                         prepareGuard(item, i, input, ram.data(), actual.data());
@@ -599,7 +647,7 @@ int main()
                         item.resumes[first - 1].continuation(memory, probe);
                     else
                         item.leaf(memory, probe);
-                    skipCalls = !first && item.cleanup && memory.transfer;
+                    skipCalls = item.cleanup && first == item.guardedBlock && memory.transfer;
                     bool finished = true;
                     for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
                     {
@@ -614,7 +662,9 @@ int main()
                             finished = false;
                             break;
                         }
+                        memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
+                        skipCalls = item.cleanup && j + 1 == item.guardedBlock && memory.transfer;
                     }
                     if (item.cleanup && finished && (!item.joinsResume || skipCalls))
                         item.cleanup(memory, probe);
@@ -652,7 +702,7 @@ int main()
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
                     if (skipCalls)
-                        count = 0;
+                        count = item.guardedBlock - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
                     {

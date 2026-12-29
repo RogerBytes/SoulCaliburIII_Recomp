@@ -117,7 +117,7 @@ def write_cases(folder, count, out):
             if loop:
                 pair, steps = loop_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
-                extra = ', {}, false, nullptr, false, ' + steps
+                extra = ', {}, false, nullptr, false, 0, ' + steps
             if guarded:
                 pair = guarded_case(pair, originals[address], address)
                 original = f'reference_0x{address}'
@@ -129,13 +129,17 @@ def write_cases(folder, count, out):
                 original = f'reference_0x{address}'
                 extra = f', {resumes}'
                 if expected[start] == 'call-guard':
-                    calls = CHECKPOINT.findall(originals[address])
-                    resume = calls[-1][-1]
-                    setup = originals[address].split('default: bozo_resume_failed')[-1].split('bozo::checkpoint(')[0]
-                    joined = f'goto L_{resume};' in setup
+                    source = originals[address]
+                    calls = CHECKPOINT.findall(source)
+                    target = re.findall(r'case 0x([0-9a-f]+)u: goto L_', source)[-1]
+                    joined = target == calls[-1][-1]
+                    before, jump, _ = source.split('default: bozo_resume_failed')[-1].partition(f'goto L_{target};')
+                    block = before.count('bozo::checkpoint(')
+                    if not jump or block >= len(calls):
+                        raise ValueError('missing checkpoint guard')
                     index = len(calls) if joined else len(calls) + 1
                     suffix = f'_{index}' if index > 1 else ''
-                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}'
+                    extra += f', false, continuation_0x{address}{suffix}, {str(joined).lower()}, {block}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
             out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():

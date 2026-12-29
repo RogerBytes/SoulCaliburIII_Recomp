@@ -820,10 +820,14 @@ def lift_call(address, prologue, code, targets, symbols):
         return None
     final = code[calls[-1].end():].strip()
     internal = targets[targets.index(resumes[-1]) + 1:]
-    head = code[:calls[0].start()]
-    guard = internal[0] if len(internal) == 1 and f'goto L_{internal[0]};' in head else None
-    if not internal and f'goto L_{resumes[-1]};' in head:
-        guard = resumes[-1]
+    guard = None
+    guarded_block = None
+    if len(internal) <= 1:
+        target = internal[0] if internal else resumes[-1]
+        branch = code.find(f'goto L_{target};', 0, calls[-1].start())
+        if branch != -1:
+            guard = target
+            guarded_block = sum(call.end() <= branch for call in calls)
     tail = TAIL.search(final)
     if tail and (internal or guard):
         return None
@@ -856,7 +860,8 @@ def lift_call(address, prologue, code, targets, symbols):
             raw = code[start:call.start('transfer')].strip()
             transfer = call['transfer']
             register = call['register']
-            if register and (local or (guard and not start) or int(register) > 31):
+            guarded_setup = len(blocks) == guarded_block
+            if register and (local or guarded_setup or int(register) > 31):
                 return None
             if local:
                 lifted = conditional([line.strip() for line in lines], local, staged, allow_link=True,
@@ -871,7 +876,7 @@ def lift_call(address, prologue, code, targets, symbols):
             else:
                 before = Leaf(staged, allow_link=True)
                 prefix = None
-                if guard and not start:
+                if guarded_setup:
                     prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
                 before.statements(lines)
                 if register:
@@ -921,7 +926,7 @@ def lift_call(address, prologue, code, targets, symbols):
         original = block_name(address, i, original=True)
         replacement = block_name(address, i, original=False)
         indirect = i < len(calls) and calls[i]['register']
-        result = 'unsigned' if indirect or (guard and not i) else 'void'
+        result = 'unsigned' if indirect or i == guarded_block else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
     {raw}
@@ -938,7 +943,7 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
                           f'{original}, {replacement}, sc3::decomp::Exit::Continue, &bindings);')
             driver.append('        ' + transfer)
             continue
-        if guard and not i:
+        if i == guarded_block:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
                           f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')
             driver.append('    ' + transfer)
