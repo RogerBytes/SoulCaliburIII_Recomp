@@ -70,6 +70,9 @@ namespace sc3::decomp
 
     Memory::View Memory::view(uint32_t address, uint32_t size)
     {
+        const uint32_t physical = bozo::physicalAddress(address);
+        if (physical < bozo::kRamSize && size <= bozo::kRamSize - physical)
+            address = physical;
         if (valid && !bozo::decomp::g_nativeAt && size &&
             ((address < bozo::kRamSize && size <= bozo::kRamSize - address) ||
              (size <= bozo::kScratchpadSize && address - bozo::kScratchpadAt <= bozo::kScratchpadSize - size)))
@@ -92,6 +95,7 @@ namespace sc3::decomp
     {
         if (!valid)
             return {};
+        address = bozo::physicalAddress(address);
         uint32_t offset = address;
         if (address > bozo::kRamSize - size)
         {

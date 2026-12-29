@@ -1,12 +1,22 @@
 #include "sc3_functions.h"
 #include "sc3_decomp.h"
+#define bozo_memory_slow stub_memory_slow
 #include "engine_stubs.h"
+#undef bozo_memory_slow
 
 #include <bit>
 #include <cstdio>
 #include <random>
 #include <span>
 #include <vector>
+
+uint8_t *bozo_memory_slow(uint8_t *ram, Runtime *rt, uint32_t address, uint32_t size, bool write)
+{
+    const uint32_t physical = bozo::physicalAddress(address);
+    if (physical < bozo::kRamSize && size <= bozo::kRamSize - physical)
+        return bozo::decomp::at(ram, physical, size);
+    return stub_memory_slow(ram, rt, address, size, write);
+}
 
 void bozo_resume_failed(uint8_t *, R5900Context *, Runtime *, uint32_t) { std::abort(); }
 
