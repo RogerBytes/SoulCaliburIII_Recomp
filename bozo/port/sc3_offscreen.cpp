@@ -468,7 +468,7 @@ namespace sc3::offscreen
             if (object.transform() != 0u)
             {
                 setRegU32(ctx, 29, sp);
-                callGame(addr::MatrixMul, rdram, ctx, runtime, {sp, matrix, object.matrix()});
+                callGame(addr::MatrixMul, rdram, ctx, runtime, {sp, matrix, object.matrixAddress()});
                 setRegU32(ctx, 29, sp + 0x90u);
                 matrix = sp;
             }

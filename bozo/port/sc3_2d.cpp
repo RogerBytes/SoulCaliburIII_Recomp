@@ -2241,13 +2241,6 @@ namespace sc3
 
         Vec loadVec(const std::array<float, 4> &v) { return _mm_loadu_ps(v.data()); }
 
-        Vec loadVec(uint32_t address)
-        {
-            address &= ~0xFu;
-            return _mm_castsi128_ps(_mm_set_epi32(static_cast<int32_t>(peek32(address + 12u)), static_cast<int32_t>(peek32(address + 8u)),
-                                                  static_cast<int32_t>(peek32(address + 4u)), static_cast<int32_t>(peek32(address))));
-        }
-
         // vftoi0 / vftoi4 / vftoi12 / vftoi15 as the recompiler does them (truncated, saturated).
         Vec ftoiVec(Vec v, float scale)
         {
@@ -2288,14 +2281,14 @@ namespace sc3
         Vec matrixRow(const memory::ViewMatrix &matrix, unsigned row) { return _mm_loadu_ps(matrix.row(row).data()); }
 
         // 0x101058 (out a0, a a1, b a2): out row i = a times b's row i (vf1 .. vf8, ACC).
-        void matrixMultiply(Vu0 &vu, const memory::ViewMatrix &a, uint32_t b, Vec out[4])
+        void matrixMultiply(Vu0 &vu, const memory::ViewMatrix &a, const memory::ViewMatrix &b, Vec out[4])
         {
             for (int i = 0; i < 4; ++i)
                 vu.vf[5 + i] = matrixRow(a, i);
             for (int i = 0; i < 4; ++i)
             {
                 Vec &r = vu.vf[1 + i];
-                r = loadVec(b + static_cast<uint32_t>(i) * 16u);
+                r = matrixRow(b, i);
                 vu.acc = ps2_vmul(vu.vf[5], lane(r, 0));
                 vu.acc = ps2_vadd(vu.acc, ps2_vmul(vu.vf[6], lane(r, 1)));
                 vu.acc = ps2_vadd(vu.acc, ps2_vmul(vu.vf[7], lane(r, 2)));
@@ -3520,9 +3513,9 @@ namespace sc3
             for (int i = 10; i <= 13; ++i)
                 vf[i] = put(vf[i], ps2_vsub(vf[i], vf[i]), 8u);
             const bool projected = (item.flags() & 0xFu) != 0u;
-            uint32_t table = item.stTable();
-            if (table == 0u && call.file != 0u)
-                table = addr::ObjectSt;
+            auto table = item.stTable();
+            if (!table && call.file != 0u)
+                table = item.pageSt();
             for (uint32_t n = 0; n < count; ++n)
             {
                 const auto e = entries[n];
@@ -3553,13 +3546,13 @@ namespace sc3
                 }
                 vf[3] = put(vf[3], ps2_vmul(vf[3], _mm_set1_ps(vu.q)), 7u);
                 const Vec screen = vf[3];
-                if (table == 0u)
+                if (!table)
                 {
                     if (!projected)
                         e.setW(w);
                     continue;
                 }
-                if (item.stTable() == 0u)
+                if (!item.stTable())
                     scalePageSt(call.file, call.page);
                 if (projected)
                     e.setW(w);
@@ -3567,7 +3560,7 @@ namespace sc3
                 const uint32_t colourKind = e.flags() & 6u;
                 if (colourKind != 0u)
                 {
-                    vf[1] = colourKind == 2u ? loadVec(e.colourPointer()) : loadVec(e.colour());
+                    vf[1] = loadVec(e.colour());
                     vf[1] = ps2_vmul(vf[1], lane(vf[27], 1));
                     vf[1] = _mm_min_ps(vf[1], vf[26]);
                     if (!projected)
@@ -3590,14 +3583,11 @@ namespace sc3
                 }
                 static constexpr int kOrder[4][4] = {{0, 1, 2, 3}, {1, 0, 3, 2}, {2, 3, 0, 1}, {3, 2, 1, 0}};
                 const uint32_t order = e.order();
-                const uint32_t rows = table + e.stIndex() * 64u;
+                const auto rows = table[e.stIndex()];
                 for (int i = 0; i < 4; ++i)
                 {
                     if (order < 4u)
-                    {
-                        const uint32_t row = rows + static_cast<uint32_t>(kOrder[order][i]) * 16u;
-                        sprite.st[i] = {peek32(row), peek32(row + 4u), peek32(row + 8u), peek32(row + 12u)};
-                    }
+                        sprite.st[i] = rows.row(kOrder[order][i]);
                     else
                         sprite.st[i] = {kUnknownWord, kUnknownWord, kUnknownWord, kUnknownWord};
                 }
@@ -3746,7 +3736,7 @@ namespace sc3
             relocateItemFile(item, rdram, ctx, runtime);
             const uint32_t file = item.file();
             Page pageRegs;
-            if (head > 2u || (item.options() & 1u) != 0u || !fileAddress(file) || (head != 0u && item.stTable() == 0u) ||
+            if (head > 2u || (item.options() & 1u) != 0u || !fileAddress(file) || (head != 0u && !item.stTable()) ||
                 (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
             {
                 ++stats.toGs;
@@ -3836,13 +3826,13 @@ namespace sc3
         }
 
         // 0x10FE50's ST table: the item's +0x10, else the page's whole texture (0x467580, scaled to the page's used size).
-        uint32_t screenTable(memory::DrawItem item, const Page &pageRegs)
+        memory::DrawList<memory::SpriteSt> screenTable(memory::DrawItem item)
         {
-            const uint32_t table = item.stTable();
-            if (table != 0u || item.file() == 0u)
+            const auto table = item.stTable();
+            if (table || item.file() == 0u)
                 return table;
             scalePageSt(item.file(), item.page());
-            return addr::ObjectSt;
+            return item.pageSt();
         }
 
         // 0x10FD78 / 0x10FE50's head fields of the call: ALPHA_2, TEXA, TEST_2 and the TEX1_2 A+D first.
@@ -3865,7 +3855,7 @@ namespace sc3
             const uint32_t kind = e.flags() & 6u;
             if (kind != 0u)
             {
-                Vec c = ps2_vmul(kind == 2u ? loadVec(e.colourPointer()) : loadVec(e.colour()), lane(vu.vf[27], 1));
+                Vec c = ps2_vmul(loadVec(e.colour()), lane(vu.vf[27], 1));
                 c = _mm_max_ps(_mm_min_ps(c, vu.vf[26]), low);
                 return vecWords(ftoiVec(c, 1.0f));
             }
@@ -3912,8 +3902,6 @@ namespace sc3
             return ps2_vadd(acc, ps2_vmul(vu.vf[31], lane(vu.vf[0], 3)));
         }
 
-        Qword stRow(uint32_t row) { return {peek32(row), peek32(row + 4u), peek32(row + 8u), peek32(row + 12u)}; }
-
         // The sprites 0x1107E0 builds for `item` (false: none): one rotated quad (four vertices of a strip) per entry.
         bool screenObjectsBuild(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, memory::DrawItem item, Vu0 &vu, ObjectCall &call,
                                 const Page &pageRegs)
@@ -3959,8 +3947,8 @@ namespace sc3
                     e.setWBits(outW);
                     continue;
                 }
-                const uint32_t table = screenTable(item, pageRegs);
-                if (table == 0u)
+                const auto table = screenTable(item);
+                if (!table)
                 {
                     e.setWBits(outW);
                     continue;
@@ -3972,9 +3960,9 @@ namespace sc3
                 sprite.colour = screenColour(vu, e, vf[24], false);
                 static constexpr int kOrder[4][4] = {{0, 1, 2, 3}, {1, 0, 3, 2}, {2, 3, 0, 1}, {3, 2, 1, 0}};
                 const uint32_t order = e.order();
-                const uint32_t rows = table + e.stIndex() * 64u;
+                const auto rows = table[e.stIndex()];
                 for (int i = 0; i < 4; ++i)
-                    sprite.st[i] = order < 4u ? stRow(rows + static_cast<uint32_t>(kOrder[order][i]) * 16u)
+                    sprite.st[i] = order < 4u ? rows.row(kOrder[order][i])
                                               : Qword{kUnknownWord, kUnknownWord, kUnknownWord, kUnknownWord};
                 call.staleSt |= order >= 4u;
                 const float depth = FPU_MUL_S(FPU_DIV_S(1.0f, z), depthScale);
@@ -4061,8 +4049,8 @@ namespace sc3
                 const auto e = entries[n];
                 if (!e.active())
                     continue;
-                const uint32_t table = screenTable(item, pageRegs);
-                if (table == 0u)
+                const auto table = screenTable(item);
+                if (!table)
                     continue;
                 const float w = e.width(), h = e.height();
                 if (!FPU_C_OLT_S(0.0f, w) || !FPU_C_OLT_S(0.0f, h))
@@ -4100,11 +4088,11 @@ namespace sc3
                 v6 = put(v6, ps2_vmul(v6, v7), 3u);
                 v8 = put(v8, ps2_vmul(v8, v7), 3u);
                 const uint32_t order = e.order();
-                const uint32_t rows = table + e.stIndex() * 64u;
+                const auto rows = table[e.stIndex()];
                 static constexpr uint32_t kRows[4][2] = {{0u, 3u}, {1u, 2u}, {2u, 1u}, {3u, 0u}};
                 const uint32_t *r = kRows[order < 4u ? order : 0u];
-                sprite.st[0] = stRow(rows + r[0] * 16u);
-                sprite.st[1] = stRow(rows + r[1] * 16u);
+                sprite.st[0] = rows.row(r[0]);
+                sprite.st[1] = rows.row(r[1]);
                 if (fix)
                 {
                     const Vec a = _mm_loadu_ps(memory::spriteTables(g_state.rdram).spriteAspect);
@@ -4177,8 +4165,8 @@ namespace sc3
                 const auto e = entries[n];
                 if (!e.active())
                     continue;
-                const uint32_t table = screenTable(item, pageRegs);
-                if (table == 0u)
+                const auto table = screenTable(item);
+                if (!table)
                     continue;
                 ObjectSprite sprite;
                 if (call.tex1)
@@ -4211,11 +4199,11 @@ namespace sc3
                 v3 = put(v3, ps2_vmul(v3, lane(v6, 2)), 4u);
                 vf[2] = put(vf[2], ps2_vmul(vf[1], vf[27]), 1u);
                 const uint32_t order = e.order();
-                const uint32_t rows = table + e.stIndex() * 64u;
+                const auto rows = table[e.stIndex()];
                 static constexpr uint32_t kRows[4][2] = {{0u, 3u}, {1u, 2u}, {2u, 1u}, {3u, 0u}};
                 const uint32_t *r = kRows[order < 4u ? order : 0u];
-                sprite.st[0] = stRow(rows + r[0] * 16u);
-                sprite.st[1] = stRow(rows + r[1] * 16u);
+                sprite.st[0] = rows.row(r[0]);
+                sprite.st[1] = rows.row(r[1]);
                 v6 = put(v6, ps2_vmul(v6, lane(vf[2], 0)), 3u);
                 Vec v4 = v3;
                 v3 = put(v3, ps2_vsub(v3, v6), 3u);
@@ -4318,7 +4306,7 @@ namespace sc3
         {
             const uint32_t file = item.file();
             const uint32_t uploads = item.uploads(), head = item.head();
-            if (head > 2u || !fileAddress(file) || (head != 0u && item.stTable() == 0u) || item.mode() > 3u ||
+            if (head > 2u || !fileAddress(file) || (head != 0u && !item.stTable()) || item.mode() > 3u ||
                 (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
                 return false;
             return head == 0u ? page(file, item.page(), pageRegs, stats)
@@ -4357,14 +4345,14 @@ namespace sc3
             }
             Page pageRegs;
             const uint64_t reasons = stats.noFile + stats.noBlock + stats.noTexture;
-            const bool pageless = !sprites && item.file() == 0u && item.stTable() == 0u;
+            const bool pageless = !sprites && item.file() == 0u && !item.stTable();
             if ((sprites && item.prim() != 0u) || (!pageless && !screenPage(item, pageRegs, stats)))
             {
                 ++stats.toGs;
                 if (stats.noFile + stats.noBlock + stats.noTexture == reasons && ++s.screenItemsGsLogged <= 8u)
                     std::fprintf(stderr, "[sc3:2d] %s to the GS: item %#x count %u insertion %u prim %#x file %#x page %u head %u uploads %u, block %#x\n", name, itemAddress,
                                  item.count(), item.mode(), item.prim(), item.file(), item.page(), item.head(),
-                                 item.uploads(), item.stTable());
+                                 item.uploads(), item.stAddress());
                 callOriginal(address, rdram, ctx, runtime);
                 return;
             }

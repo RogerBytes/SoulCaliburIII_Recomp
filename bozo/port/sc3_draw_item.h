@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sc3_draw_data.h"
+#include "sc3_view.h"
 
 #include <array>
 
@@ -51,6 +52,19 @@ namespace sc3::memory
         auto colour() const { return field<std::array<float, 4>>(0x20); }
     };
 
+    class SpriteSt : private DrawData<const uint8_t>
+    {
+    public:
+        static constexpr uint32_t stride = 0x40;
+        SpriteSt(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
+
+        std::array<uint32_t, 4> row(uint32_t index) const
+        {
+            const uint32_t start = index * 16;
+            return {field<uint32_t>(start), field<uint32_t>(start + 4), field<uint32_t>(start + 8), field<uint32_t>(start + 12)};
+        }
+    };
+
     class SpriteEntry : private DrawData<uint8_t>
     {
     public:
@@ -62,8 +76,11 @@ namespace sc3::memory
         auto offset() const { return field<std::array<float, 4>>(0x10); }
         void setW(float value) const { setField(0x1c, value); }
         void setWBits(uint32_t bits) const { setField(0x1c, bits); }
-        auto colour() const { return field<std::array<float, 4>>(0x20); }
-        uint32_t colourPointer() const { return field<uint32_t>(0x20); }
+        auto colour() const
+        {
+            const uint32_t address = (flags() & 6u) == 2u ? field<uint32_t>(0x20) : base + 0x20;
+            return load<std::array<float, 4>>(ram, fieldOffset<16>(address));
+        }
         uint32_t rgba() const { return field<uint32_t>(0x20); }
         auto size() const { return field<std::array<float, 4>>(0x30); }
         float width() const { return field<float>(0x30); }
@@ -102,8 +119,11 @@ namespace sc3::memory
         void setPrim(uint8_t value) const { setField(0xb, value); }
         DrawList<StripVertex> vertices() const { return {ram, read<uint32_t>(0xc)}; }
         DrawList<SpriteEntry> sprites() const { return {ram, read<uint32_t>(0xc)}; }
-        uint32_t matrix() const { return read<uint32_t>(0x10); }
-        uint32_t stTable() const { return read<uint32_t>(0x10); }
+        uint32_t matrixAddress() const { return read<uint32_t>(0x10); }
+        ViewMatrix matrix() const { return {ram, matrixAddress()}; }
+        uint32_t stAddress() const { return read<uint32_t>(0x10); }
+        DrawList<SpriteSt> stTable() const { return {ram, stAddress()}; }
+        DrawList<SpriteSt> pageSt() const { return {ram, addr::ObjectSt}; }
         uint32_t file() const { return read<uint32_t>(0x14); }
         uint8_t page() const { return read<uint8_t>(0x18); }
         uint8_t uploads() const { return read<uint8_t>(0x1a); }
