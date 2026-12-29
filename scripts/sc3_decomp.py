@@ -46,6 +46,32 @@ GLOBAL_NAMES = {
 }
 
 
+class ObjectView:
+    def __init__(self, index, base):
+        self.name = f'object{index}'
+        self.base = base
+        self.fields = []
+
+    def use(self, line, displacement, width):
+        offset = int(displacement or '0', 16)
+        if offset >= 0x80000000:
+            offset -= 0x100000000
+        self.fields.append((line, offset, int(width[4:-2]) // 8))
+        return self.name + ', {offset}'
+
+    def emit(self, lines):
+        start = min(offset for _, offset, _ in self.fields)
+        end = max(offset + size for _, offset, size in self.fields)
+        if end - start > 0xffffffff:
+            raise Unsupported
+        base = self.base
+        if start:
+            base += f' {"+" if start > 0 else "-"} 0x{abs(start):x}u'
+        for line, offset, _ in self.fields:
+            lines[line] = lines[line].format(offset=f'0x{offset - start:x}u')
+        return self.fields[0][0], f'const auto {self.name} = memory.view({base}, 0x{end - start:x}u);'
+
+
 class Leaf:
     def __init__(self, symbols):
         self.symbols = symbols
@@ -54,8 +80,9 @@ class Leaf:
         self.values = {}
         self.stores = 0
         self.constants = {}
+        self.views = {}
 
-    def address(self, expr):
+    def address(self, expr, width):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
@@ -68,7 +95,12 @@ class Leaf:
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
                     return f'sc3::decomp::globals::{name}'
-        return self.value(expr)
+            source = self.value(f'BZ_W({reg or base})')
+        else:
+            source, displacement = self.value(expr), None
+        if source not in self.views:
+            self.views[source] = ObjectView(len(self.views), source)
+        return self.views[source].use(len(self.lines), displacement, width)
 
     def operand(self, match):
         kind, index = match.groups()
@@ -89,7 +121,7 @@ class Leaf:
             if self.stores == 16:
                 raise Unsupported
             kind, address, value = store.groups()
-            self.lines.append(f'memory.write<{kind}>({self.address(address)}, {self.value(value)});')
+            self.lines.append(f'memory.write<{kind}>({self.address(address, kind)}, {self.value(value)});')
             self.stores += 1
             return
         assign = ASSIGN.fullmatch(text)
@@ -102,7 +134,7 @@ class Leaf:
         if load:
             width, address = load.groups()
             before, after = expr[:load.start()], expr[load.end():]
-            read = f'memory.read<{width}>({self.address(address)})'
+            read = f'memory.read<{width}>({self.address(address, width)})'
             expr = (self.value(before) if before else '') + read + (self.value(after) if after else '')
         else:
             expr = self.value(expr)
@@ -116,6 +148,9 @@ class Leaf:
                 self.constants[index] = int(expr[:-3], 16)
 
     def emit(self):
+        bindings = [view.emit(self.lines) for view in self.views.values()]
+        for line, declaration in reversed(bindings):
+            self.lines.insert(line, declaration)
         self.symbols.update(self.pending)
         for key, name in self.values.items():
             self.lines.append(f'{register(*key)} = {name};')
@@ -170,9 +205,9 @@ def lift(address, body, symbols=None):
             if not statement.endswith(';'):
                 raise Unsupported
             leaf.statement(statement[:-1])
+        return 'leaf', leaf.emit()
     except Unsupported:
         return 'unsupported', None
-    return 'leaf', leaf.emit()
 
 
 def convert(source, ranges, externals, report, symbols):

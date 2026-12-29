@@ -75,8 +75,9 @@ class LiftTests(unittest.TestCase):
     def test_return_delay_slot_reads_previous_result(self):
         kind, text = lift.lift('100008', body(READ + '\n', WRITE + ' '))
         self.assertEqual(kind, 'leaf')
-        self.assertIn('bozo::sx32(memory.read<uint32_t>((uint32_t(cpu.r[4].ud[0]) + 0x20u)))', text)
-        self.assertIn('memory.write<uint32_t>(uint32_t(cpu.r[4].ud[0]), uint32_t(value0))', text)
+        self.assertIn('const auto object0 = memory.view(uint32_t(cpu.r[4].ud[0]), 0x24u);', text)
+        self.assertIn('bozo::sx32(memory.read<uint32_t>(object0, 0x20u))', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u, uint32_t(value0))', text)
         self.assertIn('cpu.r[2].ud[0] = value0;', text)
 
     def test_fpu_bits_and_multiple_definitions(self):
@@ -112,7 +113,8 @@ class LiftTests(unittest.TestCase):
         self.assertEqual(kind, 'leaf')
         self.assertEqual(symbols, {0x46e608: 'frameNumber'})
         self.assertIn('memory.read<uint32_t>(sc3::decomp::globals::frameNumber)', text)
-        self.assertIn('memory.write<uint32_t>(uint32_t(value2)', text)
+        self.assertIn('memory.view(uint32_t(value2), 0x4u)', text)
+        self.assertIn('memory.write<uint32_t>(object0, 0x0u,', text)
         kind, text = lift.lift('100008', body('BZ_D(4) = 0x46e608ull;\n', WRITE + ' '), symbols)
         self.assertIn('memory.write<uint32_t>(sc3::decomp::globals::frameNumber', text)
         self.assertEqual(len(symbols), 1)
