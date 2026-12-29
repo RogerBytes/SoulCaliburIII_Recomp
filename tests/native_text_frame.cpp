@@ -48,6 +48,27 @@ static void checkFrame(uint8_t *ram, uint32_t sp)
     frame.append('C', unexpected);
     frame.terminate();
     assert(read(sp + 0x10) == 0x434241 && frame.output() == sp + 0x13);
+    set(layout, 0x12345678u);
+    frame.clearBuffer();
+    for (unsigned i = 0; i < 1023; ++i)
+        frame.append('x', unexpected);
+    frame.terminate();
+    assert(read(frame.buffer() + 1020) == 0x00787878 && read(layout) == 0x12345678u);
+    unsigned runs = 0;
+    frame.append('y', [&] {
+        assert(frame.output() == layout - 1);
+        assert(read(frame.buffer() + 1020) == 0x00787878);
+        ++runs;
+    });
+    frame.terminate();
+    assert(runs == 1 && read(frame.buffer()) == 'y' && read(layout) == 0x12345678u);
+    set(layout + 0x60, layout);
+    frame.terminate();
+    assert(!frame.hasText() && frame.output() == frame.buffer() && read(layout) == 0x12345678u);
+    set(layout + 0x60, frame.buffer() - 1);
+    set(frame.buffer() - 1, uint8_t{0x73});
+    frame.append('z', unexpected);
+    assert(read(frame.buffer()) == 'z' && memory::load<uint8_t>(ram, offset(frame.buffer() - 1)) == 0x73);
     set(layout + 0x10, -0.5f);
     set(layout + 0x14, 0x2010u);
     set(layout + 0x18, 0x70003fe8u);
