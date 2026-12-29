@@ -132,7 +132,9 @@ static void checkRedirectedStores(uint8_t *ram)
         return nullptr;
     };
     sc3::decomp::Memory trial{ram};
-    trial.write<uint64_t>(0x2000, 0x1122334455667788ull);
+    auto wide = trial.view(0x2000, 32);
+    assert(!wide.bound());
+    trial.write<uint64_t>(wide, 0, 0x1122334455667788ull);
     trial.write<uint32_t>(0x3004, 0xaabbccddu);
     assert(trial.read<uint32_t>(0x3002) == 0xccdd5566u);
     assert(trial.valid && trial.count == 1 && !trial.matches());
@@ -144,6 +146,47 @@ static void checkRedirectedStores(uint8_t *ram)
     assert(value == 0xaabbccdd55667788ull);
     assert(bozo::decomp::load<uint64_t>(ram, 0x2000) == 0);
     assert(bozo::decomp::load<uint64_t>(ram, 0x3000) == 0);
+}
+
+static void checkViews(uint8_t *ram, bool native)
+{
+    using sc3::decomp::Memory;
+    constexpr uint32_t address = bozo::kRamSize - 0x100000;
+    Memory trial{ram};
+    auto object = trial.view(address, 12);
+    assert(object.bound() && !object.fallback);
+    trial.write<uint32_t>(object, 4, 0x11223344);
+    auto alias = trial.view(address + 6, 2);
+    assert(trial.read<uint16_t>(alias, 0) == 0x1122);
+    trial.write<uint8_t>(alias, 1, 0xaa);
+    assert(trial.read<uint32_t>(address + 4) == 0xaa223344);
+    assert(trial.valid && trial.count == 1);
+    trial.commit();
+    assert(trial.matches());
+
+    Memory split{ram};
+    auto across = split.view(address - 8, 16);
+    assert(across.bound() == !native);
+    split.write<uint32_t>(across, 7, 0xabcddcba);
+    assert(split.read<uint16_t>(object, 0) == 0xcddc);
+    assert(split.valid && split.count == (native ? 2 : 1));
+
+    Memory end{ram};
+    auto shortBlock = end.view(bozo::kRamSize - 4, 32);
+    assert(!shortBlock.bound());
+    end.write<uint32_t>(shortBlock, 0, 99);
+    assert(end.valid && end.read<uint32_t>(shortBlock, 0) == 99);
+    end.read<uint32_t>(shortBlock, 4);
+    assert(!end.valid);
+
+    Memory bounds{ram};
+    auto small = bounds.view(bozo::kScratchpadBase, 4);
+    assert(small.bound());
+    bounds.write<uint32_t>(small, 1, 0u);
+    assert(!bounds.valid && !bounds.count);
+    Memory overflow{ram};
+    overflow.read<uint8_t>(overflow.view(address, 16), 0xffffffffu);
+    assert(!overflow.valid);
 }
 
 static void checkGlobals(uint8_t *ram, bool native)
@@ -208,6 +251,7 @@ static void check(bool native)
         assert(trial.matches());
     }
     checkRedirectedStores(ram);
+    checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);
     sc3::decomp::Memory split{ram};
     constexpr uint32_t pageEnd = bozo::kRamSize - 0x40000;

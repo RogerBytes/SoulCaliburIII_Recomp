@@ -86,6 +86,20 @@ class LiftTests(unittest.TestCase):
         self.assertIn('const uint32_t value1 = value0 ^ 0x1u;', text)
         self.assertEqual(text.count('cpu.fu[0] ='), 1)
 
+    def test_interleaved_views_rebase_signed_fields_and_follow_register_versions(self):
+        steps = [READ, WRITE.replace('BZ_W(4)', 'BZ_W(5)'),
+                 READ.replace('0x20u', '0xfffffffcu').replace('uint32_t', 'uint16_t'),
+                 'BZ_D(4) = BZ_D(2);', WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertEqual(text.count('memory.view('), 3)
+        self.assertIn('object0 = memory.view(uint32_t(cpu.r[4].ud[0]) - 0x4u, 0x28u)', text)
+        self.assertIn('memory.read<uint32_t>(object0, 0x24u)', text)
+        self.assertIn('memory.write<uint32_t>(object1, 0x0u, uint32_t(value0))', text)
+        self.assertIn('memory.read<uint16_t>(object0, 0x0u)', text)
+        self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value3)'))
+        self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
+
     def test_multiple_stores_include_the_return_delay_slot(self):
         statements = (WRITE + '\n') * 7 + 'BZ_D(2) = BZ_D(5);\n'
         kind, text = lift.lift('100008', body(statements, WRITE + ' '))
