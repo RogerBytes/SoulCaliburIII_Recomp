@@ -26,6 +26,7 @@ MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 POINTER = r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))'
 LOAD = re.compile(MEMORY.format('load') + POINTER + r'\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
+PARTIAL = re.compile(r'(?:BZ_D\((\d+)\) = )?bozo::([ls][wd][lr])\(rdram, ctx, rt, ' + POINTER + r', (BZ_D\(\d+\))\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
 MOVE = re.compile(r'if \((BZ_D\(\d+\)) (==|!=) 0\) BZ_D\((\d+)\) = (BZ_D\(\d+\))')
 HILO = r'\(ctx->hi(1?), ctx->lo\1, BZ_W\(\d+\), BZ_W\(\d+\)\)'
@@ -171,9 +172,9 @@ class Leaf:
         return None
 
     def address(self, expr, width):
-        return self.location(expr, int(width[4:-2]) // 8)
+        return self.location(expr, int(width[4:-2]) // 8)[0]
 
-    def location(self, expr, size):
+    def location(self, expr, size, mask=0):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
@@ -182,19 +183,29 @@ class Leaf:
             value = self.constants.get(reg)
             if value is not None:
                 addr = (value + displacement) & 0xffffffff
+                lane = addr & mask
+                addr &= ~mask
                 if DATA <= addr < DATA_END or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
-                    return f'sc3::decomp::globals::{name}'
+                    return f'sc3::decomp::globals::{name}', f'{lane}u'
             source, offset = self.origin(reg)
             displacement = (offset + displacement) & 0xffffffff
         else:
             source, displacement = self.value(expr), 0
+        lane = '0u'
+        if mask:
+            low = displacement & mask
+            displacement &= ~mask
+            if low:
+                source = f'({source} + {low}u)'
+            lane = f'{source} & {mask}u'
+            source = f'({source} & ~{mask}u)'
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
-        return self.views[source].use(len(self.lines), displacement, size)
+        return self.views[source].use(len(self.lines), displacement, size), lane
 
     def write(self, kind, address, value):
         if self.stores == 128:
@@ -227,6 +238,21 @@ class Leaf:
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
+        partial = PARTIAL.fullmatch(text)
+        if partial:
+            dest, op, address, operand = partial.groups()
+            if bool(dest) != op.startswith('l'):
+                raise Unsupported
+            size = 8 if op[1] == 'd' else 4
+            kind = f'uint{size * 8}_t'
+            field, lane = self.location(address, size, size - 1)
+            word = f'memory.read<{kind}>({field})'
+            merged = f'bozo::unaligned::{op}({word}, {lane}, {self.value(operand)})'
+            if dest:
+                self.define('D', dest, merged)
+            else:
+                self.write(kind, field, merged)
+            return
         if any(pattern.fullmatch(text) for pattern in (DIVISION, PRODUCT, FLOAT_COMPARE, FLOAT_ACCUMULATE)):
             self.lines.append(self.operation(text) + ';')
             return
