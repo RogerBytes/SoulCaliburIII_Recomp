@@ -173,6 +173,9 @@ native builds use BozoEngine's configured size for RAM masks and bounds checks. 
 a 64 MiB flat build the port keeps 0x02001234 distinct from 0x1234. The v1 plugin API still
 advertises its original 32 MiB window.
 
+`ramOffset` in `sc3_ram.h` maps main RAM aliases for disc reads, mesh links and frame hooks.
+Draw commands that accept scratchpad links select the 16 KiB scratchpad before mapping main RAM.
+Texture CALL commands use main RAM even when a link has the scratchpad prefix.
 `SC3_TRACE_CLOCKS` aligns the supplied addresses to words using the configured RAM mask.
 Startup looks for scene tasks in the scratchpad first. A search for a nonzero update function
 skips unallocated heap pages. The task may cross page boundaries, and a matching sequence
@@ -224,6 +227,9 @@ copy, fading and scanline timing. The pointer can change as the game runs. The s
 use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and screen vectors,
 and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
 links and can observe those updates through their original data layout.
+
+`DepthImage` holds up to 64 by 64 pixels on the host. A single transfer writes the image
+only when every pixel fits in main RAM. The destination can span native heap pages.
 
 `DisplaySettings` reads brightness, fade and scanline marks across heap page boundaries.
 `VideoSignals` shares field parity, camera zoom and the line count with the timing hooks.
