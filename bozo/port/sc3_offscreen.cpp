@@ -458,9 +458,9 @@ namespace sc3::offscreen
             const memory::ShadowVolume object(rdram, getRegU32(ctx, 4));
             if (!object.active())
                 return;
-            uint32_t entry = object.entries();
+            const auto strip = object.vertices();
             const uint32_t count = std::min<uint32_t>(object.count(), 0xF7u);
-            if (entry == 0u || (entry & 0xFu) != 0u)
+            if (!strip || !strip.aligned())
                 return;
             float m[16];
             uint32_t matrix = memory::DrawView::active(g_rdram).offscreenMatrixLink();
@@ -478,9 +478,11 @@ namespace sc3::offscreen
             auto up = std::make_shared<std::vector<bozo::render::Vertex>>(), down = std::make_shared<std::vector<bozo::render::Vertex>>();
             bozo::render::Vertex history[2];
             V4 p17, p18;
-            for (uint32_t i = 0; i < count; ++i, entry += 0x40u)
+            for (uint32_t i = 0; i < count; ++i)
             {
-                const float x = peekFloat(entry + 0x10u), y = peekFloat(entry + 0x14u), z = peekFloat(entry + 0x18u);
+                const auto entry = strip[i];
+                const auto position = entry.position();
+                const float x = position[0], y = position[1], z = position[2];
                 V4 v;
                 v.x = m[12] + m[0] * x + m[4] * y + m[8] * z;
                 v.y = m[13] + m[1] * x + m[5] * y + m[9] * z;
@@ -508,7 +510,7 @@ namespace sc3::offscreen
                 g.y = static_cast<float>(iy) / 16.0f;
                 g.z = static_cast<float>((static_cast<uint32_t>(iz) >> 4) & 0xFFFFFFu);
                 g.rgba = 0x80808080u;
-                if (peek32(entry + 0xCu) != 0u)
+                if (entry.restart() != 0u)
                 {
                     p18 = p17;
                     p17 = v;
