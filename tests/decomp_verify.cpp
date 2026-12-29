@@ -29,7 +29,7 @@ struct Resume
 struct Loop
 {
     sc3::decomp::Leaf step, finish;
-    uint32_t pc, cycles;
+    uint32_t pc, cycles, cleanup;
 };
 
 struct Case
@@ -332,6 +332,53 @@ int main()
                 uint32_t entry = 0;
                 if (item.loop.step)
                 {
+                    if (item.loop.cleanup && pattern == 0 && i < 3)
+                    {
+                        constexpr uint32_t base = 0x810000;
+                        const uint32_t length = 2 - i;
+                        input.r[4].ud[0] = base;
+                        if (item.address == 0x226488)
+                        {
+                            input.r[5].ud[0] = 0x820000;
+                            input.r[6].ud[0] = 0;
+                            input.r[7].ud[0] = length;
+                            input.r[8].ud[0] = 4;
+                        }
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            using bozo::decomp::store;
+                            switch (item.address)
+                            {
+                            case 0x1a02a0:
+                                store<uint16_t>(image, base, i == 2 ? 0xffff : 0);
+                                store<uint16_t>(image, base + 8, i == 1 ? 0xffff : 0);
+                                break;
+                            case 0x2cd270: store<uint8_t>(image, 0x5a7c38, i == 2 ? 0xff : 0); break;
+                            case 0x2e8930:
+                            case 0x2e8f60:
+                            case 0x44ad68:
+                                store<uint8_t>(image, base + (item.address == 0x2e8930 ? 0x144 : 0xa4), length);
+                                store<uint32_t>(image, base + (item.address == 0x2e8930 ? 0x50 : 0x5c), 0x820000);
+                                break;
+                            case 0x39a1e0:
+                            case 0x39a250:
+                                store<uint32_t>(image, 0x62d7b4, length);
+                                store<uint32_t>(image, 0x54d248, base);
+                                break;
+                            case 0x39fe48:
+                                store<uint32_t>(image, 0x54d244, 0x820000);
+                                store<uint32_t>(image, 0x821a48, length);
+                                break;
+                            case 0x44f108:
+                                store<uint8_t>(image, base + 0x110, length);
+                                store<uint32_t>(image, base + 0x108, 0x820000);
+                                store<uint32_t>(image, base + 0x10c, 0x830000);
+                                break;
+                            }
+                        }
+                    }
+                    if (item.loop.cleanup && i % 10 == 7)
+                        entry = item.loop.cleanup;
                     if (i % 5 == 4)
                     {
                         entry = item.loop.pc;
@@ -462,12 +509,16 @@ int main()
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
                 bool skipCalls = false;
+                bool skipLoop = false;
                 if (item.loop.step)
                 {
                     probe.pc = entry ? entry : item.address;
                     if (!entry)
                         item.leaf(memory, probe);
-                    while (memory.valid)
+                    skipLoop = item.loop.cleanup && (entry == item.loop.cleanup || memory.transfer);
+                    if (skipLoop)
+                        item.loop.finish(memory, probe);
+                    while (memory.valid && !skipLoop)
                     {
                         memory.transfer = 0;
                         item.loop.step(memory, probe);
@@ -580,8 +631,13 @@ int main()
                 ++checked[n];
                 if (item.loop.step)
                 {
-                    loopPaths[n] |= entry ? 1u : 2u;
-                    loopPaths[n] |= copy.leaving ? 4u : 8u;
+                    if (skipLoop)
+                        loopPaths[n] |= entry ? 16u : 32u;
+                    else
+                    {
+                        loopPaths[n] |= entry ? 1u : 2u;
+                        loopPaths[n] |= copy.leaving ? 4u : 8u;
+                    }
                 }
                 if (skipCalls)
                     bypassed[n] = true;
@@ -599,7 +655,7 @@ int main()
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
     {
-        if (cases[i].loop.step && loopPaths[i] != 15u)
+        if (cases[i].loop.step && loopPaths[i] != (cases[i].loop.cleanup ? 63u : 15u))
         {
             std::fprintf(stderr, "no valid loop path at 0x%x (mask 0x%x)\n", cases[i].address, loopPaths[i]);
             ++missed;
