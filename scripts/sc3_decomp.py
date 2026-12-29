@@ -797,8 +797,9 @@ def guarded_prefix(setup, guard, staged, *, bypass='1u'):
     return '\n'.join(code), setup[branch + 1:], head.stores
 
 
-def prepare_link(leaf, offset, delay):
-    leaf.define('D', '31', f'cpu.pc + 0x{offset:x}u')
+def prepare_link(leaf, offset, delay, *, rejoin=False):
+    base = 'memory.linkBase(cpu)' if rejoin else 'cpu.pc'
+    leaf.define('D', '31', f'{base} + 0x{offset:x}u')
     if delay.strip():
         leaf.statements([delay])
 
@@ -983,6 +984,15 @@ def lift_call(address, prologue, code, targets, symbols):
             guard = target
             guarded_blocks.add(sum(call.end() <= jump.start() for call in calls))
     dispatch = {}
+    rejoin = None
+    if not guard and targets == resumes:
+        for i, call in enumerate(calls[:-1]):
+            start = calls[i - 1].end() if i else 0
+            if f'goto L_{resumes[i]};' in code[start:call.start()]:
+                guard = resumes[i]
+                guarded_blocks.add(i)
+                rejoin = i + 1
+                break
     tail = TAIL.search(final) if not internal else None
     if tail and guard:
         return None
@@ -1040,7 +1050,7 @@ def lift_call(address, prologue, code, targets, symbols):
                     destination = before.value(f'BZ_W({register})')
                     before.lines.append(f'memory.transfer = {destination};')
                     raw += ' return target; }'
-                prepare_link(before, offset, call['delay'])
+                prepare_link(before, offset, call['delay'], rejoin=len(blocks) == rejoin)
                 lifted = before.emit()
                 if prefix:
                     raw = raw.replace(f'goto L_{guard};', 'return sc3::decomp::skipCall;')
@@ -1088,6 +1098,11 @@ def lift_call(address, prologue, code, targets, symbols):
     symbols.update(staged)
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     helpers = []
+    bypass = f'goto L_{guard};'
+    if rejoin:
+        base = resumes[rejoin - 2] if rejoin > 1 else address
+        distance = int(guard, 16) - int(base, 16)
+        bypass = f'{{ bindings.skippedBytes = 0x{distance:x}u; goto L_{guard}; }}'
     driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::Bindings bindings;{prologue}']
     for i, (raw, lifted, transfer) in enumerate(blocks):
         original = block_name(address, i, original=True)
@@ -1119,13 +1134,13 @@ dispatch:;
             driver.append(f'        const auto destination = sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, '
                           f'{original}, {replacement}, sc3::decomp::Exit::Continue, &bindings);')
             if i in guarded_blocks:
-                driver.append(f'        if (destination == sc3::decomp::skipCall) goto L_{guard};')
+                driver.append(f'        if (destination == sc3::decomp::skipCall) {bypass}')
             driver.append('        const auto target = static_cast<uint32_t>(destination);')
             driver.append('        ' + transfer)
             continue
         if i in guarded_blocks:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
-                          f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')
+                          f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) {bypass}')
             driver.append('    ' + transfer)
             continue
         exit_kind = 'Continue' if transfer else 'Return'
@@ -1134,6 +1149,8 @@ dispatch:;
         if transfer:
             driver.append('    ' + transfer)
     kind = 'call-dispatch' if dispatch else 'call-guard' if guard else 'call-tail' if tail else 'call'
+    if rejoin:
+        kind = 'call-rejoin'
     return kind, '\n'.join(helpers + driver + ['}'])
 
 
@@ -1238,7 +1255,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind in ('call', 'call-tail', 'call-guard', 'call-dispatch', 'guarded', 'loop'):
+        if kind in ('call', 'call-tail', 'call-guard', 'call-rejoin', 'call-dispatch', 'guarded', 'loop'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''

@@ -100,7 +100,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'call-dispatch', 'guarded', 'conditional', 'loop',
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'call-rejoin', 'call-dispatch', 'guarded', 'conditional', 'loop',
                     'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
@@ -115,7 +115,7 @@ def write_cases(folder, count, out):
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
             tail = expected.get(start) in ('tail', 'call-tail')
             routes = expected.get(start) == 'call-dispatch'
-            call = routes or expected.get(start) in ('call', 'call-tail', 'call-guard')
+            call = routes or expected.get(start) in ('call', 'call-tail', 'call-guard', 'call-rejoin')
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
@@ -141,6 +141,14 @@ def write_cases(folder, count, out):
                 extra = f', {resumes}'
                 if routes:
                     extra += ', true'
+                if expected[start] == 'call-rejoin':
+                    code = originals[address].split('default: bozo_resume_failed')[-1]
+                    targets = re.findall(r'goto L_([0-9a-f]+);', code)
+                    calls = CHECKPOINT.findall(code)
+                    block = code.partition('goto L_')[0].count('bozo::checkpoint(')
+                    if block + 1 >= len(calls) or targets != [calls[block][-1]]:
+                        raise ValueError('invalid checkpoint rejoin')
+                    extra += f', false, nullptr, false, {1 << block}, {{}}, true'
                 if expected[start] == 'call-guard':
                     source = originals[address]
                     calls = CHECKPOINT.findall(source)

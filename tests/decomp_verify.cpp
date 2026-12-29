@@ -44,6 +44,7 @@ struct Case
     bool joinsResume = false;
     unsigned guards = 0;
     Loop loop{};
+    bool rejoin = false;
 };
 static unsigned tailCalls;
 enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
@@ -208,6 +209,10 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
         switch (item.address)
         {
         case 0x1212f8: input.r[5].ud[0] = alternate ? ~uint64_t{} : 0; break;
+        case 0x1cac78:
+            input.r[4].ud[0] = input.r[17].ud[0] = base;
+            store<uint16_t>(image, base + 0x12, alternate ? 0xff : 0);
+            break;
         case 0x1d2660:
             input.r[2].ud[0] = callResult = base;
             store<uint32_t>(image, base + 4, alternate ? 0 : 0xffffffffu);
@@ -271,6 +276,9 @@ static void prepareGuard(const Case &item, int i, R5900Context &input, uint8_t *
         case 0x4196f0: callResult = alternate ? 0xffffffff80000000ull : 0; break;
         case 0x43bdf8:
         case 0x43f668: input.r[2].ud[0] = 1; break;
+        case 0x4432a0:
+            input.r[4].ud[0] = input.r[16].ud[0] = alternate ? ~uint64_t{} : 0;
+            break;
         case 0x4463e8:
         case 0x4465a8:
         case 0x446770:
@@ -693,7 +701,7 @@ int main()
                             alternateFloats = i < 12;
                         }
                     }
-                    if (item.cleanup && pattern == 0 && i < 12)
+                    if (item.guards && pattern == 0 && i < 12)
                         prepareGuard(item, i, input, ram.data(), actual.data());
                     if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
                     {
@@ -740,7 +748,11 @@ int main()
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
+                sc3::decomp::Memory::Bindings bindings;
+                if (item.rejoin)
+                    memory.bindings = &bindings;
                 unsigned skipped = 0;
+                unsigned predictedCalls = 0;
                 bool skipLoop = false;
                 if (item.loop.step)
                 {
@@ -779,9 +791,16 @@ int main()
                     };
                     skipped = bypass(first);
                     bool finished = true;
-                    for (size_t j = first; !skipped && j < item.resumes.size(); ++j)
+                    for (size_t j = first; (!skipped || item.rejoin) && j < item.resumes.size(); ++j)
                     {
-                        if (flow == Flow::Yield && j == stop)
+                        if (skipped & (1u << j))
+                        {
+                            bindings.skippedBytes = item.resumes[j].pc - probe.pc;
+                            memory.transfer = 0;
+                            item.resumes[j].continuation(memory, probe);
+                            continue;
+                        }
+                        if (bozo::checkpoint(actual.data(), &probe, nullptr, item.resumes[j].cycles, item.resumes[j].pc))
                         {
                             finished = false;
                             break;
@@ -794,8 +813,9 @@ int main()
                         }
                         memory.transfer = 0;
                         item.resumes[j].continuation(memory, probe);
-                        skipped = bypass(j + 1);
+                        skipped |= bypass(j + 1);
                     }
+                    predictedCalls = calls;
                     if (item.cleanup && finished && (!item.joinsResume || skipped))
                         item.cleanup(memory, probe);
                 }
@@ -848,7 +868,9 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
-                    if (skipped)
+                    if (skipped && item.rejoin)
+                        count = predictedCalls;
+                    else if (skipped)
                         count = std::countr_zero(skipped) - (flow == Flow::Resume ? stop + 1 : 0);
                     const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
                     const auto transfer = item.guarded ? memory.transfer : item.tails;

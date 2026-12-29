@@ -138,8 +138,14 @@ namespace sc3::decomp
         struct Bindings
         {
             BoundSpan frame, record;
+            uint32_t skippedBytes = 0;
         };
         Bindings *bindings = nullptr;
+
+        uint32_t linkBase(const R5900Context &cpu) const
+        {
+            return cpu.pc + (bindings ? bindings->skippedBytes : 0u);
+        }
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
         View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
