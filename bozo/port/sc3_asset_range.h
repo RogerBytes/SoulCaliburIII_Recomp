@@ -11,9 +11,14 @@ namespace sc3::memory
     {
         uint32_t begin = 0, end = 0;
 
+        static constexpr bool fits(uint32_t start, uint32_t size)
+        {
+            return start < kRamBytes && size && size <= kRamBytes - start;
+        }
+
         static constexpr AssetRange fromSize(uint32_t start, uint32_t size)
         {
-            if (start >= kRamBytes || size > kRamBytes - start)
+            if (!fits(start, size))
                 return {};
             return {start, start + size};
         }

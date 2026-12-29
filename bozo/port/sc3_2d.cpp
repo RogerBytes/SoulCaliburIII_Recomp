@@ -388,8 +388,8 @@ namespace sc3
         {
             State &s = g_state;
             const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
-            const uint32_t w = packed.width, h = packed.height, want = w * h * 4u;
-            if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
+            const uint32_t w = packed.width, h = packed.height, want = memory::PictureSource::byteCount(w, h);
+            if (psm != 0u || want < 256u * 256u * 4u || !s.rdram)
                 return nullptr;
             auto [blank, fresh] = s.blankPages.try_emplace({image.index, block - image.base, tbp}, false);
             if (fresh)
@@ -613,7 +613,7 @@ namespace sc3
                 return {};
             const uint32_t bytes = out.width * out.height * 4;
             const uint32_t at = buffer->second;
-            if (!at || at > kRamMask + 1u - bytes)
+            if (!at || !memory::AssetRange::fits(at, bytes))
                 return {};
             std::vector<uint8_t> scratch;
             const auto *pixels = sc3::memory::buffer(s.rdram, at, bytes, scratch);
@@ -735,7 +735,7 @@ namespace sc3
         void movieCopy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t handle = getRegU32(ctx, 4), dest = getRegU32(ctx, 6) & kRamMask;
+            const uint32_t handle = getRegU32(ctx, 4), dest = memory::assetOffset(getRegU32(ctx, 6));
             if (!s.moviePictures)
             {
                 callOriginal(addr::MovieCopy, rdram, ctx, runtime);
@@ -750,7 +750,7 @@ namespace sc3
         void filePixels(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
+            const uint32_t pixels = memory::assetOffset(getRegU32(ctx, 4)), file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
             if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !textureFile(file).valid())
