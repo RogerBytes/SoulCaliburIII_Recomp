@@ -1202,17 +1202,18 @@ def lift(address, body, symbols=None):
     lines = code.splitlines()
     if lines and re.fullmatch(DISPATCH, lines[-1].strip()):
         lines.pop()
-    ret = RETURN.fullmatch(lines.pop().strip()) if lines else None
-    if not ret:
-        return 'control-flow', None
+    ret = RETURN.fullmatch(lines[-1].strip()) if lines else None
     statements = [line.strip() for line in lines]
-    if targets:
+    if targets and statements and (ret or TERMINAL.search(statements[-1])):
         try:
-            choice = guarded(address, prologue, statements + [ret[0]], targets, symbols)
+            choice = guarded(address, prologue, statements, targets, symbols)
             if choice:
                 return 'guarded', choice
         except Unsupported:
             return 'unsupported', None
+    if not ret:
+        return 'control-flow', None
+    statements.pop()
     if ret[1].strip():
         statements.append(ret[1].strip())
     if not statements:

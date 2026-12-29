@@ -38,8 +38,7 @@ def call_case(pair, source, address, *, tail=False, routes=False):
         original = source[:match.start()] + '++tailCalls;'
         pair = pair.rsplit('\n', 2)[0] + '\n    ++tailCalls;\n}'
     elif routes:
-        original = re.sub(r'\n\s*' + TRANSFER + r'\s*\Z', '', source)
-        pair, original = stub_transfers(pair, original)
+        pair, original = stub_transfers(pair, source)
     else:
         end = 'ctx->pc = target; return; }'
         original = source[:source.rindex(end) + len(end)]
@@ -55,7 +54,8 @@ def call_case(pair, source, address, *, tail=False, routes=False):
     return code, f'resumes_0x{address}'
 
 
-def stub_transfers(pair, original):
+def stub_transfers(pair, source):
+    original = re.sub(r'\n\s*' + TRANSFER + r'\s*\Z', '', source)
     transfer = re.compile(TRANSFER + ' return;')
     calls = transfer.findall(original)
     if not calls or transfer.findall(pair) != calls:
@@ -69,8 +69,7 @@ def stub_transfers(pair, original):
 
 
 def guarded_case(pair, source, address):
-    end = 'ctx->pc = target; return; }'
-    pair, original = stub_transfers(pair, source[:source.rindex(end) + len(end)])
+    pair, original = stub_transfers(pair, source)
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     return reference + '{' + original + '\n}\n' + pair
 
