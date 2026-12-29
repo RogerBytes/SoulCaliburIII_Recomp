@@ -164,6 +164,22 @@ int main()
                     }
                 }
 
+                const bool sharedExit = item.address == 0x2cbfc8 && i < 4;
+                constexpr uint32_t record = bozo::kRamSize - 0x40008;
+                if (sharedExit)
+                {
+                    constexpr uint32_t object = bozo::kRamSize - 0x100, table = 0x800000;
+                    input.r[4].ud[0] = record;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint32_t>(image, record, object);
+                        bozo::decomp::store<uint32_t>(image, record + 4, 1 + (i & 1));
+                        bozo::decomp::store<uint8_t>(image, object + 0x26, i >> 1);
+                        bozo::decomp::store<uint32_t>(image, 0x53cc8c, table);
+                        bozo::decomp::store<uint32_t>(image, table, 0x1234);
+                        bozo::decomp::store<uint32_t>(image, table + 4, 0x5678);
+                    }
+                }
                 const bool guardedStore = item.address == 0x3c98f8 && i < 4;
                 if (guardedStore)
                 {
@@ -188,7 +204,10 @@ int main()
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
                 item.leaf(memory, probe);
-                if ((guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
+                if ((sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
+                                    memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
+                                    memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
+                    (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
                     (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
                 {
                     std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);

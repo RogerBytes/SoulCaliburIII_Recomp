@@ -52,18 +52,37 @@ class Unsupported(Exception):
 
 DIRECT = re.compile(r'(?:BZ_W\((\d+)\)|\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\))')
 ADD_IMMEDIATE = re.compile(r'bozo::sx32\(BZ_W\((\d+)\) \+ (0x[0-9a-f]+)u\)')
+COPY = re.compile(r'BZ_D\((\d+)\)(?: \+ BZ_D\(0\))?')
 OR_IMMEDIATE = re.compile(r'BZ_D\((\d+)\) \| (0x[0-9a-f]+)ull')
 
 
+DATA = 0x467100
+DATA_END = 0x6556c0
+FRAME = 0x46e5c0
+ALLOCATOR = 0x470fe0
 SCRATCHPAD = 0x70000000
 SCRATCHPAD_END = SCRATCHPAD + 0x4000
 
 GLOBAL_NAMES = {
     0x46e5ce: 'finished', 0x46e5d1: 'inlineByte', 0x46e5db: 'noPackets', 0x46e5dc: 'overBudget',
     0x46e5dd: 'skipped', 0x46e608: 'frameNumber', 0x46e60c: 'finishCount',
+    0x470ff0: 'heapCapacity', 0x470ff4: 'heapAllocated', 0x471000: 'heapUsed',
+    0x471030: 'heapStatus', 0x471080: 'heapCursor',
     SCRATCHPAD + 0x24: 'shadowTask', SCRATCHPAD + 0x30: 'movieState',
     SCRATCHPAD + 0x2b0: 'scrollU', SCRATCHPAD + 0x2b4: 'scrollV', SCRATCHPAD + 0x1bfc: 'partFlags',
 }
+
+
+def binding(address):
+    if SCRATCHPAD <= address < SCRATCHPAD_END:
+        return f'Scratchpad<0x{address - SCRATCHPAD:x}u>'
+    if FRAME <= address < FRAME + 0x50:
+        return f'FrameField<0x{address - FRAME:x}u>'
+    if ALLOCATOR <= address < ALLOCATOR + 0xb0:
+        return f'HeapField<0x{address - ALLOCATOR:x}u>'
+    if DATA <= address < DATA_END:
+        return f'DataField<0x{address - DATA:x}u>'
+    raise Unsupported
 
 
 class ObjectView:
@@ -73,7 +92,7 @@ class ObjectView:
         self.fields = []
 
     def use(self, line, displacement, width):
-        offset = int(displacement or '0', 16)
+        offset = displacement
         if offset >= 0x80000000:
             offset -= 0x100000000
         self.fields.append((line, offset, int(width[4:-2]) // 8))
@@ -100,12 +119,13 @@ class Leaf:
         self.values = {}
         self.stores = 0
         self.constants = {'0': 0}
+        self.origins = {}
         self.views = {}
 
     def constant_word(self, expr):
         if re.fullmatch(r'0x[0-9a-f]+ull', expr):
             return int(expr[:-3], 16) & 0xffffffff
-        copy = re.fullmatch(r'BZ_D\((\d+)\)', expr)
+        copy = COPY.fullmatch(expr)
         if copy:
             return self.constants.get(copy[1])
         add = ADD_IMMEDIATE.fullmatch(expr)
@@ -116,22 +136,40 @@ class Leaf:
             return (self.constants[union[1]] | int(union[2], 16)) & 0xffffffff
         return None
 
+    def origin(self, reg):
+        if reg in self.origins:
+            return self.origins[reg]
+        return self.value(f'BZ_W({reg})'), 0
+
+    def derived_pointer(self, expr):
+        copy = COPY.fullmatch(expr)
+        if copy:
+            return self.origin(copy[1])
+        add = ADD_IMMEDIATE.fullmatch(expr)
+        if add:
+            base, offset = self.origin(add[1])
+            return base, (offset + int(add[2], 16)) & 0xffffffff
+        return None
+
     def address(self, expr, width):
         direct = DIRECT.fullmatch(expr)
         if direct:
             reg, base, displacement = direct.groups()
-            value = self.constants.get(reg or base)
+            reg = reg or base
+            displacement = int(displacement or '0', 16)
+            value = self.constants.get(reg)
             if value is not None:
-                addr = (value + int(displacement or '0', 16)) & 0xffffffff
-                if 0x467100 <= addr < 0x6556c0 or SCRATCHPAD <= addr < SCRATCHPAD_END:
+                addr = (value + displacement) & 0xffffffff
+                if DATA <= addr < DATA_END or SCRATCHPAD <= addr < SCRATCHPAD_END:
                     if addr not in self.symbols and addr not in self.pending:
                         index = len(self.symbols) + len(self.pending)
                         self.pending[addr] = GLOBAL_NAMES.get(addr, f'field{index}')
                     name = self.symbols.get(addr) or self.pending[addr]
                     return f'sc3::decomp::globals::{name}'
-            source = self.value(f'BZ_W({reg or base})')
+            source, offset = self.origin(reg)
+            displacement = (offset + displacement) & 0xffffffff
         else:
-            source, displacement = self.value(expr), None
+            source, displacement = self.value(expr), 0
         if source not in self.views:
             self.views[source] = ObjectView(len(self.views), source)
         return self.views[source].use(len(self.lines), displacement, width)
@@ -175,6 +213,7 @@ class Leaf:
         if kind == 'D' and index in ('0', '31'):
             raise Unsupported
         constant = self.constant_word(expr) if kind == 'D' else None
+        origin = self.derived_pointer(expr) if kind == 'D' and constant is None else None
         load = LOAD.search(expr)
         if load:
             width, address = load.groups()
@@ -188,6 +227,9 @@ class Leaf:
         self.lines.append(f'const {width} {name} = {expr};')
         self.values[kind, index] = name
         if kind == 'D':
+            self.origins.pop(index, None)
+            if origin is not None:
+                self.origins[index] = origin
             self.constants.pop(index, None)
             if constant is not None:
                 self.constants[index] = constant
@@ -209,60 +251,64 @@ class Leaf:
         return '\n'.join('    ' + line for line in self.lines)
 
 
-def conditional(lines, target, symbols):
-    branch = next((i for i, line in enumerate(lines) if line.startswith('{ const bool c = ')), None)
-    label = f'L_{target}:;'
-    if branch is None or label not in lines:
+def conditional(lines, targets, symbols):
+    labels = {f'L_{target}:;': target for target in targets}
+    positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
+    if len(positions) != len(targets):
         raise Unsupported
-    split = lines.index(label)
-    match = BRANCH.fullmatch(lines[branch])
-    if not match or match[4] != target or split <= branch:
-        raise Unsupported
-    condition, delay, likely, _ = (part.strip() for part in match.groups())
-    if delay and likely:
-        raise Unsupported
-
     staged = symbols.copy()
-    prefix = Leaf(staged)
-    prefix.statements(lines[:branch])
-    prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
-    if delay:
-        prefix.statements([delay])
-    code = [prefix.emit()]
 
-    def arm(statements):
-        block = Leaf(staged)
-        block.constants = prefix.constants.copy()
-        block.stores = prefix.stores
-        block.statements(statements)
-        return block
+    def block(previous):
+        leaf = Leaf(staged)
+        if previous is not None:
+            leaf.constants = previous.constants.copy()
+            leaf.stores = previous.stores
+        return leaf
 
-    fallthrough = lines[branch + 1:split]
-    early = RETURN.fullmatch(fallthrough[-1]) if fallthrough else None
-    if early:
-        fallthrough.pop()
-        if early[1].strip():
-            fallthrough.append(early[1])
-    skipped = arm(fallthrough)
-    code.append('    if (!taken)\n    {')
-    code.append(indent(skipped.emit(), '    '))
-    if early:
-        code.append('        return;')
-    code.append('    }')
-    jumped = arm([likely] if likely else [])
-    if likely:
-        code.extend(['    else\n    {', indent(jumped.emit(), '    '), '    }'])
+    def span(start, end, previous):
+        prefix = block(previous)
+        branch = next((i for i in range(start, end) if lines[i].startswith('{ const bool c = ')), None)
+        if branch is None:
+            early = RETURN.fullmatch(lines[end - 1]) if start < end else None
+            prefix.statements(lines[start:end - 1] if early else lines[start:end])
+            if early:
+                if early[1].strip():
+                    prefix.statements([early[1]])
+                return prefix.emit() + '\n    return;', None
+            return prefix.emit(), prefix
 
-    suffix = Leaf(staged)
-    suffix.constants = jumped.constants.copy()
-    suffix.stores = jumped.stores
-    if not early:
-        suffix.constants = {k: v for k, v in jumped.constants.items() if skipped.constants.get(k) == v}
-        suffix.stores = max(skipped.stores, jumped.stores)
-    suffix.statements(lines[split + 1:])
-    code.extend(['    {', indent(suffix.emit(), '    '), '    }'])
+        match = BRANCH.fullmatch(lines[branch])
+        if not match:
+            raise Unsupported
+        condition, delay, likely, target = (part.strip() for part in match.groups())
+        split = positions.get(target, -1)
+        if not branch < split <= end or (delay and likely):
+            raise Unsupported
+        prefix.statements(lines[start:branch])
+        prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
+        if delay:
+            prefix.statements([delay])
+        code = [prefix.emit()]
+        fallthrough, skipped = span(branch + 1, split, prefix)
+        if fallthrough:
+            code.extend(['    if (!taken)\n    {', indent(fallthrough, '    '), '    }'])
+        joined = block(prefix)
+        if likely:
+            joined.statements([likely])
+            guard = 'else' if fallthrough else 'if (taken)'
+            code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
+        if skipped is not None:
+            joined.constants = {k: v for k, v in joined.constants.items() if skipped.constants.get(k) == v}
+            joined.stores = max(skipped.stores, joined.stores)
+        if split < end:
+            suffix, joined = span(split + 1, end, joined)
+            if suffix:
+                code.extend(['    {', indent(suffix, '    '), '    }'])
+        return '\n'.join(code), joined
+
+    code, _ = span(0, len(lines), None)
     symbols.update(staged)
-    return '\n'.join(code)
+    return code
 
 
 def lift(address, body, symbols=None):
@@ -291,12 +337,14 @@ def lift(address, body, symbols=None):
         }}
     }}
 """
-    resume = None
+    targets = []
     if not body.startswith(prologue):
-        resume = RESUME.search(body)
-        if not resume:
+        resumes = list(RESUME.finditer(body))
+        targets = [match[1] for match in resumes]
+        if not targets or len(targets) > 16 or body.count('const bool c = ') > 32:
             return 'other-entry', None
-        prologue = prologue.replace('        case ', resume[0] + '        case ')
+        cases = ''.join(match[0] for match in resumes)
+        prologue = prologue.replace('        case ', cases + '        case ')
         if not body.startswith(prologue):
             return 'other-entry', None
     code = body[len(prologue):].strip()
@@ -322,8 +370,8 @@ def lift(address, body, symbols=None):
     if symbols is None:
         symbols = {}
     try:
-        if resume:
-            return 'conditional', conditional(statements, resume[1], symbols)
+        if targets:
+            return 'conditional', conditional(statements, targets, symbols)
         leaf = Leaf(symbols)
         leaf.statements(statements)
         return 'leaf', leaf.emit()
@@ -377,9 +425,7 @@ def generate(folder, out, sources):
         raise ValueError(f'missing bodies: {len(ranges.keys() - report.keys())}')
     header = ['#pragma once', '#include "sc3_decomp.h"', '', 'namespace sc3::decomp::globals', '{']
     for address, name in symbols.items():
-        binding = (f'Scratchpad<0x{address - SCRATCHPAD:x}u>' if SCRATCHPAD <= address < SCRATCHPAD_END
-                   else f'Global<0x{address:x}u>')
-        header.append(f'    inline constexpr {binding} {name}{{}};')
+        header.append(f'    inline constexpr {binding(address)} {name}{{}};')
     header.append('}')
     (out / 'sc3_globals.h').write_text('\n'.join(header) + '\n', encoding='utf-8')
     lines = [f'0x{a:08x} 0x{ranges[a]:08x} {report[a]}\n' for a in sorted(report)]

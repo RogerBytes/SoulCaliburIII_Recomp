@@ -267,7 +267,8 @@ static void checkViews(uint8_t *ram, bool native)
 
 static void checkGlobals(uint8_t *ram, bool native)
 {
-    using sc3::decomp::Global;
+    using sc3::decomp::FrameField;
+    using sc3::decomp::HeapField;
     using sc3::decomp::Scratchpad;
     constexpr Scratchpad<0x24> shadowTask;
     constexpr uint32_t taskAddress = bozo::kScratchpadBase + 0x24;
@@ -284,8 +285,18 @@ static void checkGlobals(uint8_t *ram, bool native)
     sc3::decomp::Memory beyond{ram};
     beyond.write<uint32_t>(Scratchpad<0x3ffd>{}, 1);
     assert(!beyond.valid && !beyond.count);
-    constexpr Global<0x46e608> frameNumber;
-    constexpr Global<0x471080> cursor;
+    constexpr FrameField<offsetof(sc3::memory::FrameState, number)> frameNumber;
+    constexpr HeapField<offsetof(sc3::memory::HeapState, cursor)> cursor;
+    constexpr sc3::decomp::DataField<0> first;
+    constexpr sc3::decomp::DataField<sc3::memory::dataSize - 2> last;
+    sc3::decomp::Memory fields{ram};
+    fields.write<uint32_t>(first, 0x11223344);
+    fields.write<uint32_t>(last, 0xaabbccdd);
+    assert(fields.read<uint32_t>(sc3::memory::dataBase) == 0x11223344);
+    assert(fields.read<uint16_t>(0x6556c0) == 0xaabb);
+    assert(fields.valid && fields.count == (native ? 3 : 2));
+    fields.commit();
+    assert(fields.matches());
     sc3::decomp::Memory trial{ram};
     trial.write<uint32_t>(frameNumber, 72);
     trial.write<uint32_t>(cursor, 0x1234);
@@ -300,7 +311,7 @@ static void checkGlobals(uint8_t *ram, bool native)
         auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
         assert(storage->frame.number == 72 && storage->allocator.cursor == 0x641234);
         sc3::decomp::Memory crossing{ram};
-        crossing.write<uint32_t>(Global<0x46e60e>{}, 0x11223344);
+        crossing.write<uint32_t>(FrameField<0x4e>{}, 0x11223344);
         assert(crossing.valid && crossing.count == 2);
         assert(crossing.read<uint32_t>(0x46e60e) == 0x11223344);
         crossing.commit();

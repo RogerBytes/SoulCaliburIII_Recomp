@@ -48,10 +48,11 @@ start address, exclusive end and conversion decision. This counts generated bodi
 calls actually exercised. Generated files stay local.
 
 The generator also writes `sc3_globals.h` for constant references into the US global data region.
-It tracks the low 32 bits of literal values through register copies, immediate additions and bitwise OR
-with a constant. Other assignments clear that register's known value. Field displacements wrap at 32 bits.
-Native builds select the owning record or global block and its field offset at compile time.
-Flat builds and custom resolvers use the original address for these globals.
+The generator tracks the low 32 bits of literal values through register copies, immediate additions and
+bitwise OR with a constant. Other assignments clear that register's known value. Field displacements
+wrap at 32 bits. The header stores offsets relative to the frame, allocator, data segment or scratchpad.
+Native builds select the owning record or block at compile time. Flat storage, custom resolvers and
+accesses spanning two blocks can recover the original address at the memory boundary.
 The register values left for a generated caller keep their original bit patterns.
 
 Fixed references to the 16 KiB scratchpad use offsets from its own base. The generated
@@ -59,14 +60,17 @@ bindings for shadow tasks, movies, texture scroll and part flags follow the conf
 size. A custom resolver still sees the original address. A field that straddles the end of
 the scratchpad discards the trial before it can touch VU memory.
 
-For dynamic references the generator groups accesses by the register value in use at each instruction.
+For dynamic references the generator groups accesses by the source object within each straight-line
+block. Copies and constant pointer adjustments retain the original base and accumulate a displacement.
 The first access binds a view covering the lowest through highest byte used, including negative
-displacements. Reassigning the register starts a separate view. Each contiguous view holds a host
+displacements. Loading a new pointer starts a separate view. Each contiguous view holds a host
 pointer or a sparse page and offset. A view crossing a storage boundary or using a custom resolver
 retains the original base and resolves each field independently. Only the accessed fields need to
 be valid, so unused padding may extend past the end of RAM.
 
-The generator handles straight-line code and leaf routines with one forward integer branch.
+The generator handles straight-line code and leaf routines with nested or sequential forward integer
+branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
+targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
 while a branch-likely slot executes only on the taken path. Each path binds its own memory
 views. For example, the texture scroll routine at 0x10B2F8 skips all four scratchpad reads

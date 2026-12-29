@@ -5,14 +5,34 @@
 
 #include "bozo/recomp.h"
 #include "bozo/decomp/call.h"
+#include "../port/sc3_records.h"
 
 namespace sc3::decomp
 {
-    template<uint32_t Address>
-    struct Global {};
+    enum class Section { Data, Scratchpad };
+
+    template<Section Area, uint32_t Offset>
+    struct Field
+    {
+        static_assert(Offset < (Area == Section::Data ? memory::dataSize : bozo::kScratchpadSize));
+
+        static constexpr uint32_t guestAddress()
+        {
+            return (Area == Section::Data ? memory::dataBase : bozo::kScratchpadAt) + Offset;
+        }
+    };
 
     template<uint32_t Offset>
-    using Scratchpad = Global<bozo::kScratchpadAt + Offset>;
+    using DataField = Field<Section::Data, Offset>;
+
+    template<uint32_t Offset>
+    using FrameField = DataField<memory::frameBase - memory::dataBase + Offset>;
+
+    template<uint32_t Offset>
+    using HeapField = DataField<memory::heapStateBase - memory::dataBase + Offset>;
+
+    template<uint32_t Offset>
+    using Scratchpad = Field<Section::Scratchpad, Offset>;
 
     struct Memory
     {
@@ -89,12 +109,12 @@ namespace sc3::decomp
 
         View view(uint32_t address, uint32_t size);
 
-        template<uint32_t Size, uint32_t Address>
-        View view(Global<Address> field)
+        template<uint32_t Size, Section Area, uint32_t Offset>
+        View view(Field<Area, Offset> field)
         {
             if (auto *data = global<uint8_t[Size]>(field))
                 return {fieldBinding(*data), Size, 0};
-            return view(Address, Size);
+            return view(field.guestAddress(), Size);
         }
 
         template <typename T>
@@ -136,16 +156,16 @@ namespace sc3::decomp
                 stage(fieldBinding(field), &value, sizeof(T));
         }
 
-        template <typename T, uint32_t Address>
-        T read(Global<Address> field)
+        template <typename T, Section Area, uint32_t Offset>
+        T read(Field<Area, Offset> field)
         {
             if (auto *data = global<T>(field))
                 return sample<T>(fieldBinding(*data));
-            return read<T>(Address);
+            return read<T>(field.guestAddress());
         }
 
-        template <typename T, uint32_t Address>
-        void write(Global<Address> field, T value)
+        template <typename T, Section Area, uint32_t Offset>
+        void write(Field<Area, Offset> field, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
             if (auto *data = global<T>(field))
@@ -154,7 +174,7 @@ namespace sc3::decomp
                     stage(fieldBinding(*data), &value, sizeof(T));
                 return;
             }
-            write<T>(Address, value);
+            write<T>(field.guestAddress(), value);
         }
 
         template <typename T>
@@ -200,25 +220,25 @@ namespace sc3::decomp
             }
         }
 
-        template<typename T, uint32_t Address>
-        uint8_t *global(Global<Address>)
+        template<typename T, Section Area, uint32_t Offset>
+        uint8_t *global(Field<Area, Offset>)
         {
-            constexpr uint32_t offset = Address - bozo::kScratchpadAt;
-            if constexpr (offset < bozo::kScratchpadSize)
+            if (bozo::decomp::g_nativeAt)
+                return nullptr;
+            if constexpr (Area == Section::Scratchpad && sizeof(T) > bozo::kScratchpadSize - Offset)
+                return nullptr;
+#ifdef SC3_NATIVE_MEMORY
+            else if (memory::enabled)
             {
-                if (bozo::decomp::g_nativeAt || sizeof(T) > bozo::kScratchpadSize - offset)
-                    return nullptr;
-                constexpr uint32_t at = bozo::kScratchpadInFlat + offset;
-#ifdef SC3_NATIVE_MEMORY
-                if (sc3::memory::enabled)
-                    return reinterpret_cast<sc3::memory::Storage *>(ram)->span(at, sizeof(T));
-#endif
-                return ram + at;
+                auto *storage = reinterpret_cast<memory::Storage *>(ram);
+                if constexpr (Area == Section::Scratchpad)
+                    return storage->scratchField<Offset, sizeof(T)>();
+                else
+                    return storage->dataField<Offset, sizeof(T)>();
             }
-#ifdef SC3_NATIVE_MEMORY
-            else if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
-                return reinterpret_cast<sc3::memory::Storage *>(ram)->global<Address, sizeof(T)>();
 #endif
+            if constexpr (Area == Section::Scratchpad)
+                return ram + bozo::kScratchpadInFlat + Offset;
             return nullptr;
         }
 
