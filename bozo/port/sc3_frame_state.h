@@ -8,6 +8,35 @@
 
 namespace sc3::memory
 {
+    struct VideoSignals
+    {
+        float cameraZoom;
+        uint32_t reserved;
+        uint64_t field;
+        uint32_t lines;
+
+        void setField(uint64_t count) { field = (count & 1u) << 13; }
+    };
+
+    static_assert(offsetof(VideoSignals, field) == 8);
+    static_assert(offsetof(VideoSignals, lines) == 16);
+
+    inline VideoSignals &videoSignals(uint8_t *ram)
+    {
+        return *reinterpret_cast<VideoSignals *>(at(ram, 0xfffe8, sizeof(VideoSignals)));
+    }
+
+    inline void setPalDialogEvent(uint8_t *ram, bool ask)
+    {
+        const uint32_t event = ask ? 0u : 5u;
+        write(ram, 0x7ffc, &event, sizeof(event));
+    }
+
+    inline uint32_t savedCaller(const uint8_t *ram, uint32_t stack)
+    {
+        return load<uint32_t>(ram, stack & kRamMask);
+    }
+
     constexpr uint32_t traceClockOffset(uint32_t address)
     {
         return address & kRamMask & ~3u;
