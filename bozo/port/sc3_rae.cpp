@@ -23,8 +23,6 @@ namespace sc3::rae
 {
     namespace
     {
-        constexpr uint32_t kRamMask = 0x01FFFFFFu;
-
         // The mod's mapping, with `at` left as its last compare leaves it.
         uint32_t slot(R5900Context *ctx, uint32_t number)
         {
@@ -84,8 +82,7 @@ namespace sc3::rae
             const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
             const uint32_t at = fighter + static_cast<uint32_t>(slot) * 0xB0u + 0x1740u;
             const uint32_t table = fighter + ((motion & 0xF000u) >> 10) + 0x403Cu;
-            constexpr uint32_t kRam = 0x02000000u;
-            if ((at & 0x1FFFFFFFu) >= kRam || (table & 0x1FFFFFFFu) >= kRam || slot < 0)
+            if ((at & 0x1FFFFFFFu) >= kRamBytes || (table & 0x1FFFFFFFu) >= kRamBytes || slot < 0)
             {
                 static int told = 0;
                 if (told < 8)
@@ -113,13 +110,13 @@ namespace sc3::rae
             if (!options::quickSaves() || !draw::cardTells(id) || getRegU32(ctx, 31) != kTextWrapperReturn)
                 return;
             const uint32_t sp = getRegU32(ctx, 29) & kRamMask;
-            if (sp + 4u > 0x02000000u)
+            if (sp > kRamBytes - 4u)
                 return;
             const uint32_t caller = load32(rdram, sp);
             if (caller < kCardStates || caller >= kCardStatesEnd)
                 return;
             const uint32_t object = getRegU32(ctx, 17);
-            if (object < 0x00100000u || object + 0x68u > 0x02000000u)
+            if (object < 0x00100000u || object > kRamBytes - 0x68u)
                 return;
             const int32_t timer = static_cast<int32_t>(load32(rdram, object + 0x64u));
             if (timer > 1 && timer <= 120)
