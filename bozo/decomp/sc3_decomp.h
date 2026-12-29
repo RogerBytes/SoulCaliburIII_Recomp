@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iterator>
+#include <memory>
 
 #include "bozo/recomp.h"
 #include "bozo/decomp/call.h"
@@ -34,9 +35,33 @@ namespace sc3::decomp
             uint8_t bytes[16];
         };
 
+        class PendingStores
+        {
+            static constexpr size_t localCount = 16;
+            Store local[localCount];
+            std::unique_ptr<Store[]> extra;
+
+        public:
+            static constexpr size_t capacity = 128;
+
+            Store &operator[](size_t i)
+            {
+                if (i < localCount)
+                    return local[i];
+                if (!extra)
+                    extra = std::make_unique_for_overwrite<Store[]>(capacity - localCount);
+                return extra[i - localCount];
+            }
+
+            const Store &operator[](size_t i) const
+            {
+                return i < localCount ? local[i] : extra[i - localCount];
+            }
+        };
+
         uint8_t *ram;
         bool valid = true;
-        Store stores[16];
+        PendingStores stores;
         size_t count = 0;
 
         explicit Memory(uint8_t *data) : ram(data) {}
