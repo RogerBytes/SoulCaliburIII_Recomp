@@ -6,7 +6,9 @@
 // scripts/sc3_movies_extract.py) shows that file's pictures instead, one for each of the disc's, its sound the disc's: a
 // full-screen one any size, a texture one (the menus' previews, a mask movie's alpha in its bottom half) a whole number of
 // times the disc's size each way, the 2D drawing it where the game's texture is (twoD's scale).
-#include "sc3_memory.h"
+#include "sc3_display_state.h"
+#include "sc3_movie_state.h"
+#include "sc3_scene.h"
 #include "sc3_crc32.h"
 #include "sc3_draw.h"
 #include "sc3_film.h"
@@ -25,13 +27,13 @@
 
 #ifdef SC3_HAVE_FFMPEG
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
 #include <future>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -53,37 +55,21 @@ namespace sc3::movies
 {
     namespace
     {
-        constexpr uint32_t kMwPlySlotCount = 8u;
-        constexpr uint32_t kMwPlySlotSize = 0x304u;
-        constexpr uint32_t kMwPlyParameters = 0x08u;
-        constexpr uint32_t kMwPlyParametersSize = 0x30u;
-        constexpr uint32_t kMwPlyPaused = 0x40u;
-        constexpr uint32_t kMwPlyLastEntry = 0x2FCu;
-        constexpr uint32_t kFrameObjectSize = 0x90u;
         constexpr int32_t kMwPlyStatPlayEnd = 3;
         constexpr int32_t kMoviePlayStatFinished = 4;
-        constexpr uint32_t kMovieStatePointer = 0x70000030u;
-
-        uint32_t readWord(PS2Runtime *runtime, uint32_t address)
-        {
-            uint32_t word = 0;
-            if (const uint8_t *p = runtime->memory.hostPointer(address, 4))
-                std::memcpy(&word, p, 4);
-            return word;
-        }
 
         void stopPlayer(uint32_t handle);
 
         // The task's end leaves the job it runs for marked playing unless the job is released here.
         void taskEndReleasesJob(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            const uint32_t movieState = readWord(runtime, kMovieStatePointer);
-            if (movieState && readWord(runtime, movieState + 8u) == getRegU32(ctx, 4))
-                if (uint8_t *p = runtime->memory.hostPointer(movieState + 8u, 4))
-                    std::memset(p, 0, 4);
-            // MovieTaskEnd releases the player's handle at job + 0x58. Retire its backdrop before guest cleanup can yield.
-            if (const uint32_t job = getRegU32(ctx, 4))
-                stopPlayer(readWord(runtime, job + 0x58u));
+            const uint32_t job = getRegU32(ctx, 4);
+            if (const auto state = memory::movieState(rdram))
+                if (const auto at = bozo::GuestMemory::flatOffset(state, 12); at >= 0)
+                    memory::releaseMovieJob(rdram, static_cast<uint32_t>(at), job);
+            if (job)
+                if (const auto at = bozo::GuestMemory::flatOffset(job, 0x5c); at >= 0)
+                    stopPlayer(memory::moviePlayer(rdram, static_cast<uint32_t>(at)));
             fn::MovieTaskEnd(rdram, ctx, runtime);
         }
 
@@ -92,9 +78,6 @@ namespace sc3::movies
 
         constexpr int32_t kMwPlyStatPlaying = 2;
         constexpr uint32_t kMovieAfsPartition = 1u;
-        constexpr uint32_t kMwPlyCompoMode = 0x08u;
-        constexpr uint32_t kMwPlyCompoAlpha = 3u;
-        constexpr uint32_t kMwPlyWork = 0x20u;
 
         constexpr uint32_t kRate = 48000u;
         constexpr uint32_t kFullScreenWidth = 512u;
@@ -805,14 +788,19 @@ namespace sc3::movies
             std::atomic<bool> m_quit{false};
         };
 
-        std::map<uint32_t, std::shared_ptr<SfdPlayer>> g_players;
+        std::array<std::shared_ptr<SfdPlayer>, memory::MovieSlots::count> g_players;
         std::future<void> g_retiring;
         uint64_t g_audioTicks = 0, g_audioPushed = 0;
 
         std::shared_ptr<SfdPlayer> find(uint32_t handle)
         {
-            const auto it = g_players.find(handle);
-            return it != g_players.end() ? it->second : nullptr;
+            const auto slot = memory::MovieSlots::index(handle);
+            return slot ? g_players[*slot] : nullptr;
+        }
+
+        bool playing()
+        {
+            return std::any_of(g_players.begin(), g_players.end(), [](const auto &player) { return bool(player); });
         }
 
         // What the soundtracks owe the stream by the clock, plus a lead that outlasts a slow frame on the host's clock and the
@@ -826,8 +814,9 @@ namespace sc3::movies
             const size_t count = static_cast<size_t>(std::min<uint64_t>(target - g_audioPushed, kRate / 2u));
             std::vector<int32_t> sum(count * 2u, 0);
             size_t frames = 0;
-            for (const auto &entry : g_players)
-                frames = std::max(frames, entry.second->mixAudio(sum.data(), count));
+            for (const auto &player : g_players)
+                if (player)
+                    frames = std::max(frames, player->mixAudio(sum.data(), count));
             std::vector<int16_t> pcm(frames * 2u);
             for (size_t i = 0; i < pcm.size(); ++i)
                 pcm[i] = static_cast<int16_t>(std::clamp(sum[i], -32768, 32767));
@@ -835,13 +824,10 @@ namespace sc3::movies
             g_audioPushed += count;
         }
 
-        void stopPlayer(uint32_t handle)
+        void retire(std::shared_ptr<SfdPlayer> player)
         {
-            const auto it = g_players.find(handle);
-            if (it == g_players.end())
+            if (!player)
                 return;
-            std::shared_ptr<SfdPlayer> player = std::move(it->second);
-            g_players.erase(it);
             player->retire();
             if (g_retiring.valid())
                 g_retiring.get();
@@ -849,6 +835,12 @@ namespace sc3::movies
                 player->stop();
                 player.reset();
             });
+        }
+
+        void stopPlayer(uint32_t handle)
+        {
+            if (const auto slot = memory::MovieSlots::index(handle))
+                retire(std::move(g_players[*slot]));
         }
 
         void start(uint8_t *, R5900Context *ctx, PS2Runtime *)
@@ -860,16 +852,22 @@ namespace sc3::movies
         void startFromAfs(R5900Context *ctx, PS2Runtime *runtime, bool loop)
         {
             const uint32_t handle = getRegU32(ctx, 4);
-            stopPlayer(handle);
+            const auto slot = memory::MovieSlots::index(handle);
+            if (!slot)
+            {
+                ctx->pc = getRegU32(ctx, 31);
+                return;
+            }
+            retire(std::move(g_players[*slot]));
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
             // File 4 in scene 0x1E: the THX film at start-up.
-            const bool thx = !loop && getRegU32(ctx, 6) == 4u && readWord(runtime, addr::Scene) == 0x1Eu;
+            const bool thx = !loop && getRegU32(ctx, 6) == 4u && memory::sceneState(runtime->memory.ram()).id == 0x1Eu;
             if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm()))
             {
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
                 {
-                    g_players[handle] = std::move(player);
+                    g_players[*slot] = std::move(player);
                     std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
             }
@@ -893,27 +891,6 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        // The game takes a frame object with no pixels: a smaller movie's pictures go to the renderer by handle (picture
-        // below), a full-screen one's where 0x217458 places its sprite (fullScreenDraw), never through its GIF image
-        // packets. The object's buffer is the player's unused work area.
-        void getCurFrm(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            const uint32_t handle = getRegU32(ctx, 4);
-            const auto player = find(handle);
-            uint8_t *object = runtime->memory.hostPointer(getRegU32(ctx, 5), kFrameObjectSize);
-            if (object)
-                std::memset(object, 0, kFrameObjectSize);
-            uint32_t width = 0, height = 0, number = 0;
-            const uint32_t buffer = (readWord(runtime, handle + kMwPlyWork) + 63u) & ~63u;
-            if (object && player && player->frameInfo(readWord(runtime, handle + kMwPlyCompoMode) == kMwPlyCompoAlpha, width, height, number))
-            {
-                const uint32_t fields[][2] = {{0x00u, buffer}, {0x04u, number}, {0x0Cu, width}, {0x10u, height}, {0x14u, width}, {0x18u, height}, {0x24u, number}};
-                for (const auto &field : fields)
-                    std::memcpy(object + field[0], &field[1], 4);
-            }
-            ctx->pc = getRegU32(ctx, 31);
-        }
-
         void isNextFrmReady(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
             setReturnS32(ctx, find(getRegU32(ctx, 4)) ? 1 : 0);
@@ -929,13 +906,6 @@ namespace sc3::movies
         void stopPlayer(uint32_t) {}
 
         void start(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
-
-        void getCurFrm(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            if (uint8_t *object = runtime->memory.hostPointer(getRegU32(ctx, 5), kFrameObjectSize))
-                std::memset(object, 0, kFrameObjectSize);
-            ctx->pc = getRegU32(ctx, 31);
-        }
 
         void isNextFrmReady(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
@@ -956,6 +926,25 @@ namespace sc3::movies
         }
 #endif
 
+        void getCurFrm(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const auto offset = bozo::GuestMemory::flatOffset(getRegU32(ctx, 5), sizeof(memory::MovieFrame));
+            if (offset >= 0)
+            {
+                memory::MovieFrame frame{};
+#ifdef SC3_HAVE_FFMPEG
+                const auto handle = getRegU32(ctx, 4);
+                const auto *slot = memory::movieSlots(rdram).find(handle);
+                const auto player = find(handle);
+                uint32_t width, height, number;
+                if (slot && player && player->frameInfo(slot->parameters.alpha(), width, height, number))
+                    frame.set(slot->parameters, width, height, number);
+#endif
+                frame.store(rdram, static_cast<uint32_t>(offset));
+            }
+            ctx->pc = getRegU32(ctx, 31);
+        }
+
         void answered(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->pc = getRegU32(ctx, 31); }
 
         // 0x217458 (pixels, width, height, packets): the picture's sprite as 0x216860 places it, a 16:9 band on a 4:3
@@ -963,7 +952,7 @@ namespace sc3::movies
         void fullScreenDraw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const int32_t w = getRegS32(ctx, 5), h = getRegS32(ctx, 6);
-            const bool wide = readWord(runtime, readWord(runtime, addr::ScreenMode) + 0x50u) != 0u;
+            const bool wide = memory::displayState(rdram).mode(rdram).wide();
             const float fw = static_cast<float>(w);
             float x0, y0, x1, y1;
             if (h >= 401 && !wide)
@@ -997,21 +986,10 @@ namespace sc3::movies
         void create(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t parameters = getRegU32(ctx, 4);
-            uint32_t created = 0u;
-            for (uint32_t i = 0u; parameters != 0u && i < kMwPlySlotCount && created == 0u; ++i)
-            {
-                const uint32_t handle = addr::MwPlySlots + i * kMwPlySlotSize;
-                uint32_t used = 0u;
-                std::memcpy(&used, sc3::memory::at(rdram, handle, 4), 4);
-                if (used == 1u)
-                    continue;
-                std::memset(sc3::memory::at(rdram, handle, kMwPlySlotSize), 0, kMwPlySlotSize);
-                sc3::memory::read(rdram, parameters, sc3::memory::at(rdram, handle + kMwPlyParameters, kMwPlyParametersSize), kMwPlyParametersSize);
-                const uint32_t usedNow = 1u, noEntry = ~0u;
-                std::memcpy(sc3::memory::at(rdram, handle, 4), &usedNow, 4);
-                std::memcpy(sc3::memory::at(rdram, handle + kMwPlyLastEntry, 4), &noEntry, 4);
-                created = handle;
-            }
+            const auto offset = bozo::GuestMemory::flatOffset(parameters, sizeof(memory::MovieParameters));
+            const auto created = parameters && offset >= 0
+                                     ? memory::movieSlots(rdram).create(memory::load<memory::MovieParameters>(rdram, static_cast<uint32_t>(offset)))
+                                     : 0u;
             setReturnU32(ctx, created);
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -1020,23 +998,22 @@ namespace sc3::movies
         {
             const uint32_t handle = getRegU32(ctx, 4);
             stopPlayer(handle);
-            if (handle != 0u)
-                std::memset(sc3::memory::at(rdram, handle, kMwPlySlotSize), 0, kMwPlySlotSize);
+            if (auto *slot = memory::movieSlots(rdram).find(handle))
+                *slot = {};
             ctx->pc = getRegU32(ctx, 31);
         }
 
         void pause(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            const uint32_t paused = getRegU32(ctx, 5);
-            std::memcpy(sc3::memory::at(rdram, getRegU32(ctx, 4) + kMwPlyPaused, 4), &paused, 4);
+            if (auto *slot = memory::movieSlots(rdram).find(getRegU32(ctx, 4)))
+                slot->paused = getRegU32(ctx, 5);
             ctx->pc = getRegU32(ctx, 31);
         }
 
         void isPause(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            uint32_t paused = 0u;
-            std::memcpy(&paused, sc3::memory::at(rdram, getRegU32(ctx, 4) + kMwPlyPaused, 4), 4);
-            setReturnU32(ctx, paused);
+            const auto *slot = memory::movieSlots(rdram).find(getRegU32(ctx, 4));
+            setReturnU32(ctx, slot ? slot->paused : 0u);
             ctx->pc = getRegU32(ctx, 31);
         }
     }
@@ -1044,7 +1021,7 @@ namespace sc3::movies
     void tick(PS2Runtime *runtime)
     {
 #ifdef SC3_HAVE_FFMPEG
-        if (g_players.empty())
+        if (!playing())
         {
             g_audioTicks = g_audioPushed = 0;
             return;
@@ -1052,8 +1029,9 @@ namespace sc3::movies
         g_runtime = runtime;
         const bool realTime = bozo::port::host(runtime).realTime();
         const double field = clock::fieldSeconds(runtime);
-        for (const auto &entry : g_players)
-            entry.second->update(field, realTime);
+        for (const auto &player : g_players)
+            if (player)
+                player->update(field, realTime);
         pushAudio(runtime, realTime, field);
 #else
         (void)runtime;
@@ -1065,7 +1043,8 @@ namespace sc3::movies
     {
 #ifdef SC3_HAVE_FFMPEG
         const auto player = find(handle);
-        return player && player->picture(readWord(runtime, handle + kMwPlyCompoMode) == kMwPlyCompoAlpha, known, rgba, width, height, number, scale);
+        const auto *slot = memory::movieSlots(runtime->memory.ram()).find(handle);
+        return slot && player && player->picture(slot->parameters.alpha(), known, rgba, width, height, number, scale);
 #else
         (void)runtime, (void)handle, (void)known, (void)rgba, (void)width, (void)height, (void)number, (void)scale;
         return false;
@@ -1075,8 +1054,8 @@ namespace sc3::movies
     void stateLoaded()
     {
 #ifdef SC3_HAVE_FFMPEG
-        while (!g_players.empty())
-            stopPlayer(g_players.begin()->first);
+        for (auto &player : g_players)
+            retire(std::move(player));
         g_audioTicks = g_audioPushed = 0;
 #endif
     }
@@ -1084,7 +1063,7 @@ namespace sc3::movies
     std::string unsaveable()
     {
 #ifdef SC3_HAVE_FFMPEG
-        if (!g_players.empty())
+        if (playing())
             return "a movie is playing";
 #endif
         return {};
@@ -1093,9 +1072,10 @@ namespace sc3::movies
     std::shared_ptr<const bozo::render::Texture> fullScreenPicture(const float *placement, float rect[4], float view[4])
     {
 #ifdef SC3_HAVE_FFMPEG
-        for (const auto &entry : g_players)
-            if (auto picture = entry.second->fullScreenPicture(placement, rect, view))
-                return picture;
+        for (const auto &player : g_players)
+            if (player)
+                if (auto picture = player->fullScreenPicture(placement, rect, view))
+                    return picture;
 #else
         (void)placement, (void)rect, (void)view;
 #endif
@@ -1104,16 +1084,23 @@ namespace sc3::movies
 
     void setPackFolders(std::vector<std::filesystem::path> folders)
     {
+#ifdef SC3_HAVE_FFMPEG
         std::lock_guard<std::mutex> lock(g_packMutex);
         g_packParents = std::move(folders);
+#else
+        (void)folders;
+#endif
     }
 
     void shutdown()
     {
 #ifdef SC3_HAVE_FFMPEG
-        for (const auto &entry : g_players)
-            entry.second->stop();
-        g_players.clear();
+        for (auto &player : g_players)
+            if (player)
+            {
+                player->stop();
+                player.reset();
+            }
         if (g_retiring.valid())
             g_retiring.get();
         g_runtime = nullptr;
