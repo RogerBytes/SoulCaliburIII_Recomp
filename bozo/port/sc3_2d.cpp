@@ -19,7 +19,7 @@
 #include "sc3_texture_dump.h"
 #include "sc3_recolour.h"
 #include "sc3_plugins.h"
-#include "sc3_live_picture.h"
+#include "sc3_picture_source.h"
 #include "sc3_strip_clip.h"
 
 #include "bozo/render/mesh_pack.h"
@@ -196,7 +196,7 @@ namespace sc3
             std::map<uint64_t, pcsx2::Image> clearedMovies;
             uint64_t movieCopiesSkipped = 0, movieTextures = 0, movieChecks = 0, movieTexelsDiffering = 0, frameTextures = 0;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, bool> blankPages; // (pack file, block offset, TBP): the pack's page is empty
-            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
+            std::map<std::tuple<uint32_t, uint32_t, uint32_t>, live::Pieces> liveUploads; // (pack file, file base, TBP): the upload's (address, bytes), none if the file has no upload of the page
             std::map<std::pair<uint32_t, uint32_t>, LivePicture> livePictures; // (file base, TBP)
         };
 
@@ -443,27 +443,6 @@ namespace sc3
             return imagePage(found ? &image : nullptr, block, out, stats, cbp);
         }
 
-        // The A+D writes after a BITBLTBUF: TRXPOS at the page's origin and TRXREG of the page's size.
-        bool wholePage(uint32_t q, uint32_t w, uint32_t h)
-        {
-            bool sized = false;
-            for (uint32_t r = q; r < q + 48u; r += 16u)
-            {
-                const uint64_t value = peek64(r), reg = peek64(r + 8u);
-                if (reg == 0x51u && (value & 0x07FF07FF00000000ull) != 0u)
-                    return false;
-                if (reg == 0x52u)
-                {
-                    if ((value & 0xFFFu) != w || ((value >> 32) & 0xFFFu) != h)
-                        return false;
-                    sized = true;
-                }
-                if (reg != 0x51u && reg != 0x52u && reg != 0x53u)
-                    break;
-            }
-            return sized;
-        }
-
         // A large CT32 page the pack has empty: a picture the game loads into the same buffer each time (the gallery's
         // pictures, a 512 x 512 file each, all read to one place; the pack's conversion of them is transparent black but
         // for a few texels; a page with any alpha is not one). Its texels are taken from the game's memory, from the
@@ -489,39 +468,10 @@ namespace sc3
             if (!blank->second)
                 return nullptr;
             auto [upload, scanned] = s.liveUploads.try_emplace({image.index, image.base, tbp});
-            std::vector<std::pair<uint32_t, uint32_t>> &pieces = upload->second;
+            auto &pieces = upload->second;
+            const memory::PictureSource source(s.rdram, image.base);
             if (scanned)
-            {
-                const uint32_t end = image.base + image.size;
-                uint32_t got = 0;
-                bool found = false;
-                for (uint32_t q = image.base; q + 16u <= end && got < want; q += 16u)
-                {
-                    const uint64_t lo = peek64(q), hi = peek64(q + 8u);
-                    if (!found)
-                    {
-                        found = (hi & 0xFFu) == 0x50u && ((lo >> 32) & 0x3FFFu) == tbp && ((lo >> 56) & 0x3Fu) == 0u && wholePage(q + 16u, w, h);
-                        continue;
-                    }
-                    if (((lo >> 58) & 3u) != 2u || (lo & 0x7FFFu) == 0u)
-                        continue;
-                    const uint32_t n = static_cast<uint32_t>(lo & 0x7FFFu) * 16u;
-                    const uint64_t next = peek64(q + 16u);
-                    if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
-                    {
-                        pieces.push_back({static_cast<uint32_t>(next >> 32) & kRamMask, n});
-                        q += 16u; // past the REF
-                    }
-                    else
-                    {
-                        pieces.push_back({q + 16u, n});
-                        q += n;
-                    }
-                    got += n;
-                }
-                if (got < want)
-                    pieces.clear();
-            }
+                pieces = source.upload(image.size, tbp, w, h);
             if (pieces.empty())
                 return nullptr;
             LivePicture &picture = s.livePictures[{image.base, tbp}];
@@ -529,22 +479,12 @@ namespace sc3
             if (fits && picture.frame == s.frames)
                 return picture.texture;
             picture.frame = s.frames;
-            const uint64_t sample = live::pictureHash(pieces, peek64);
+            const uint64_t sample = source.hash(pieces);
             if (fits && picture.sample == sample)
                 return picture.texture;
-            std::vector<uint8_t> texels;
-            texels.reserve(want);
-            for (const auto &[at, bytes] : pieces)
-            {
-                if ((at & kRamMask) + static_cast<uint64_t>(bytes) > kRamMask + 1ull)
-                    return nullptr;
-                const uint32_t start = static_cast<uint32_t>(texels.size());
-                const uint32_t count = std::min(bytes, want - start);
-                texels.resize(start + count);
-                sc3::memory::read(s.rdram, at & kRamMask, texels.data() + start, count);
-                if (texels.size() >= want)
-                    break;
-            }
+            auto texels = source.texels(pieces, want);
+            if (texels.empty())
+                return nullptr;
             packs::TextureRecord record;
             record.psm = 0u, record.width = w, record.height = h;
             record.texels = std::move(texels);
