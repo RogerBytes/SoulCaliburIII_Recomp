@@ -446,6 +446,45 @@ static void checkClip()
     assert(cpu.vu0_clip_flags == ((9u << 18) | (32u << 12) | (32u << 6) | 32u));
 }
 
+static void checkIndexedFields(uint8_t *ram, bool native)
+{
+    using namespace sc3::decomp;
+    constexpr uint32_t base = sc3::memory::frameBase;
+    constexpr uint32_t counter = offsetof(sc3::memory::FrameState, number);
+    Memory trial{ram};
+    const auto row = trial.indexed<8>(FrameField<8>{}, counter - 8);
+    trial.write<uint32_t>(row, 0, 0x12345678);
+    assert(trial.read<uint32_t>(FrameField<counter>{}) == 0x12345678);
+    const auto backward = trial.indexed<4>(FrameField<counter + 4>{}, 0u - 4);
+    assert(trial.read<uint32_t>(backward, 0) == 0x12345678);
+    if (native)
+    {
+        auto *storage = reinterpret_cast<sc3::memory::Storage *>(ram);
+        assert(row.start.direct == reinterpret_cast<uint8_t *>(&storage->frame.number));
+    }
+
+    const auto split = trial.indexed<8>(FrameField<8>{}, 0u - 12);
+    assert(split.segments.empty() != native);
+    trial.write<uint64_t>(split, 0, 0xabcdef0123456789ull);
+    assert(trial.read<uint64_t>(base - 4) == 0xabcdef0123456789ull);
+    const auto scratch = trial.indexed<4>(Scratchpad<0x40>{}, 0u - 32);
+    trial.write<uint32_t>(scratch, 0, 0x99887766u);
+    assert(trial.read<uint32_t>(Scratchpad<0x20>{}) == 0x99887766u);
+    assert(trial.valid);
+
+    static uint32_t redirected = 0x13572468;
+    bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
+        return at == base + counter && n == 4 ? reinterpret_cast<uint8_t *>(&redirected) : nullptr;
+    };
+    const auto custom = trial.indexed<4>(FrameField<0>{}, counter);
+    assert(!custom.bound() && trial.read<uint32_t>(custom, 0) == redirected);
+    bozo::decomp::g_nativeAt = nullptr;
+
+    const auto outside = trial.indexed<4>(Scratchpad<0x40>{}, bozo::kScratchpadSize - 0x42);
+    trial.read<uint32_t>(outside, 0);
+    assert(!trial.valid);
+}
+
 static void checkStack(uint8_t *ram, bool native)
 {
     using sc3::decomp::Memory;
@@ -519,6 +558,7 @@ static void check(bool native)
         assert(trial.matches());
     }
     checkRedirectedStores(ram);
+    checkIndexedFields(ram, native);
     checkStack(ram, native);
     checkViews(ram, native);
     checkForwarding(ram, bozo::kRamSize - 8);

@@ -64,6 +64,33 @@ def chain_body():
 
 
 class LiftTests(unittest.TestCase):
+    def test_indexed_data_uses_static_owner_and_original_index_value(self):
+        steps = ['BZ_D(2) = 0x470000ull;', 'BZ_D(5) = BZ_D(6);',
+                 'BZ_D(4) = bozo::sx32(BZ_W(5) + BZ_W(2));',
+                 'BZ_D(4) = bozo::sx32(BZ_W(4) + 0xffffe608u);',
+                 'BZ_D(5) = BZ_D(7);', WRITE, READ.replace('0x20u', '0x4u')]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.indexed<0x8u>(sc3::decomp::FrameField<0x48u>{}, uint32_t(value1))', text)
+        self.assertNotIn('memory.view(', text)
+        self.assertIn('memory.read<uint32_t>(object0, 0x4u)', text)
+
+    def test_indexed_scratchpad_and_unrelated_dynamic_pointer_do_not_share_views(self):
+        steps = ['BZ_D(3) = 0x70000000ull;', 'BZ_D(4) = bozo::sx32(BZ_W(3) + BZ_W(6));',
+                 READ, 'BZ_D(4) = BZ_D(6);', WRITE]
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.indexed<0x4u>(sc3::decomp::Scratchpad<0x20u>{}, uint32_t(cpu.r[6].ud[0]))', text)
+        self.assertIn('object1 = memory.view(uint32_t(cpu.r[6].ud[0]), 0x4u)', text)
+
+    def test_aligned_indexed_transfers_use_the_complete_effective_address(self):
+        steps = ['BZ_D(3) = 0x470000ull;', 'BZ_D(4) = bozo::sx32(BZ_W(3) + BZ_W(6));',
+                 'bozo::load128(rdram, ctx, rt, BZ_W(4), &BZ_Q(5));']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('memory.view((uint32_t(value1) & ~15u), 0x10u)', text)
+        self.assertNotIn('memory.indexed', text)
+
     def test_return_block_branch_preserves_internal_resume_entry(self):
         guard = ('{ const bool c = BZ_D(2) == BZ_D(0); if (c) { ' + WRITE + ' goto L_100040; } }\n' +
                  READ + '\nL_100040:;\nBZ_D(31) = bozo::load<uint64_t>(rdram, ctx, rt, BZ_W(29));')
