@@ -35,13 +35,6 @@ namespace sc3::offscreen
 
         constexpr float kFadeOn = 1.0f / 255.0f;
 
-        uint32_t load32(const uint8_t *rdram, uint32_t address)
-        {
-            uint32_t value = 0;
-            std::memcpy(&value, sc3::memory::at(rdram, address & kRamMask, 4u), 4u);
-            return value;
-        }
-
         uint64_t g_frames = 0, g_glows = 0, g_setups = 0, g_volumes = 0, g_volumesDropped = 0, g_triangles = 0, g_darkens = 0;
 
         void returnFrom(R5900Context *ctx) { ctx->pc = getRegU32(ctx, 31); }
@@ -178,7 +171,7 @@ namespace sc3::offscreen
         {
             const int32_t x = getRegS32(ctx, 7), y = getRegS32(ctx, 8);
             const uint32_t w = std::min<uint32_t>(getRegU32(ctx, 9), 64u), h = std::min<uint32_t>(getRegU32(ctx, 10), 64u);
-            const uint32_t dest = getRegU32(ctx, 6) & kRamMask;
+            const memory::DepthImage image(rdram, getRegU32(ctx, 6), w);
             bozo::render::Renderer &renderer = bozo::render::Renderer::instance();
             const bool deterministic = bozo::det::enabled();
             if (!deterministic)
@@ -195,7 +188,7 @@ namespace sc3::offscreen
                     // nearer, covered the sun in the probe from frame to frame: the flare came and went.
                     if (z < 5500u)
                         z = 0u;
-                    std::memcpy(sc3::memory::at(rdram, dest + (j * w + i) * 4u, 4), &z, 4);
+                    image.store(i, j, z);
                 }
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -568,16 +561,14 @@ namespace sc3::offscreen
     {
         if (ot::hidden(addr::DisplayCopy))
             return;
-        const uint32_t display = memory::displayState(rdram).settings;
-        if (display == 0u)
+        const memory::DisplayCopy display(rdram, memory::displayState(rdram).settings);
+        if (!display)
             return;
         bozo::render::Material copy = targetCopy(0u, 0u);
         copy.nearest = true;
         copy.textureFunction = bozo::render::Material::TextureFunction::Highlight2;
-        float fade = 0.0f;
-        std::memcpy(&fade, sc3::memory::at(rdram, display + 0xE0u, 4u), 4u);
-        copy.fog = fade > kFadeOn;
-        copy.fogColour = load32(rdram, display + 0x60u);
+        copy.fog = display.fade() > kFadeOn;
+        copy.fogColour = display.fogColour();
         bozo::render::Vertex v[6];
         const float corners[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
         for (int i = 0; i < 6; ++i)
@@ -586,8 +577,8 @@ namespace sc3::offscreen
             v[i].y = kOffsetY + corners[i][1] * 448.0f;
             v[i].u = corners[i][0];
             v[i].v = corners[i][1];
-            v[i].rgba = load32(rdram, display + 0x64u);
-            v[i].fog = static_cast<float>(load32(rdram, display + 0x68u) & 0xFFu) / 255.0f;
+            v[i].rgba = display.rgba();
+            v[i].fog = static_cast<float>(display.fog()) / 255.0f;
         }
         renderer.draw(copy, draw::kIdentity, v, 6u);
         if (!options::deflicker())

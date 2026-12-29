@@ -4,6 +4,35 @@
 
 namespace sc3::memory
 {
+    class DepthImage
+    {
+        uint8_t *ram;
+        uint32_t base, width;
+
+    public:
+        DepthImage(uint8_t *ram, uint32_t address, uint32_t width) : ram(ram), base(address & kRamMask), width(width) {}
+
+        void store(uint32_t x, uint32_t y, uint32_t value) const
+        {
+            write(ram, base + (y * width + x) * 4, &value, sizeof(value));
+        }
+    };
+
+    class DisplayCopy
+    {
+        const uint8_t *ram;
+        uint32_t base;
+
+    public:
+        DisplayCopy(const uint8_t *ram, uint32_t base) : ram(ram), base(base) {}
+
+        explicit operator bool() const { return base != 0; }
+        float fade() const { return load<float>(ram, base + 0xe0); }
+        uint32_t fogColour() const { return load<uint32_t>(ram, (base + 0x60) & kRamMask); }
+        uint32_t rgba() const { return load<uint32_t>(ram, (base + 0x64) & kRamMask); }
+        uint8_t fog() const { return load<uint8_t>(ram, (base + 0x68) & kRamMask); }
+    };
+
     class EffectObject : private DrawData<const uint8_t>
     {
     public:
