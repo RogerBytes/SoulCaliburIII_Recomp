@@ -14,10 +14,13 @@ RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = targ
 DISPATCH = r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));'
 TAIL = re.compile(r'(?P<call>' + DISPATCH + r') return;\s*(?:' + DISPATCH + r')?\s*\Z')
 CALL = re.compile(
+    r'(?:\{ const uint32_t target = BZ_W\((?P<register>\d+)\); )?'
     r'BZ_D\(31\) = 0x(?P<resume>[0-9a-f]+)ull; (?P<delay>.*?)'
-    r'(?P<transfer>if \(bozo::checkpoint\(rdram, ctx, rt, (?P<cycles>\d+), 0x(?P<target>[0-9a-f]+)u\)\) return; '
-    r'(?:\w+_0x(?P=target)\(rdram, ctx, rt\)|bozo_call_indirect\(rdram, ctx, rt, 0x(?P=target)u\)); '
-    r'if \(BOZO_UNLIKELY\(ctx->pc != 0x(?P=resume)u \|\| ctx->leaving\)\) return;\nL_(?P=resume):;)')
+    r'(?P<transfer>if \(bozo::checkpoint\(rdram, ctx, rt, (?P<cycles>\d+), '
+    r'(?(register)target|0x(?P<target>[0-9a-f]+)u)\)\) return; '
+    r'(?(register)bozo_call_indirect\(rdram, ctx, rt, target\)|'
+    r'(?:\w+_0x(?P=target)\(rdram, ctx, rt\)|bozo_call_indirect\(rdram, ctx, rt, 0x(?P=target)u\))); '
+    r'if \(BOZO_UNLIKELY\(ctx->pc != 0x(?P=resume)u \|\| ctx->leaving\)\) return;(?(register) \})\nL_(?P=resume):;)')
 RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
 BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0|'
                     r'!?bozo::fcond\(ctx\)); '
@@ -710,6 +713,9 @@ def lift_call(address, prologue, code, targets, symbols):
             lines = setup.splitlines()
             raw = code[start:call.start('transfer')].strip()
             transfer = call['transfer']
+            register = call['register']
+            if register and (local or (guard and not start) or int(register) > 31):
+                return None
             if local:
                 lifted = conditional([line.strip() for line in lines], local, staged, allow_link=True,
                                      link=(offset, call['delay']))
@@ -726,6 +732,10 @@ def lift_call(address, prologue, code, targets, symbols):
                 if guard and not start:
                     prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
                 before.statements(lines)
+                if register:
+                    destination = before.value(f'BZ_W({register})')
+                    before.lines.append(f'memory.transfer = {destination};')
+                    raw += ' return target; }'
                 prepare_link(before, offset, call['delay'])
                 lifted = before.emit()
                 if prefix:
@@ -768,7 +778,8 @@ def lift_call(address, prologue, code, targets, symbols):
     for i, (raw, lifted, transfer) in enumerate(blocks):
         original = block_name(address, i, original=True)
         replacement = block_name(address, i, original=False)
-        result = 'unsigned' if guard and not i else 'void'
+        indirect = i < len(calls) and calls[i]['register']
+        result = 'unsigned' if indirect or (guard and not i) else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
     {raw}
@@ -779,6 +790,12 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 {lifted}
 }}
 """)
+        if indirect:
+            driver.append('    {')
+            driver.append(f'        const uint32_t target = sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, '
+                          f'{original}, {replacement}, sc3::decomp::Exit::Continue, &bindings);')
+            driver.append('        ' + transfer)
+            continue
         if guard and not i:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
                           f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')

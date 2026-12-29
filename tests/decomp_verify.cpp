@@ -42,14 +42,16 @@ static Flow flow;
 static unsigned calls, stop;
 static uint32_t callResult;
 static R5900Context arguments[16], expectedArguments[16];
+static uint32_t destinations[16], expectedDestinations[16];
 
 void bozo_yield(uint8_t *, R5900Context *ctx, Runtime *) { ctx->leaving = 1; }
 
-static void simulateCall(R5900Context *ctx)
+static void simulateCall(R5900Context *ctx, uint32_t destination = 0)
 {
     if (calls >= std::size(arguments))
         std::abort();
     const bool selected = calls == stop;
+    destinations[calls] = destination;
     std::memcpy(&arguments[calls++], ctx, sizeof(*ctx));
     ctx->pc = getRegU32(ctx, 31) + (selected && flow == Flow::Redirect ? 4 : 0);
     ctx->leaving = selected && flow == Flow::Leave;
@@ -511,10 +513,13 @@ int main()
                     }
                 }
                 const size_t argumentBytes = calls * sizeof(arguments[0]);
+                const size_t destinationBytes = calls * sizeof(destinations[0]);
                 std::memcpy(expectedArguments, arguments, argumentBytes);
+                std::memcpy(expectedDestinations, destinations, destinationBytes);
                 tailCalls = calls = 0;
                 item.replacement(actual.data(), &copy, nullptr, entry);
                 bool mismatch = tailCalls != expectedTails || calls != expectedCalls ||
+                                std::memcmp(expectedDestinations, destinations, destinationBytes) ||
                                 std::memcmp(expectedArguments, arguments, argumentBytes) ||
                                 std::memcmp(&copy, &input, sizeof(input)) != 0;
                 if (item.address == 0x1283a8 && entry == 0x1283cc)

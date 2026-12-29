@@ -412,7 +412,7 @@ namespace sc3::decomp
         Memory memory{ram};
         memory.bindings = bindings;
         leaf(memory, result);
-        if (memory.transfer || exit == Exit::Tail)
+        if (exit == Exit::Tail || (exit == Exit::Return && memory.transfer))
             result.pc = address;
         else if (exit == Exit::Return)
             result.pc = getRegU32(&result, 31);
