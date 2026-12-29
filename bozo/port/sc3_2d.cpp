@@ -7,6 +7,7 @@
 #include "sc3_draw_tables.h"
 #include "sc3_view.h"
 #include "sc3_draw_item.h"
+#include "sc3_texture_file.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
 #include "sc3_buffer.h"
@@ -254,7 +255,6 @@ namespace sc3
         }
 
         uint8_t peek8(uint32_t address) { return peek<uint8_t>(address); }
-        uint16_t peek16(uint32_t address) { return peek<uint16_t>(address); }
         uint32_t peek32(uint32_t address) { return peek<uint32_t>(address); }
         uint64_t peek64(uint32_t address) { return peek<uint64_t>(address); }
         float peekFloat(uint32_t address) { return peek<float>(address); }
@@ -342,14 +342,14 @@ namespace sc3
 
         // ---- the game's texture files: 0x117760 (an address the file layer accepts), 0x117A38 (its upload CALLs)
 
-        bool fileAddress(uint32_t address) { return address > 0x000FFFFFu && address <= 0x07FFFFFFu; }
+        memory::TextureFile textureFile(uint32_t address) { return {g_state.rdram, address}; }
 
         // 0x118E18 (a0 -> texture file): byte 0 2 or 3 marks a file not relocated yet (its tables are offsets); it relocates
         // the tables, then byte 0 = 0 and byte 3 the old kind. The upload of an item (0x117A38) runs it first.
         void relocateItemFile(memory::DrawItem item, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t file = item.file();
-            if (item.uploads() == 0u || item.head() != 0u || !fileAddress(file) || (peek8(file) != 2u && peek8(file) != 3u))
+            if (item.uploads() == 0u || item.head() != 0u || !textureFile(file).valid() || !textureFile(file).needsRelocation())
                 return;
             const R5900Context saved = *ctx;
             setRegU32(ctx, 4, file);
@@ -369,19 +369,10 @@ namespace sc3
 
         bool pageBlock(uint32_t file, uint32_t index, uint32_t &block, BuilderStats &stats)
         {
-            if (!fileAddress(file))
-            {
-                ++stats.noFile;
-                return false;
-            }
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
-            if (pages == 0u)
-            {
-                ++stats.noFile;
-                return false;
-            }
-            block = peek32(peek32(file + 0xCu) + std::min(index, pages - 1u) * 4u) & ~0xFu;
-            return true;
+            if (textureFile(file).pageBlock(index, block))
+                return true;
+            ++stats.noFile;
+            return false;
         }
 
         bool page(uint32_t file, uint32_t index, Page &out, BuilderStats &stats, uint32_t cbp = ~0u)
@@ -888,12 +879,12 @@ namespace sc3
             const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
-            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !fileAddress(file))
+            if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !textureFile(file).valid())
                 return;
-            const uint32_t pages = peek8(file + 5u) + peek8(file + 7u) * 256u;
+            const uint32_t pages = textureFile(file).pageCount();
             for (uint32_t i = 0; i < pages; ++i)
             {
-                const uint32_t block = peek32(peek32(file + 0xCu) + i * 4u) & ~0xFu;
+                const uint32_t block = textureFile(file).page(i).block();
                 if (it != s.movieDests.end())
                     s.moviePages[block] = it->second;
                 if (pages == 1 && it != s.movieDests.end())
@@ -2182,8 +2173,8 @@ namespace sc3
             State &s = g_state;
             const uint32_t file = memory::DrawItem(rdram, getRegU32(ctx, 4)).file();
             const uint64_t seen = s.uploadFilesSeen.try_emplace(file, s.frames).first->second;
-            bool packed = fileAddress(file) && seen + 2u <= s.frames;
-            const uint32_t pages = packed ? peek8(file + 5u) + peek8(file + 7u) * 256u : 0u;
+            bool packed = textureFile(file).valid() && seen + 2u <= s.frames;
+            const uint32_t pages = packed ? textureFile(file).pageCount() : 0u;
             packed = packed && pages != 0u;
             BuilderStats unused;
             for (uint32_t i = 0; packed && i < pages; ++i)
@@ -2759,7 +2750,7 @@ namespace sc3
             {
                 uint32_t base = getRegU32(ctx, 10);
                 if (getRegU32(ctx, 9) != 0u)
-                    base = peek16(peek32(file + 0x10u) + getRegU32(ctx, 8) * 8u + 4u) + base * 4u;
+                    base = textureFile(file).clutBase(getRegU32(ctx, 8)) + base * 4u;
                 copy.clut = (getRegU32(ctx, 7) + base) & 0x3FFFu;
                 copy.absolute = true;
             }
@@ -2846,14 +2837,14 @@ namespace sc3
                 callOriginal(address, rdram, ctx, runtime);
                 return;
             }
-            if (uploads != 0u && head != 1u && fileAddress(file) && (peek8(file) == 2u || peek8(file) == 3u))
+            if (uploads != 0u && head != 1u && textureFile(file).valid() && textureFile(file).needsRelocation())
             {
                 ++stats.toGs;
                 callOriginal(address, rdram, ctx, runtime);
                 return;
             }
             Page pageRegs;
-            if (item.active() && fileAddress(file) &&
+            if (item.active() && textureFile(file).valid() &&
                 !(head == 2u   ? copiedPage(file, pageRegs, stats)
                   : head == 1u ? blockPage(file, pageRegs, stats, ~0u) && pageRegs.hasAlpha
                                : page(file, item.page(), pageRegs, stats)))
@@ -3072,14 +3063,8 @@ namespace sc3
         // (0x117E30: the used size in the page block's tag, centred on 0x8000), mode = A | B << 1.
         void effectFill(EffectBuild &b, uint32_t file, const float colour[4], uint32_t flagA, uint32_t flagB)
         {
-            int32_t width = 0, height = 0;
-            if (fileAddress(file) && (peek8(file + 5u) + peek8(file + 7u) * 256u) > 0u)
-            {
-                const uint32_t block = peek32(peek32(file + 0xCu)) & ~0xFu;
-                const uint32_t used = peek32(block + 0xCu);
-                width = static_cast<int32_t>(used & 0xFFFFu);
-                height = static_cast<int32_t>(used >> 16);
-            }
+            const auto size = textureFile(file).firstPageSize();
+            const int32_t width = size.width, height = size.height;
             const uint32_t mode = (flagA & 1u) | ((flagB & 1u) << 1);
             effectRect(b, mode, (0x1000 - width) << 3, (0x1000 - height) << 3, (width << 3) + 0x8000, (height << 3) + 0x8000, colour);
         }
@@ -3443,31 +3428,11 @@ namespace sc3
             std::vector<ObjectSprite> sprites;
         };
 
-        // 0x118020
-        void pageSizes(uint32_t file, uint32_t index, int32_t &width, int32_t &height, int32_t &tw, int32_t &th)
-        {
-            const int32_t count = static_cast<int32_t>(peek8(file + 7u) * 256u + peek8(file + 5u));
-            if (static_cast<int32_t>(index) >= count)
-            {
-                width = height = 0;
-                tw = th = 2;
-                return;
-            }
-            const uint32_t block = peek32(peek32(file + 0xCu) + index * 4u) & ~0xFu;
-            const uint32_t size = peek32(block + 0xCu);
-            const uint64_t tex0 = peek64(block + 0x20u);
-            width = static_cast<int32_t>(size & 0xFFFFu);
-            height = static_cast<int32_t>(size >> 16);
-            tw = 1 << ((tex0 >> 26) & 0xFu);
-            th = 1 << ((tex0 >> 30) & 0xFu);
-        }
-
         void scalePageSt(uint32_t file, uint32_t index)
         {
-            int32_t width = 0, height = 0, tw = 0, th = 0;
-            pageSizes(file, index, width, height, tw, th);
-            const float sw = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(width)), FPU_CVT_S_W(static_cast<uint32_t>(tw)));
-            const float sh = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(height)), FPU_CVT_S_W(static_cast<uint32_t>(th)));
+            const auto size = textureFile(file).pageSize(index);
+            const float sw = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(size.width)), FPU_CVT_S_W(static_cast<uint32_t>(size.textureWidth)));
+            const float sh = FPU_DIV_S(FPU_CVT_S_W(static_cast<uint32_t>(size.height)), FPU_CVT_S_W(static_cast<uint32_t>(size.textureHeight)));
             memory::spriteTables(g_state.rdram).scalePage(sw, sh);
         }
 
@@ -3727,8 +3692,8 @@ namespace sc3
             relocateItemFile(item, rdram, ctx, runtime);
             const uint32_t file = item.file();
             Page pageRegs;
-            if (head > 2u || (item.options() & 1u) != 0u || !fileAddress(file) || (head != 0u && !item.stTable()) ||
-                (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
+            if (head > 2u || (item.options() & 1u) != 0u || !textureFile(file).valid() || (head != 0u && !item.stTable()) ||
+                (uploads != 0u && head == 0u && textureFile(file).needsRelocation()))
             {
                 ++stats.toGs;
                 callOriginal(addr::Objects, rdram, ctx, runtime);
@@ -4296,8 +4261,8 @@ namespace sc3
         {
             const uint32_t file = item.file();
             const uint32_t uploads = item.uploads(), head = item.head();
-            if (head > 2u || !fileAddress(file) || (head != 0u && !item.stTable()) || item.mode() > 3u ||
-                (uploads != 0u && head == 0u && (peek8(file) == 2u || peek8(file) == 3u)))
+            if (head > 2u || !textureFile(file).valid() || (head != 0u && !item.stTable()) || item.mode() > 3u ||
+                (uploads != 0u && head == 0u && textureFile(file).needsRelocation()))
                 return false;
             return head == 0u ? page(file, item.page(), pageRegs, stats)
                    : head == 2u ? copiedPage(file, pageRegs, stats)
