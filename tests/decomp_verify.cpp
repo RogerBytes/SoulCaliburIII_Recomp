@@ -90,7 +90,7 @@ int main()
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
-            for (int i = 0; i < 32; ++i)
+            for (int i = 0; i < 40; ++i)
             {
                 R5900Context input;
                 for (int j = 1; j < 32; ++j)
@@ -107,6 +107,23 @@ int main()
                 if (pattern == 0)
                     for (int j = 1; j < 32; ++j)
                         input.r[j].ud[0] = i;
+                if (i >= 32)
+                {
+                    constexpr uint64_t integers[] = {
+                        0, 1, 0x7fffffffu, 0x80000000u, 0xffffffffu, 0x7fffffffffffffffull,
+                        0x8000000000000000ull, 0xffffffffffffffffull
+                    };
+                    constexpr uint32_t floats[] = {
+                        0, 0x80000000, 1, 0x00800000, 0x3f800000, 0xbf800000, 0x7fffffff, 0xffffffff
+                    };
+                    for (int j = 0; j < 32; ++j)
+                    {
+                        if (j && (pattern == 0 || (j + i) % 2))
+                            input.r[j].ud[0] = integers[(j + i) % std::size(integers)];
+                        input.fu[j] = floats[(j + i) % std::size(floats)];
+                    }
+                    input.fcr31 = i & 1 ? 0x01000001u : 0u;
+                }
                 if (item.address == 0x14f5d0 && i < 3)
                 {
                     input.r[4].ud[0] = i;

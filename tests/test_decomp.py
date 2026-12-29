@@ -100,6 +100,34 @@ class LiftTests(unittest.TestCase):
         self.assertLess(text.index('value3 = value2'), text.index('object2 = memory.view(uint32_t(value3)'))
         self.assertIn('memory.write<uint32_t>(object2, 0x0u, uint32_t(value2))', text)
 
+    def test_signed_shifts_and_comparisons_use_current_register_width(self):
+        steps = ['BZ_D(2) = BZ_D(4);',
+                 'BZ_D(3) = bozo::sx32(static_cast<uint32_t>(BZ_SW(2) >> 31));',
+                 'BZ_D(2) = BZ_SD(2) < 0ll ? 1u : 0u;',
+                 'BZ_D(4) = BZ_D(0) < BZ_D(2) ? 1u : 0u;']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('int32_t(value0) >> 31', text)
+        self.assertIn('int64_t(value0) < 0ll ? 1u : 0u', text)
+        self.assertIn('0ull < value2 ? 1u : 0u', text)
+
+    def test_fpu_helpers_use_the_trial_context_and_forward_float_bits(self):
+        for operation in ('add', 'sub', 'mul', 'div'):
+            steps = ['BZ_F(2) = bozo::ps2f::fromInt(BZ_F(4));',
+                     f'BZ_F(2) = bozo::f{operation}(ctx, BZ_F(2), BZ_F(0));',
+                     'BZ_F(0) = bozo::ps2f::toInt(BZ_F(2));']
+            kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'))
+            self.assertEqual(kind, 'leaf')
+            self.assertIn('bozo::ps2f::fromInt(cpu.fu[4])', text)
+            self.assertIn(f'bozo::f{operation}(&cpu, value0, cpu.fu[0])', text)
+            self.assertIn('bozo::ps2f::toInt(value1)', text)
+
+    def test_unknown_helpers_and_conditional_effects_stay_original(self):
+        for expr in ('bozo::fother(ctx, BZ_F(0), BZ_F(2))',
+                     'bozo::fadd(other, BZ_F(0), BZ_F(2))',
+                     'BZ_D(3) < 0x1ull ? BZ_D(1) : BZ_D(2)'):
+            self.assertEqual(lift.lift('100008', body(f'BZ_D(2) = {expr};\n'))[0], 'unsupported')
+
     def test_multiple_stores_include_the_return_delay_slot(self):
         statements = (WRITE + '\n') * 7 + 'BZ_D(2) = BZ_D(5);\n'
         kind, text = lift.lift('100008', body(statements, WRITE + ' '))
