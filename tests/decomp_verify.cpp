@@ -592,6 +592,12 @@ int main()
                 const bool crossing = item.address == 0x18db48 && i < 3;
                 if (crossing)
                     input.r[4].ud[0] = i == 2 ? 7 : i;
+                const bool pairedTails = item.address == 0x19c5c8 && i < 2;
+                if (pairedTails)
+                {
+                    input.r[4].ud[0] = i;
+                    input.r[29].ud[0] = 0x400000;
+                }
                 const bool chooseByte = item.address == 0x1d8270 && i < 2;
                 if (chooseByte)
                 {
@@ -814,6 +820,8 @@ int main()
                     (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
                     (crossing && (!memory.valid || probe.r[2].ud[0] != (i == 2 ? 18u : 17u) ||
                                   probe.r[3].ud[0] != 7)) ||
+                    (pairedTails && (!memory.valid || memory.transfer != (i ? 2u : 1u) ||
+                                     probe.r[4].ud[0] != (i ? 11u : 8u) || probe.r[29].ud[0] != 0x400000)) ||
                     (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
                 {
                     std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);

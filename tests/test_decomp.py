@@ -442,6 +442,23 @@ class LiftTests(unittest.TestCase):
                     source.replace('L_100040:;', 'L_100048:;')):
             self.assertEqual(lift.lift('100008', bad), ('checkpoint', None))
 
+    def test_terminal_branches_dispatch_without_a_local_return(self):
+        source = conditional_body(fallthrough='func_0x200008(rdram, ctx, rt); return;', suffix=READ)
+        source = source[:source.rindex('{ const uint32_t target')] + (
+            'BZ_D(4) = BZ_D(2); bozo_tail_call(rdram, ctx, rt, 0x300008u); return;\n'
+            'func_0x400008(rdram, ctx, rt);\n')
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'guarded')
+        self.assertLess(text.index('cpu.r[4].ud[0] ='), text.index('memory.transfer = 2u;'))
+        checked = verify.guarded_case(text, source, '100008')
+        self.assertEqual(checked.count('tailCalls = 1;'), 2)
+        self.assertEqual(checked.count('tailCalls = 2;'), 2)
+        self.assertNotIn('func_0x400008', checked)
+        with self.assertRaises(ValueError):
+            verify.guarded_case(text.replace('0x300008u', '0x300010u'), source, '100008')
+        broken = source.replace('0x300008u); return;', '0x300008u);')
+        self.assertIsNone(lift.lift('100008', broken)[1])
+
     def test_guarded_tail_return_with_the_same_pc_selects_by_route(self):
         source = conditional_body(prefix=READ, delay=WRITE,
                                   fallthrough='BZ_D(31) = BZ_D(6); func_0x200008(rdram, ctx, rt); return;',
