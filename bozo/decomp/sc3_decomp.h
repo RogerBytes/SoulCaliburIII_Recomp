@@ -161,12 +161,6 @@ namespace sc3::decomp
         void commit() const;
 
         template <typename T>
-        T inspect(T &field) const
-        {
-            return sample<T>(fieldBinding(field));
-        }
-
-        template <typename T>
         void assign(T &field, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));

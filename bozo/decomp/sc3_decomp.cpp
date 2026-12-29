@@ -293,24 +293,16 @@ namespace sc3::decomp
     void advanceHeapCursor(Memory &trial, R5900Context &cpu)
     {
         using memory::HeapState;
-        constexpr uint32_t cursor = memory::heapStateBase + offsetof(HeapState, cursor);
-        const uint32_t heap = getRegU32(&cpu, 4);
-        auto *state = nativeHeap(trial);
-        uint32_t start;
-        if (state && heap == memory::heapStateBase)
-            start = trial.inspect(state->top) ? trial.inspect(state->cursor) : trial.inspect(state->begin);
-        else if (trial.read<uint32_t>(heap + offsetof(HeapState, top)))
-            start = state ? trial.inspect(state->cursor) : trial.read<uint32_t>(cursor);
-        else
-            start = trial.read<uint32_t>(heap + offsetof(HeapState, begin));
+        constexpr HeapField<offsetof(HeapState, cursor)> cursor;
+        const auto heap = trial.view(getRegU32(&cpu, 4), sizeof(HeapState));
+        const uint32_t start = trial.read<uint32_t>(heap, offsetof(HeapState, top))
+                                   ? trial.read<uint32_t>(cursor)
+                                   : trial.read<uint32_t>(heap, offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);
         setReturnU32(&cpu, start);
-        setRegU32(&cpu, 3, cursor);
+        setRegU32(&cpu, 3, cursor.guestAddress());
         setRegU32(&cpu, 4, end);
-        if (state)
-            trial.assign(state->cursor, end);
-        else
-            trial.write(cursor, end);
+        trial.write(cursor, end);
     }
 
     void resetHeap(Memory &trial, R5900Context &cpu)
@@ -318,21 +310,23 @@ namespace sc3::decomp
         setReturnU32(&cpu, 1);
         if (getRegU64(&cpu, 5) != 0xffffu)
             return;
-        setReturnU32(&cpu, memory::heapStateBase & 0xffff0000u);
+        constexpr HeapField<0> allocator;
+        setReturnU32(&cpu, allocator.guestAddress() & 0xffff0000u);
         if (getRegU64(&cpu, 4) != 1)
             return;
 
-        setReturnU32(&cpu, memory::heapStateBase);
-        setRegU32(&cpu, 3, memory::heapStateBase - 0x60u);
+        setReturnU32(&cpu, allocator.guestAddress());
+        setRegU32(&cpu, 3, allocator.guestAddress() - 0x60u);
         if (auto *state = nativeHeap(trial))
         {
             state->reset([&]<typename T>(T &field, uint32_t value) { trial.assign(field, static_cast<T>(value)); });
             return;
         }
         memory::HeapState layout{};
+        const auto target = trial.view<sizeof(layout)>(allocator);
         layout.reset([&]<typename T>(T &field, uint32_t value) {
             const auto offset = reinterpret_cast<uintptr_t>(&field) - reinterpret_cast<uintptr_t>(&layout);
-            trial.write<T>(memory::heapStateBase + static_cast<uint32_t>(offset), static_cast<T>(value));
+            trial.write<T>(target, static_cast<uint32_t>(offset), static_cast<T>(value));
         });
     }
 
