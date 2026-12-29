@@ -63,7 +63,7 @@ namespace sc3::memory
                 const uint64_t next = field<uint64_t>(q + 16u);
                 if (((next >> 28) & 7u) == 3u && (next & 0xFFFFu) * 16u == n)
                 {
-                    const auto pixels = assetOffset(static_cast<uint32_t>(next >> 32));
+                    const auto pixels = ramOffset(static_cast<uint32_t>(next >> 32));
                     if (!AssetRange::fits(pixels, n))
                         return {};
                     pieces.push_back({pixels, n});
@@ -89,7 +89,7 @@ namespace sc3::memory
             texels.reserve(want);
             for (const auto &[at, bytes] : pieces)
             {
-                const auto pixels = assetOffset(at);
+                const auto pixels = ramOffset(at);
                 if (bytes > kRamBytes - pixels)
                     return {};
                 const uint32_t start = static_cast<uint32_t>(texels.size());

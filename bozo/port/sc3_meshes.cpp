@@ -289,7 +289,7 @@ namespace sc3
             if (trace || clearFog)
             {
                 const memory::MeshCommand commands(rdram, getRegU32(ctx, 4));
-                const uint32_t offset = memory::assetOffset(getRegU32(ctx, 6));
+                const uint32_t offset = memory::ramOffset(getRegU32(ctx, 6));
                 commands.relocatedParts(offset, [&](uint32_t part, bool chain) {
                     if (trace && chain)
                         s.listBases[part] = offset;
@@ -636,7 +636,7 @@ namespace sc3
             Material m;
             m.address = block;
             m.qwc = qwc;
-            if (readMaterial(memory::assetOffset(block), m))
+            if (readMaterial(memory::ramOffset(block), m))
             {
                 m.known = true;
                 return m;
@@ -680,7 +680,7 @@ namespace sc3
 
         PartSource partSource(const packs::LoadedImages::Image &image, uint32_t object, uint32_t command)
         {
-            return {image.index, image.base, memory::assetOffset(object), g_state.noFog.contains(command)};
+            return {image.index, image.base, memory::ramOffset(object), g_state.noFog.contains(command)};
         }
 
         // FOGCOL as 0x10AB10 writes it: the scratchpad's three floats times 255.
@@ -1393,7 +1393,7 @@ namespace sc3
         bool drawRawPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t address = memory::assetOffset(getRegU32(ctx, 4)), qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
+            const uint32_t address = memory::ramOffset(getRegU32(ctx, 4)), qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
             const uint32_t routine = flags & 0xFFFFu;
             ++s.stats.parts;
             Shade mode;
@@ -1645,7 +1645,7 @@ namespace sc3
         void chainPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t list = memory::assetOffset(getRegU32(ctx, 4)), flags = getRegU32(ctx, 5);
+            const uint32_t list = memory::ramOffset(getRegU32(ctx, 4)), flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
             const auto &state = transfer(s.scratchpad);
             const bool header = state.header != 0u, materialSent = state.material != 0u;
@@ -1820,7 +1820,7 @@ namespace sc3
                 }
             }
             PartSource source;
-            source.model = source.object = memory::assetOffset(material.address);
+            source.model = source.object = memory::ramOffset(material.address);
             packs::LoadedImages::Image image;
             if (findImage(source.object, image))
                 source.file = image.index, source.model = image.base;

@@ -14,4 +14,9 @@ namespace sc3
     constexpr uint32_t kRamBytes = 0x02000000u;
 #endif
     constexpr uint32_t kRamMask = kRamBytes - 1u;
+
+    namespace memory
+    {
+        constexpr uint32_t ramOffset(uint32_t address) { return address & kRamMask; }
+    }
 }

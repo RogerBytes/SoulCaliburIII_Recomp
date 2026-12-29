@@ -5,8 +5,6 @@
 
 namespace sc3::memory
 {
-    constexpr uint32_t assetOffset(uint32_t address) { return address & kRamMask; }
-
     struct AssetRange
     {
         uint32_t begin = 0, end = 0;

@@ -112,7 +112,7 @@ namespace sc3::textures
             Group group;
             group.target = target;
             group.vifList = ot::selectedVif(g_rdram);
-            group.entry = entryAt(memory::assetOffset(target), &group.game);
+            group.entry = entryAt(memory::ramOffset(target), &group.game);
             group.game.upload = ++g_upload;
             group.game.frame = g_frames;
             g_building.push_back(group);

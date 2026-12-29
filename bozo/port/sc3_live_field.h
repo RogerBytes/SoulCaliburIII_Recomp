@@ -43,7 +43,7 @@ namespace sc3::memory
 
         static std::optional<uint32_t> location(uint32_t link, uint32_t offset)
         {
-            const auto base = link & kRamMask;
+            const auto base = ramOffset(link);
             if (offset > kRamBytes - base || sizeof(T) > kRamBytes - base - offset)
                 return {};
             return base + offset;

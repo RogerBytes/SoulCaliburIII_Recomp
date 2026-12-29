@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sc3_global_record.h"
+#include "sc3_live_field.h"
 #include "sc3_region.h"
 #include "sc3_ram.h"
 
@@ -34,12 +35,12 @@ namespace sc3::memory
 
     inline uint32_t savedCaller(const uint8_t *ram, uint32_t stack)
     {
-        return load<uint32_t>(ram, stack & kRamMask);
+        return LiveField<uint32_t>::readLink(ram, stack).value_or(0);
     }
 
     constexpr uint32_t traceClockOffset(uint32_t address)
     {
-        return address & kRamMask & ~3u;
+        return ramOffset(address) & ~3u;
     }
 
     constexpr uint32_t frameAddress = addr::FrameNumber - offsetof(FrameState, number);

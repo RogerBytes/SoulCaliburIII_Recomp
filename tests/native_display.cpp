@@ -55,6 +55,10 @@ static void check(uint8_t *ram)
     assert(memory::sceneState(ram).brightness() == 0.625f);
     set(page - 1, 0x12345678u);
     assert(memory::savedCaller(ram, 0x80000000u | (page - 1)) == 0x12345678);
+    set(kRamBytes - 4, 0x89abcdefu);
+    assert(memory::savedCaller(ram, kRamBytes - 4) == 0x89abcdefu);
+    assert(memory::savedCaller(ram, kRamBytes - 3) == 0);
+    assert(memory::DisplaySettings(ram, kRamBytes - 0x101).vblankLine() == 0);
 
     constexpr uint32_t file = page - 7;
     const memory::TextureFile texture(ram, file);

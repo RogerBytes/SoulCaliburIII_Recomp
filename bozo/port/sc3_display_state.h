@@ -2,6 +2,7 @@
 
 #include "sc3_draw_data.h"
 #include "sc3_global_record.h"
+#include "sc3_live_field.h"
 #include "sc3_region.h"
 
 namespace sc3::memory
@@ -16,19 +17,25 @@ namespace sc3::memory
 
     class DisplaySettings : private DrawData<const uint8_t>
     {
+        template <class T>
+        T setting(uint32_t offset) const
+        {
+            return LiveField<T>::readLink(ram, base, offset).value_or(T{});
+        }
+
     public:
         DisplaySettings(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
 
         explicit operator bool() const { return base != 0; }
         bool hasBrightness() const { return base != 0 && base <= kRamBytes - 0x54 - sizeof(float); }
         bool hasFade() const { return base != 0 && base <= kRamBytes - 0xe0 - sizeof(float); }
-        float brightness() const { return load<float>(ram, base + 0x54); }
-        uint16_t vblankLine() const { return load<uint16_t>(ram, base + 0x100); }
-        uint16_t markedLine() const { return load<uint16_t>(ram, base + 0x104); }
-        float fade() const { return load<float>(ram, base + 0xe0); }
-        uint32_t fogColour() const { return load<uint32_t>(ram, (base + 0x60) & kRamMask); }
-        uint32_t rgba() const { return load<uint32_t>(ram, (base + 0x64) & kRamMask); }
-        uint8_t fog() const { return load<uint8_t>(ram, (base + 0x68) & kRamMask); }
+        float brightness() const { return setting<float>(0x54); }
+        uint16_t vblankLine() const { return setting<uint16_t>(0x100); }
+        uint16_t markedLine() const { return setting<uint16_t>(0x104); }
+        float fade() const { return setting<float>(0xe0); }
+        uint32_t fogColour() const { return setting<uint32_t>(0x60); }
+        uint32_t rgba() const { return setting<uint32_t>(0x64); }
+        uint8_t fog() const { return setting<uint8_t>(0x68); }
 
         uint32_t horizon() const { return field<uint32_t>(0x70); }
         uint64_t testAfter() const
