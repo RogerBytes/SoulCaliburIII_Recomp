@@ -3,6 +3,8 @@
 #include "sc3_global_record.h"
 #include "sc3_region.h"
 
+#include <bit>
+
 namespace sc3::memory
 {
     struct SceneEntry
@@ -31,6 +33,8 @@ namespace sc3::memory
                     return &entry;
             return nullptr;
         }
+
+        float brightness() const { return std::bit_cast<float>(bits); }
 
         void finishTransition()
         {

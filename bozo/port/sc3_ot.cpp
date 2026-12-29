@@ -6,7 +6,6 @@
 #include "sc3_display_state.h"
 #include "sc3_renderer.h"
 #include "sc3_scene.h"
-#include "sc3_memory.h"
 #include "sc3_draw.h"
 #include "sc3_wide.h"
 
@@ -17,7 +16,6 @@
 #include "sc3_textures.h"
 
 #include <algorithm>
-#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -27,12 +25,6 @@ namespace sc3::ot
     namespace
     {
         constexpr uint32_t kBuckets = 0x2000u;
-        uint32_t word(const uint8_t *rdram, uint32_t address)
-        {
-            uint32_t v;
-            std::memcpy(&v, sc3::memory::at(rdram, address, 4), 4);
-            return v;
-        }
 
         struct ListEntry
         {
@@ -239,16 +231,14 @@ namespace sc3::ot
     static void galleryFadeIn(uint8_t *rdram)
     {
         static uint32_t dark = 0;
-        const uint32_t display = memory::displayState(rdram).settings;
+        const auto display = memory::displaySettings(rdram);
         auto &scene = memory::sceneState(rdram);
-        if (scene.id != 0x1Fu || display == 0u || display >= kRamBytes)
+        if (scene.id != 0x1Fu || !display.hasBrightness())
         {
             dark = 0;
             return;
         }
-        float brightness = 1.0f;
-        std::memcpy(&brightness, sc3::memory::at(rdram, display + 0x54u, 4u), 4u);
-        if (brightness != 0.0f || scene.fadeKind || scene.dimming)
+        if (display.brightness() != 0.0f || scene.fadeKind || scene.dimming)
         {
             dark = 0;
             return;
@@ -387,15 +377,12 @@ namespace sc3::ot
         draw::setFilm(film != nullptr);
         // The Modern interface's title band follows the screen's fade: the display's fade to black, and how much of the
         // picture shows (its brightness, the scene's own fade).
-        if (const uint32_t display = memory::displayState(rdram).settings; twoD::modernUi() && display != 0u && display < kRamBytes - 0xE4u)
+        if (const auto display = memory::displaySettings(rdram); twoD::modernUi() && display.hasFade())
         {
-            float fade = 0.0f, bright = 0.0f, sceneFade = 0.0f;
-            const uint32_t bits = word(rdram, display + 0xE0u), brightBits = word(rdram, display + 0x54u),
-                           sceneBits = memory::sceneState(rdram).bits;
-            std::memcpy(&fade, &bits, 4u), std::memcpy(&bright, &brightBits, 4u), std::memcpy(&sceneFade, &sceneBits, 4u);
             const auto unit = [](float v) { return v == v ? std::clamp(v, 0.0f, 1.0f) : 1.0f; };
-            draw::wide::setScreenFade(unit(fade));
-            draw::wide::setScreenShown(unit(bright) * unit(sceneFade) * (1.0f - unit(fade)));
+            const float fade = unit(display.fade());
+            draw::wide::setScreenFade(fade);
+            draw::wide::setScreenShown(unit(display.brightness()) * unit(memory::sceneState(rdram).brightness()) * (1.0f - fade));
         }
         // What the frame put off to its end (the gallery's help band; a film's subtitles: over the film's picture, below).
         if (!film)

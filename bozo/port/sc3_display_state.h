@@ -20,6 +20,11 @@ namespace sc3::memory
         DisplaySettings(const uint8_t *ram, uint32_t base) : DrawData(ram, base) {}
 
         explicit operator bool() const { return base != 0; }
+        bool hasBrightness() const { return base != 0 && base < kRamBytes; }
+        bool hasFade() const { return base != 0 && base < kRamBytes - 0xe4; }
+        float brightness() const { return load<float>(ram, base + 0x54); }
+        uint16_t vblankLine() const { return load<uint16_t>(ram, base + 0x100); }
+        uint16_t markedLine() const { return load<uint16_t>(ram, base + 0x104); }
         float fade() const { return load<float>(ram, base + 0xe0); }
         uint32_t fogColour() const { return load<uint32_t>(ram, (base + 0x60) & kRamMask); }
         uint32_t rgba() const { return load<uint32_t>(ram, (base + 0x64) & kRamMask); }
