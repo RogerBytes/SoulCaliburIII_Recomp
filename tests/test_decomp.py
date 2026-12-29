@@ -82,6 +82,18 @@ def indirect_second_call(source):
 
 
 class LiftTests(unittest.TestCase):
+    def test_guard_can_join_the_final_resume_without_extra_cleanup(self):
+        guard = '{ const bool c = BZ_D(4) == BZ_D(0);  if (c) { goto L_100030; } }'
+        source = chain_body().replace(READ, guard, 1)
+        kind, text = lift.lift('100008', source)
+        self.assertEqual(kind, 'call-guard')
+        driver = text.split('static void body_0x100008', 1)[1]
+        self.assertIn('goto L_100030;', driver.split('runGuarded(', 1)[1])
+        self.assertEqual(driver.count('L_100030:;'), 1)
+        self.assertEqual(driver.count('continuation_0x100008_2'), 1)
+        self.assertNotIn('continuation_0x100008_3', driver)
+        self.assertEqual(driver.count('bozo::checkpoint('), 2)
+
     def test_only_known_inert_pipeline_markers_elide(self):
         baseline = lift.lift('100008', body(READ + '\n' + WRITE + '\n'))
         for marker in ('/* vnop */', '/* vwaitq: Q is ready at once */', '/* no caches, no pipeline to drain */'):
