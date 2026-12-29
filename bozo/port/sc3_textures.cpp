@@ -25,8 +25,6 @@ namespace sc3::textures
 
     namespace
     {
-        constexpr uint32_t kModelCopyMin = 0x1000u;
-        constexpr uint32_t kSector = 2048u;
 
         struct Group
         {
@@ -40,9 +38,7 @@ namespace sc3::textures
         TextureKeys &g_pack = *g_packOwner;
         bool g_ready = false;
         uint8_t *g_rdram = nullptr;
-        int64_t g_olkLbn = -1;
-        uint32_t g_requestDest = 0, g_requestPos = 0;
-        bool g_requestPending = false;
+        loads::OlkIndex g_index;
         Reads g_reads;
         std::vector<Group> g_building;
         uint64_t g_frames = 0, g_upload = 0;
@@ -54,17 +50,12 @@ namespace sc3::textures
         const TextureKeys::Entry *entryInModel(uint32_t address, TextureKeys::GameData *game)
         {
             uint64_t olk = 0, leaf = 0;
-            uint32_t lo = 0, hi = 0;
-            if (!meshes::leafBytesAt(address, olk, lo, hi))
+            memory::AssetRange loaded;
+            if (!meshes::leafBytesAt(address, olk, loaded))
                 return nullptr;
             const TextureKeys::Entry *entry = g_pack.entryAt(olk, &leaf);
             if (entry && game)
-            {
-                game->rdram = g_rdram;
-                game->leaf = address - static_cast<uint32_t>(olk - leaf);
-                game->lo = lo;
-                game->hi = hi;
-            }
+                game->asset = {g_rdram, int64_t(address) - static_cast<uint32_t>(olk - leaf), loaded};
             if (entry)
                 ++g_inModels;
             return entry;
@@ -85,23 +76,21 @@ namespace sc3::textures
                 return entryInModel(address, game); // what was read there may have been overwritten since
             if (game)
             {
-                game->rdram = g_rdram;
-                game->leaf = address - static_cast<uint32_t>(olk - leaf);
-                game->lo = read->first;
-                game->hi = read->second.end;
+                auto &asset = game->asset;
+                asset = {g_rdram, int64_t(address) - static_cast<uint32_t>(olk - leaf), {read->first, read->second.end}};
                 for (auto before = read; before != g_reads.begin();)
                 {
                     const auto prev = std::prev(before);
                     if (prev->second.end != before->first || prev->second.olk + (before->first - prev->first) != before->second.olk)
                         break;
-                    game->lo = prev->first;
+                    asset.loaded.begin = prev->first;
                     before = prev;
                 }
                 for (auto after = std::next(read), last = read; after != g_reads.end(); last = after++)
                 {
                     if (last->second.end != after->first || last->second.olk + (after->first - last->first) != after->second.olk)
                         break;
-                    game->hi = after->second.end;
+                    asset.loaded.end = after->second.end;
                 }
             }
             return entry;
@@ -123,7 +112,7 @@ namespace sc3::textures
             Group group;
             group.target = target;
             group.vifList = ot::selectedVif(g_rdram);
-            group.entry = entryAt(target, &group.game);
+            group.entry = entryAt(memory::ramOffset(target), &group.game);
             group.game.upload = ++g_upload;
             group.game.frame = g_frames;
             g_building.push_back(group);
@@ -154,32 +143,25 @@ namespace sc3::textures
             noteCall(ctx, ra);
     }
 
-    void noteRequest(R5900Context *ctx)
+    void noteRequest(loads::FileRequest file)
     {
-        if (getRegU32(ctx, 5) == 1u && g_olkLbn < 0)
-        {
-            g_requestDest = getRegU32(ctx, 8);
-            g_requestPos = getRegU32(ctx, 6);
-            g_requestPending = true;
-        }
+        g_index.request(file);
     }
 
-    void noteReadBefore(uint8_t *rdram, R5900Context *ctx)
+    void noteReadBefore(uint8_t *rdram, loads::DiscRead read)
     {
         g_rdram = rdram;
-        const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-        if (g_olkLbn < 0 && g_requestPending && buffer == (g_requestDest & kRamMask) && (g_requestPos % kSector) == 0u)
-            g_olkLbn = static_cast<int64_t>(lbn) - g_requestPos / kSector;
-        if (g_olkLbn >= 0 && lbn >= g_olkLbn && sectors != 0u)
-            noteRead(g_reads, buffer, buffer + sectors * kSector, static_cast<uint64_t>(lbn - g_olkLbn) * kSector);
+        g_index.locate(read);
+        if (const auto offset = g_index.offset(read))
+            noteRead(g_reads, read.buffer, read.buffer + read.bytes(), *offset);
     }
 
-    void noteCopy(uint8_t *rdram, R5900Context *ctx)
+    void noteCopy(uint8_t *rdram, loads::ModelCopy model)
     {
         g_rdram = rdram;
-        const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
-        if (size >= kModelCopyMin && size < kRamBytes)
+        if (model.tracked())
         {
+            const auto [to, from, size] = model;
             auto read = g_reads.upper_bound(from);
             if (read != g_reads.begin() && from + size <= (--read)->second.end)
                 noteRead(g_reads, to, to + size, read->second.olk + (from - read->first));
@@ -205,7 +187,7 @@ namespace sc3::textures
     {
         const uint32_t list = g_rdram ? ot::selectedVif(g_rdram) : 0u;
         const auto priority = [part, list](const Group &group) {
-            const bool own = part && part >= group.game.lo && part < group.game.hi;
+            const bool own = part && group.game.asset.loaded.contains(part);
             return (own ? 0 : 2) + (group.vifList == list ? 0 : 1);
         };
         // Try every explicit key before considering one inferred from another model.
@@ -249,7 +231,7 @@ namespace sc3::textures
 
     void state(bozo::state::Archive &a, uint8_t *rdram)
     {
-        bozo::state::fields(a, g_olkLbn, g_requestDest, g_requestPos, g_requestPending, g_reads, g_frames);
+        bozo::state::fields(a, g_index.firstSector, g_index.destination, g_index.position, g_index.pending, g_reads, g_frames);
         if (!a.loading())
             return;
         g_rdram = rdram;

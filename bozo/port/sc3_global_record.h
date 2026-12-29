@@ -15,7 +15,7 @@ namespace sc3::memory
         if (enabled)
         {
             auto *storage = reinterpret_cast<Storage *>(ram);
-            auto *bytes = storage->global<Base, sizeof(T)>();
+            auto *bytes = storage->dataField<Base - dataBase, sizeof(T)>();
             if (!bytes)
                 throw std::out_of_range("SC3 global record crosses storage boundary");
             return *reinterpret_cast<T *>(bytes);

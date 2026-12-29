@@ -1,19 +1,63 @@
 #include "sc3_functions.h"
 #include "sc3_decomp.h"
+#define bozo_memory_slow stub_memory_slow
 #include "engine_stubs.h"
+#undef bozo_memory_slow
 
+#include <bit>
 #include <cstdio>
 #include <random>
+#include <span>
 #include <vector>
 
+uint8_t *bozo_memory_slow(uint8_t *ram, Runtime *rt, uint32_t address, uint32_t size, bool write)
+{
+    const uint32_t physical = bozo::physicalAddress(address);
+    if (physical < bozo::kRamSize && size <= bozo::kRamSize - physical)
+        return bozo::decomp::at(ram, physical, size);
+    return stub_memory_slow(ram, rt, address, size, write);
+}
+
 void bozo_resume_failed(uint8_t *, R5900Context *, Runtime *, uint32_t) { std::abort(); }
+
+struct Resume
+{
+    sc3::decomp::Leaf continuation;
+    uint32_t pc, cycles;
+};
 
 struct Case
 {
     uint32_t address;
     sc3::decomp::Original original, replacement;
     sc3::decomp::Leaf leaf;
+    unsigned tails;
+    std::span<const Resume> resumes{};
+    bool guarded = false;
+    sc3::decomp::Leaf cleanup = nullptr;
 };
+static unsigned tailCalls;
+enum class Flow { Return, Yield, Leave, Redirect, Resume, Enter };
+static Flow flow;
+static unsigned calls, stop;
+static uint32_t callResult;
+static R5900Context arguments[16], expectedArguments[16];
+
+void bozo_yield(uint8_t *, R5900Context *ctx, Runtime *) { ctx->leaving = 1; }
+
+static void simulateCall(R5900Context *ctx)
+{
+    if (calls >= std::size(arguments))
+        std::abort();
+    const bool selected = calls == stop;
+    std::memcpy(&arguments[calls++], ctx, sizeof(*ctx));
+    ctx->pc = getRegU32(ctx, 31) + (selected && flow == Flow::Redirect ? 4 : 0);
+    ctx->leaving = selected && flow == Flow::Leave;
+    ctx->r[2].ud[0] = callResult;
+    ctx->r[31].ud[0] = 0x11223344;
+    ctx->fu[0] = 0xbf800000;
+}
+
 #include "leaf_cases.inc"
 
 #ifdef SC3_NATIVE_MEMORY
@@ -74,6 +118,10 @@ int main()
     std::mt19937 rng(31);
     std::vector<uint8_t> bytes(bozo::kRamSize + 0x5000);
     std::vector<unsigned> checked(std::size(cases));
+    std::vector<bool> bypassed(std::size(cases));
+    std::vector<std::vector<unsigned>> paths;
+    for (const auto &item : cases)
+        paths.emplace_back(item.resumes.size());
     unsigned total = 0;
     for (int pattern : {-1, 1, 0})
     {
@@ -90,15 +138,59 @@ int main()
         for (size_t n = 0; n < std::size(cases); ++n)
         {
             const auto &item = cases[n];
-            for (int i = 0; i < 40; ++i)
+            if (item.address == 0x445098 || item.address == 0x235ee8)
             {
+                const bool second = item.address == 0x235ee8;
+                const uint32_t entry = second ? 0x235f30 : 0x4450b0;
+                R5900Context expected{}, result{};
+                expected.r[29].ud[0] = 0x400000;
+                expected.r[4].ud[0] = 0x810000;
+                std::memcpy(&result, &expected, sizeof(result));
+                flow = Flow::Return;
+                calls = stop = 0;
+                callResult = 1;
+                item.original(ram.data(), &expected, nullptr, entry);
+                if (calls != 1)
+                    return 1;
+                std::memcpy(expectedArguments, arguments, sizeof(arguments[0]));
+                calls = 0;
+                item.replacement(actual.data(), &result, nullptr, entry);
+                if (calls != 1 || std::memcmp(&result, &expected, sizeof(result)) ||
+                    std::memcmp(expectedArguments, arguments, sizeof(arguments[0])) ||
+                    (second && bozo::decomp::load<uint32_t>(actual.data(), 0x810058) != 0))
+                {
+                    std::fprintf(stderr, "setup resume mismatch at 0x%x\n", entry);
+                    return 1;
+                }
+                ++total;
+            }
+            const auto passes = std::max<size_t>(1, item.resumes.size());
+            for (size_t trial = 0; trial < 40 * passes; ++trial)
+            {
+                const int i = trial % 40;
+                stop = trial / 40;
                 R5900Context input;
+                input.hi = 0xabcdef0187654321ull;
+                input.lo = 0x87654321abcdef01ull;
+                input.hi1 = 0x1234567887654321ull;
+                input.lo1 = 0x8765432112345678ull;
+                input.facc = 0xbf800000;
+                input.fcr31 = i & 1 ? bozo::ps2f::kFlagC : 0;
+                input.vu0_clip_flags = 0xabcdef;
+                input.vu0_status = 0xabc;
+                input.vu0_mac = 0xabcd;
+                input.vu0_q_bits = i & 1 ? 0x3f800000 : 0x80000000;
+                input.vu0_i_bits = i & 1 ? 0x7fffffff : 0xbf800000;
+                for (unsigned lane = 0; lane < 4; ++lane)
+                    input.vu0_acc.u[lane] = 0x3f000000u + (lane << 23);
                 for (int j = 1; j < 32; ++j)
                 {
                     const uint32_t base = i % 2 ? bozo::kRamSize - bozo::kConsoleRamSize : 0;
                     input.r[j].ud[0] = base + rng() % 0x1000000 + 0x100000;
                     input.r[j].ud[1] = rng();
                     input.fu[j] = rng();
+                    for (int lane = 0; lane < 4; ++lane)
+                        input.vu0_vf[j].u[lane] = input.fu[j] ^ (0x12345678u * lane);
                 }
                 if (i % 4 == 0)
                     input.r[4] = input.r[5];
@@ -164,11 +256,227 @@ int main()
                     }
                 }
 
+                const bool sharedExit = item.address == 0x2cbfc8 && i < 4;
+                constexpr uint32_t record = bozo::kRamSize - 0x40008;
+                if (sharedExit)
+                {
+                    constexpr uint32_t object = bozo::kRamSize - 0x100, table = 0x800000;
+                    input.r[4].ud[0] = record;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint32_t>(image, record, object);
+                        bozo::decomp::store<uint32_t>(image, record + 4, 1 + (i & 1));
+                        bozo::decomp::store<uint8_t>(image, object + 0x26, i >> 1);
+                        bozo::decomp::store<uint32_t>(image, 0x53cc8c, table);
+                        bozo::decomp::store<uint32_t>(image, table, 0x1234);
+                        bozo::decomp::store<uint32_t>(image, table + 4, 0x5678);
+                    }
+                }
+                const bool guardedStore = item.address == 0x3c98f8 && i < 4;
+                if (guardedStore)
+                {
+                    constexpr int64_t counts[] = {-1, 0, 1, 0x100000000ll};
+                    input.r[4].ud[0] = counts[i] > 0 ? bozo::kRamSize - 0x14 : 0x10000000;
+                    input.r[5].ud[0] = counts[i];
+                }
+                const bool chooseByte = item.address == 0x1d8270 && i < 2;
+                if (chooseByte)
+                {
+                    const auto base = bozo::kRamSize - 0x21a9u;
+                    input.r[4].ud[0] = base;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint8_t>(image, base + 0x21a8, i);
+                        bozo::decomp::store<uint8_t>(image, base + 0x21a1, 0x12);
+                        bozo::decomp::store<uint8_t>(image, base + 0x216e, 0x34);
+                    }
+                }
+                const bool partialCopy = item.address == 0x366910 && i < 16;
+                constexpr uint64_t payload = 0x8123456789abcdefull;
+                if (partialCopy)
+                {
+                    constexpr uint32_t boundary = bozo::kRamSize - 0x40000u;
+                    input.r[4].ud[0] = boundary - 0x58u + (i & 7);
+                    input.r[5].ud[0] = (i < 8 ? bozo::kScratchpadAt + 0x80 : boundary - 12) + (i & 7);
+                    for (auto *image : {ram.data(), actual.data()})
+                        for (unsigned j = 0; j < 8; ++j)
+                            bozo::decomp::store<uint8_t>(image, getRegU32(&input, 5) + j, payload >> (j * 8));
+                }
+                if (item.address == 0x1243f8 && i < 16)
+                    input.r[4].ud[0] = bozo::kRamSize - 64 + i;
+                if (pattern == 0 && i < 24)
+                    input.r[29].ud[0] = 0x400000;
+                if ((item.address == 0x343430 || item.address == 0x343b38) && i < 3)
+                {
+                    input.r[4].ud[0] = 0x810000;
+                    input.r[5].ud[0] = 0x820000;
+                    input.r[29].ud[0] = 0x400000;
+                    for (auto *image : {ram.data(), actual.data()})
+                    {
+                        bozo::decomp::store<uint32_t>(image, 0x8200e0, 0x830000);
+                        bozo::decomp::store<uint32_t>(image, 0x830020, i ? 0x840000 : 0);
+                        bozo::decomp::store<uint32_t>(image, 0x840050, i == 2 ? 0x850000 : 0);
+                        bozo::decomp::store<uint32_t>(image, 0x850990, 1);
+                    }
+                }
+                uint32_t entry = 0;
+                if (!item.resumes.empty())
+                {
+                    flow = static_cast<Flow>(i % 6);
+                    entry = flow == Flow::Resume ? item.resumes[stop].pc : flow == Flow::Enter ? item.address : 0;
+                    if (flow == Flow::Yield)
+                    {
+                        input.cycleLimit = 0;
+                        for (unsigned j = 0; j <= stop; ++j)
+                            input.cycleLimit += item.resumes[j].cycles;
+                    }
+                    callResult = 0x810000;
+                    if (pattern == 0 && i < 24)
+                    {
+                        constexpr uint32_t small[] = {0, 1, 0x1000, 0x10000};
+                        for (int j = 1; j < 32; ++j)
+                            input.r[j].ud[0] = small[i / 6];
+                        input.r[29].ud[0] = 0x400000;
+                        callResult = i / 6;
+                    }
+                    if (item.cleanup && pattern == 0 && i < 12)
+                    {
+                        const bool alternate = i >= 6;
+                        constexpr uint32_t base = 0x810000;
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            using bozo::decomp::store;
+                            switch (item.address)
+                            {
+                            case 0x1958c0: input.r[6].ud[0] = !alternate; break;
+                            case 0x19a6f0: input.r[4].ud[0] = alternate ? 0 : 35; break;
+                            case 0x1a23b0:
+                            case 0x1a3488: store<uint16_t>(image, 0x4ee2c8, alternate ? 0xffff : 0); break;
+                            case 0x1b01d8:
+                                store<uint16_t>(image, 0x4ed708, !alternate);
+                                store<uint32_t>(image, 0x4ed7ec, 1);
+                                store<uint32_t>(image, 0x4ed7dc, base);
+                                break;
+                            case 0x2479d0: input.r[4].ud[0] = alternate ? 0xffffffb0u : base; break;
+                            case 0x263450: store<uint8_t>(image, 0x46db89, !alternate); break;
+                            case 0x2634d8: store<uint8_t>(image, 0x46dc59, !alternate); break;
+                            case 0x290cb0:
+                            case 0x30b240:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 0x54, alternate ? 0xffffffffu : 0x820000);
+                                break;
+                            case 0x2bc660: store<uint16_t>(image, 0x4ed6de, alternate ? 0 : 15); break;
+                            case 0x2c2910:
+                                input.r[4].ud[0] = 0;
+                                store<uint32_t>(image, 0x5324d0, base);
+                                store<uint8_t>(image, base + 0x6ba, alternate ? 0xff : 0);
+                                break;
+                            case 0x30fc20:
+                            case 0x44f5b8:
+                                input.r[4].ud[0] = base;
+                                store<uint16_t>(image, base + 0x5a, alternate ? 0xffff : 0);
+                                break;
+                            case 0x3c2b80:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 0x1fc0, 0x820000);
+                                store<uint32_t>(image, 0x821144, alternate);
+                                break;
+                            case 0x3e9d08:
+                                input.r[4].ud[0] = base;
+                                store<uint32_t>(image, base + 4, alternate ? 0 : 3);
+                                break;
+                            case 0x40e8a8: input.r[4].ud[0] = alternate ? 0 : ~uint64_t{}; break;
+                            }
+                        }
+                    }
+                    if ((item.address == 0x16c298 || item.address == 0x16e6d8) && i < 6)
+                    {
+                        input.r[29].ud[0] = 0x400000;
+                        input.r[4].ud[0] = input.r[17].ud[0] = 0x810000;
+                        input.r[5].ud[0] = input.r[16].ud[0] = 0x820000;
+                        input.r[6].ud[0] = input.r[18].ud[0] = 0x830000;
+                        if (item.address == 0x16e6d8)
+                        {
+                            input.r[8].ud[0] = 0x870000;
+                            input.r[16].ud[0] = 0x850010;
+                            input.r[17].ud[0] = 0x830000;
+                            input.r[18].ud[0] = 0x820000;
+                        }
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            bozo::decomp::store<uint32_t>(image, 0x820058, 0x840000);
+                            bozo::decomp::store<uint32_t>(image, 0x840000, 0x850010);
+                            bozo::decomp::store<uint32_t>(image, 0x84000c, 0x860000);
+                        }
+                    }
+                    if (item.address == 0x345df8 && i < 6)
+                    {
+                        input.r[4].ud[0] = input.r[16].ud[0] = 0x810000;
+                        input.r[29].ud[0] = 0x400000;
+                        for (auto *image : {ram.data(), actual.data()})
+                        {
+                            bozo::decomp::store<uint32_t>(image, 0x810060, 0x820000);
+                            bozo::decomp::store<uint32_t>(image, 0x820004, 1);
+                            bozo::decomp::store<uint32_t>(image, 0x53cd38, 0x830000);
+                        }
+                    }
+                    if (item.address == 0x1283a8 && i == 4)
+                    {
+                        entry = 0x1283cc;
+                        input.r[2].ud[0] = 0;
+                        input.r[16].ud[0] = 0x810000;
+                        input.r[29].ud[0] = 0x400000;
+                        for (auto *image : {ram.data(), actual.data()})
+                            bozo::decomp::store<uint32_t>(image, 0x810000, 0xdeadbeef);
+                    }
+                }
                 R5900Context probe, copy;
                 std::memcpy(&probe, &input, sizeof(input));
                 std::memcpy(&copy, &input, sizeof(input));
                 sc3::decomp::Memory memory{actual.data()};
-                item.leaf(memory, probe);
+                bool skipCalls = false;
+                if (item.resumes.empty())
+                    item.leaf(memory, probe);
+                else
+                {
+                    probe.pc = entry ? entry : item.address;
+                    calls = 0;
+                    size_t first = flow == Flow::Resume ? stop + 1 : 0;
+                    if (first)
+                        item.resumes[first - 1].continuation(memory, probe);
+                    else
+                        item.leaf(memory, probe);
+                    skipCalls = item.cleanup && memory.transfer;
+                    bool finished = true;
+                    for (size_t j = first; !skipCalls && j < item.resumes.size(); ++j)
+                    {
+                        if (flow == Flow::Yield && j == stop)
+                        {
+                            finished = false;
+                            break;
+                        }
+                        simulateCall(&probe);
+                        if (probe.pc != item.resumes[j].pc || probe.leaving)
+                        {
+                            finished = false;
+                            break;
+                        }
+                        item.resumes[j].continuation(memory, probe);
+                    }
+                    if (item.cleanup && finished)
+                        item.cleanup(memory, probe);
+                }
+                if ((partialCopy && (!memory.valid || probe.r[2].ud[0] != payload ||
+                                     memory.read<uint64_t>(getRegU32(&input, 4) + 0x50) != payload)) ||
+                    (sharedExit && (!memory.valid || memory.read<uint32_t>(record + 4) != (i == 1 ? 2u : 1u) ||
+                                    memory.read<uint32_t>(record + 8) != (i == 1 ? 0x5678u : 0x1234u) ||
+                                    memory.read<uint32_t>(record + 12) != (i == 1 ? 0x5678u : 0x1234u))) ||
+                    (guardedStore && (!memory.valid || memory.count != (i >= 2 ? 1u : 0u))) ||
+                    (chooseByte && (!memory.valid || probe.r[2].ud[0] != (i ? 0x12u : 0x34u))))
+                {
+                    std::fprintf(stderr, "incorrect branch at 0x%x round %d\n", item.address, i);
+                    return 1;
+                }
                 if (!memory.valid)
                     continue;
                 uint8_t before[sc3::decomp::Memory::PendingStores::capacity][16];
@@ -177,9 +485,37 @@ int main()
                     const auto &store = memory.stores[j];
                     std::memcpy(before[j], memory.destination(store), store.size);
                 }
-                item.original(ram.data(), &input, nullptr, 0);
-                item.replacement(actual.data(), &copy, nullptr, 0);
-                bool mismatch = std::memcmp(&copy, &input, sizeof(input)) != 0;
+                tailCalls = calls = 0;
+                item.original(ram.data(), &input, nullptr, entry);
+                const auto expectedCalls = calls;
+                const auto expectedTails = item.resumes.empty() && !item.guarded ? item.tails : tailCalls;
+                if (!item.resumes.empty())
+                {
+                    size_t count = item.resumes.size();
+                    if (flow == Flow::Resume)
+                        count -= stop + 1;
+                    if (flow == Flow::Yield)
+                        count = stop;
+                    if (flow == Flow::Leave || flow == Flow::Redirect)
+                        count = stop + 1;
+                    if (skipCalls)
+                        count = 0;
+                    const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
+                    if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
+                    {
+                        std::fprintf(stderr, "unexpected call count at 0x%x round %d\n", item.address, i);
+                        return 1;
+                    }
+                }
+                const size_t argumentBytes = calls * sizeof(arguments[0]);
+                std::memcpy(expectedArguments, arguments, argumentBytes);
+                tailCalls = calls = 0;
+                item.replacement(actual.data(), &copy, nullptr, entry);
+                bool mismatch = tailCalls != expectedTails || calls != expectedCalls ||
+                                std::memcmp(expectedArguments, arguments, argumentBytes) ||
+                                std::memcmp(&copy, &input, sizeof(input)) != 0;
+                if (item.address == 0x1283a8 && entry == 0x1283cc)
+                    mismatch |= bozo::decomp::load<uint32_t>(actual.data(), 0x810000) != 0xdeadbeef;
                 for (size_t j = 0; j < memory.count; ++j)
                 {
                     const auto &store = memory.stores[j];
@@ -194,6 +530,10 @@ int main()
                     return 1;
                 }
                 ++checked[n];
+                if (skipCalls)
+                    bypassed[n] = true;
+                else if (!item.resumes.empty())
+                    paths[n][stop] |= 1u << static_cast<unsigned>(flow);
                 ++total;
             }
         }
@@ -205,11 +545,21 @@ int main()
     }
     unsigned missed = 0;
     for (size_t i = 0; i < checked.size(); ++i)
-        if (!checked[i])
+    {
+        if (!checked[i] || (cases[i].cleanup && !bypassed[i]))
         {
             std::fprintf(stderr, "no valid inputs at 0x%x\n", cases[i].address);
             ++missed;
         }
+        for (size_t j = 0; j < paths[i].size(); ++j)
+            if (paths[i][j] != 0x3f)
+            {
+                std::fprintf(stderr, "no valid inputs for all paths at 0x%x call %zu (mask 0x%x)\n",
+                             cases[i].address, j, paths[i][j]);
+                ++missed;
+                break;
+            }
+    }
     std::printf("%u calls, %u routines missed, %zu total\n", total, missed, checked.size());
     return missed != 0;
 }

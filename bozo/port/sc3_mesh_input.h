@@ -17,7 +17,7 @@ namespace sc3::memory
         void relocatedParts(uint32_t offset, auto visit) const
         {
             auto current = *this;
-            current.base &= kRamMask;
+            current.base = ramOffset(base);
             for (unsigned n = 0; n < 65536; ++n)
             {
                 const auto word = current.field<uint32_t>(0);
@@ -28,7 +28,7 @@ namespace sc3::memory
                 {
                     const bool chain = command == 5;
                     const uint32_t part = chain ? current.field<uint32_t>(4) : current.rawPart();
-                    visit((part + offset) & kRamMask, chain);
+                    visit(ramOffset(part + offset), chain);
                 }
                 current.base += size;
             }
@@ -40,7 +40,7 @@ namespace sc3::memory
         const uint8_t *ram;
         uint32_t base;
 
-        uint32_t word(uint32_t address) const { return load<uint32_t>(ram, address & kRamMask & ~3u); }
+        uint32_t word(uint32_t address) const { return load<uint32_t>(ram, ramOffset(address) & ~3u); }
 
     public:
         MeshTextureCommand(const uint8_t *ram, uint32_t address) : ram(ram), base(address) {}
@@ -90,7 +90,7 @@ namespace sc3::memory
         ClipEntry(const uint8_t *ram, uint32_t next) : DrawData(ram, next - 16) {}
 
         uint32_t flags() const { return field<uint32_t>(0); }
-        uint32_t part() const { return field<uint32_t>(4) & kRamMask; }
+        uint32_t part() const { return ramOffset(field<uint32_t>(4)); }
         uint32_t qwords() const { return field<uint32_t>(8); }
     };
 

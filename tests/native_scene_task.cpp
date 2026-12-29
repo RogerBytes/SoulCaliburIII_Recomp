@@ -19,6 +19,8 @@ static void check(uint8_t *ram)
         set(task + 0x5c, 7);
     };
     assert(!SceneTask::find(ram, calls));
+    SceneTask{}.advance(ram, 120);
+    assert(memory::load<uint32_t>(ram, 0x3f) == 0);
     constexpr uint32_t last = kRamBytes - 0x60;
     place(last);
     auto task = SceneTask::find(ram, calls);

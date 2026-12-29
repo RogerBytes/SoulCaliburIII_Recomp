@@ -48,10 +48,11 @@ start address, exclusive end and conversion decision. This counts generated bodi
 calls actually exercised. Generated files stay local.
 
 The generator also writes `sc3_globals.h` for constant references into the US global data region.
-It tracks the low 32 bits of literal values through register copies, immediate additions and bitwise OR
-with a constant. Other assignments clear that register's known value. Field displacements wrap at 32 bits.
-Native builds select the owning record or global block and its field offset at compile time.
-Flat builds and custom resolvers use the original address for these globals.
+The generator tracks the low 32 bits of literal values through register copies, immediate additions and
+bitwise OR with a constant. Other assignments clear that register's known value. Field displacements
+wrap at 32 bits. The header stores offsets relative to the frame, allocator, data segment or scratchpad.
+Native builds select the owning record or block at compile time. Flat storage, custom resolvers and
+accesses spanning two blocks can recover the original address at the memory boundary.
 The register values left for a generated caller keep their original bit patterns.
 
 Fixed references to the 16 KiB scratchpad use offsets from its own base. The generated
@@ -59,19 +60,105 @@ bindings for shadow tasks, movies, texture scroll and part flags follow the conf
 size. A custom resolver still sees the original address. A field that straddles the end of
 the scratchpad discards the trial before it can touch VU memory.
 
-For dynamic references the generator groups accesses by the register value in use at each instruction.
+For dynamic references the generator groups accesses by the source object within each straight-line
+block. Copies and constant pointer adjustments retain the original base and accumulate a displacement.
 The first access binds a view covering the lowest through highest byte used, including negative
-displacements. Reassigning the register starts a separate view. Each contiguous view holds a host
-pointer or a sparse page and offset. A view crossing a storage boundary or using a custom resolver
-retains the original base and resolves each field independently. Only the accessed fields need to
-be valid, so unused padding may extend past the end of RAM.
+displacements. Loading a new pointer starts a separate view. Each contiguous view holds a host
+pointer or a sparse page and offset. A view spanning several records or heap pages keeps a binding
+for each piece. Subsequent reads and writes use those bindings directly. Binding a missing page
+does not allocate it. A custom resolver or a view with padding outside memory still resolves each
+field separately, so only the bytes actually accessed must be valid.
 
-The generator handles straight-line integer operations, signed shifts, comparisons and up to 128
-stores, including the return delay slot. Scalar floating-point arithmetic and conversions use BozoEngine's
-PS2 helpers on the trial context, including the division flag. Each register definition becomes a local value.
+An object supplied through a register uses that incoming register and a signed
+displacement. The memory layer resolves the address. A call chain keeps one
+record binding alongside its stack binding. When the next block uses a range
+inside that sparse record, it can reuse the page and offset even through a
+different register or RAM mirror. Pending writes remain local to each trial.
+Changed pointers, page crossings and custom resolvers use fresh lookups.
+
+For a table base plus a variable index, the generator tracks the original index
+through register copies and constant adjustments. A lookup inside the same record
+uses the native field and a byte offset. An index that leaves the record or crosses
+its boundary uses the normal segmented view. Quadword and partial-word accesses
+apply alignment after the complete effective address is known.
+
+Stack slots use signed offsets from the block's incoming stack pointer. A copied
+pointer to a local keeps its frame binding even if later code replaces the stack
+pointer. Each call chain owns a binding for its current contiguous sparse stack
+range. A continuation can reuse a contained range on the same storage, reading
+the current bytes after the callee returns. A different stack range binds afresh.
+Frames spanning pages use segmented views, and custom resolvers still see each
+access. Resuming through a new invocation starts with an empty binding.
+
+The generator handles straight-line code and leaf routines with nested or sequential forward
+integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
+targets or more than 32 conditional branches keep the original implementation.
+It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
+while a branch-likely slot executes only on the taken path. A forward jump over the
+alternate arm becomes an if/else. Its delay slot ends the first arm. The two arms
+share the suffix and use the larger store count at the join. Each path binds its own memory
+views. For example, the texture scroll routine at 0x10B2F8 skips all four scratchpad reads
+when the second argument is zero. At a join, a register keeps its constant binding only if
+every path reaching the join agrees on its value. An early return runs its own delay slot
+and skips the rest of the routine.
+
+For a straight-line routine ending in a tail call, the generator lifts the setup through
+the jump's delay slot. The setup may save and reload the return register. The trial keeps
+the caller's program counter until the transfer. Native, checked and fallback paths share
+one dispatch to the original destination. Coverage counts the setup separately from any
+converted code at that destination.
+
+When a branch can either return or transfer to a different routine, each exit has
+a local number. Zero means normal return. The selected number distinguishes a
+transfer from a return even if the caller's link happens to equal the current PC.
+Comparison mode checks the choice before a single shared dispatch. A failed trial
+discards its selection along with its writes.
+
+Chains of up to 16 direct calls execute one trial per block. Each block
+computes its link from the current PC and the distance to the next resume point. It
+commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
+the remaining blocks. Resumption enters the selected block with fresh bindings. A
+failed trial repeats only that block, preserving all earlier calls. The check log
+counts the individual block comparisons under the caller.
+
+Forward branches before and between calls can rejoin before the next link is
+written. The link and delay slot execute once after the join. Resuming at a
+label inside that setup executes the original suffix from that label and goes
+straight to its checkpoint. The next block can use native bindings again.
+
+The final block may use forward branches and early returns. A normal call or a
+resume at the last checkpoint runs the lifted block. A resume at a label inside
+that block enters the original suffix at that exact label, skipping both the
+earlier calls and any preceding branch effects.
+
+An initial guard may skip all checkpoints and enter shared cleanup. The trial
+samples the condition before its delay slot. On the bypass path it leaves the
+caller's link intact and the scheduler receives no call charge. The verifier
+requires a bypass and a path through every checkpoint.
+
+When a chain ends in a tail call, the last trial keeps the resume PC and restores
+the caller's link before dispatch. The final transfer is shared by the native and
+original paths. A scheduler stop or an early exit skips it. The verifier checks the
+destination against the source and counts the transfer on both paths.
+
+Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
+including the return delay slot. Integer products and division use BozoEngine's helpers with
+the selected HI/LO pair. Scalar floating-point operations use the trial's accumulator,
+comparison bit and division flag. A branch samples the comparison bit before any new comparison
+in its delay slot. Each general or floating-point register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
 completely. A partial overlap with neither write containing the other discards the trial.
+Left and right word and doubleword operations bind the aligned word and pass its contents
+and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending writes,
+even when the two words lie on different heap pages. Quadword transfers round the effective
+address down to 16 bytes. Packed operations and scalar writes share the same general
+registers, so replacing a low doubleword preserves the previous upper lane.
+Vector arithmetic uses BozoEngine's VU0 helpers on the trial context. Masked writes
+preserve the untouched lanes, including when a source and destination coincide.
+Clipping records six plane tests per vector and retains the most recent four vectors.
+Transfers between vector and general registers copy the entire 128-bit representation.
+Control registers that require the runtime keep their original code.
 An access crossing a native record or sparse page boundary splits into contiguous pieces. Each pending
 piece occupies a store slot. The first 16 slots live in the trial. A seventeenth pending write
 allocates space for the remaining slots. If a split would exceed 128 slots, the trial discards
@@ -87,7 +174,9 @@ Colour interpolation at 0x102FA0 uses BozoEngine's vector arithmetic. The three 
 0x14F0A0, 0x14F0D8 and 0x14F110 set up a 32-byte `HeapBlock` through a bounded view. They write seven words, leave the last
 word untouched and link the previous block when present. The payload starts 32 bytes after the header.
 At 0x14F148 the game reconnects the adjacent blocks when removing a block. At 0x14F318 it returns the
-current allocation cursor and advances it by the requested amount. The reset at 0x14F5D0 initializes the
+current allocation cursor and advances it by the requested amount. The active heap supplies the top
+and starting position. The cursor belongs to the global allocator even if the caller passes a different
+heap. The reset at 0x14F5D0 initializes the
 heap fields when called with 1 and 0xFFFF.
 
 The mesh lighting copy at 0x10AF28 reads the four light directions and colours in
@@ -99,6 +188,11 @@ The 16-bit ring at 0x1B5100 (push) and 0x1B5130 (pop) uses a signed slot index a
 Push decrements and masks before writing. Pop reads a signed value before advancing and masking.
 The routines bind the header and selected slot independently. The stored data pointer and the slot
 address returned in the CPU context retain the representation expected by the caller.
+
+RAM views and scalar accesses use BozoEngine's physical address mapping for the two
+uncached mirrors and KSEG0/KSEG1. Writes through any of these aliases are visible to
+reads of the same bytes in the trial. A device address or an access that crosses the
+configured end of RAM remains invalid.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their
@@ -136,6 +230,16 @@ controller state and 320 history entries share the fighter's existing storage. T
 player, active action and command length before copying the two or three condition words. Move checks
 operate on those words and the fighter fields. No history is copied into the save file a second time.
 
+`LiveField` binds a small value to its host storage, including a value split across two pages.
+An untouched sparse page still reads as zero. A write allocates the backing page on demand.
+The binding follows the page slot even when loading a state discards that page. Field offsets
+past the end of RAM are rejected so a truncated fighter cannot clear input at a low address.
+
+`GroupFades` binds the level once and reads the US target at task offset 0x50 and the European
+and Korean targets at 0x54. After the game handles the request, the hook checks the live slot
+again before restoring the starting level. The R-AE Chronicle hook walks the valid prefix of the 64 fortress records
+in place. Fortress pointers may extend into the additional RAM configured for the build.
+
 The pointer passed to a generated
 function is a storage handle. Use `sc3::memory::read` and `write` for arbitrary ranges, and `at` only for a
 range known to be contiguous. Use a const handle for read-only views. The audio transfer uses the EE source
@@ -148,6 +252,9 @@ native builds use BozoEngine's configured size for RAM masks and bounds checks. 
 a 64 MiB flat build the port keeps 0x02001234 distinct from 0x1234. The v1 plugin API still
 advertises its original 32 MiB window.
 
+`ramOffset` in `sc3_ram.h` maps main RAM aliases for disc reads, mesh links and frame hooks.
+Draw commands that accept scratchpad links select the 16 KiB scratchpad before mapping main RAM.
+Texture CALL commands use main RAM even when a link has the scratchpad prefix.
 `SC3_TRACE_CLOCKS` aligns the supplied addresses to words using the configured RAM mask.
 Startup looks for scene tasks in the scratchpad first. A search for a nonzero update function
 skips unallocated heap pages. The task may cross page boundaries, and a matching sequence
@@ -163,6 +270,11 @@ space after loading. The game still uses EE addresses and its original stack,
 and its own fixed buffers retain their sizes. Other executables, `sc3-check` and games with a loaded v1
 plugin retain the contiguous ABI.
 
+`sc3_loads.cpp` decodes file requests, sector reads and model copies at the hook boundary.
+The texture, mesh and 2D trackers each retain their own `OlkIndex` for saves. They use the
+same sector calculation and check the full transfer against the configured memory size.
+The real-time path checks the sector count before allocating the read buffer.
+
 ### Verification
 
 From the source root, with `build/decomp` as the experimental build directory:
@@ -175,7 +287,14 @@ python3 scripts/sc3_decomp_libraries.py build/decomp
 
 The first command compiles the original and lifted leaves with the engine's test stubs. It checks registers,
 pending writes and the final RAM and scratchpad against separate copies using deterministic random data, pointer
-chains and small indices. It uses the build's memory size and exercises high addresses in extended builds.
+chains and small indices. For tail calls it checks the setup and destination against the original shard
+and substitutes a counter for the final dispatch. Each valid input must reach that counter once.
+For wrappers the verifier checks the ordered destinations, cycle charges and resume
+points against the original shard. Both implementations then call the same test
+callee. At each checkpoint the verifier exercises normal return, yield, early exit,
+redirected return, explicit entry and resumption. It compares all argument contexts
+in order, the call count and the final state.
+It uses the build's memory size and exercises high addresses in extended builds.
 An address with no valid inputs fails the test. The second command repeats this check with separate
 native storage objects for the original and the replacement. It exercises the generated global bindings
 and checks the complete memory images after each input pattern. The third command uses the engine's
@@ -194,6 +313,9 @@ copy, fading and scanline timing. The pointer can change as the game runs. The s
 use `SpriteTables` in `sc3_sprite_state.h` for their insertion modes, clip and screen vectors,
 and the texture coordinates that page scaling updates. Generated routines still consume 32-bit
 links and can observe those updates through their original data layout.
+
+`DepthImage` holds up to 64 by 64 pixels on the host. A single transfer writes the image
+only when every pixel fits in main RAM. The destination can span native heap pages.
 
 `DisplaySettings` reads brightness, fade and scanline marks across heap page boundaries.
 `VideoSignals` shares field parity, camera zoom and the line count with the timing hooks.
@@ -215,7 +337,15 @@ inside the scratchpad. The two label passes read the signed pass number from eac
 `TextureFile` reads the page count from bytes 5 and 7. A draw past the end uses the last page,
 while a size query for a missing page returns zero used pixels and a 2 by 2 texture. Gallery
 pictures can combine inline pixels with DMA references. `PictureSource` keeps those pieces in
-upload order and reads their current contents each time the picture is checked.
+upload order and reads their current contents each time the picture is checked. The scanner
+requires complete tags and inline pixels within the file. A DMA reference may point outside
+the file, provided its entire payload fits in memory.
+
+Mesh and texture lookups share the range of the newest model copy. A second copy can carry
+only the bytes present in the first. `LoadedAsset` keeps the archive leaf's origin separate
+from this range. If a copy starts partway through a leaf, its missing prefix can put the
+origin below zero. Palette and texel offsets still resolve relative to that origin, and the
+entire read must fit in the loaded bytes.
 
 The 2D builders use `DrawVector` for word-aligned inputs and `Projection` for the shared
 scratchpad result. A projection updates the first three lanes and leaves W intact. Text

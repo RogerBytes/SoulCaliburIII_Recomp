@@ -6,7 +6,63 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PAIR = re.compile(r'^static void original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
+PAIR = re.compile(r'^static (?:void|unsigned) original_0x([0-9a-f]+)\(.*?^static void body_0x\1\(.*?^\}', re.M | re.S)
+ORIGINAL = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.M | re.S)
+
+
+def tail_case(pair, source):
+    setup = pair.split('{', 1)[1].split('\n}', 1)[0].rstrip()
+    dispatch = pair.rsplit('\n', 2)[1].strip()
+    if not source.startswith(setup) or not source[len(setup):].lstrip().startswith(dispatch + ' return;'):
+        raise ValueError('tail setup or destination differs from the original')
+    return pair.rsplit('\n', 2)[0] + '\n        ++tailCalls;\n}'
+
+
+CHECKPOINT = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+u)\)\) return; '
+                        r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
+
+
+def call_case(pair, source, address, *, tail=False):
+    calls = CHECKPOINT.findall(source)
+    if not calls or len(calls) > 16 or len(calls) != source.count('bozo::checkpoint('):
+        raise ValueError('expected direct calls at all checkpoints')
+    if CHECKPOINT.findall(pair) != calls or pair.count('bozo::checkpoint(') != len(calls):
+        raise ValueError('changed call order, cycle charge, destination or resume point')
+    if tail:
+        destination = pair.rsplit('\n', 2)[1].strip()
+        match = re.search(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;', source)
+        if not match or match[0] != destination + ' return;':
+            raise ValueError('changed final transfer')
+        original = source[:match.start()] + '++tailCalls;'
+        pair = pair.rsplit('\n', 2)[0] + '\n    ++tailCalls;\n}'
+    else:
+        end = 'ctx->pc = target; return; }'
+        original = source[:source.rindex(end) + len(end)]
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    code = reference + '{' + original + '\n}\n' + pair
+    resumes = []
+    for i, (cycles, _, name, resume) in enumerate(calls, 1):
+        code = code.replace(name + '(rdram, ctx, rt);', 'simulateCall(ctx);')
+        suffix = '' if i == 1 else f'_{i}'
+        resumes.append(f'    {{continuation_0x{address}{suffix}, 0x{resume}, {cycles}}},')
+    code += f'\nstatic const Resume resumes_0x{address}[] = {{\n' + '\n'.join(resumes) + '\n};'
+    return code, f'resumes_0x{address}'
+
+
+def guarded_case(pair, source, address):
+    end = 'ctx->pc = target; return; }'
+    original = source[:source.rindex(end) + len(end)]
+    transfer = re.compile(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;')
+    calls = transfer.findall(original)
+    if not calls or transfer.findall(pair) != calls:
+        raise ValueError('changed conditional destinations')
+
+    def replace(code):
+        numbers = iter(range(1, len(calls) + 1))
+        return transfer.sub(lambda _: f'tailCalls = {next(numbers)}; return;', code)
+
+    reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
+    return reference + '{' + replace(original) + '\n}\n' + replace(pair)
 
 
 def write_cases(folder, count, out):
@@ -15,19 +71,43 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'call-guard', 'guarded', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
         path = folder / f'sc3_{index:03d}.cpp'
+        originals = None
         for match in PAIR.finditer(path.read_text(encoding='utf-8')):
             address = match[1]
             start = int(address, 16)
             if start in cases:
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
-            cases[start] = f'    {{0x{address}, original_0x{address}, body_0x{address}, {leaf}}},'
-            out.write(match[0] + '\n')
+            tail = expected.get(start) in ('tail', 'call-tail')
+            call = expected.get(start) in ('call', 'call-tail', 'call-guard')
+            pair = match[0]
+            original = f'original_0x{address}'
+            extra = ''
+            guarded = expected.get(start) == 'guarded'
+            if tail or call or guarded:
+                if originals is None:
+                    source = folder.parent / 'sc3_gen' / path.name
+                    originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
+            if guarded:
+                pair = guarded_case(pair, originals[address], address)
+                original = f'reference_0x{address}'
+                extra = ', {}, true'
+            if tail and not call:
+                pair = tail_case(pair, originals[address])
+            if call:
+                pair, resumes = call_case(pair, originals[address], address, tail=tail)
+                original = f'reference_0x{address}'
+                extra = f', {resumes}'
+                if expected[start] == 'call-guard':
+                    index = originals[address].count('bozo::checkpoint(') + 1
+                    extra += f', false, continuation_0x{address}_{index}'
+            cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'
+            out.write(pair + '\n')
     if not expected or cases.keys() != expected.keys():
         raise ValueError('lifted sources and coverage.txt disagree')
     out.write('static const Case cases[] = {\n' + '\n'.join(cases.values()) + '\n};\n')

@@ -58,7 +58,6 @@ namespace sc3
         constexpr uint64_t kMovieKey = 1ull << 63;
         constexpr uint32_t kGlowPage = 0x2C40u;
         constexpr uint32_t kMovieSlots = 3u; // pictures a draw may still be waiting to use from the GS thread
-        constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kTagRegs = 0x100u;
         constexpr uint32_t kTexelsReg = 0x101u, kPaletteReg = 0x102u; // the page's records in the 2D texture pack
         constexpr uint32_t kClutReg = 0x103u;                          // another CLUT the file uploads: CBP << 32 | record
@@ -142,9 +141,7 @@ namespace sc3
             packs::LoadedImages loaded;
             std::vector<Leaf> leaves;
             std::vector<Leaf> elfFiles; // texture files inside the ELF: offset is their address
-            int64_t olkLbn = -1;
-            uint32_t requestDest = 0, requestPos = 0;
-            bool requestPending = false;
+            loads::OlkIndex index;
             packs::TexturePack textures;
             std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::shared_ptr<bozo::render::Texture>> decoded; // (pack file, page block offset, CBP)
             uint32_t nextKey = 1;
@@ -252,7 +249,7 @@ namespace sc3
                 Leaf *leaf = leafAt(at);
                 if (!leaf)
                 {
-                    at = (at / kSector + 1u) * kSector;
+                    at = (at / loads::sectorBytes + 1u) * loads::sectorBytes;
                     continue;
                 }
                 const uint32_t base = buffer - static_cast<uint32_t>(olk - leaf->offset);
@@ -275,33 +272,6 @@ namespace sc3
                 }
                 at = end;
             }
-        }
-
-        void fileRequest(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            State &s = g_state;
-            if (getRegU32(ctx, 5) == 1u && s.olkLbn < 0)
-            {
-                s.requestDest = getRegU32(ctx, 8);
-                s.requestPos = getRegU32(ctx, 6);
-                s.requestPending = true;
-            }
-        }
-
-        void cdRead(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            State &s = g_state;
-            const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-            if (s.olkLbn < 0 && s.requestPending && buffer == (s.requestDest & kRamMask) && (s.requestPos % kSector) == 0u)
-                s.olkLbn = static_cast<int64_t>(lbn) - s.requestPos / kSector;
-        }
-
-        void cdReadAfter(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            State &s = g_state;
-            const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-            if (s.olkLbn >= 0 && lbn >= s.olkLbn && sectors != 0u)
-                noteRead(buffer, static_cast<uint64_t>(lbn - s.olkLbn) * kSector, sectors * kSector);
         }
 
         // ---- the game's texture files: 0x117760 (an address the file layer accepts), 0x117A38 (its upload CALLs)
@@ -418,8 +388,8 @@ namespace sc3
         {
             State &s = g_state;
             const uint32_t tbp = static_cast<uint32_t>(out.tex0 & 0x3FFFu), psm = static_cast<uint32_t>((out.tex0 >> 20) & 0x3Fu);
-            const uint32_t w = packed.width, h = packed.height, want = w * h * 4u;
-            if (psm != 0u || w * h < 256u * 256u || !s.rdram || image.base >= kRamMask || image.size > kRamMask - image.base)
+            const uint32_t w = packed.width, h = packed.height, want = memory::PictureSource::byteCount(w, h);
+            if (psm != 0u || want < 256u * 256u * 4u || !s.rdram)
                 return nullptr;
             auto [blank, fresh] = s.blankPages.try_emplace({image.index, block - image.base, tbp}, false);
             if (fresh)
@@ -643,7 +613,7 @@ namespace sc3
                 return {};
             const uint32_t bytes = out.width * out.height * 4;
             const uint32_t at = buffer->second;
-            if (!at || at > kRamMask + 1u - bytes)
+            if (!at || !memory::AssetRange::fits(at, bytes))
                 return {};
             std::vector<uint8_t> scratch;
             const auto *pixels = sc3::memory::buffer(s.rdram, at, bytes, scratch);
@@ -765,7 +735,7 @@ namespace sc3
         void movieCopy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t handle = getRegU32(ctx, 4), dest = getRegU32(ctx, 6) & kRamMask;
+            const uint32_t handle = getRegU32(ctx, 4), dest = memory::ramOffset(getRegU32(ctx, 6));
             if (!s.moviePictures)
             {
                 callOriginal(addr::MovieCopy, rdram, ctx, runtime);
@@ -780,7 +750,7 @@ namespace sc3
         void filePixels(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t pixels = getRegU32(ctx, 4) & kRamMask, file = getRegU32(ctx, 5);
+            const uint32_t pixels = memory::ramOffset(getRegU32(ctx, 4)), file = getRegU32(ctx, 5);
             callOriginal(addr::FilePixels, rdram, ctx, runtime);
             const auto it = s.movieDests.find(pixels);
             if ((it == s.movieDests.end() && s.movieBuffers.empty()) || !textureFile(file).valid())
@@ -4410,7 +4380,7 @@ namespace sc3
         }
         imagesState(a, s.loaded, s.pack);
         leavesState(a, s.leaves);
-        bozo::state::fields(a, s.olkLbn, s.requestDest, s.requestPos, s.requestPending, s.nextKey, s.frames, s.uploadFilesSeen, s.pageCopies,
+        bozo::state::fields(a, s.index.firstSector, s.index.destination, s.index.position, s.index.pending, s.nextKey, s.frames, s.uploadFilesSeen, s.pageCopies,
                             s.movies, s.movieDests, s.moviePages);
         if (a.loading())
         {
@@ -4536,26 +4506,27 @@ namespace sc3
             report();
     }
 
-    void twoD::noteRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+    void twoD::noteRequest(uint8_t *rdram, loads::FileRequest file, Runtime *runtime)
     {
         if (!g_state.ready)
             return;
         prepare(rdram, runtime);
-        fileRequest(rdram, ctx, runtime);
+        g_state.index.request(file);
     }
 
-    void twoD::noteReadBefore(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+    void twoD::noteReadBefore(uint8_t *rdram, loads::DiscRead read, Runtime *runtime)
     {
         if (!g_state.ready)
             return;
         prepare(rdram, runtime);
-        cdRead(rdram, ctx, runtime);
+        g_state.index.locate(read);
     }
 
-    void twoD::noteReadAfter(uint8_t *rdram, R5900Context *ctx, Runtime *runtime)
+    void twoD::noteReadAfter(loads::DiscRead read)
     {
         if (g_state.ready)
-            cdReadAfter(rdram, ctx, runtime);
+            if (const auto offset = g_state.index.offset(read))
+                noteRead(read.buffer, *offset, read.bytes());
     }
 
     namespace

@@ -5,6 +5,9 @@
 
 namespace sc3::memory
 {
+    constexpr uint32_t dataBase = 0x467100;
+    constexpr uint32_t dataSize = 0x6556c0 - dataBase;
+
     struct alignas(16) FrameState
     {
         uint8_t reserved[14];

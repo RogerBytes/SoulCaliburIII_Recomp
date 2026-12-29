@@ -40,8 +40,6 @@ namespace sc3
     {
         using namespace sc3::draw;
         using namespace sc3::fp;
-        constexpr uint32_t kModelCopyMin = 0x1000u;
-        constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kRawPartKind = 1u;
         constexpr uint32_t kChainPartKind = 2u;
         constexpr uint32_t kVuBlockKind = 3u;
@@ -114,9 +112,7 @@ namespace sc3
             packs::MeshPack pack;
             packs::LoadedImages loaded;
             std::vector<Leaf> leaves; // by offset in ROOT.OLK
-            int64_t olkLbn = -1;
-            uint32_t requestDest = 0, requestPos = 0;
-            bool requestPending = false;
+            loads::OlkIndex index;
             Header header;
             Material material;
             // ALPHA_1 / TEST_1 as the materials the game sent left them, in the order it sent them (every part's, native or
@@ -180,16 +176,25 @@ namespace sc3
             copies.erase(std::remove_if(copies.begin(), copies.end(), [&](const State::Copy &c) { return c.to < address + size && address < c.to + c.size; }), copies.end());
         }
 
-        bool findImage(uint32_t address, packs::LoadedImages::Image &image)
+        bool findImage(uint32_t address, packs::LoadedImages::Image &image, memory::AssetRange *loaded = nullptr)
         {
             const auto &copies = g_state.copies;
-            for (size_t i = copies.size(); i-- > 0;)
-                if (address >= copies[i].to && address - copies[i].to < copies[i].size)
+            for (auto it = copies.rbegin(); it != copies.rend(); ++it)
+            {
+                const auto range = memory::AssetRange::fromSize(it->to, it->size);
+                if (range.contains(address))
                 {
-                    image = copies[i].image;
+                    image = it->image;
+                    if (loaded)
+                        *loaded = range;
                     return true;
                 }
-            return g_state.loaded.find(address, image);
+            }
+            if (!g_state.loaded.find(address, image))
+                return false;
+            if (loaded)
+                *loaded = memory::AssetRange::fromSize(image.base, image.size);
+            return true;
         }
 
         bool g_skinning = true; // SC3_NATIVE_SKINNING=0: program B's chain parts left to the lifted programs
@@ -219,7 +224,7 @@ namespace sc3
                 Leaf *leaf = leafAt(at);
                 if (!leaf)
                 {
-                    at = (at / kSector + 1u) * kSector;
+                    at = (at / loads::sectorBytes + 1u) * loads::sectorBytes;
                     continue;
                 }
                 const uint32_t base = buffer - static_cast<uint32_t>(olk - leaf->offset);
@@ -252,51 +257,28 @@ namespace sc3
 
         // memcpy: a model the game copies out of a loaded leaf (character select's, creation's parts with the size rounded up past
         // the leaf's end) is found at the copy.
-        void copy(R5900Context *ctx)
+        void copy(loads::ModelCopy model)
         {
             State &s = g_state;
-            const uint32_t to = getRegU32(ctx, 4) & kRamMask, from = getRegU32(ctx, 5) & kRamMask, size = getRegU32(ctx, 6);
+            const auto [to, from, size] = model;
             packs::LoadedImages::Image image;
-            if (size >= kModelCopyMin && size < kRamBytes && findImage(from, image) && image.file && from >= image.base && from < image.base + image.size)
+            memory::AssetRange source;
+            if (model.tracked() && findImage(from, image, &source) && image.file)
             {
-                const uint32_t kept = std::min(size, image.base + image.size - from);
+                const uint32_t offset = from - image.base;
+                const uint32_t kept = std::min(size, source.remaining(from));
+                if (!kept || offset >= image.size)
+                    return;
                 s.noFog.erase(s.noFog.lower_bound(to), s.noFog.lower_bound(to + size));
                 dropCopies(to, size);
                 State::Copy bound;
                 bound.image = image;
-                bound.image.base = to - (from - image.base);
+                bound.image.base = to - offset;
                 bound.to = to;
-                bound.size = kept;
+                bound.size = std::min(kept, image.size - offset);
                 s.copies.push_back(bound);
                 ++s.stats.copies;
             }
-        }
-
-        void fileRequest(R5900Context *ctx)
-        {
-            State &s = g_state;
-            if (getRegU32(ctx, 5) == 1u && s.olkLbn < 0)
-            {
-                s.requestDest = getRegU32(ctx, 8);
-                s.requestPos = getRegU32(ctx, 6);
-                s.requestPending = true;
-            }
-        }
-
-        void cdReadBefore(R5900Context *ctx)
-        {
-            State &s = g_state;
-            const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-            if (s.olkLbn < 0 && s.requestPending && buffer == (s.requestDest & kRamMask) && (s.requestPos % kSector) == 0u)
-                s.olkLbn = static_cast<int64_t>(lbn) - s.requestPos / kSector;
-        }
-
-        void cdReadAfter(R5900Context *ctx)
-        {
-            State &s = g_state;
-            const uint32_t lbn = getRegU32(ctx, 4), sectors = getRegU32(ctx, 5), buffer = getRegU32(ctx, 6) & kRamMask;
-            if (s.olkLbn >= 0 && lbn >= s.olkLbn && sectors != 0u)
-                noteRead(buffer, static_cast<uint64_t>(lbn - s.olkLbn) * kSector, sectors * kSector);
         }
 
         void relocate(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -307,10 +289,10 @@ namespace sc3
             if (trace || clearFog)
             {
                 const memory::MeshCommand commands(rdram, getRegU32(ctx, 4));
-                const uint32_t offset = getRegU32(ctx, 6);
+                const uint32_t offset = memory::ramOffset(getRegU32(ctx, 6));
                 commands.relocatedParts(offset, [&](uint32_t part, bool chain) {
                     if (trace && chain)
-                        s.listBases[part] = offset & kRamMask;
+                        s.listBases[part] = offset;
                     if (clearFog)
                         s.noFog.insert(part);
                 });
@@ -323,9 +305,9 @@ namespace sc3
         bool readMaterial(uint32_t address, Material &m)
         {
             packs::LoadedImages::Image image;
-            if (!findImage(address & kRamMask, image) || !image.file)
+            if (!findImage(address, image) || !image.file)
                 return false;
-            const packs::RegisterBlock *block = image.file->block((address & kRamMask) - image.base);
+            const packs::RegisterBlock *block = image.file->block(address - image.base);
             if (!block)
                 return false;
             for (const auto &[reg, value] : block->writes)
@@ -654,7 +636,7 @@ namespace sc3
             Material m;
             m.address = block;
             m.qwc = qwc;
-            if (readMaterial(block, m))
+            if (readMaterial(memory::ramOffset(block), m))
             {
                 m.known = true;
                 return m;
@@ -692,11 +674,14 @@ namespace sc3
 
         struct PartSource
         {
-            uint32_t file = 0, offset = 0, object = 0;
+            uint32_t file = 0, model = 0, object = 0;
             bool noFog = false;
         };
 
-        bool fogCleared(uint32_t address) { return g_state.noFog.count(address & kRamMask) != 0u; }
+        PartSource partSource(const packs::LoadedImages::Image &image, uint32_t object, uint32_t command)
+        {
+            return {image.index, image.base, memory::ramOffset(object), g_state.noFog.contains(command)};
+        }
 
         // FOGCOL as 0x10AB10 writes it: the scratchpad's three floats times 255.
         uint32_t fogColour()
@@ -1027,7 +1012,7 @@ namespace sc3
                 };
                 const uint32_t width = used(static_cast<uint32_t>(part.tagRegs >> 32) & 0xFFFFu, material.tex0.tw);
                 const uint32_t height = used(static_cast<uint32_t>(part.tagRegs >> 48) & 0xFFFFu, material.tex0.th);
-                material.texture = textures::atHook(part.tex0, width, height, source.object & kRamMask);
+                material.texture = textures::atHook(part.tex0, width, height, source.object);
                 if (!material.texture)
                 {
                     ++s.stats.noTexture;
@@ -1038,7 +1023,7 @@ namespace sc3
                 }
                 if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
                 {
-                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object & kRamMask);
+                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object);
                     ++(joined ? s.stats.mipOwn : s.stats.mipMade);
                     if (joined)
                         material.texture = std::move(joined);
@@ -1060,11 +1045,11 @@ namespace sc3
             static std::vector<GsVertex> triangles;
             uint64_t partId = 0;
             if (routine != addr::StrandPart && bozo::render::Renderer::instance().interpolating())
-                partId = s.tracking.beginPart(source.file, source.object & kRamMask, out->size());
+                partId = s.tracking.beginPart(source.file, source.object, out->size());
             toTriangles(prim, *out, triangles, partId, draw.triangleIds);
-            widenBackdrop(routine, source.object - source.offset, triangles);
-            widenVersus(source.object - source.offset, triangles);
-            widenSelect(source.object - source.offset, triangles);
+            widenBackdrop(routine, source.model, triangles);
+            widenVersus(source.model, triangles);
+            widenSelect(source.model, triangles);
             if (dumping2d() && !triangles.empty())
             {
                 float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
@@ -1408,7 +1393,7 @@ namespace sc3
         bool drawRawPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t address = getRegU32(ctx, 4) & kRamMask, qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
+            const uint32_t address = memory::ramOffset(getRegU32(ctx, 4)), qwc = getRegU32(ctx, 5), flags = getRegU32(ctx, 6);
             const uint32_t routine = flags & 0xFFFFu;
             ++s.stats.parts;
             Shade mode;
@@ -1444,7 +1429,7 @@ namespace sc3
                 return dropPart(rdram, ctx, runtime, 1u);
             }
             Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, address - image.base, address, fogCleared(address)}, draw))
+            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, address, address), draw))
                 return false;
             ++s.stats.native;
             ++s.stats.routinesDrawn[routine];
@@ -1500,7 +1485,7 @@ namespace sc3
             for (uint32_t k = 0; k < count; ++k)
                 clipped.read(k, in[k]);
             Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, s.clip.address - image.base, s.clip.address, fogCleared(s.clip.address)}, draw))
+            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, s.clip.address, s.clip.address), draw))
                 return false;
             std::vector<Sc3Draw> draws;
             draws.push_back(std::move(draw));
@@ -1583,7 +1568,7 @@ namespace sc3
                 static std::vector<Out> out;
                 if (!skinBlock(s.header, block->data, block->size / 16u, tag, out, kind))
                     return false;
-                if (!drawVertices(routine, s.material, Shade{}, tag, {}, PartSource{image.index, entry[0], image.base + entry[0], fogCleared(list)}, draws[i], &out))
+                if (!drawVertices(routine, s.material, Shade{}, tag, {}, partSource(image, image.base + entry[0], list), draws[i], &out))
                     return false;
             }
             ++s.stats.chainNative;
@@ -1648,7 +1633,7 @@ namespace sc3
             }
             std::vector<Sc3Draw> draws(parts.size());
             for (size_t i = 0; i < parts.size(); ++i)
-                if (!drawVertices(routine, s.material, mode, parts[i].tag, parts[i].in, PartSource{image.index, parts[i].offset, image.base + parts[i].offset, fogCleared(list)}, draws[i]))
+                if (!drawVertices(routine, s.material, mode, parts[i].tag, parts[i].in, partSource(image, image.base + parts[i].offset, list), draws[i]))
                     return false;
             ++s.stats.chainNative;
             ++s.stats.routinesDrawn[routine];
@@ -1660,7 +1645,7 @@ namespace sc3
         void chainPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t list = getRegU32(ctx, 4) & kRamMask, flags = getRegU32(ctx, 5);
+            const uint32_t list = memory::ramOffset(getRegU32(ctx, 4)), flags = getRegU32(ctx, 5);
             ++s.stats.chainParts;
             const auto &state = transfer(s.scratchpad);
             const bool header = state.header != 0u, materialSent = state.material != 0u;
@@ -1835,10 +1820,10 @@ namespace sc3
                 }
             }
             PartSource source;
-            source.object = material.address & kRamMask;
+            source.model = source.object = memory::ramOffset(material.address);
             packs::LoadedImages::Image image;
             if (findImage(source.object, image))
-                source.file = image.index, source.offset = source.object - image.base;
+                source.file = image.index, source.model = image.base;
             Sc3Draw draw;
             if (drawVertices(addr::StrandPart, material, Shade{}, tag.data(), {}, source, draw, &out))
                 queueDraw(std::move(draw));
@@ -1948,41 +1933,22 @@ namespace sc3
         g_submitOffset[0] = g_submitOffset[1] = 0.0f;
     }
 
-    // Where an EE address of a model the mesh side found is in ROOT.OLK: a copy the game made of a loaded leaf's model
-    // (newest first), else a leaf loaded in place. lo/hi: the EE bytes that hold that copy or leaf.
-    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, uint32_t &lo, uint32_t &hi)
+    bool meshes::leafBytesAt(uint32_t address, uint64_t &olk, memory::AssetRange &loaded)
     {
-        if (!g_ready)
-            return false;
-        const State &s = g_state;
-        address &= kRamMask;
         packs::LoadedImages::Image image;
-        bool found = false;
-        for (size_t i = s.copies.size(); i-- > 0 && !found;)
-            if (address >= s.copies[i].to && address - s.copies[i].to < s.copies[i].size)
-            {
-                image = s.copies[i].image;
-                lo = s.copies[i].to;
-                hi = s.copies[i].to + s.copies[i].size;
-                found = true;
-            }
-        if (!found)
-        {
-            if (!g_state.loaded.find(address, image))
-                return false;
-            lo = image.base;
-            hi = image.base + image.size;
-        }
-        if (!image.file || address < image.base)
+        if (!g_ready || !findImage(address, image, &loaded) || !image.file || !loaded.contains(address))
+            return false;
+        const uint32_t offset = address - image.base;
+        if (offset >= image.size)
             return false;
         static std::unordered_map<std::string, uint64_t> offsets;
         if (offsets.empty())
-            for (const Leaf &leaf : s.leaves)
+            for (const Leaf &leaf : g_state.leaves)
                 offsets.emplace(leaf.name, leaf.offset);
         const auto leaf = offsets.find(image.file->name);
         if (leaf == offsets.end())
             return false;
-        olk = leaf->second + (address - image.base);
+        olk = leaf->second + offset;
         return true;
     }
 
@@ -1995,32 +1961,33 @@ namespace sc3
         }
     }
 
-    void meshes::noteRequest(R5900Context *ctx)
+    void meshes::noteRequest(loads::FileRequest file)
     {
         if (g_ready)
-            fileRequest(ctx);
+            g_state.index.request(file);
     }
 
-    void meshes::noteReadBefore(uint8_t *rdram, R5900Context *ctx)
+    void meshes::noteReadBefore(uint8_t *rdram, loads::DiscRead read)
     {
         if (!g_ready)
             return;
         g_state.rdram = rdram;
-        cdReadBefore(ctx);
+        g_state.index.locate(read);
     }
 
-    void meshes::noteReadAfter(uint8_t *rdram, R5900Context *ctx)
+    void meshes::noteReadAfter(loads::DiscRead read)
     {
         if (g_ready)
-            cdReadAfter(ctx);
+            if (const auto offset = g_state.index.offset(read))
+                noteRead(read.buffer, *offset, read.bytes());
     }
 
-    void meshes::noteCopy(uint8_t *rdram, R5900Context *ctx)
+    void meshes::noteCopy(uint8_t *rdram, loads::ModelCopy model)
     {
         if (!g_ready)
             return;
         g_state.rdram = rdram;
-        copy(ctx);
+        copy(model);
     }
 
     void meshes::state(bozo::state::Archive &a, Runtime *runtime)
@@ -2028,7 +1995,7 @@ namespace sc3
         State &s = g_state;
         imagesState(a, s.loaded, s.pack);
         leavesState(a, s.leaves);
-        bozo::state::fields(a, s.olkLbn, s.requestDest, s.requestPos, s.requestPending);
+        bozo::state::fields(a, s.index.firstSector, s.index.destination, s.index.position, s.index.pending);
         bozo::state::pod(a, s.header);
         bozo::state::pod(a, s.material);
         bozo::state::pod(a, s.bones);

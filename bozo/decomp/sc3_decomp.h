@@ -1,18 +1,40 @@
 #pragma once
 
+#include <algorithm>
 #include <iterator>
 #include <memory>
+#include <vector>
 
 #include "bozo/recomp.h"
 #include "bozo/decomp/call.h"
+#include "../port/sc3_records.h"
 
 namespace sc3::decomp
 {
-    template<uint32_t Address>
-    struct Global {};
+    enum class Section { Data, Scratchpad };
+
+    template<Section Area, uint32_t Offset>
+    struct Field
+    {
+        static_assert(Offset < (Area == Section::Data ? memory::dataSize : bozo::kScratchpadSize));
+
+        static constexpr uint32_t guestAddress()
+        {
+            return (Area == Section::Data ? memory::dataBase : bozo::kScratchpadAt) + Offset;
+        }
+    };
 
     template<uint32_t Offset>
-    using Scratchpad = Global<bozo::kScratchpadAt + Offset>;
+    using DataField = Field<Section::Data, Offset>;
+
+    template<uint32_t Offset>
+    using FrameField = DataField<memory::frameBase - memory::dataBase + Offset>;
+
+    template<uint32_t Offset>
+    using HeapField = DataField<memory::heapStateBase - memory::dataBase + Offset>;
+
+    template<uint32_t Offset>
+    using Scratchpad = Field<Section::Scratchpad, Offset>;
 
     struct Memory
     {
@@ -61,6 +83,7 @@ namespace sc3::decomp
 
         uint8_t *ram;
         bool valid = true;
+        unsigned transfer = 0;
         PendingStores stores;
         size_t count = 0;
 
@@ -68,15 +91,21 @@ namespace sc3::decomp
 
         struct View
         {
+            struct Segment
+            {
+                Binding start;
+                uint32_t end;
+            };
+
             Binding start;
             uint32_t size;
             uint32_t fallback;
+            std::vector<Segment> segments{};
 
             bool bound() const { return start.direct || start.owner(); }
 
-            Binding at(uint32_t offset) const
+            static Binding shifted(Binding part, uint32_t offset)
             {
-                Binding part = start;
 #ifdef SC3_NATIVE_MEMORY
                 if (part.page)
                     part.offset += offset;
@@ -87,14 +116,35 @@ namespace sc3::decomp
             }
         };
 
+        struct BoundSpan
+        {
+            uint8_t *ram = nullptr;
+            uint32_t base = 0;
+            uint32_t size = 0;
+            Binding start{};
+        };
+        struct Bindings
+        {
+            BoundSpan frame, record;
+        };
+        Bindings *bindings = nullptr;
+
+        View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
+        View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
 
-        template<uint32_t Size, uint32_t Address>
-        View view(Global<Address> field)
+        template<uint32_t Size, Section Area, uint32_t Offset>
+        View view(Field<Area, Offset> field)
         {
-            if (auto *data = global<uint8_t[Size]>(field))
+            return indexed<Size>(field, 0);
+        }
+
+        template<uint32_t Size, Section Area, uint32_t Offset>
+        View indexed(Field<Area, Offset> field, uint32_t index)
+        {
+            if (auto *data = global<uint8_t[Size]>(field, index))
                 return {fieldBinding(*data), Size, 0};
-            return view(Address, Size);
+            return view(field.guestAddress() + index, Size);
         }
 
         template <typename T>
@@ -104,7 +154,13 @@ namespace sc3::decomp
                 return {};
             if (!object.bound())
                 return read<T>(object.fallback + offset);
-            return sample<T>(object.at(offset));
+            if (object.segments.empty())
+                return sample<T>(View::shifted(object.start, offset));
+            T value{};
+            visit(object, offset, sizeof(T), [&](Binding source, uint32_t at, uint32_t n) {
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + at, n);
+            });
+            return value;
         }
 
         template <typename T>
@@ -115,18 +171,16 @@ namespace sc3::decomp
                 return;
             if (!object.bound())
                 return write<T>(object.fallback + offset, value);
-            stage(object.at(offset), &value, sizeof(T));
+            if (object.segments.empty())
+                return stage(View::shifted(object.start, offset), &value, sizeof(T));
+            visit(object, offset, sizeof(T), [&](Binding target, uint32_t at, uint32_t n) {
+                stage(target, reinterpret_cast<const uint8_t *>(&value) + at, n);
+            });
         }
 
         uint8_t *destination(const Store &store) const { return store.target.write(); }
         bool matches() const;
         void commit() const;
-
-        template <typename T>
-        T inspect(T &field) const
-        {
-            return sample<T>(fieldBinding(field));
-        }
 
         template <typename T>
         void assign(T &field, T value)
@@ -136,16 +190,16 @@ namespace sc3::decomp
                 stage(fieldBinding(field), &value, sizeof(T));
         }
 
-        template <typename T, uint32_t Address>
-        T read(Global<Address> field)
+        template <typename T, Section Area, uint32_t Offset>
+        T read(Field<Area, Offset> field)
         {
             if (auto *data = global<T>(field))
                 return sample<T>(fieldBinding(*data));
-            return read<T>(Address);
+            return read<T>(field.guestAddress());
         }
 
-        template <typename T, uint32_t Address>
-        void write(Global<Address> field, T value)
+        template <typename T, Section Area, uint32_t Offset>
+        void write(Field<Area, Offset> field, T value)
         {
             static_assert(sizeof(T) <= sizeof(Store::bytes));
             if (auto *data = global<T>(field))
@@ -154,7 +208,7 @@ namespace sc3::decomp
                     stage(fieldBinding(*data), &value, sizeof(T));
                 return;
             }
-            write<T>(Address, value);
+            write<T>(field.guestAddress(), value);
         }
 
         template <typename T>
@@ -162,10 +216,7 @@ namespace sc3::decomp
         {
             T value{};
             visit(address, sizeof(T), [&](Binding source, uint32_t offset, uint32_t size) {
-                auto *out = reinterpret_cast<uint8_t *>(&value) + offset;
-                std::memcpy(out, source.read(), size);
-                if (count)
-                    forwardStores(source, out, size);
+                sampleBytes(source, reinterpret_cast<uint8_t *>(&value) + offset, size);
             });
             return value;
         }
@@ -180,10 +231,32 @@ namespace sc3::decomp
         }
 
     private:
+        View cached(BoundSpan &span, uint32_t address, uint32_t size);
+
         bool contains(const View &object, uint32_t offset, uint32_t size)
         {
             valid = valid && offset <= object.size && size <= object.size - offset;
             return valid;
+        }
+
+        template <typename F>
+        void visit(const View &object, uint32_t offset, uint32_t size, F fn)
+        {
+            uint32_t begin = 0, copied = 0;
+            for (const auto &part : object.segments)
+            {
+                if (offset < part.end)
+                {
+                    const uint32_t n = std::min(size - copied, part.end - offset);
+                    fn(View::shifted(part.start, offset - begin), copied, n);
+                    copied += n;
+                    if (!valid || copied == size)
+                        return;
+                    offset += n;
+                }
+                begin = part.end;
+            }
+            valid = false;
         }
 
         template <typename F>
@@ -200,24 +273,28 @@ namespace sc3::decomp
             }
         }
 
-        template<typename T, uint32_t Address>
-        uint8_t *global(Global<Address>)
+        template<typename T, Section Area, uint32_t Offset>
+        uint8_t *global(Field<Area, Offset>, uint32_t index = 0)
         {
-            constexpr uint32_t offset = Address - bozo::kScratchpadAt;
-            if constexpr (offset < bozo::kScratchpadSize)
+            if (bozo::decomp::g_nativeAt)
+                return nullptr;
+            if constexpr (Area == Section::Scratchpad)
             {
-                if (bozo::decomp::g_nativeAt || sizeof(T) > bozo::kScratchpadSize - offset)
+                const uint32_t position = Offset + index;
+                if (position >= bozo::kScratchpadSize || sizeof(T) > bozo::kScratchpadSize - position)
                     return nullptr;
-                constexpr uint32_t at = bozo::kScratchpadInFlat + offset;
 #ifdef SC3_NATIVE_MEMORY
-                if (sc3::memory::enabled)
-                    return reinterpret_cast<sc3::memory::Storage *>(ram)->span(at, sizeof(T));
+                if (memory::enabled)
+                    return reinterpret_cast<memory::Storage *>(ram)->scratchField<0, 1>() + position;
 #endif
-                return ram + at;
+                return ram + bozo::kScratchpadInFlat + position;
             }
 #ifdef SC3_NATIVE_MEMORY
-            else if (sc3::memory::enabled && !bozo::decomp::g_nativeAt)
-                return reinterpret_cast<sc3::memory::Storage *>(ram)->global<Address, sizeof(T)>();
+            else if (memory::enabled)
+            {
+                auto *storage = reinterpret_cast<memory::Storage *>(ram);
+                return storage->dataField<Offset, sizeof(T)>(index);
+            }
 #endif
             return nullptr;
         }
@@ -230,15 +307,20 @@ namespace sc3::decomp
             return result;
         }
 
+        void sampleBytes(Binding source, void *out, uint32_t size) const
+        {
+            std::memcpy(out, source.read(), size);
+            if (count)
+                forwardStores(source, out, size);
+        }
+
         template <typename T>
         T sample(Binding source) const
         {
             if (!valid)
                 return {};
             T value;
-            std::memcpy(&value, source.read(), sizeof(T));
-            if (count)
-                forwardStores(source, &value, sizeof(T));
+            sampleBytes(source, &value, sizeof(T));
             return value;
         }
 
@@ -248,6 +330,7 @@ namespace sc3::decomp
     };
 
     using Original = void (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
+    using Guarded = unsigned (*)(uint8_t *, R5900Context *, Runtime *, uint32_t);
     using Leaf = void (*)(Memory &, R5900Context &);
     void copyMeshLights(Memory &memory, R5900Context &cpu);
     void pushRing16(Memory &memory, R5900Context &cpu);
@@ -257,5 +340,10 @@ namespace sc3::decomp
     void advanceHeapCursor(Memory &memory, R5900Context &cpu);
     void resetHeap(Memory &memory, R5900Context &cpu);
     void colourLerp(Memory &memory, R5900Context &cpu);
-    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original, Leaf leaf);
+    void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
+    enum class Exit { Return, Tail, Continue };
+    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
+    void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
+             Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
 }

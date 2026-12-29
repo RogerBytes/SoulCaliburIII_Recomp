@@ -37,6 +37,9 @@ class NativeMemory(unittest.TestCase):
     def test_movie_layout(self):
         self.check_region_layout('native_movie.cpp')
 
+    def test_hook_records(self):
+        self.check_region_layout('native_hooks.cpp')
+
     def test_frame_layout(self):
         self.check_region_layout('native_frame.cpp')
 
@@ -112,7 +115,7 @@ class NativeMemory(unittest.TestCase):
             (out / 'sc3_region.h').write_text('namespace sc3::region { inline constexpr char kBootElf[] = "SCES_533.12"; }\n')
             exe = out / 'flat.exe'
             for size in (32, 64, 128):
-                for source in ('chronicle_test.cpp', 'rae_ram.cpp'):
+                for source in ('chronicle_test.cpp', 'rae_ram.cpp', 'native_load_requests.cpp'):
                     with self.subTest(megabytes=size, source=source):
                         subprocess.run([compiler, '-std=c++20', f'-DBOZO_EE_RAM_MB={size}',
                                         '-I', out, '-I', root / 'bozo/port', '-I', engine / 'include',

@@ -35,11 +35,12 @@ int main()
     setRegU32(&ctx, 31, rae::kTextWrapperReturn);
     setRegU32(&ctx, 29, kRamBytes - 4);
     setRegU32(&ctx, 17, base);
-    rae::store32(data, kRamBytes - 4, rae::kCardStates);
-    rae::store32(data, base + 0x64, 60);
+    const auto set = [&](uint32_t at, uint32_t value) { memory::write(data, at, &value, sizeof(value)); };
+    set(kRamBytes - 4, rae::kCardStates);
+    set(base + 0x64, 60);
     rae::cardWait(data, &ctx, 0);
     assert(memory::load<uint32_t>(data, base + 0x64) == 1);
-    rae::store32(data, 0x54, 60);
+    set(0x54, 60);
     setRegU32(&ctx, 17, 0xfffffff0);
     rae::cardWait(data, &ctx, 0);
     assert(memory::load<uint32_t>(data, 0x54) == 60);

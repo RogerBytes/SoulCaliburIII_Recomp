@@ -4,6 +4,7 @@
 #pragma once
 
 #include "sc3_port.h"
+#include "sc3_load_request.h"
 
 #include "bozo/ops_fpu.h"
 #include "sc3_ram.h"
@@ -207,9 +208,9 @@ namespace sc3
         // The 2D draws this player's pictures from the decoder: they need not be written into the game's memory.
         bool drawsMovie(uint32_t handle);
         void frameDone();
-        void noteRequest(uint8_t *rdram, R5900Context *ctx, Runtime *runtime);
-        void noteReadBefore(uint8_t *rdram, R5900Context *ctx, Runtime *runtime);
-        void noteReadAfter(uint8_t *rdram, R5900Context *ctx, Runtime *runtime);
+        void noteRequest(uint8_t *rdram, loads::FileRequest file, Runtime *runtime);
+        void noteReadBefore(uint8_t *rdram, loads::DiscRead read, Runtime *runtime);
+        void noteReadAfter(loads::DiscRead read);
         void state(bozo::state::Archive &a, Runtime *runtime);
     }
 
