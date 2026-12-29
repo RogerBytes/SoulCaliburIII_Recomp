@@ -7,6 +7,7 @@
 #include "sc3_draw_tables.h"
 #include "sc3_view.h"
 #include "sc3_draw_item.h"
+#include "sc3_draw_input.h"
 #include "sc3_texture_file.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_scene.h"
@@ -937,8 +938,7 @@ namespace sc3
                 out[i] = acc + m[12 + i];
             }
             out[2] = std::max(out[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             return GsPoint{ftoi4(out[0]), ftoi4(out[1]), ftoi4(out[2])};
         }
 
@@ -1178,8 +1178,7 @@ namespace sc3
                 out[i] = acc + m[12 + i];
             }
             out[2] = std::max(out[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             for (int i = 0; i < 3; ++i)
                 t.projected[i] = out[i] * 16.0f;
             t.projectedW = 0u;
@@ -1581,7 +1580,7 @@ namespace sc3
             c.kerning() = font.kerning;
             c.resetLayout(t);
             float scale = 1.0f;
-            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) != 0u)
+            if (memory::displayState(g_state.rdram).mode(g_state.rdram).wide())
             {
                 const uint32_t bits = 0x3F4DB9CCu;
                 float k;
@@ -1815,9 +1814,7 @@ namespace sc3
             uint32_t xyz[3][4], rgba[3][4];
             for (int i = 0; i < 3; ++i)
             {
-                const uint32_t at = getRegU32(ctx, 4 + i);
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(at + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
                 word4(ctx, 7 + i, rgba[i]);
             }
             const uint64_t key = newKey();
@@ -1860,7 +1857,6 @@ namespace sc3
             State &s = g_state;
             BuilderStats &stats = s.quads;
             ++stats.calls;
-            const uint32_t p = getRegU32(ctx, 4);
             uint32_t rgba = getRegU32(ctx, 5);
             uint64_t alpha = reg64(ctx, 6);
             if (alpha == 0u)
@@ -1869,13 +1865,13 @@ namespace sc3
                 rgba = (rgba & 0x00FFFFFFu) | 0x80000000u;
             }
             const float dx = ctx->f[12], dy = ctx->f[13];
-            const float x = peekFloat(p), y = peekFloat(p + 4u), z = peekFloat(p + 8u), w = peekFloat(p + 12u);
+            const auto [x, y, z, w] = memory::DrawVector(rdram, getRegU32(ctx, 4)).components();
             float m[16];
             viewMatrix(m);
             const GsPoint p0 = toGs(m, x, y, z);
-            const float q0 = peekFloat(kScratchpad + 0x58u);
+            const float q0 = memory::Projection(g_state.rdram).q();
             const GsPoint p1 = toGs(m, x + dx, y + dy, z + 0.0f);
-            const float q1 = peekFloat(kScratchpad + 0x58u);
+            const float q1 = memory::Projection(g_state.rdram).q();
             float depth = (q0 + q1) * 0.5f;
             depth = w < 0.0f ? -w : depth * w;
             const uint32_t colour[4] = {rgba & 0xFFu, (rgba >> 8) & 0xFFu, (rgba >> 16) & 0xFFu, rgba >> 24};
@@ -1912,8 +1908,7 @@ namespace sc3
             ++stats.calls;
             uint32_t xyz[2][4];
             for (int i = 0; i < 2; ++i)
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(getRegU32(ctx, 4 + i) + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
             const uint32_t rgba = getRegU32(ctx, 6);
             const uint64_t alpha = reg64(ctx, 7);
             const uint64_t key = newKey();
@@ -1959,8 +1954,7 @@ namespace sc3
             uint32_t xyz[2][4], rgba[2][4];
             for (int i = 0; i < 2; ++i)
             {
-                for (int w = 0; w < 4; ++w)
-                    xyz[i][w] = peek32(getRegU32(ctx, 4 + i) + static_cast<uint32_t>(w) * 4u);
+                memory::DrawVector(rdram, getRegU32(ctx, 4 + i)).xyz(xyz[i]);
                 word4(ctx, 6 + i, rgba[i]);
             }
             const uint64_t alpha = reg64(ctx, 8);
@@ -2003,11 +1997,11 @@ namespace sc3
         // builder, 0x127AD8) and the first call (the file's set-up, 0x128038) are the game's.
 
         // 0x11AAA0 (colour, scale): a float colour's RGBAQ words, int(c.xyz * scale), int(c.w * 128), each at most 255.
-        void colourWords(uint32_t colour, float scale, uint32_t out[4])
+        void colourWords(const std::array<float, 4> &colour, float scale, uint32_t out[4])
         {
             for (int i = 0; i < 4; ++i)
             {
-                const float c = peekFloat(colour + static_cast<uint32_t>(i) * 4u);
+                const float c = colour[i];
                 out[i] = static_cast<uint32_t>(std::min(ps2FpuCvtWS(ps2_fmul(c, i < 3 ? scale : 128.0f)), 255));
             }
         }
@@ -2057,11 +2051,10 @@ namespace sc3
                 at[i] = acc + m[12 + i];
             }
             at[2] = std::max(at[2] * q, 0.0f);
-            for (int i = 0; i < 3; ++i)
-                pokeFloat(kScratchpad + 0x50u + static_cast<uint32_t>(i) * 4u, q);
+            memory::Projection(g_state.rdram).setQ(q);
             const float sx = width * 21.0f, sy = height * 21.0f;
             uint32_t colour[4];
-            colourWords(colourVec, 128.0f, colour);
+            colourWords(memory::DrawVector(rdram, colourVec).components(), 128.0f, colour);
             const auto &st = drawTables().icon(index);
             const GsPoint p0{ftoi4(at[0]), ftoi4(at[1]), ftoi4(at[2])};
             const GsPoint p1{ftoi4(at[0] + sx), ftoi4(at[1] + sy), ftoi4(at[2] + 0.0f)};
@@ -2914,10 +2907,7 @@ namespace sc3
         // +0x108 are set.
         uint64_t effectTestAfter()
         {
-            const uint32_t g = memory::displayState(g_state.rdram).settings;
-            if (peek32(g + 0x10u) == 0u)
-                return 0x30000u;
-            return ((peek64(g + 0x108u) >> 2) & 3u) != 0u ? 0x30000u : 0x5002Du;
+            return memory::displayState(g_state.rdram).effects(g_state.rdram).testAfter();
         }
 
         // 0x13CDC0 (packet, mode, x0, y0, x1, y1 (12.4, XYOFFSET (0x6C00, 0x7200) frame), colour vec4, &count): one colour
@@ -3132,12 +3122,10 @@ namespace sc3
             const uint32_t lightAt = frame + 0x100u;
             callGame(addr::Light, rdram, ctx, runtime, addr::EffectCamera, lightAt, frame);
             const auto &camera = memory::effectCamera(g_state.rdram);
-            float light[4], dir[4];
+            auto light = memory::DrawVector(rdram, lightAt).components();
+            float dir[4];
             for (int i = 0; i < 4; ++i)
-            {
-                light[i] = peekFloat(lightAt + static_cast<uint32_t>(i) * 4u);
                 dir[i] = camera.position[i];
-            }
             for (int i = 0; i < 3; ++i)
                 dir[i] = dir[i] - light[i];
             dir[1] = 0.0f;
@@ -3252,13 +3240,12 @@ namespace sc3
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
-            const uint32_t wanted = peek32(display.settings + 0x70u);
+            const uint32_t wanted = display.effects(rdram).horizon();
             if (frame.inlineEffects == 0u && wanted != 0u)
             {
                 display.effectSlot = memory::rendererState(s.rdram).gifListCursor + (cursor - packet::buffer(s.scratchpad).writeAt);
                 s.effectSlot = ot::gifSlot(rdram);
-                poke64(cursor, 0x10000000ull);
-                poke64(cursor + 8u, 0u);
+                memory::EffectMarker(rdram, cursor).writeTag();
                 setReturnU32(ctx, cursor + 16u);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
@@ -3279,8 +3266,7 @@ namespace sc3
             const uint64_t key = newKey();
             effectDraw(b, key);
             ot::appendGif(rdram, takeKeyed(key));
-            poke64(cursor, 0x10000000ull);
-            poke64(cursor + 8u, 0u);
+            memory::EffectMarker(rdram, cursor).writeTag();
             stats.sprites += b.draws.size();
             ++stats.markers;
             ++stats.native;
@@ -3434,7 +3420,7 @@ namespace sc3
                 if (!projected)
                     vf[3] = put(vf[3], ps2_vmul(vf[3], lane(vf[5], 0)), 4u);
                 vf[3] = put(vf[3], ps2_vsub(vf[3], lane(vf[3], 3)), 8u);
-                std::memcpy(guest(kScratchpad + 0x50u, 16), &point, 16);
+                memory::Projection(g_state.rdram).setPoint(point);
                 if (!FPU_C_OLT_S(0.08f, w))
                 {
                     e.setW(w);
@@ -3781,7 +3767,7 @@ namespace sc3
         // screen.
         bool objectsAspect()
         {
-            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) == 0u)
+            if (!memory::displayState(g_state.rdram).mode(g_state.rdram).wide())
                 return false;
             if (twoD::wide2d() <= 0.0f)
                 return true;
@@ -3831,8 +3817,8 @@ namespace sc3
                 Vec point = screenPoint(vu, p);
                 vu.q = ps2_fdiv(1.0f, vecLane(p, 2));
                 point = put(point, ps2_vadd(vf[24], lane(p, 2)), 8u);
-                std::memcpy(guest(kScratchpad + 0x50u, 16), &point, 16);
-                const uint32_t outW = peek32(kScratchpad + 0x5Cu);
+                memory::Projection(g_state.rdram).setPoint(point);
+                const uint32_t outW = memory::Projection(g_state.rdram).wBits();
                 Vec screen = put(point, ps2_vmul(point, _mm_set1_ps(depthScale)), 4u);
                 screen = put(screen, ps2_vsub(screen, lane(screen, 3)), 8u);
                 vf[3] = screen;
@@ -4671,8 +4657,8 @@ namespace sc3
             g_bootOver = true;
         if (startUp && !g_bootOver)
             return g_bootWide;
-        const uint32_t mode = memory::displayState(g_state.rdram).screenMode;
-        const bool wide = mode != 0u && peek32(mode + 0x50u) != 0u;
+        const auto &display = memory::displayState(g_state.rdram);
+        const bool wide = display.screenMode != 0u && display.mode(g_state.rdram).wide();
         noteSetting(wide);
         return wide;
     }
