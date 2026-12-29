@@ -161,6 +161,13 @@ the caller's link before dispatch. The final transfer is shared by the native an
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
 destination against the source and counts the transfer on both paths.
 
+The last block can also select a tail call or return conditionally. Each destination
+has a route number in source order. The selected call sees the last resume PC,
+even when the block restores the caller's link. A normal return uses that link.
+Resuming at an internal label enters the original suffix and dispatches its selected
+route once. The verifier compares routes, arguments and destination order and
+checks that scheduler exits never dispatch a tail call.
+
 After binding memory, the generator drops unused constants and pointer calculations.
 Loads, stores, calculations with side effects and values visible at a block exit
 remain. The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
