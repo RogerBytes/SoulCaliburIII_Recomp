@@ -3546,3 +3546,35 @@ Bilan le 21/12 à 20h, avec le planning.
   - Méthode : règle de coût de LIBSD (l'attente du transfert vers le SPU2, durée selon le code de PCSX2) ; revue de tous les chiffres encore écrits en dur ; remontée des causes de moment enchaînée à la remontée automatique ; **une passe des causes connues lancée seule avant chaque remontée** (arrondi vers 0, temps de l'IOP, horloge de la console…, le test le moins cher d'abord) ; **des planches d'images PCSX2 / portage produites seules** à chaque écran et à chaque écart, pour que chaque verdict soit montré en images ; non-régression automatique dès qu'il y a deux ou trois enregistrements PCSX2.
   - Vitesse : tests en parallèle dans la file ; portage sans rendu quand le test ne prend pas de captures ; **comparaison arrêtée au premier écart nouveau, puis la remontée lancée seule depuis là** (au lieu de rejouer tout l'enregistrement) ; **la référence de PCSX2 garde aussi des sauvegardes d'état à intervalles réguliers**, pour qu'un test ne relance PCSX2 que sur la fenêtre utile quand il faut une trace ; sauvegardes d'état du portage pendant les films en passant aux menus.
   - Enregistrements : PCSX2 reste la référence ; à terme, un enregistrement fait sur le portage sera aussi accepté, après vérification qu'il rejoue à l'identique dans PCSX2.
+- Passe de référence de PCSX2 (29/12, A736-A740) : `replay.py NOM --pcsx2-reference [--until N] [--events]`.
+  - A736-A738 : échecs. La passe lançait le PCSX2 habituel de l'utilisateur, qui n'a aucun des ordres PINE du banc (tous refusés). Les passes propres à PCSX2 (référence, enregistrement) prennent maintenant toujours le PCSX2 du banc. Le message d'échec dit quel ordre a échoué et l'état de PCSX2.
+  - A739 : la lecture de l'enregistrement marche (« Lecture de l'enregistrement d'entrées », `partie20` non modifié). Mais tenir PCSX2 à chaque vsync était lent (600 vsyncs en 44 s, soit 27 min pour la partie) et une vsync était parfois lue deux fois (l'état « tenu » reste vrai un instant après le pas).
+  - A740 : PCSX2 tourne librement, sans limiteur ni vsync. Le compteur d'images du jeu et le mot de l'écran sont surveillés (chaque écriture notée avec sa vsync, `pcsx2_watch.txt`), et `frames.txt` en est tiré à la fin. Convention : la ligne de la vsync v donne les valeurs une fois l'image v jouée. Contrôle contre A739 : la vsync 297 de la nouvelle passe donne le compteur 151, A739 le lisait à la tenue de la vsync 298 ; même décalage d'une vsync partout, écrans identiques.
+  - Une copie de l'enregistrement est jouée (`played.p2m2`) : à la dernière image d'un enregistrement, PCSX2 repasse de lui-même en mode enregistrement et écrit à la suite du fichier.
+  - Sauvegardes d'état de PCSX2 toutes les 2 000 vsyncs (`states/vsync_N.p2s`, PCSX2 tenu à une vsync le temps de l'écrire) : une remontée partira de la plus proche avant son écart.
+  - Vitesse mesurée : environ 60 vsyncs par seconde (la partie20, 22 467 vsyncs, en un peu plus de 6 minutes).
+- Le portage qui suit la référence (29/12) : `replay.py NOM --port-follow [--until N] --port-env …`.
+  - Les appuis de l'enregistrement de PCSX2 deviennent le script de manette du portage, rangés non plus par image du portage mais par valeur du compteur d'images du jeu (`PS2X_PAD_CLOCK=<adresse>` dans le moteur : le script suit ce mot, lu à la fin de chaque image). Un bouton tenu à l'image k de l'enregistrement a pour clé le compteur une fois l'image k−1 jouée (ligne k−1 de `frames.txt`) ; le portage le lit pendant l'image qui suit celle où son propre compteur avait cette valeur. Un appui sur des vsyncs où le compteur n'avance pas d'un à chaque fois n'est pas rangé au hasard : il est signalé (« press not keyed »).
+  - Comparaison valeur par valeur du compteur : l'écran à chacune, et combien d'images elle a duré (vsyncs de PCSX2, images du portage). La première différence est donnée avec la vsync de PCSX2 et l'image du portage. Le journal du portage est lu pendant qu'il tourne, et le portage est arrêté dès la première différence (fichier `stop` de son dossier de passe, lu par `port.py`).
+  - Cause connue possible, à garder en tête : le script de manette du portage donne les boutons seuls (pression pleine, sticks au centre ou en butée), alors que l'enregistrement de PCSX2 a les vraies valeurs analogiques et de pression.
+- Vitesse (29/12) :
+  - la file fait tourner deux passes du portage à la fois (`port.py` seul) ; tout ce qui utilise PCSX2 ou compile passe seul. La vérification de compilation de `port.py` se fait sous un verrou ;
+  - une mise à jour des seuls outils du banc (`tools/`) ne relance plus de compilation (comparaison des commits demandée à GitHub) ; les passes propres à PCSX2 ne vérifient pas la compilation du portage ;
+  - passes cachées du portage sans attente de l'écran (`PS2X_VSYNC=0`), et sans tenue de chaque image à son affichage quand la passe ne prend pas de captures (partie11 : 23 985 images en 405 s, 59 images/s, bloquées sur les 60 Hz de l'écran).
+- Règle de coût de LIBSD (29/12, `PS2X_LIBSD_DMA_TIMED=1`) : un transfert de voix vers le SPU2 (`sceSdVoiceTrans`) dure, comme dans PCSX2, 24 cycles IOP par demi-mot (`pcsx2/SPU2/Dma.cpp` : `CYCLES_PER_WORD = 24`, `DMAICounter = taille × 24`). `sceSdVoiceTransStatus` en attente (drapeau 1) compte au module le reste du transfert, comme la boucle de LIBSD vue en A734 ; en simple lecture (drapeau 0), il répond « occupé » tant que le transfert n'est pas fini. La fin de transfert est gardée dans les sauvegardes d'état du portage. Test : A743 (partie20, portage qui suit, avec la règle), à comparer à A742 (sans).
+- Revue des chiffres écrits en dur (29/12, règle 1) :
+
+  | Chiffre | Où | Source | Suite |
+  |---|---|---|---|
+  | 768 cycles IOP par échantillon | `cd.cpp` (fin des films) | déduit : 36 864 000 / 48 000 | à garder |
+  | 393 216 (bloc ADX) | `cd.cpp` | déduit : 512 échantillons × 768 | à garder |
+  | 512 (avance ADX, `kLead`) | `cd.cpp` | taille d'un bloc de sortie du pilote ADX, non vérifiée dans le code | à vérifier dans le code du pilote |
+  | 198 039 (origine de la grille ADX) | `cd.cpp` | relevé à la main sur PCSX2 | à mesurer par le banc |
+  | 1 461 700 (`kHeardAfter`) | `cd.cpp` | relevé à la main (THX, intro) | à mesurer par le banc |
+  | 3 et 6 trames (départ et préparation Sofdec) | `cd.cpp` | relevé à la main (THX, intro) | à mesurer par le banc |
+  | 426 000 cycles EE (`PS2X_CD_RPC_S`) | réglage du banc | relevé à la main | à remplacer par la règle de l'IOP (`PS2X_CD_RPC_S_IOP`) puis à retirer |
+  | 2 000 cycles IOP (`kTransferDelay`) | `libsd.h` | choisi à la main | à déduire du code de PCSX2 (interruption de fin de DMA) |
+  | 16 cycles par demi-mot (`kSpu2DmaCyclesPerHalfword`) | `libsd.h` | valeur de PS2Recomp | PCSX2 donne 24 : à remplacer sous la règle du banc |
+  | 32 × 768 (`kIrqResponse`) | `libsd.h` | choisi à la main | à déduire du code de PCSX2 |
+
+  Les valeurs de l'IOP (`PS2X_CD_IOP_*`, `PS2X_CD_MODULE_*`) sont déjà mesurées par le banc (`iop_timing.txt`).
