@@ -13,19 +13,29 @@ RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = targ
 DISPATCH = r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\));'
 TAIL = re.compile(r'(?P<call>' + DISPATCH + r') return;\s*(?:' + DISPATCH + r')?\s*\Z')
 RESUME = re.compile(r'        case 0x([0-9a-f]+)u: goto L_\1;\n')
-BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0); '
+BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD\(\d+\) (?:<=|>=|<|>) 0|'
+                    r'!?bozo::fcond\(ctx\)); '
                     r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
 REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
-FLOAT_ARITHMETIC = re.compile(r'bozo::f(?:add|sub|mul|div)\(ctx, BZ_F\(\d+\), BZ_F\(\d+\)\)')
-FLOAT_CONVERSION = re.compile(r'bozo::ps2f::(?:fromInt|toInt)\(BZ_F\(\d+\)\)')
+MOVE = re.compile(r'if \((BZ_D\(\d+\)) (==|!=) 0\) BZ_D\((\d+)\) = (BZ_D\(\d+\))')
+HILO = r'\(ctx->hi(1?), ctx->lo\1, BZ_W\(\d+\), BZ_W\(\d+\)\)'
+PRODUCT = re.compile(r'bozo::(?:mult|madd)u?' + HILO)
+DIVISION = re.compile(r'bozo::divu?' + HILO)
+FLOAT_REG = r'BZ_F\(\d+\)'
+FLOAT_PAIR = rf'{FLOAT_REG}, {FLOAT_REG}'
+FLOAT_ARITHMETIC = re.compile(rf'bozo::f(?:(?:add|sub|mul|div|rsqrt)\(ctx, {FLOAT_PAIR}\)|'
+                              rf'm(?:add|sub)\(ctx, ctx->facc, {FLOAT_PAIR}\)|sqrt\(ctx, {FLOAT_REG}\))')
+FLOAT_ACCUMULATE = re.compile('ctx->facc = ' + FLOAT_ARITHMETIC.pattern)
+FLOAT_VALUE = re.compile(rf'bozo::ps2f::(?:(?:fromInt|toInt)\({FLOAT_REG}\)|(?:min|max)\({FLOAT_PAIR}\))')
+FLOAT_COMPARE = re.compile(rf'bozo::fcompare\(ctx, bozo::ps2f::(?:lt|le|eq)\({FLOAT_PAIR}\)\)')
 PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
                        r'BZ_SD\(\d+\) < (?:BZ_SD\(\d+\)|-?\d+ll)) \? 1u : 0u')
 VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
-                   r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
+                   r'0x[0-9a-fA-F]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
 MESH_LIGHTS = 'bd4fe8c088891d40a45320e980b62a89df14f86389c2337fb2a8de4378abad03'
 HEAP_HEADERS = {
@@ -191,16 +201,27 @@ class Leaf:
             return '0u'
         return f'uint32_t({value})' if kind == 'W' else value
 
+    def operation(self, expr):
+        return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, ').replace('ctx->', 'cpu.'))
+
     def value(self, expr):
-        if FLOAT_ARITHMETIC.fullmatch(expr):
-            return REGISTER.sub(self.operand, expr.replace('(ctx, ', '(&cpu, '))
-        if FLOAT_CONVERSION.fullmatch(expr):
-            return REGISTER.sub(self.operand, expr)
-        if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr):
+        if FLOAT_ARITHMETIC.fullmatch(expr) or PRODUCT.fullmatch(expr) or re.fullmatch(r'ctx->(?:hi|lo)1?', expr):
+            return self.operation(expr)
+        if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr) and not FLOAT_VALUE.fullmatch(expr):
             raise Unsupported
         return REGISTER.sub(self.operand, expr)
 
     def statement(self, text):
+        if any(pattern.fullmatch(text) for pattern in (DIVISION, PRODUCT, FLOAT_COMPARE, FLOAT_ACCUMULATE)):
+            self.lines.append(self.operation(text) + ';')
+            return
+        move = MOVE.fullmatch(text)
+        if move:
+            test, op, dest, source = move.groups()
+            previous = self.value(f'BZ_D({dest})')
+            value = f'{self.value(test)} {op} 0 ? {self.value(source)} : {previous}'
+            self.define('D', dest, value)
+            return
         store = STORE.fullmatch(text)
         if store:
             if self.stores == 128:
@@ -213,8 +234,6 @@ class Leaf:
         if not assign:
             raise Unsupported
         kind, index, expr = assign.groups()
-        if kind == 'D' and (index == '0' or (index == '31' and not self.tail)):
-            raise Unsupported
         constant = self.constant_word(expr) if kind == 'D' else None
         origin = self.derived_pointer(expr) if kind == 'D' and constant is None else None
         load = LOAD.search(expr)
@@ -225,6 +244,11 @@ class Leaf:
             expr = (self.value(before) if before else '') + read + (self.value(after) if after else '')
         else:
             expr = self.value(expr)
+        self.define(kind, index, expr, constant, origin)
+
+    def define(self, kind, index, expr, constant=None, origin=None):
+        if kind == 'D' and (index == '0' or (index == '31' and not self.tail)):
+            raise Unsupported
         name = f'value{len(self.lines)}'
         width = 'uint32_t' if kind == 'F' else 'uint64_t'
         self.lines.append(f'const {width} {name} = {expr};')
@@ -288,7 +312,8 @@ def conditional(lines, targets, symbols):
         if not branch < split <= end or (delay and likely):
             raise Unsupported
         prefix.statements(lines[start:branch])
-        prefix.lines.append('const bool taken = ' + REGISTER.sub(prefix.operand, condition) + ';')
+        test = REGISTER.sub(prefix.operand, condition).replace('fcond(ctx)', 'fcond(&cpu)')
+        prefix.lines.append(f'const bool taken = {test};')
         if delay:
             prefix.statements([delay])
         code = [prefix.emit()]

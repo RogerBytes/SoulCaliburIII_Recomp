@@ -267,6 +267,53 @@ class LiftTests(unittest.TestCase):
             self.assertIn(f'bozo::f{operation}(&cpu, value0, cpu.fu[0])', text)
             self.assertIn('bozo::ps2f::toInt(value1)', text)
 
+    def test_integer_products_and_division_use_distinct_accumulators(self):
+        steps = ['BZ_D(2) = bozo::mult(ctx->hi, ctx->lo, BZ_W(4), BZ_W(5));',
+                 'bozo::divu(ctx->hi1, ctx->lo1, BZ_W(2), BZ_W(6));',
+                 'BZ_D(3) = ctx->lo1;']
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n', 'BZ_D(2) = ctx->hi; '))
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('bozo::mult(cpu.hi, cpu.lo, uint32_t(cpu.r[4].ud[0]), uint32_t(cpu.r[5].ud[0]))', text)
+        self.assertIn('bozo::divu(cpu.hi1, cpu.lo1, uint32_t(value0), uint32_t(cpu.r[6].ud[0]))', text)
+        self.assertIn('value2 = cpu.lo1;', text)
+        self.assertIn('value3 = cpu.hi;', text)
+
+    def test_conditional_move_reads_previous_destination_and_invalidates_its_binding(self):
+        steps = ['BZ_D(4) = 0x470000ull;', 'BZ_D(2) = BZ_D(5);',
+                 'if (BZ_D(2) != 0) BZ_D(4) = BZ_D(2);', WRITE]
+        symbols = {}
+        kind, text = lift.lift('100008', body('\n'.join(steps) + '\n'), symbols)
+        self.assertEqual(kind, 'leaf')
+        self.assertIn('value2 = value1 != 0 ? value1 : value0;', text)
+        self.assertIn('memory.view(uint32_t(value2)', text)
+        self.assertEqual(symbols, {})
+
+    def test_scalar_accumulator_and_condition_are_read_at_instruction_time(self):
+        steps = ['BZ_F(2) = BZ_F(4) & 0x7FFFFFFFu;',
+                 'ctx->facc = bozo::fmul(ctx, BZ_F(2), BZ_F(5));',
+                 'BZ_F(6) = bozo::fmadd(ctx, ctx->facc, BZ_F(2), BZ_F(2));',
+                 'bozo::fcompare(ctx, bozo::ps2f::le(BZ_F(6), BZ_F(2)));']
+        source = conditional_body(prefix='\n'.join(steps),
+                                  delay='bozo::fcompare(ctx, bozo::ps2f::eq(BZ_F(4), BZ_F(5)));',
+                                  fallthrough='BZ_F(0) = bozo::ps2f::min(BZ_F(6), BZ_F(2));')
+        kind, text = lift.lift('100008', source.replace('BZ_D(4) == BZ_D(0)', '!bozo::fcond(ctx)'))
+        self.assertEqual(kind, 'conditional')
+        self.assertIn('cpu.facc = bozo::fmul(&cpu, value0, cpu.fu[5]);', text)
+        self.assertIn('bozo::fmadd(&cpu, cpu.facc, value0, value0)', text)
+        self.assertIn('bozo::fcompare(&cpu, bozo::ps2f::le(value2, value0));', text)
+        self.assertLess(text.index('taken = !bozo::fcond(&cpu)'), text.index('bozo::ps2f::eq'))
+        self.assertIn('bozo::ps2f::min(cpu.fu[6], cpu.fu[2])', text)
+
+    def test_mixed_accumulators_and_unguarded_register_effects_stay_original(self):
+        for statement in ('bozo::div(ctx->hi1, ctx->lo, BZ_W(4), BZ_W(5))',
+                          'BZ_D(4) = bozo::mult(ctx->hi, ctx->lo1, BZ_W(4), BZ_W(5))',
+                          'if (BZ_D(2) == 0) BZ_D(0) = BZ_D(2)',
+                          'if (BZ_D(2) != 0) BZ_D(31) = BZ_D(2)',
+                          'ctx->facc = bozo::fother(ctx, BZ_F(4), BZ_F(5))',
+                          'bozo::fcompare(ctx, bozo::ps2f::lt(BZ_D(0), BZ_F(2)))'):
+            with self.subTest(statement=statement):
+                self.assertEqual(lift.lift('100008', body(statement + ';\n'))[0], 'unsupported')
+
     def test_unknown_helpers_and_conditional_effects_stay_original(self):
         for expr in ('bozo::fother(ctx, BZ_F(0), BZ_F(2))',
                      'bozo::fadd(other, BZ_F(0), BZ_F(2))',
