@@ -493,7 +493,7 @@ JUMP = re.compile(r'(?:(.*?;) )?goto L_([0-9a-f]+);$')
 TERMINAL = re.compile(r'(?P<call>' + DISPATCH + r') return;$')
 
 
-def guarded(address, prologue, lines, targets, symbols):
+def split_routes(lines):
     dispatch = {}
     raw = []
     for index, line in enumerate(lines):
@@ -504,11 +504,19 @@ def guarded(address, prologue, lines, targets, symbols):
             raw.append(line[:match.start()] + f'return {route}u;')
         else:
             raw.append(line)
+    return dispatch, raw
+
+
+def dispatch_cases(dispatch):
+    return '\n'.join(f'    case {route}: {call} return;' for route, call in dispatch.values())
+
+
+def guarded(address, prologue, lines, targets, symbols):
+    dispatch, raw = split_routes(lines)
     if not dispatch:
         return None
     lifted = conditional(lines, targets, symbols, dispatch)
     reference = (prologue + indent('\n'.join(raw), '    ')).replace('return;', 'return 0u;')
-    cases = '\n'.join(f'    case {route}: {call} return;' for route, call in dispatch.values())
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     return f"""static unsigned original_0x{address}({args})
 {{{reference}
@@ -523,7 +531,7 @@ static void body_0x{address}({args})
 {{
     switch (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, entry, original_0x{address}, leaf_0x{address}))
     {{
-{cases}
+{dispatch_cases(dispatch)}
     default: return;
     }}
 }}"""

@@ -51,9 +51,7 @@ def call_case(pair, source, address, *, tail=False):
     return code, f'resumes_0x{address}'
 
 
-def guarded_case(pair, source, address):
-    end = 'ctx->pc = target; return; }'
-    original = source[:source.rindex(end) + len(end)]
+def stub_transfers(pair, original):
     transfer = re.compile(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;')
     calls = transfer.findall(original)
     if not calls or transfer.findall(pair) != calls:
@@ -63,8 +61,14 @@ def guarded_case(pair, source, address):
         numbers = iter(range(1, len(calls) + 1))
         return transfer.sub(lambda _: f'tailCalls = {next(numbers)}; return;', code)
 
+    return replace(pair), replace(original)
+
+
+def guarded_case(pair, source, address):
+    end = 'ctx->pc = target; return; }'
+    pair, original = stub_transfers(pair, source[:source.rindex(end) + len(end)])
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
-    return reference + '{' + replace(original) + '\n}\n' + replace(pair)
+    return reference + '{' + original + '\n}\n' + pair
 
 
 def loop_case(pair, source, address):
