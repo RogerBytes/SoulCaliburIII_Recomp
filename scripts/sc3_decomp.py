@@ -459,7 +459,8 @@ class Leaf:
     def statements(self, lines):
         for line in lines:
             statement = line.strip()
-            if statement == '/* vnop */':
+            if statement in ('/* vnop */', '/* vwaitq: Q is ready at once */',
+                             '/* no caches, no pipeline to drain */'):
                 continue
             if VECTOR_CLIP.fullmatch(statement):
                 self.vector_operation(statement)
