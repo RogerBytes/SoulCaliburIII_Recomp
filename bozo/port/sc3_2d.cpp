@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_scene.h"
 #include "sc3_buffer.h"
 #include "sc3_pcsx2.h"
 #include "sc3_draw.h"
@@ -3945,7 +3946,7 @@ namespace sc3
                 return false;
             if (twoD::wide2d() <= 0.0f)
                 return true;
-            const uint32_t scene = peek32(addr::Scene);
+            const uint32_t scene = memory::sceneState(g_state.rdram).id;
             return scene != 0xBu && scene != 0x2Fu && scene != 0x1Du;
         }
 
@@ -4107,7 +4108,7 @@ namespace sc3
             // code), the sprites too: each one corrected alike, a picture zoomed in (marked wide) as well, so that one
             // correction of the port's brings it all back to 4:3 (the zoomed picture changed shape between its sizes). Only
             // with that correction on (SC3_WIDE_2D): in plain 16:9 the game's own sprites are as the game makes them.
-            const bool gallery = peek32(addr::Scene) == 0x1Fu && aspect && twoD::wide2d() > 0.0f;
+            const bool gallery = memory::sceneState(g_state.rdram).id == 0x1Fu && aspect && twoD::wide2d() > 0.0f;
             const bool corrected = gallery ? true : wideFlag ? !aspect : aspect;
             for (uint32_t n = 0; n < count; ++n, e += 0x50u)
             {
@@ -4832,7 +4833,7 @@ namespace sc3
     {
         if (!g_state.ready || g_state.rdram == nullptr)
             return g_bootWide;
-        const uint32_t scene = peek32(addr::Scene);
+        const uint32_t scene = memory::sceneState(g_state.rdram).id;
         const bool startUp = scene <= 0x1u || scene == 0x22u || scene == 0x23u;
         if (!startUp)
             g_bootOver = true;
@@ -4848,7 +4849,7 @@ namespace sc3
     {
         if (!g_state.ready || g_state.rdram == nullptr)
             return ~0u;
-        return peek32(addr::Scene);
+        return memory::sceneState(g_state.rdram).id;
     }
 
     namespace
