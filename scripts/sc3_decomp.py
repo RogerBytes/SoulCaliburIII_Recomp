@@ -9,12 +9,14 @@ import re
 RANGE = re.compile(r'^    \{0x([0-9a-f]+)u, 0x([0-9a-f]+)u, resume_0x\1\},$', re.M)
 BODY = re.compile(r'^static void body_0x([0-9a-f]+)\([^\n]*\n\{(.*?)^\}', re.S | re.M)
 RETURN = re.compile(r'\{ const uint32_t target = BZ_W\(31\); (.*?)ctx->pc = target; return; \}')
-REGISTER = re.compile(r'BZ_([DWF])\((\d+)\)')
+REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 LOAD = re.compile(MEMORY.format('load') + r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))\)')
 STORE = re.compile(MEMORY.format('store') + r'(.+?), (.+)\)')
 ASSIGN = re.compile(r'BZ_([DF])\((\d+)\) = (.+)')
-VALUE = re.compile(r'(?:BZ_[DWF]\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
+PREDICATE = re.compile(r'(?:BZ_D\(\d+\) < (?:BZ_D\(\d+\)|0x[0-9a-f]+ull)|'
+                       r'BZ_SD\(\d+\) < (?:BZ_SD\(\d+\)|-?\d+ll)) \? 1u : 0u')
+VALUE = re.compile(r'(?:BZ_(?:S?[DW]|F)\(\d+\)|bozo::sx32|static_cast<(?:u?int(?:8|16|32|64)_t)>|'
                    r'0x[0-9a-f]+u(?:ll)?|\d+u?|[ ()~&|^+\-]|<<|>>)+')
 COLOUR_LERP = '3d0f3610658ffc11e4063943e994297cc1aa9fed7e5aeb2b7ee7283fbd2041d0'
 HEAP_HEADERS = {
@@ -104,14 +106,20 @@ class Leaf:
 
     def operand(self, match):
         kind, index = match.groups()
-        key = ('D' if kind == 'W' else kind, index)
+        key = ('F' if kind == 'F' else 'D', index)
         value = self.values.get(key, register(*key))
         if key == ('D', '0'):
-            return '0u' if kind == 'W' else '0ull'
+            value = '0ull'
+        if kind == 'SW':
+            return f'int32_t({value})'
+        if kind == 'SD':
+            return f'int64_t({value})'
+        if key == ('D', '0') and kind == 'W':
+            return '0u'
         return f'uint32_t({value})' if kind == 'W' else value
 
     def value(self, expr):
-        if not VALUE.fullmatch(expr):
+        if not VALUE.fullmatch(expr) and not PREDICATE.fullmatch(expr):
             raise Unsupported
         return REGISTER.sub(self.operand, expr)
 
