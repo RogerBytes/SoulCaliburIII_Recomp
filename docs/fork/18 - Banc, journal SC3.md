@@ -2,6 +2,41 @@
 
 Journal des écarts trouvés par le banc dans SC3 (R-AE 0.3 PAL) : tests, mesures, adresses du jeu, décisions. Repris de « 14 - À faire » le 26/12/2026. Le fonctionnement du banc, sa méthode et ses règles sont documentés dans le fork du moteur (BozoEngine, branche `bench`, dossier `docs/bench`).
 
+## Règles et méthode du banc (liste unique, à relire avant chaque série de tests)
+
+Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le détail et l'origine de chacune sont dans le journal ci-dessous. Une règle nouvelle s'ajoute ici, pas ailleurs.
+
+**Règles de fond**
+1. **Aucun chiffre réglé à la main.** Chaque valeur est déduite du code (portage, moteur, PCSX2) ou mesurée par le banc, et sa source est notée.
+2. **Non-régression.** Une règle validée sur un enregistrement est vérifiée automatiquement sur les autres.
+3. **Portage à jour.** Le banc refuse de tester un portage qui n'est pas au dernier commit : il recompile, ou vérifie l'exécutable.
+4. **Déterminisme.** Deux passages identiques donnent le même résultat. Un écart entre eux est remonté, jamais mis sur le compte de la capture.
+5. **Rien à la main sans l'ajouter à la remontée.** Tout ce qui est regardé à la main (un journal, une trace, un fichier) est aussitôt ajouté à la remontée automatique, avec les relevés du moteur ou de PCSX2 qu'il faut. Chaque entrée du journal se termine par une ligne « Règle 5 : » (ce qui a été ajouté, ou « rien »).
+6. **Aucune tolérance.** Aucun seuil ni aucune exclusion ne fait taire un écart. Ce qui diffère par construction est compté à part et dit dans le résultat.
+
+**Référence et comparaison**
+7. PCSX2 est la référence et tourne en premier. Les enregistrements sont faits dans PCSX2, et le portage les suit. Le PCSX2 du banc est toujours le dernier compilé de sa branche.
+8. Les deux côtés partent du même état dès le démarrage. L'aléatoire ne se cale jamais en copiant l'état du portage dans PCSX2 à un appui.
+9. Pour un écart dans un domaine que PCSX2 imite, lire d'abord le code du fork de PCSX2 et reproduire ses règles dans le moteur, puis vérifier par un test court. Pas de recherche à l'aveugle. Regarder aussi le code du portage et du moteur.
+10. Les réglages qui imitent PCSX2 sont réunis sous `PS2X_PCSX2_LIKE`. Ils restent optionnels, réservés au banc, et ne ralentissent pas le portage normal. Une passe dont le portage a coupé un réglage demandé est « NOT VALID ».
+11. Les règles sont globales (toutes les vidéos, tous les jeux), jamais un réglage vidéo par vidéo ou écran par écran.
+12. Les films comptent : un enregistrement du banc montre les images et joue le son, comme le jeu normal.
+
+**Remontée des écarts**
+13. La remontée part seule du premier écart et va jusqu'à l'origine, sans limite d'étapes. Seul le point de départ se lance à la main.
+14. Avant de remonter un écart, lancer d'abord le test le moins cher qui vérifie les causes déjà connues (`--known-causes`).
+15. Pendant le démarrage et les chargements, le compteur d'images ne suffit pas : la remontée compare aussi les étapes du jeu (gestionnaires installés, lectures du disque) au cycle près.
+16. Un test reconnu faussé est annulé, puis refait dès que sa cause est corrigée, avant tout autre travail.
+
+**Façon de travailler**
+17. Lancer le test le plus court qui répond à la question : s'arrêter juste après la trame en cause.
+18. Déposer les outils (scripts du banc) avant la demande dans la file.
+19. Le banc ne remplit jamais le disque : le nettoyage automatique doit tenir.
+20. Un résultat est toujours montré avec ses images (PCSX2 à gauche, la trame choisie du portage à droite), jamais par un verdict chiffré seul.
+21. Suivre l'ordre de la feuille de route validée, de la base vers la suite : films, puis menus, puis combats.
+22. Noms des demandes de la file : A001 à A999, puis B001, etc.
+23. Tout ce qui touche au débogage et aux tests est en anglais (noms, journaux, onglet Debug). La documentation du fork est en français.
+
 ## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
 
 Le rapport du test `solo_menu` du 11/12 au soir ne comparait pas les mêmes moments :
