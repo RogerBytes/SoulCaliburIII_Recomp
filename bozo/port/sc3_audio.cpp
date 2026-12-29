@@ -8,17 +8,16 @@ namespace sc3::audio
         void groupFade(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t group = getRegU32(ctx, 4) & 0xFFu;
-            const uint32_t level = getRegU32(ctx, 6);
-            const auto &fades = memory::groupFades(rdram);
-            if (!fades.accepts(group, level))
+            const auto fade = memory::groupFades(rdram).bind(rdram, group, getRegU32(ctx, 6), ctx->f[13]);
+            if (!fade)
             {
                 fn::GroupFade(rdram, ctx, runtime);
                 return;
             }
             const float from = ctx->f[12];
-            ctx->f[13] = fades.target(rdram, group, level, ctx->f[13]);
+            ctx->f[13] = fade->target;
             fn::GroupFade(rdram, ctx, runtime);
-            fades.restoreStart(rdram, group, level, from);
+            fade->restoreStart(from);
         }
     }
 
