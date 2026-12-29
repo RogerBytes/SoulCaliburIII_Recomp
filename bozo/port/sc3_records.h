@@ -9,7 +9,9 @@ namespace sc3::memory
     {
         uint8_t reserved[14];
         uint8_t finished;
-        uint8_t unknown[12];
+        uint8_t reserved1[2];
+        uint8_t inlineEffects;
+        uint8_t reserved2[9];
         uint8_t noPackets;
         uint8_t overBudget;
         uint8_t skipped;
