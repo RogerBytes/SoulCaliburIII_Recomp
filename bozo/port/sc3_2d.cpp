@@ -1,5 +1,6 @@
 // SC3's 2D builders in C++ (word-equal rewrites of their MIPS, checked against the game's packets on the old base:
 // RECOMP_NOTES "Native 2D"), drawn through the native ordering table (sc3_ot.h). Textures from the 2D pack by file key.
+#include "sc3_display_state.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
 #include "sc3_text_state.h"
@@ -1666,7 +1667,7 @@ namespace sc3
             poke32(c + 0x50u, 0u);
             poke32(c + 0x54u, 0u);
             float scale = 1.0f;
-            if (peek32(peek32(addr::ScreenMode) + 0x50u) != 0u)
+            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) != 0u)
             {
                 const uint32_t bits = 0x3F4DB9CCu;
                 float k;
@@ -2108,7 +2109,7 @@ namespace sc3
             const int32_t asked = static_cast<int32_t>(getRegU32(ctx, 4));
             const uint32_t index = static_cast<uint32_t>(std::min(std::max(asked, 0), 0x39));
             Page pageRegs;
-            if (memory::frameState(g_state.rdram).noPackets != 0u || index >= 0x12u || peek32(addr::IconReady) == 0u ||
+            if (memory::frameState(g_state.rdram).noPackets != 0u || index >= 0x12u || memory::iconState(g_state.rdram).ready == 0u ||
                 !page(addr::IconFile, 0u, pageRegs, stats))
             {
                 if (memory::frameState(g_state.rdram).noPackets == 0u)
@@ -2119,7 +2120,7 @@ namespace sc3
             const uint32_t colourVec = getRegU32(ctx, 5);
             const uint64_t alpha = reg64(ctx, 6);
             const float x = ctx->f[12], y = ctx->f[13], width = ctx->f[14], height = ctx->f[15];
-            float z = peekFloat(addr::IconDepth);
+            float z = memory::iconState(g_state.rdram).depth;
             if (z == 0.0f)
             {
                 const uint32_t pc = ctx->pc, ra = getRegU32(ctx, 31);
@@ -2168,7 +2169,7 @@ namespace sc3
                 ++stats.sprites;
                 ++stats.markers;
             }
-            poke32(addr::IconUpload, 1u);
+            memory::iconState(g_state.rdram).upload = 1u;
             ++stats.native;
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -3019,7 +3020,7 @@ namespace sc3
         // +0x108 are set.
         uint64_t effectTestAfter()
         {
-            const uint32_t g = peek32(addr::EffectGlobals);
+            const uint32_t g = memory::displayState(g_state.rdram).settings;
             if (peek32(g + 0x10u) == 0u)
                 return 0x30000u;
             return ((peek64(g + 0x108u) >> 2) & 3u) != 0u ? 0x30000u : 0x5002Du;
@@ -3326,7 +3327,7 @@ namespace sc3
             State &s = g_state;
             BuilderStats &stats = s.effects;
             ++stats.calls;
-            const uint32_t slot = peek32(addr::EffectSlot);
+            const uint32_t slot = memory::displayState(g_state.rdram).effectSlot;
             if (slot == 0u)
             {
                 callOriginal(addr::EffectLayer, rdram, ctx, runtime);
@@ -3355,7 +3356,7 @@ namespace sc3
                 ++stats.markers;
             }
             s.effectSlot.reset();
-            poke32(addr::EffectSlot, 0u);
+            memory::displayState(g_state.rdram).effectSlot = 0u;
             ++stats.native;
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -3370,17 +3371,19 @@ namespace sc3
             BuilderStats &stats = s.effects;
             ++stats.calls;
             const uint32_t view = getRegU32(ctx, 4), cursor = getRegU32(ctx, 5);
-            poke32(addr::EffectSlot, 0u);
-            if (memory::frameState(g_state.rdram).noPackets != 0u)
+            auto &display = memory::displayState(s.rdram);
+            const auto &frame = memory::frameState(s.rdram);
+            display.effectSlot = 0u;
+            if (frame.noPackets != 0u)
             {
                 setReturnU32(ctx, cursor);
                 ctx->pc = getRegU32(ctx, 31);
                 return;
             }
-            const uint32_t wanted = peek32(peek32(addr::EffectGlobals) + 0x70u);
-            if (memory::frameState(g_state.rdram).inlineEffects == 0u && wanted != 0u)
+            const uint32_t wanted = peek32(display.settings + 0x70u);
+            if (frame.inlineEffects == 0u && wanted != 0u)
             {
-                poke32(addr::EffectSlot, memory::rendererState(g_state.rdram).gifListCursor + (cursor - packet::buffer(g_state.scratchpad).writeAt));
+                display.effectSlot = memory::rendererState(s.rdram).gifListCursor + (cursor - packet::buffer(s.scratchpad).writeAt);
                 s.effectSlot = ot::gifSlot(rdram);
                 poke64(cursor, 0x10000000ull);
                 poke64(cursor + 8u, 0u);
@@ -3940,7 +3943,7 @@ namespace sc3
         // screen.
         bool objectsAspect()
         {
-            if (peek32(peek32(addr::ScreenMode) + 0x50u) == 0u)
+            if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) == 0u)
                 return false;
             if (twoD::wide2d() <= 0.0f)
                 return true;
@@ -4837,7 +4840,7 @@ namespace sc3
             g_bootOver = true;
         if (startUp && !g_bootOver)
             return g_bootWide;
-        const uint32_t mode = peek32(addr::ScreenMode);
+        const uint32_t mode = memory::displayState(g_state.rdram).screenMode;
         const bool wide = mode != 0u && peek32(mode + 0x50u) != 0u;
         noteSetting(wide);
         return wide;
