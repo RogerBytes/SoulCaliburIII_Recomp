@@ -22,14 +22,22 @@ CHECKPOINT = re.compile(r'bozo::checkpoint\(rdram, ctx, rt, (\d+), (0x[0-9a-f]+u
                         r'(\w+_0x[0-9a-f]+)\(rdram, ctx, rt\); if \(BOZO_UNLIKELY\(ctx->pc != 0x([0-9a-f]+)u')
 
 
-def call_case(pair, source, address):
+def call_case(pair, source, address, *, tail=False):
     calls = CHECKPOINT.findall(source)
     if not calls or len(calls) > 16 or len(calls) != source.count('bozo::checkpoint('):
         raise ValueError('expected direct calls at all checkpoints')
     if CHECKPOINT.findall(pair) != calls or pair.count('bozo::checkpoint(') != len(calls):
         raise ValueError('changed call order, cycle charge, destination or resume point')
-    end = 'ctx->pc = target; return; }'
-    original = source[:source.rindex(end) + len(end)]
+    if tail:
+        destination = pair.rsplit('\n', 2)[1].strip()
+        match = re.search(r'(?:\w+_0x[0-9a-f]+\(rdram, ctx, rt\)|bozo_tail_call\(rdram, ctx, rt, 0x[0-9a-f]+u\)); return;', source)
+        if not match or match[0] != destination + ' return;':
+            raise ValueError('changed final transfer')
+        original = source[:match.start()] + '++tailCalls;'
+        pair = pair.rsplit('\n', 2)[0] + '\n    ++tailCalls;\n}'
+    else:
+        end = 'ctx->pc = target; return; }'
+        original = source[:source.rindex(end) + len(end)]
     reference = f'static void reference_0x{address}(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry)\n'
     code = reference + '{' + original + '\n}\n' + pair
     resumes = []
@@ -47,7 +55,7 @@ def write_cases(folder, count, out):
     expected = {}
     for line in (folder / 'coverage.txt').read_text().splitlines():
         start, _, kind = line.split()
-        if kind in ('leaf', 'tail', 'call', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
+        if kind in ('leaf', 'tail', 'call', 'call-tail', 'conditional', 'heap-header', 'heap-operation', 'ring-operation', 'colour-lerp', 'mesh-lights'):
             expected[int(start, 16)] = kind
     cases = {}
     for index in range(count):
@@ -59,8 +67,8 @@ def write_cases(folder, count, out):
             if start in cases:
                 raise ValueError(f'duplicate lifted body 0x{address} in {path.name}')
             leaf = 'sc3::decomp::colourLerp' if expected.get(start) == 'colour-lerp' else f'leaf_0x{address}'
-            tail = expected.get(start) == 'tail'
-            call = expected.get(start) == 'call'
+            tail = expected.get(start) in ('tail', 'call-tail')
+            call = expected.get(start) in ('call', 'call-tail')
             pair = match[0]
             original = f'original_0x{address}'
             extra = ''
@@ -68,10 +76,10 @@ def write_cases(folder, count, out):
                 if originals is None:
                     source = folder.parent / 'sc3_gen' / path.name
                     originals = dict(ORIGINAL.findall(source.read_text(encoding='utf-8')))
-            if tail:
+            if tail and not call:
                 pair = tail_case(pair, originals[address])
             if call:
-                pair, resumes = call_case(pair, originals[address], address)
+                pair, resumes = call_case(pair, originals[address], address, tail=tail)
                 original = f'reference_0x{address}'
                 extra = f', {resumes}'
             cases[start] = f'    {{0x{address}, {original}, body_0x{address}, {leaf}, {int(tail)}{extra}}},'

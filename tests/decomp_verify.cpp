@@ -368,9 +368,10 @@ int main()
                     const auto &store = memory.stores[j];
                     std::memcpy(before[j], memory.destination(store), store.size);
                 }
-                calls = 0;
+                tailCalls = calls = 0;
                 item.original(ram.data(), &input, nullptr, entry);
                 const auto expectedCalls = calls;
+                const auto expectedTails = item.resumes.empty() ? item.tails : tailCalls;
                 if (!item.resumes.empty())
                 {
                     size_t count = item.resumes.size();
@@ -380,7 +381,8 @@ int main()
                         count = stop;
                     if (flow == Flow::Leave || flow == Flow::Redirect)
                         count = stop + 1;
-                    if (expectedCalls != count)
+                    const bool finishes = flow == Flow::Resume || flow == Flow::Return || flow == Flow::Enter;
+                    if (expectedCalls != count || expectedTails != (finishes ? item.tails : 0))
                     {
                         std::fprintf(stderr, "unexpected call count at 0x%x round %d\n", item.address, i);
                         return 1;
@@ -390,7 +392,7 @@ int main()
                 std::memcpy(expectedArguments, arguments, argumentBytes);
                 tailCalls = calls = 0;
                 item.replacement(actual.data(), &copy, nullptr, entry);
-                bool mismatch = tailCalls != item.tails || calls != expectedCalls ||
+                bool mismatch = tailCalls != expectedTails || calls != expectedCalls ||
                                 std::memcmp(expectedArguments, arguments, argumentBytes) ||
                                 std::memcmp(&copy, &input, sizeof(input)) != 0;
                 for (size_t j = 0; j < memory.count; ++j)

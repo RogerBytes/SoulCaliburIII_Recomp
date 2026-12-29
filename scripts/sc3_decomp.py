@@ -428,11 +428,19 @@ def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
     if not calls or targets != [call['resume'] for call in calls]:
         return None
-    finish = code[calls[-1].end():].strip().splitlines()
-    if finish and re.fullmatch(DISPATCH, finish[-1].strip()):
-        finish.pop()
-    ret = RETURN.fullmatch(finish.pop().strip()) if finish else None
-    if not ret or not finish:
+    final = code[calls[-1].end():].strip()
+    tail = TAIL.search(final)
+    if tail:
+        finish = final[:tail.start()].strip().splitlines()
+        ret = None
+    else:
+        finish = final.splitlines()
+        if finish and re.fullmatch(DISPATCH, finish[-1].strip()):
+            finish.pop()
+        ret = RETURN.fullmatch(finish.pop().strip()) if finish else None
+        if not ret:
+            return None
+    if not finish:
         return None
     staged = symbols.copy()
     blocks = []
@@ -454,10 +462,12 @@ def lift_call(address, prologue, code, targets, symbols):
             start, pc = call.end(), resume
         after = Leaf(staged, allow_link=True)
         after.statements(finish)
-        after.allow_link = False
-        if ret[1].strip():
-            after.statements([ret[1]])
-        blocks.append(('\n'.join(finish + ['    ' + ret[0]]), after.emit(), None))
+        if ret:
+            after.allow_link = False
+            if ret[1].strip():
+                after.statements([ret[1]])
+            finish.append('    ' + ret[0])
+        blocks.append(('\n'.join(finish), after.emit(), tail['call'] if tail else None))
     except Unsupported:
         return None
     symbols.update(staged)
@@ -532,7 +542,9 @@ def lift(address, body, symbols=None):
         symbols = {}
     if 'bozo::checkpoint(' in code:
         lifted = lift_call(address, prologue, code, targets, symbols)
-        return ('call', lifted) if lifted else ('checkpoint', None)
+        if not lifted:
+            return 'checkpoint', None
+        return ('call-tail' if TAIL.search(code) else 'call'), lifted
     tail = TAIL.search(code) if not targets else None
     if tail:
         setup = code[:tail.start()].strip()
@@ -575,7 +587,7 @@ def convert(source, ranges, externals, report, symbols):
         report[start] = kind
         if not code:
             return match[0]
-        if kind == 'call':
+        if kind in ('call', 'call-tail'):
             return code
         original = match[0].replace('void body_', 'void original_', 1)
         function = ''
