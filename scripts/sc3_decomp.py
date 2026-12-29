@@ -26,6 +26,7 @@ BRANCH = re.compile(r'\{ const bool c = (BZ_D\(\d+\) (?:==|!=) BZ_D\(\d+\)|BZ_SD
                     r'!?bozo::fcond\(ctx\)); '
                     r'(.*?)if \(c\) \{ (.*?)goto L_([0-9a-f]+); \} \}')
 REGISTER = re.compile(r'BZ_(S?[DW]|F)\((\d+)\)')
+LOCAL_VALUE = re.compile(r'\bvalue\d+\b')
 MEMORY = r'bozo::{}<(uint(?:8|16|32|64)_t)>\(rdram, ctx, rt, '
 POINTER = r'(BZ_W\(\d+\)|\(BZ_W\(\d+\) \+ 0x[0-9a-f]+u\))'
 LOAD = re.compile(MEMORY.format('load') + POINTER + r'\)')
@@ -197,6 +198,7 @@ class Leaf:
         self.pending = {}
         self.lines = []
         self.values = {}
+        self.elidable = {}
         self.stores = 0
         self.constants = {'0': 0}
         self.origins = {}
@@ -441,6 +443,8 @@ class Leaf:
         name = f'value{len(self.lines)}'
         width = {'F': 'uint32_t', 'D': 'uint64_t', 'Q': 'Gpr128', 'VF': 'Vu0Vector'}[kind]
         self.lines.append(f'const {width} {name} = {expr};')
+        if constant is not None or origin is not None:
+            self.elidable[self.lines[-1]] = name
         if kind == 'Q':
             self.values.pop(('D', index), None)
         self.values[kind, index] = name
@@ -471,6 +475,16 @@ class Leaf:
         self.symbols.update(self.pending)
         for key, name in self.values.items():
             self.lines.append(f'{register(*key)} = {name};')
+        if self.elidable:
+            live = set()
+            kept = []
+            for line in reversed(self.lines):
+                name = self.elidable.get(line)
+                if name and name not in live:
+                    continue
+                live.update(LOCAL_VALUE.findall(line))
+                kept.append(line)
+            self.lines = kept[::-1]
         return '\n'.join('    ' + line for line in self.lines)
 
 
