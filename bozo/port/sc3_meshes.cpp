@@ -8,6 +8,7 @@
 #include "sc3_draw.h"
 #include "sc3_meshes.h"
 #include "sc3_mesh_header.h"
+#include "sc3_mesh_input.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_mesh_tracking.h"
 #include "sc3_state.h"
@@ -39,9 +40,7 @@ namespace sc3
     {
         using namespace sc3::draw;
         using namespace sc3::fp;
-        constexpr uint32_t kClipVertexStride = 0x50u;
         constexpr uint32_t kModelCopyMin = 0x1000u;
-        constexpr uint32_t kScratchpad = 0x70000000u;
         constexpr uint32_t kSector = 2048u;
         constexpr uint32_t kRawPartKind = 1u;
         constexpr uint32_t kChainPartKind = 2u;
@@ -195,24 +194,6 @@ namespace sc3
 
         bool g_skinning = true; // SC3_NATIVE_SKINNING=0: program B's chain parts left to the lifted programs
 
-        uint32_t peek32(uint32_t address)
-        {
-            uint32_t value = 0;
-            if ((address & 0xF0000000u) == kScratchpad)
-                std::memcpy(&value, g_state.scratchpad + (address & 0x3FFCu), 4);
-            else
-                std::memcpy(&value, sc3::memory::at(g_state.rdram, address & kRamMask & ~3u, 4), 4);
-            return value;
-        }
-
-        void poke32(uint32_t address, uint32_t value)
-        {
-            if ((address & 0xF0000000u) == kScratchpad)
-                std::memcpy(g_state.scratchpad + (address & 0x3FFCu), &value, 4);
-            else
-                std::memcpy(sc3::memory::at(g_state.rdram, address & kRamMask & ~3u, 4), &value, 4);
-        }
-
         void setReg(R5900Context *ctx, int reg, uint32_t value)
         {
             setRegU32(ctx, reg, value);
@@ -321,35 +302,18 @@ namespace sc3
         void relocate(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            if (traceLists())
+            const bool trace = traceLists();
+            const bool clearFog = (getRegU32(ctx, 7) & 2u) == 0u && (getRegU32(ctx, 9) & 1u) != 0u;
+            if (trace || clearFog)
             {
+                const memory::MeshCommand commands(rdram, getRegU32(ctx, 4));
                 const uint32_t offset = getRegU32(ctx, 6);
-                for (uint32_t at = getRegU32(ctx, 4) & kRamMask, n = 0; n < 65536u; ++n)
-                {
-                    const uint32_t word = peek32(at);
-                    const uint32_t command = word & 0xFFu, size = (word >> 8) & 0xFFu;
-                    if (command == 0u || size == 0u)
-                        break;
-                    if (command == 5u)
-                        s.listBases[(peek32(at + 4u) + offset) & kRamMask] = offset & kRamMask;
-                    at += size;
-                }
-            }
-            if ((getRegU32(ctx, 7) & 2u) == 0u && (getRegU32(ctx, 9) & 1u) != 0u)
-            {
-                const uint32_t offset = getRegU32(ctx, 6);
-                for (uint32_t at = getRegU32(ctx, 4) & kRamMask, n = 0; n < 65536u; ++n)
-                {
-                    const uint32_t word = peek32(at);
-                    const uint32_t command = word & 0xFFu, size = (word >> 8) & 0xFFu;
-                    if (command == 0u || size == 0u)
-                        break;
-                    if (command == 2u)
-                        s.noFog.insert((peek32(at + 0x14u) + offset) & kRamMask);
-                    else if (command == 5u)
-                        s.noFog.insert((peek32(at + 4u) + offset) & kRamMask);
-                    at += size;
-                }
+                commands.relocatedParts(offset, [&](uint32_t part, bool chain) {
+                    if (trace && chain)
+                        s.listBases[part] = offset & kRamMask;
+                    if (clearFog)
+                        s.noFog.insert(part);
+                });
             }
             callOriginal(addr::Relocate, rdram, ctx, runtime);
         }
@@ -1382,36 +1346,30 @@ namespace sc3
                 packetFlush(rdram, ctx, runtime);
                 state.start = state.cursor = packet::buffer(s.scratchpad).writeAt;
             }
-            uint32_t cursor = state.cursor;
+            memory::MeshMarker marker(rdram, state.cursor);
             for (Sc3Draw &draw : draws)
             {
-                poke32(cursor, 0x10000000u);
-                poke32(cursor + 4u, 0u);
-                poke32(cursor + 8u, 0u);
-                poke32(cursor + 12u, 0u);
-                cursor += 16u;
+                marker.append();
                 queueDraw(std::move(draw));
             }
-            state.cursor = cursor;
+            state.cursor = marker.cursor();
             ctx->pc = ra;
         }
 
         void noteBones()
         {
             State &s = g_state;
-            const uint32_t base = transfer(s.scratchpad).matrices;
-            if (base == 0u)
+            const auto &state = transfer(s.scratchpad);
+            if (!state.matrices)
                 return;
-            const uint32_t count = transfer(s.scratchpad).boneCount, indices = transfer(s.scratchpad).indices;
-            s.boneBase = base, s.boneIndices = indices, s.boneCount = count;
-            for (uint32_t i = 0; i < count && i < 256u; ++i)
+            s.boneBase = state.matrices;
+            s.boneIndices = state.indices;
+            s.boneCount = state.boneCount;
+            const memory::BonePalette palette(s.rdram, state.matrices, state.indices);
+            for (uint32_t i = 0; i < s.boneCount && i < std::size(s.bones); ++i)
             {
-                const uint32_t index = (peek32(indices + i) >> (8u * ((indices + i) & 3u))) & 0xFFu;
-                for (uint32_t w = 0; w < 16u; ++w)
-                {
-                    const uint32_t bits = peek32(base + 64u * index + 4u * w);
-                    std::memcpy(&s.bones[i][w], &bits, 4);
-                }
+                const auto matrix = palette.matrix(i);
+                std::memcpy(s.bones[i], matrix.data(), sizeof(s.bones[i]));
             }
         }
 
@@ -1510,10 +1468,10 @@ namespace sc3
         void clipper(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
-            const uint32_t entry = getRegU32(ctx, 16) - 0x10u;
-            s.clip.flags = peek32(entry);
-            s.clip.address = peek32(entry + 4u) & kRamMask;
-            s.clip.qwc = peek32(entry + 8u);
+            const memory::ClipEntry entry(rdram, getRegU32(ctx, 16));
+            s.clip.flags = entry.flags();
+            s.clip.address = entry.part();
+            s.clip.qwc = entry.qwords();
             s.clip.valid = s.clip.flags == getRegU32(ctx, 4);
             callOriginal(addr::Clipper, rdram, ctx, runtime);
         }
@@ -1538,22 +1496,9 @@ namespace sc3
             tag[0] = (tag[0] & 0xFFFF8000u) | count;
             tag[1] = (tag[1] & 0xFFFC7FFFu) | 0x28000u;
             in.resize(count);
+            const memory::ClippedVertices clipped(rdram, vertices);
             for (uint32_t k = 0; k < count; ++k)
-            {
-                float w[16];
-                const uint32_t at = vertices + k * kClipVertexStride;
-                for (uint32_t i = 0; i < 16u; ++i)
-                {
-                    const uint32_t word = peek32(at + i * 4u);
-                    std::memcpy(&w[i], &word, 4);
-                }
-                In &v = in[k];
-                v.st[0] = w[0], v.st[1] = w[1];
-                std::memcpy(v.colour, w + 4, 16);
-                std::memcpy(v.position, w + 8, 12);
-                std::memcpy(&v.flags, w + 11, 4);
-                std::memcpy(v.normal, w + 12, 12);
-            }
+                clipped.read(k, in[k]);
             Sc3Draw draw;
             if (!drawVertices(routine, s.material, mode, tag, in, PartSource{image.index, s.clip.address - image.base, s.clip.address, fogCleared(s.clip.address)}, draw))
                 return false;
@@ -1588,9 +1533,9 @@ namespace sc3
                 callOriginal(addr::RawPartTail, rdram, ctx, runtime);
                 return;
             }
-            const uint32_t command = getRegU32(ctx, 4);
-            setReg(ctx, 4, peek32(command + 0x14u));
-            setReg(ctx, 5, peek32(command) >> 16);
+            const memory::MeshCommand command(rdram, getRegU32(ctx, 4));
+            setReg(ctx, 4, command.rawPart());
+            setReg(ctx, 5, command.qwords());
             setReg(ctx, 6, flags);
             rawPart(rdram, ctx, runtime);
         }
@@ -1834,14 +1779,12 @@ namespace sc3
             const uint32_t matrices = getRegU32(ctx, 4), indices = getRegU32(ctx, 5);
             const int32_t count = static_cast<int32_t>(getRegU32(ctx, 6));
             callOriginal(addr::StrandBones, rdram, ctx, runtime);
+            const memory::BonePalette palette(rdram, matrices, indices);
             for (int32_t k = 0; k < count; ++k)
             {
-                const uint32_t index = (peek32(indices + k) >> (8u * ((indices + k) & 3u))) & 0xFFu;
-                for (uint32_t w = 0; w < 16u; ++w)
-                {
-                    const uint32_t word = peek32(matrices + 64u * index + 4u * w);
-                    std::memcpy(bozo::vu0::quad(runtime, 4u * static_cast<uint32_t>(k) + w / 4u) + 4u * (w % 4u), &word, 4);
-                }
+                const auto matrix = palette.matrix(k);
+                for (uint32_t row = 0; row < 4; ++row)
+                    std::memcpy(bozo::vu0::quad(runtime, 4u * static_cast<uint32_t>(k) + row), matrix.data() + row * 4, 16);
             }
         }
 
@@ -1855,23 +1798,20 @@ namespace sc3
         {
             State &s = g_state;
             // The material as 0x10B4D8 read it before the call's checkpoint: the REF it put before the CNT.
-            const uint32_t ref = peek32(cnt - 0x10u);
-            const Material material = (ref >> 28) == 3u ? materialAt(peek32(cnt - 0xCu), ref & 0xFFFFu) : Material{};
-            uint32_t tag[4];
-            for (uint32_t i = 0; i < 4u; ++i)
-                tag[i] = peek32(cnt + 0x10u + i * 4u);
+            const memory::StrandPacket packet(s.rdram, cnt);
+            const uint32_t ref = packet.reference();
+            const Material material = (ref >> 28) == 3u ? materialAt(packet.material(), ref & 0xFFFFu) : Material{};
+            const auto tag = packet.tag();
             const uint32_t loops = tag[0] & 0x7FFFu, nreg = (tag[1] >> 28) != 0u ? tag[1] >> 28 : 16u;
             const uint64_t regs = tag[2] | (static_cast<uint64_t>(tag[3]) << 32);
             std::vector<Out> out(loops);
-            uint32_t at = cnt + 0x20u;
+            uint32_t index = 0;
             for (Out &o : out)
             {
                 o = Out{};
-                for (uint32_t r = 0; r < nreg; ++r, at += 16u)
+                for (uint32_t r = 0; r < nreg; ++r)
                 {
-                    uint32_t w[4];
-                    for (uint32_t i = 0; i < 4u; ++i)
-                        w[i] = peek32(at + i * 4u);
+                    const auto w = packet.value(index++);
                     switch ((regs >> (4u * r)) & 0xFu)
                     {
                     case 1u:
@@ -1900,7 +1840,7 @@ namespace sc3
             if (findImage(source.object, image))
                 source.file = image.index, source.offset = source.object - image.base;
             Sc3Draw draw;
-            if (drawVertices(addr::StrandPart, material, Shade{}, tag, {}, source, draw, &out))
+            if (drawVertices(addr::StrandPart, material, Shade{}, tag.data(), {}, source, draw, &out))
                 queueDraw(std::move(draw));
             else
                 ++s.stats.strandRefused;
