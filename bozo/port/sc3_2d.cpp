@@ -3,7 +3,7 @@
 #include "sc3_display_state.h"
 #include "sc3_frame_state.h"
 #include "sc3_renderer.h"
-#include "sc3_text_state.h"
+#include "sc3_text_frame.h"
 #include "sc3_sprite_state.h"
 #include "sc3_view.h"
 #include "sc3_packet_buffer.h"
@@ -1191,14 +1191,11 @@ namespace sc3
         struct TextCall
         {
             memory::TextState &state;
-            uint32_t frame = 0, c = 0, buffer = 0;
+            memory::TextFrame frame;
             int32_t mode = 0;
             bool dry = false;
             TextRun run{};
         };
-
-        float f(uint32_t address) { return peekFloat(address); }
-        void setF(uint32_t address, float v) { pokeFloat(address, v); }
 
         // 0x11AAF8 (colour, 128): the float colour times 128, to integers, each at most 255, as RGBA bytes.
         uint32_t textColour(const float (&colour)[4])
@@ -1220,21 +1217,21 @@ namespace sc3
             return static_cast<uint32_t>(ps2FpuCvtWS(z)) >> 4;
         }
 
-        void textCorners(uint32_t c, const memory::TextState &t)
+        void textCorners(memory::TextFrame &c, const memory::TextState &t)
         {
             const float px = t.projected[0], py = t.projected[1];
-            setF(c + 0x0u, px);
-            setF(c + 0x4u, py);
-            poke32(c + 0x40u, zWord(t.projected[2]));
-            setF(c + 0x8u, ps2_fadd(px, t.width));
-            setF(c + 0xCu, ps2_fadd(py, t.height));
-            poke16(c + 0x4Cu, static_cast<uint16_t>(ps2FpuCvtWS(t.offset)));
+            c.left() = px;
+            c.top() = py;
+            c.depth() = zWord(t.projected[2]);
+            c.right() = ps2_fadd(px, t.width);
+            c.bottom() = ps2_fadd(py, t.height);
+            c.offset() = static_cast<int16_t>(ps2FpuCvtWS(t.offset));
         }
 
         // 0x11E068 (call, state): the state's cursor through the 2D view to the GS (times 16), the call's corners.
         void textPlace(TextCall &call)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
             float m[16];
             viewMatrix(m);
@@ -1258,12 +1255,12 @@ namespace sc3
         }
 
         // 0x11DD68: the open REGLIST tag closed (0), or what is open: nothing (1), an empty REGLIST tag (2), an A+D tag (3).
-        int textClose(TextRun &r, uint32_t c)
+        int textClose(TextRun &r, memory::TextFrame &c)
         {
-            const uint16_t glyphs = peek16(c + 0x44u);
+            const uint16_t glyphs = c.tagGlyphs();
             if (glyphs != 0u)
             {
-                poke16(c + 0x44u, 0u);
+                c.tagGlyphs() = 0u;
                 r.kind = 0;
                 return 0;
             }
@@ -1279,9 +1276,9 @@ namespace sc3
         void textAd(TextCall &call, uint32_t reg, uint64_t value)
         {
             TextRun &r = call.run;
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             int out = 0;
-            if (peek16(c + 0x46u) == 0u)
+            if (c.packetWords() == 0u)
             {
                 r.kind = 0;
                 r.limit = kPacketLimit;
@@ -1308,13 +1305,13 @@ namespace sc3
                 r.kind = 1;
                 r.cursor += 16u;
             }
-            poke16(c + 0x46u, static_cast<uint16_t>(peek16(c + 0x46u) + out));
+            c.packetWords() += out;
             TextWrite w;
             w.reg = reg;
             w.w[0] = value;
             r.writes.push_back(w);
             r.cursor += 16u;
-            poke16(c + 0x46u, static_cast<uint16_t>(peek16(c + 0x46u) + 1u));
+            ++c.packetWords();
         }
 
         void textTex2(TextCall &call)
@@ -1362,40 +1359,40 @@ namespace sc3
         // 0x11E740 (buffer, call, state): a run measured, the cursor moved over it.
         void textMeasure(TextCall &call)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
-            if (peek32(c + 0x40u) == 0u)
+            if (c.depth() == 0u)
                 textPlace(call);
-            const float spacing = f(c + 0x10u);
+            const float spacing = c.spacing();
             const bool spaced = spacing != 0.0f;
             const float advance = t.worldAdvance;
             const float kernScale = t.kernScale;
             const bool kerned = t.kerning != 0u;
             float x = t.cursor.x;
-            for (uint32_t at = call.buffer;; ++at)
+            for (uint32_t at = c.buffer();; ++at)
             {
                 const uint8_t code = peek8(at);
                 if (code == 0u)
                     break;
                 if (code == 0x0Au)
                 {
-                    if (f(c + 0x58u) < x)
-                        setF(c + 0x58u, x);
-                    poke32(c + 0x54u, 0u);
-                    t.cursor.x = f(c + 0x30u);
+                    if (c.widest() < x)
+                        c.widest() = x;
+                    c.trailingSpace() = 0u;
+                    t.cursor.x = c.originX();
                     t.cursor.y = ps2_fadd(t.cursor.y, t.lineHeight);
                     textPlace(call);
                     x = t.cursor.x;
                     continue;
                 }
                 if (kerned)
-                    x = ps2_fadd(x, ps2_fmul(static_cast<float>(peek8(peek32(c + 0x1Cu) + code * 2u + 1u)), kernScale));
+                    x = ps2_fadd(x, ps2_fmul(static_cast<float>(peek8(c.kerning() + code * 2u + 1u)), kernScale));
                 else
                     x = ps2_fadd(x, advance);
                 if (spaced)
                 {
                     x = ps2_fadd(x, spacing);
-                    poke32(c + 0x54u, 1u);
+                    c.trailingSpace() = 1u;
                 }
             }
             t.cursor.x = x;
@@ -1403,11 +1400,11 @@ namespace sc3
 
         void textGlyph(TextCall &call, uint32_t code, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
-            poke32(c + 0x3Cu, peek32(c + 0x3Cu) + 1u);
-            const uint32_t st = peek32(c + 0x18u) + code * 16u;
-            const uint64_t z = peek32(c + 0x40u);
+            ++c.glyphCount();
+            const uint32_t st = c.glyphSt() + code * 16u;
+            const uint64_t z = c.depth();
             TextWrite w;
             w.reg = kGlyph;
             w.w[0] = 0x256u;
@@ -1418,25 +1415,25 @@ namespace sc3
             w.w[5] = (static_cast<uint64_t>(x1) & 0xFFFFu) | ((static_cast<uint64_t>(y1) & 0xFFFFu) << 16) | (z << 32);
             call.run.writes.push_back(w);
             call.run.cursor += 0x30u;
-            poke16(c + 0x44u, static_cast<uint16_t>(peek16(c + 0x44u) + 1u));
-            poke16(c + 0x46u, static_cast<uint16_t>(peek16(c + 0x46u) + 3u));
+            ++c.tagGlyphs();
+            c.packetWords() += 3u;
         }
 
         // 0x11E160 (buffer, call, state): a run of glyphs drawn, the cursor moved over it.
         void textDraw(TextCall &call)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
             TextRun &r = call.run;
-            if (peek32(c + 0x40u) == 0u)
+            if (c.depth() == 0u)
                 textPlace(call);
-            const float spacing = f(c + 0x10u);
+            const float spacing = c.spacing();
             const float spacing16 = ps2_fmul(spacing, 16.0f);
             bool spaced = spacing != 0.0f;
             const float advance = t.advance, worldAdvance = t.worldAdvance, kernScale = t.kernScale;
-            float x0 = f(c + 0x0u), y0f = f(c + 0x4u), x1 = f(c + 0x8u), y1f = f(c + 0xCu), world = t.cursor.x;
+            float x0 = c.left(), y0f = c.top(), x1 = c.right(), y1f = c.bottom(), world = t.cursor.x;
             const bool kerned = t.kerning != 0u;
-            uint32_t at = call.buffer;
+            uint32_t at = c.buffer();
             if (peek8(at) == 0u)
                 return;
             if (!call.dry && plugins::wantsText())
@@ -1450,27 +1447,27 @@ namespace sc3
             }
             while (true)
             {
-                if (peek16(c + 0x46u) == 0u)
+                if (c.packetWords() == 0u)
                 {
                     textTex2(call);
                     textAlpha(call);
                     r.tag = r.cursor;
                     r.kind = 2;
                     r.cursor += 16u;
-                    poke16(c + 0x44u, 0u);
-                    poke16(c + 0x46u, static_cast<uint16_t>(peek16(c + 0x46u) + 1u));
+                    c.tagGlyphs() = 0u;
+                    ++c.packetWords();
                 }
                 else if (r.kind == 1)
                 {
                     r.tag = r.cursor;
                     r.kind = 2;
                     r.cursor += 16u;
-                    poke16(c + 0x44u, 0u);
-                    poke16(c + 0x46u, static_cast<uint16_t>(peek16(c + 0x46u) + 1u));
+                    c.tagGlyphs() = 0u;
+                    ++c.packetWords();
                 }
                 int32_t y0 = ps2FpuCvtWS(y0f), y1 = ps2FpuCvtWS(y1f);
-                const uint32_t accented = peek8(peek32(c + 0x14u) + 0x19u);
-                const int32_t offset = static_cast<int16_t>(peek16(c + 0x4Cu));
+                const uint32_t accented = peek8(c.descriptor() + 0x19u);
+                const int32_t offset = c.offset();
                 const bool shifted = offset != 0;
                 int32_t raised0 = y0 - offset, raised1 = y1 - offset, lowered0 = y0 + offset, lowered1 = y1 + offset;
                 if (!shifted)
@@ -1494,24 +1491,24 @@ namespace sc3
                     if (code == 0x20u)
                     {
                         if (kerned)
-                            kernAdvance = ps2_fmul(static_cast<float>(peek8(peek32(c + 0x1Cu) + 0x41u)), kernScale);
+                            kernAdvance = ps2_fmul(static_cast<float>(peek8(c.kerning() + 0x41u)), kernScale);
                         drawn = true;
                     }
                     else if (code == 0x0Au)
                     {
-                        t.cursor.x = f(c + 0x30u);
+                        t.cursor.x = c.originX();
                         t.cursor.y = ps2_fadd(t.cursor.y, t.lineHeight);
-                        poke32(c + 0x54u, 0u);
+                        c.trailingSpace() = 0u;
                         textPlace(call);
-                        x0 = f(c + 0x0u);
-                        y0f = f(c + 0x4u);
-                        y1f = f(c + 0xCu);
+                        x0 = c.left();
+                        y0f = c.top();
+                        y1f = c.bottom();
                         y0 = ps2FpuCvtWS(y0f);
                         y1 = ps2FpuCvtWS(y1f);
-                        x1 = f(c + 0x8u);
+                        x1 = c.right();
                         if (shifted)
                         {
-                            const int32_t o = static_cast<int16_t>(peek16(c + 0x4Cu));
+                            const int32_t o = c.offset();
                             lowered1 = y1 + o, raised0 = y0 - o, raised1 = y1 - o, lowered0 = y0 + o;
                         }
                         else
@@ -1524,7 +1521,7 @@ namespace sc3
                         int32_t gx0 = ps2FpuCvtWS(x0), gx1 = ps2FpuCvtWS(x1);
                         if (kerned)
                         {
-                            const uint32_t k = peek32(c + 0x1Cu) + code * 2u;
+                            const uint32_t k = c.kerning() + code * 2u;
                             const float shift = ps2_fmul(static_cast<float>(static_cast<int32_t>(peek8(k)) << 4), kernScale);
                             kernAdvance = ps2_fmul(static_cast<float>(peek8(k + 1u)), kernScale);
                             const int32_t dx = ps2FpuCvtWS(shift);
@@ -1568,7 +1565,7 @@ namespace sc3
                         {
                             world = ps2_fadd(world, spacing);
                             x0 = ps2_fadd(x0, spacing16);
-                            poke32(c + 0x54u, 1u);
+                            c.trailingSpace() = 1u;
                             x1 = ps2_fadd(x1, spacing16);
                         }
                     }
@@ -1577,58 +1574,58 @@ namespace sc3
                     full = true;
                 if (!full)
                     break;
-                if (peek16(c + 0x44u) != 0u)
+                if (c.tagGlyphs() != 0u)
                 {
                     textClose(r, c);
                     textFlush(call);
-                    poke16(c + 0x46u, 0u);
+                    c.packetWords() = 0u;
                 }
                 if (peek8(at) == 0u)
                     break;
             }
-            setF(c + 0x0u, x0);
-            setF(c + 0x4u, y0f);
+            c.left() = x0;
+            c.top() = y0f;
             t.projected[0] = x0;
             t.projected[1] = y0f;
-            setF(c + 0xCu, y1f);
-            setF(c + 0x8u, x1);
+            c.bottom() = y1f;
+            c.right() = x1;
             t.cursor.x = world;
         }
 
         // 0x11E898 (buffer, call, state): the last packet inserted, the cursor where the text ends.
         void textEnd(TextCall &call)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
             TextRun &r = call.run;
-            if (peek16(c + 0x44u) != 0u)
+            if (c.tagGlyphs() != 0u)
             {
                 textClose(r, c);
                 textFlush(call);
-                poke16(c + 0x46u, 0u);
+                c.packetWords() = 0u;
             }
-            else if (peek32(c + 0x3Cu) != 0u && r.kind == 1)
+            else if (c.glyphCount() != 0u && r.kind == 1)
                 textFlush(call);
-            if (peek32(c + 0x54u) != 0u)
+            if (c.trailingSpace() != 0u)
             {
-                t.cursor.x = ps2_fsub(t.cursor.x, f(c + 0x10u));
-                poke32(c + 0x40u, 0u);
+                t.cursor.x = ps2_fsub(t.cursor.x, c.spacing());
+                c.depth() = 0u;
             }
-            if (peek32(c + 0x40u) == 0u)
+            if (c.depth() == 0u)
                 textPlace(call);
         }
 
         // 0x11E9B0: the end of a measure, the widest line kept.
         void textMeasureEnd(TextCall &call)
         {
-            const uint32_t c = call.c;
+            auto &c = call.frame;
             auto &t = call.state;
-            if (t.cursor.x < f(c + 0x58u))
-                t.cursor.x = f(c + 0x58u);
-            if (peek32(c + 0x54u) != 0u)
+            if (t.cursor.x < c.widest())
+                t.cursor.x = c.widest();
+            if (c.trailingSpace() != 0u)
             {
-                t.cursor.x = ps2_fsub(t.cursor.x, f(c + 0x10u));
-                poke32(c + 0x40u, 0u);
+                t.cursor.x = ps2_fsub(t.cursor.x, c.spacing());
+                c.depth() = 0u;
             }
             textPlace(call);
         }
@@ -1646,27 +1643,14 @@ namespace sc3
         {
             State &s = g_state;
             auto &t = call.state;
-            const uint32_t sp = getRegU32(ctx, 29) - 0x4D0u;
-            call.frame = sp;
-            call.c = sp + 0x410u;
-            call.buffer = sp + 0x10u;
-            const uint32_t c = call.c;
-            poke32(sp, string);
-            poke32(sp + 4u, argument);
+            auto &c = call.frame;
+            c.input() = string;
+            c.argument() = argument;
             const uint32_t font = t.font;
-            poke32(c + 0x14u, addr::FontDescs + font * 28u);
-            poke32(c + 0x18u, peek32(addr::FontSt + font * 4u));
-            poke32(c + 0x1Cu, peek32(addr::FontKerning + font * 4u));
-            poke64(c + 0x38u, t.cursorWords()[1]);
-            poke64(c + 0x30u, t.cursorWords()[0]);
-            poke32(c + 0x28u, 0u);
-            poke32(c + 0x2Cu, 0u);
-            poke16(c + 0x44u, 0u);
-            poke16(c + 0x46u, 0u);
-            poke32(c + 0x3Cu, 0u);
-            poke32(c + 0x10u, 0u);
-            poke32(c + 0x50u, 0u);
-            poke32(c + 0x54u, 0u);
+            c.descriptor() = addr::FontDescs + font * 28u;
+            c.glyphSt() = peek32(addr::FontSt + font * 4u);
+            c.kerning() = peek32(addr::FontKerning + font * 4u);
+            c.resetLayout(t);
             float scale = 1.0f;
             if (peek32(memory::displayState(g_state.rdram).screenMode + 0x50u) != 0u)
             {
@@ -1675,7 +1659,7 @@ namespace sc3
                 std::memcpy(&k, &bits, 4);
                 scale = ps2_fmul(scale, k);
             }
-            setF(c + 0x5Cu, scale);
+            c.aspect() = scale;
             if (call.mode <= 0)
             {
                 textPlace(call);
@@ -1685,8 +1669,8 @@ namespace sc3
             {
                 textCorners(c, t);
             }
-            poke32(c + 0x60u, call.buffer);
-            poke64(call.buffer, 0u);
+            c.output() = c.buffer();
+            poke64(c.buffer(), 0u);
             if (call.mode != 0)
             {
                 textState(call, 1u);
@@ -1697,37 +1681,37 @@ namespace sc3
                 const uint32_t bits = 0xCCBEBC20u;
                 float v;
                 std::memcpy(&v, &bits, 4);
-                setF(c + 0x58u, v);
+                c.widest() = v;
             }
             for (;;)
             {
-                const uint32_t str = peek32(sp);
+                const uint32_t str = c.input();
                 const uint8_t code = peek8(str);
-                poke32(sp, str + 1u);
+                c.input() = str + 1u;
                 if (code == 0u)
                     break;
                 if (code < 0x23u || code >= 0x26u)
                 {
-                    const uint32_t out = peek32(c + 0x60u);
+                    const uint32_t out = c.output();
                     poke8(out, code);
-                    poke32(c + 0x60u, out + 1u);
+                    c.output() = out + 1u;
                     continue;
                 }
-                if (peek8(call.buffer) != 0u)
+                if (peek8(c.buffer()) != 0u)
                 {
-                    poke8(peek32(c + 0x60u), 0u);
+                    poke8(c.output(), 0u);
                     textRunBuffer(call);
-                    poke32(c + 0x60u, call.buffer);
-                    poke64(call.buffer, 0u);
+                    c.output() = c.buffer();
+                    poke64(c.buffer(), 0u);
                 }
-                poke32(sp, peek32(sp) - 1u);
+                --c.input();
                 const uint32_t savedSp = getRegU32(ctx, 29), savedRa = getRegU32(ctx, 31);
                 const uint32_t savedPc = ctx->pc;
-                setRegU32(ctx, 29, sp);
-                setRegU32(ctx, 4, sp);
-                setRegU32(ctx, 5, c + 0x60u);
-                setRegU32(ctx, 6, sp + 4u);
-                setRegU32(ctx, 7, c);
+                setRegU32(ctx, 29, c.stack());
+                setRegU32(ctx, 4, c.stack());
+                setRegU32(ctx, 5, c.outputSlot());
+                setRegU32(ctx, 6, c.argumentSlot());
+                setRegU32(ctx, 7, c.layout());
                 setRegU32(ctx, 8, addr::TextState);
                 setRegU32(ctx, 31, addr::TextFormatReturn);
                 ctx->pc = addr::TextFormat;
@@ -1739,8 +1723,8 @@ namespace sc3
                 if (what != 0u && call.mode != 0)
                     textState(call, what);
             }
-            poke8(peek32(c + 0x60u), 0u);
-            if (peek8(call.buffer) != 0u)
+            poke8(c.output(), 0u);
+            if (peek8(c.buffer()) != 0u)
                 textRunBuffer(call);
             if (call.mode != 0)
                 textEnd(call);
@@ -1864,7 +1848,7 @@ namespace sc3
                 callOriginal(addr::Text, rdram, ctx, runtime);
                 return;
             }
-            TextCall call{memory::textState(rdram)};
+            TextCall call{memory::textState(rdram), {rdram, getRegU32(ctx, 29)}};
             call.mode = mode;
             textCall(call, rdram, ctx, runtime, string, argument);
             ++stats.native;

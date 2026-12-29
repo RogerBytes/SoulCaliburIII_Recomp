@@ -1,0 +1,68 @@
+#pragma once
+
+#include "sc3_ram.h"
+#include "sc3_text_state.h"
+
+namespace sc3::memory
+{
+    class TextFrame
+    {
+        uint8_t *ram;
+        uint32_t sp;
+
+        template <class T>
+        T &word(uint32_t address)
+        {
+            const uint32_t aligned = address & ~(uint32_t(sizeof(T)) - 1u);
+            const uint32_t offset = (aligned & 0xf0000000u) == 0x70000000u
+                                        ? kRamBytes + (aligned & 0x3fffu)
+                                        : aligned & kRamMask;
+            return *reinterpret_cast<T *>(at(ram, offset, sizeof(T)));
+        }
+
+    public:
+        TextFrame(uint8_t *ram, uint32_t callerSp) : ram(ram), sp(callerSp - 0x4d0) {}
+
+        uint32_t stack() const { return sp; }
+        uint32_t argumentSlot() const { return sp + 4; }
+        uint32_t buffer() const { return sp + 0x10; }
+        uint32_t layout() const { return sp + 0x410; }
+        uint32_t outputSlot() const { return layout() + 0x60; }
+
+        uint32_t &input() { return word<uint32_t>(stack()); }
+        uint32_t &argument() { return word<uint32_t>(argumentSlot()); }
+        float &left() { return word<float>(layout()); }
+        float &top() { return word<float>(layout() + 4); }
+        float &right() { return word<float>(layout() + 8); }
+        float &bottom() { return word<float>(layout() + 0xc); }
+        float &spacing() { return word<float>(layout() + 0x10); }
+        uint32_t &descriptor() { return word<uint32_t>(layout() + 0x14); }
+        uint32_t &glyphSt() { return word<uint32_t>(layout() + 0x18); }
+        uint32_t &kerning() { return word<uint32_t>(layout() + 0x1c); }
+        float &originX() { return word<float>(layout() + 0x30); }
+        uint32_t &glyphCount() { return word<uint32_t>(layout() + 0x3c); }
+        uint32_t &depth() { return word<uint32_t>(layout() + 0x40); }
+        uint16_t &tagGlyphs() { return word<uint16_t>(layout() + 0x44); }
+        uint16_t &packetWords() { return word<uint16_t>(layout() + 0x46); }
+        int16_t &offset() { return word<int16_t>(layout() + 0x4c); }
+        uint32_t &trailingSpace() { return word<uint32_t>(layout() + 0x54); }
+        float &widest() { return word<float>(layout() + 0x58); }
+        float &aspect() { return word<float>(layout() + 0x5c); }
+        uint32_t &output() { return word<uint32_t>(outputSlot()); }
+
+        void resetLayout(const TextState &state)
+        {
+            const auto cursor = state.cursorWords();
+            std::memcpy(&word<uint64_t>(layout() + 0x38), &cursor[1], 8);
+            std::memcpy(&word<uint64_t>(layout() + 0x30), &cursor[0], 8);
+            word<uint32_t>(layout() + 0x28) = 0;
+            word<uint32_t>(layout() + 0x2c) = 0;
+            tagGlyphs() = 0;
+            packetWords() = 0;
+            glyphCount() = 0;
+            spacing() = 0;
+            word<uint32_t>(layout() + 0x50) = 0;
+            trailingSpace() = 0;
+        }
+    };
+}
