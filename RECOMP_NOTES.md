@@ -151,9 +151,14 @@ controller state and 320 history entries share the fighter's existing storage. T
 player, active action and command length before copying the two or three condition words. Move checks
 operate on those words and the fighter fields. No history is copied into the save file a second time.
 
-`GroupFades` reads the US target at task offset 0x50 and the European and Korean targets at
-0x54. After the game handles the request, the hook checks the live slot again before restoring
-the starting level. The R-AE Chronicle hook walks the valid prefix of the 64 fortress records
+`LiveField` binds a small value to its host storage, including a value split across two pages.
+An untouched sparse page still reads as zero. A write allocates the backing page on demand.
+The binding follows the page slot even when loading a state discards that page. Field offsets
+past the end of RAM are rejected so a truncated fighter cannot clear input at a low address.
+
+`GroupFades` binds the level once and reads the US target at task offset 0x50 and the European
+and Korean targets at 0x54. After the game handles the request, the hook checks the live slot
+again before restoring the starting level. The R-AE Chronicle hook walks the valid prefix of the 64 fortress records
 in place. Fortress pointers may extend into the additional RAM configured for the build.
 
 The pointer passed to a generated
