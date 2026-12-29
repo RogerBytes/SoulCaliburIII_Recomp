@@ -39,7 +39,7 @@ namespace sc3::memory
 
     constexpr uint32_t traceClockOffset(uint32_t address)
     {
-        return address & kRamMask & ~3u;
+        return ramOffset(address) & ~3u;
     }
 
     constexpr uint32_t frameAddress = addr::FrameNumber - offsetof(FrameState, number);

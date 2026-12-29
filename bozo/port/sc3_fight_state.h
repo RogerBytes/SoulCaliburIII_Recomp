@@ -40,7 +40,7 @@ namespace sc3::memory
 
     inline void clearComputerInput(uint8_t *ram, uint32_t address)
     {
-        const uint32_t base = address & kRamMask;
+        const uint32_t base = ramOffset(address);
         if (base == addr::Fighters || base == addr::Fighters + sizeof(Fighter))
         {
             auto &fighter = fightState(ram).fighters[base == addr::Fighters ? 0 : 1];

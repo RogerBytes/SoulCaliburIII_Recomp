@@ -21,7 +21,7 @@ namespace sc3::memory
             const uint32_t at = address & ~(Alignment - 1u);
             if ((at & 0xf0000000u) == 0x70000000u)
                 return kRamBytes + (at & 0x3fffu);
-            return at & kRamMask;
+            return ramOffset(at);
         }
 
         template <class T, uint32_t Alignment = sizeof(T)>
