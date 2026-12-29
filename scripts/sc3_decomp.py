@@ -165,6 +165,8 @@ class ObjectView:
             raise Unsupported
         if self.base is None:
             expression = f'memory.frame(cpu, {start}, 0x{end - start:x}u)'
+        elif isinstance(self.base, int):
+            expression = f'memory.record(cpu, {self.base}, {start}, 0x{end - start:x}u)'
         elif isinstance(self.base, Indexed):
             field = binding((self.base.base + start) & 0xffffffff)
             expression = f'memory.indexed<0x{end - start:x}u>(sc3::decomp::{field}{{}}, {self.base.index})'
@@ -207,8 +209,8 @@ class Leaf:
     def origin(self, reg):
         if reg in self.origins:
             return self.origins[reg]
-        if reg == '29' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
-            return None, 0
+        if reg != '0' and ('D', reg) not in self.values and ('Q', reg) not in self.values:
+            return (None if reg == '29' else int(reg)), 0
         return self.value(f'BZ_W({reg})'), 0
 
     def derived_pointer(self, expr):
@@ -257,8 +259,8 @@ class Leaf:
             source, displacement = self.value(expr), 0
         lane = '0u'
         if mask:
-            if source is None:
-                source = f'uint32_t({register("D", "29")})'
+            if source is None or isinstance(source, int):
+                source = f'uint32_t({register("D", str(source or 29))})'
             low = displacement & mask
             displacement &= ~mask
             if low:
@@ -508,7 +510,7 @@ static void body_0x{address}({args})
 }}"""
 
 
-def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
+def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False, link=None):
     labels = {f'L_{target}:;': target for target in targets}
     positions = {labels[line]: i for i, line in enumerate(lines) if line in labels}
     if len(positions) != len(targets):
@@ -600,7 +602,13 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
             code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
         return suffix(code, split, end, merge(joined, skipped))
 
-    code, _ = span(0, len(lines), None)
+    code, reached = span(0, len(lines), None)
+    if link:
+        if not reached or any('return;' in line for line in lines):
+            raise Unsupported
+        setup = block(reached)
+        prepare_link(setup, *link)
+        code += '\n    {\n' + indent(setup.emit(), '    ') + '\n    }'
     symbols.update(staged)
     return code
 
@@ -634,12 +642,41 @@ def guarded_prefix(setup, guard, staged):
     return '\n'.join(code), setup[branch + 1:], head.stores
 
 
+def prepare_link(leaf, offset, delay):
+    leaf.define('D', '31', f'cpu.pc + 0x{offset:x}u')
+    if delay.strip():
+        leaf.statements([delay])
+
+
+def original_entries(raw, targets):
+    labels = '\n'.join(f'        case 0x{target}u: goto L_{target};' for target in targets)
+    return f"""if (entry)
+    {{
+        switch (entry)
+        {{
+{labels}
+        default: bozo_resume_failed(rdram, ctx, rt, entry); return;
+        }}
+    }}
+    {raw}"""
+
+
+def block_name(address, index, *, original):
+    if original:
+        prefix = 'finish' if index else 'original'
+    else:
+        prefix = 'continuation' if index else 'leaf'
+    suffix = f'_{index}' if index > 1 else ''
+    return f'{prefix}_0x{address}{suffix}'
+
+
 def lift_call(address, prologue, code, targets, symbols):
     calls = list(CALL.finditer(code))
-    if not calls or targets[:len(calls)] != [call['resume'] for call in calls]:
+    resumes = [call['resume'] for call in calls]
+    if not calls or [target for target in targets if target in resumes] != resumes:
         return None
-    internal = targets[len(calls):]
     final = code[calls[-1].end():].strip()
+    internal = targets[targets.index(resumes[-1]) + 1:]
     head = code[:calls[0].start()]
     guard = internal[0] if len(internal) == 1 and f'goto L_{internal[0]};' in head else None
     tail = TAIL.search(final)
@@ -659,7 +696,7 @@ def lift_call(address, prologue, code, targets, symbols):
         return None
     staged = symbols.copy()
     blocks = []
-    start, pc = 0, int(address, 16)
+    start, pc, first = 0, int(address, 16), 0
     try:
         for call in calls:
             setup = code[start:call.start()].strip()
@@ -667,21 +704,34 @@ def lift_call(address, prologue, code, targets, symbols):
             offset = resume - pc
             if (not start and not setup) or offset <= 0 or offset % 4:
                 return None
-            before = Leaf(staged, allow_link=True)
+            stop = targets.index(call['resume'])
+            local = targets[first:stop]
+            first = stop + 1
             lines = setup.splitlines()
-            prefix = None
-            if guard and not start:
-                prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
-            before.statements(lines)
-            before.define('D', '31', f'cpu.pc + 0x{offset:x}u')
-            if call['delay'].strip():
-                before.statements([call['delay']])
             raw = code[start:call.start('transfer')].strip()
-            lifted = before.emit()
-            if prefix:
-                raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
-                lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
-            blocks.append((raw, lifted, call['transfer']))
+            transfer = call['transfer']
+            if local:
+                lifted = conditional([line.strip() for line in lines], local, staged, allow_link=True,
+                                     link=(offset, call['delay']))
+                raw = original_entries(raw, local)
+                index = len(blocks)
+                helper = block_name(address, index, original=True)
+                for target in local:
+                    prologue = prologue.replace(f'goto L_{target};',
+                                                f'{helper}(rdram, ctx, rt, entry); goto checkpoint_{index};')
+                transfer = f'checkpoint_{index}:;\n    ' + transfer
+            else:
+                before = Leaf(staged, allow_link=True)
+                prefix = None
+                if guard and not start:
+                    prefix, lines, before.stores = guarded_prefix(lines, guard, staged)
+                before.statements(lines)
+                prepare_link(before, offset, call['delay'])
+                lifted = before.emit()
+                if prefix:
+                    raw = raw.replace(f'goto L_{guard};', 'return 1u;') + '\n    return 0u;'
+                    lifted = prefix + '\n    {\n' + indent(lifted, '    ') + '\n    }'
+            blocks.append((raw, lifted, transfer))
             start, pc = call.end(), resume
         if guard:
             location = next((i for i, line in enumerate(finish) if line.strip() == f'L_{guard}:;'), None)
@@ -694,22 +744,11 @@ def lift_call(address, prologue, code, targets, symbols):
         if internal and not guard:
             finish.append('    ' + ret[0])
             lifted = conditional([line.strip() for line in finish], internal, staged, allow_link=True)
-            helper = 'finish_0x' + address + (f'_{len(calls)}' if len(calls) > 1 else '')
-            cases = []
+            helper = block_name(address, len(calls), original=True)
             for target in internal:
                 jump = f'goto L_{target};'
                 prologue = prologue.replace(jump, f'return {helper}(rdram, ctx, rt, entry);')
-                cases.append(f'        case 0x{target}u: {jump}')
-            labels = '\n'.join(cases)
-            finish[0] = f"""if (entry)
-    {{
-        switch (entry)
-        {{
-{labels}
-        default: bozo_resume_failed(rdram, ctx, rt, entry); return;
-        }}
-    }}
-    {finish[0]}"""
+            finish[0] = original_entries(finish[0], internal)
         else:
             after = Leaf(staged, allow_link=True)
             after.statements(finish)
@@ -725,11 +764,10 @@ def lift_call(address, prologue, code, targets, symbols):
     symbols.update(staged)
     args = 'uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t entry'
     helpers = []
-    driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::StackBinding stack;{prologue}']
+    driver = [f'static void body_0x{address}({args})\n{{\n    sc3::decomp::Memory::Bindings bindings;{prologue}']
     for i, (raw, lifted, transfer) in enumerate(blocks):
-        suffix = '' if i < 2 else f'_{i}'
-        original = ('original' if not i else 'finish') + f'_0x{address}{suffix}'
-        replacement = ('leaf' if not i else 'continuation') + f'_0x{address}{suffix}'
+        original = block_name(address, i, original=True)
+        replacement = block_name(address, i, original=False)
         result = 'unsigned' if guard and not i else 'void'
         helpers.append(f"""static {result} {original}({args})
 {{
@@ -743,12 +781,12 @@ static void {replacement}(sc3::decomp::Memory &memory, R5900Context &cpu)
 """)
         if guard and not i:
             driver.append(f'    if (sc3::decomp::runGuarded(0x{address}u, rdram, ctx, rt, 0, {original}, '
-                          f'{replacement}, sc3::decomp::Exit::Continue, &stack)) goto L_{guard};')
+                          f'{replacement}, sc3::decomp::Exit::Continue, &bindings)) goto L_{guard};')
             driver.append('    ' + transfer)
             continue
         exit_kind = 'Continue' if transfer else 'Return'
         driver.append(f'    sc3::decomp::run(0x{address}u, rdram, ctx, rt, 0, {original}, {replacement}, '
-                      f'sc3::decomp::Exit::{exit_kind}, &stack);')
+                      f'sc3::decomp::Exit::{exit_kind}, &bindings);')
         if transfer:
             driver.append('    ' + transfer)
     kind = 'call-guard' if guard else 'call-tail' if tail else 'call'

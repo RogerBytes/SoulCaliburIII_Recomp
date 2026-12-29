@@ -52,24 +52,39 @@ namespace sc3::decomp
     Memory::View Memory::frame(const R5900Context &cpu, int32_t displacement, uint32_t size)
     {
         const uint32_t address = getRegU32(&cpu, 29) + displacement;
+        return bindings ? cached(bindings->frame, address, size) : view(address, size);
+    }
+
+    Memory::View Memory::record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = getRegU32(&cpu, reg) + displacement;
+        return bindings ? cached(bindings->record, address, size) : view(address, size);
+    }
+
+    Memory::View Memory::cached(BoundSpan &span, uint32_t address, uint32_t size)
+    {
 #ifdef SC3_NATIVE_MEMORY
         if (!memory::enabled)
             return view(address, size);
 #endif
-        if (!stack || !valid || bozo::decomp::g_nativeAt)
+        if (!valid || bozo::decomp::g_nativeAt)
             return view(address, size);
-        const uint32_t offset = address - stack->base;
-        if (stack->ram == ram && size && size <= stack->size && offset <= stack->size - size)
-            return {View::shifted(stack->start, offset), size, 0};
+        const uint32_t physical = bozo::physicalAddress(address);
+        const uint32_t offset = physical - span.base;
+        if (span.ram == ram && size && size <= span.size && offset <= span.size - size)
+            return {View::shifted(span.start, offset), size, 0};
 
         auto bound = view(address, size);
         if (bound.start.owner() && bound.segments.empty())
-            *stack = {ram, address, size, bound.start};
+            span = {ram, physical, size, bound.start};
         return bound;
     }
 
     Memory::View Memory::view(uint32_t address, uint32_t size)
     {
+        const uint32_t physical = bozo::physicalAddress(address);
+        if (physical < bozo::kRamSize && size <= bozo::kRamSize - physical)
+            address = physical;
         if (valid && !bozo::decomp::g_nativeAt && size &&
             ((address < bozo::kRamSize && size <= bozo::kRamSize - address) ||
              (size <= bozo::kScratchpadSize && address - bozo::kScratchpadAt <= bozo::kScratchpadSize - size)))
@@ -92,6 +107,7 @@ namespace sc3::decomp
     {
         if (!valid)
             return {};
+        address = bozo::physicalAddress(address);
         uint32_t offset = address;
         if (address > bozo::kRamSize - size)
         {
@@ -379,7 +395,7 @@ namespace sc3::decomp
     }
 
     static unsigned execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                            Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::StackBinding *stack)
+                            Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
         const auto reference = [&]() -> unsigned {
             if (guarded)
@@ -394,7 +410,7 @@ namespace sc3::decomp
         R5900Context result;
         std::memcpy(&result, ctx, sizeof(result));
         Memory memory{ram};
-        memory.stack = stack;
+        memory.bindings = bindings;
         leaf(memory, result);
         if (memory.transfer || exit == Exit::Tail)
             result.pc = address;
@@ -428,14 +444,14 @@ namespace sc3::decomp
     }
 
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit, Memory::StackBinding *stack)
+             Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, stack);
+        execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, bindings);
     }
 
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                        Guarded original, Leaf leaf, Exit exit, Memory::StackBinding *stack)
+                        Guarded original, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, stack);
+        return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, bindings);
     }
 }

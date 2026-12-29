@@ -492,23 +492,35 @@ static void checkStack(uint8_t *ram, bool native)
     constexpr uint32_t base = edge + 0x40;
     R5900Context cpu{};
     cpu.r[29].ud[0] = base + 64;
-    Memory::StackBinding stack;
+    Memory::Bindings bindings;
     Memory setup{ram};
-    setup.stack = &stack;
+    setup.bindings = &bindings;
     const auto frame = setup.frame(cpu, -64, 64);
+    cpu.r[4].ud[0] = 0x30000000u + base + 16;
+    const auto record = setup.record(cpu, 4, -8, 24);
     setup.write<uint32_t>(frame, 16, 0x1234);
     assert(setup.read<uint32_t>(base + 16) == 0x1234);
-    assert((stack.ram == ram) == native);
+    assert(setup.read<uint32_t>(record, 8) == 0x1234);
+    assert((bindings.frame.ram == ram) == native);
+    assert((bindings.record.ram == ram) == native);
     setup.commit();
 
     bozo::decomp::store<uint32_t>(ram, base + 16, 0x5678);
     cpu.r[29].ud[0] = base;
     Memory after{ram};
-    after.stack = &stack;
+    after.bindings = &bindings;
     const auto restored = after.frame(cpu, 16, 8);
     assert(after.read<uint32_t>(restored, 0) == 0x5678);
+    cpu.r[16].ud[0] = base;
+    const auto saved = after.record(cpu, 16, 16, 4);
+    assert(after.read<uint32_t>(saved, 0) == 0x5678);
     if (native)
-        assert(stack.base == base && stack.size == 64 && restored.start.owner() == stack.start.owner());
+    {
+        assert(bindings.frame.base == base && bindings.frame.size == 64);
+        assert(restored.start.owner() == bindings.frame.start.owner());
+        assert(bindings.record.base == base + 8 && bindings.record.size == 24);
+        assert(saved.start.owner() == bindings.record.start.owner());
+    }
 
     static uint32_t redirected = 0x87654321;
     bozo::decomp::g_nativeAt = [](uint32_t at, uint32_t n) -> uint8_t * {
@@ -516,6 +528,8 @@ static void checkStack(uint8_t *ram, bool native)
     };
     const auto custom = after.frame(cpu, 16, 4);
     assert(!custom.bound() && after.read<uint32_t>(custom, 0) == redirected);
+    const auto mapped = after.record(cpu, 4, 0, 4);
+    assert(!mapped.bound() && after.read<uint32_t>(mapped, 0) == redirected);
     bozo::decomp::g_nativeAt = nullptr;
 
     cpu.r[29].ud[0] = edge;
@@ -523,11 +537,19 @@ static void checkStack(uint8_t *ram, bool native)
     assert(split.segments.empty() != native);
     after.write<uint64_t>(split, 4, 0x1122334455667788ull);
     assert(after.read<uint64_t>(edge - 4) == 0x1122334455667788ull);
+    cpu.r[16].ud[0] = edge;
+    const auto across = after.record(cpu, 16, -4, 8);
+    assert(after.read<uint64_t>(across, 0) == 0x1122334455667788ull);
+    cpu.r[16].ud[0] = base + 0x40000;
+    const auto other = after.record(cpu, 16, 0, 4);
+    assert(after.read<uint32_t>(other, 0) == 0);
+    if (native)
+        assert(bindings.record.base == base + 0x40000 && bindings.frame.base == base);
     cpu.r[29].ud[0] = base + 0x40000;
     const auto changed = after.frame(cpu, 16, 8);
     assert(after.read<uint32_t>(changed, 0) == 0);
     if (native)
-        assert(stack.base == base + 0x40010 && stack.size == 8);
+        assert(bindings.frame.base == base + 0x40010 && bindings.frame.size == 8);
     cpu.r[29].ud[0] = bozo::kRamSize;
     const auto outside = after.frame(cpu, 0, 4);
     after.read<uint32_t>(outside, 0);
@@ -599,7 +621,21 @@ static void check(bool native)
     {
         assert(bozo::decomp::load<uint32_t>(ram, mirror + counter) == 42);
         assert(memory.hostPointer(mirror + counter, 4) == memory.hostPointer(counter, 4));
+        sc3::decomp::Memory trial{ram};
+        const auto mirrored = trial.view(mirror + counter, 4);
+        assert(mirrored.bound() && trial.read<uint32_t>(mirrored, 0) == 42);
+        trial.write<uint32_t>(mirrored, 0, 77);
+        assert(trial.read<uint32_t>(counter) == 77);
+        trial.write<uint32_t>(counter, 78);
+        assert(trial.read<uint32_t>(mirror + counter) == 78 && trial.valid);
+        assert(bozo::decomp::load<uint32_t>(ram, counter) == 42);
     }
+    sc3::decomp::Memory device{ram};
+    device.read<uint32_t>(0xb0000000u);
+    assert(!device.valid);
+    sc3::decomp::Memory pastEnd{ram};
+    pastEnd.write<uint64_t>(0x30000000u + bozo::kRamSize - 4, 1);
+    assert(!pastEnd.valid);
     bozo::decomp::store<uint32_t>(ram, counter, 91);
     assert(bozo::load<uint32_t>(ram, nullptr, &runtime, counter) == 91);
     assert(memory.hostPointer(bozo::kVu0DataBase, 16) == memory.vu0Data());
@@ -609,6 +645,11 @@ static void check(bool native)
     constexpr uint64_t pattern = 0x123456789abcdef0ull;
     bozo::store<uint64_t>(ram, nullptr, &runtime, edge - 4, pattern);
     assert(bozo::load<uint64_t>(ram, nullptr, &runtime, 0x80000000u + edge - 4) == pattern);
+    sc3::decomp::Memory mirrors{ram};
+    const auto alias = mirrors.view(0x30000000u + edge - 4, 8);
+    assert(mirrors.read<uint64_t>(alias, 0) == pattern);
+    mirrors.write<uint64_t>(0x20000000u + edge - 4, ~pattern);
+    assert(mirrors.read<uint64_t>(alias, 0) == ~pattern && mirrors.valid);
     sc3::packet::copyScratchpad(memory, edge - 16, 0, 2, true);
     assert(bozo::decomp::load<uint64_t>(ram, bozo::kScratchpadBase + 12) == pattern);
     sc3::packet::copyScratchpad(memory, 0x10000, 0, 2, false);

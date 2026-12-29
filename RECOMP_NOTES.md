@@ -69,6 +69,13 @@ for each piece. Subsequent reads and writes use those bindings directly. Binding
 does not allocate it. A custom resolver or a view with padding outside memory still resolves each
 field separately, so only the bytes actually accessed must be valid.
 
+An object supplied through a register uses that incoming register and a signed
+displacement. The memory layer resolves the address. A call chain keeps one
+record binding alongside its stack binding. When the next block uses a range
+inside that sparse record, it can reuse the page and offset even through a
+different register or RAM mirror. Pending writes remain local to each trial.
+Changed pointers, page crossings and custom resolvers use fresh lookups.
+
 For a table base plus a variable index, the generator tracks the original index
 through register copies and constant adjustments. A lookup inside the same record
 uses the native field and a byte offset. An index that leaves the record or crosses
@@ -107,12 +114,17 @@ transfer from a return even if the caller's link happens to equal the current PC
 Comparison mode checks the choice before a single shared dispatch. A failed trial
 discards its selection along with its writes.
 
-Straight-line chains of up to 16 direct calls execute one trial per block. Each block
+Chains of up to 16 direct calls execute one trial per block. Each block
 computes its link from the current PC and the distance to the next resume point. It
 commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
 the remaining blocks. Resumption enters the selected block with fresh bindings. A
 failed trial repeats only that block, preserving all earlier calls. The check log
 counts the individual block comparisons under the caller.
+
+Forward branches before and between calls can rejoin before the next link is
+written. The link and delay slot execute once after the join. Resuming at a
+label inside that setup executes the original suffix from that label and goes
+straight to its checkpoint. The next block can use native bindings again.
 
 The final block may use forward branches and early returns. A normal call or a
 resume at the last checkpoint runs the lifted block. A resume at a label inside
@@ -176,6 +188,11 @@ The 16-bit ring at 0x1B5100 (push) and 0x1B5130 (pop) uses a signed slot index a
 Push decrements and masks before writing. Pop reads a signed value before advancing and masking.
 The routines bind the header and selected slot independently. The stored data pointer and the slot
 address returned in the CPU context retain the representation expected by the caller.
+
+RAM views and scalar accesses use BozoEngine's physical address mapping for the two
+uncached mirrors and KSEG0/KSEG1. Writes through any of these aliases are visible to
+reads of the same bytes in the trial. A device address or an access that crosses the
+configured end of RAM remains invalid.
 
 The engine's decomp helpers handle RAM and scratchpad access. An unsupported address discards the trial and runs
 the original once. Resumes inside a routine, existing externals, syscalls and calls that can yield keep their

@@ -116,16 +116,21 @@ namespace sc3::decomp
             }
         };
 
-        struct StackBinding
+        struct BoundSpan
         {
             uint8_t *ram = nullptr;
             uint32_t base = 0;
             uint32_t size = 0;
             Binding start{};
         };
-        StackBinding *stack = nullptr;
+        struct Bindings
+        {
+            BoundSpan frame, record;
+        };
+        Bindings *bindings = nullptr;
 
         View frame(const R5900Context &cpu, int32_t displacement, uint32_t size);
+        View record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size);
         View view(uint32_t address, uint32_t size);
 
         template<uint32_t Size, Section Area, uint32_t Offset>
@@ -226,6 +231,8 @@ namespace sc3::decomp
         }
 
     private:
+        View cached(BoundSpan &span, uint32_t address, uint32_t size);
+
         bool contains(const View &object, uint32_t offset, uint32_t size)
         {
             valid = valid && offset <= object.size && size <= object.size - offset;
@@ -336,7 +343,7 @@ namespace sc3::decomp
     void clipVector(R5900Context &cpu, const Vu0Vector &point, const Vu0Vector &reference);
     enum class Exit { Return, Tail, Continue };
     unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
-                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
+                        Guarded original, Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
     void run(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry, Original original,
-             Leaf leaf, Exit exit = Exit::Return, Memory::StackBinding *stack = nullptr);
+             Leaf leaf, Exit exit = Exit::Return, Memory::Bindings *bindings = nullptr);
 }
