@@ -1,4 +1,5 @@
 #include "sc3_scratchpad.h"
+#include "sc3_packet_buffer.h"
 #include "sc3_decomp.h"
 #include "bozo/decomp/call.h"
 
@@ -267,12 +268,37 @@ static void checkGlobals(uint8_t *ram, bool native)
     assert(bozo::decomp::load<uint32_t>(ram, 0x46e608) == 72);
 }
 
+static void checkPacketBuffer(uint8_t *scratchpad)
+{
+    using namespace sc3::packet;
+    auto &packet = buffer(scratchpad);
+    std::memset(scratchpad, 0, sizeof(PacketBuffer));
+    assert(packet.begin(17) == 0);
+    constexpr uint32_t base = bozo::kScratchpadBase;
+    const uint32_t expected[] = {base + 0x3fc0, 0, base + 0x3fc0, base + 0x3fe0,
+                                 base + 0x80, 0x3fc0, 32, 0x3f40};
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    flipBuffer(scratchpad);
+    assert(packet.writeAt == base + 0x3fe0 && packet.half == 1);
+    assert(packet.begin(32) == 0 && packet.half == 1);
+    flipBuffer(scratchpad);
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    assert(packet.begin(0x1fc1) == -1);
+    assert(!std::memcmp(scratchpad, expected, sizeof(expected)));
+    assert(packet.begin(0x1fc0) == 0);
+    assert(packet.fixedSize == 0 && packet.fixedArea == 0 && packet.writeAt == base + 0x80);
+    packet.half = 3;
+    packet.flip([](uint32_t offset) { assert(offset == 16); return 42u; });
+    assert(packet.writeAt == 42 && packet.half == 2);
+}
+
 static void check(bool native)
 {
     sc3::memory::enabled = native;
     Runtime runtime;
     auto &memory = runtime.memory;
     auto *ram = memory.ram();
+    checkPacketBuffer(memory.scratchpad());
     if (native)
     {
         const auto *storage = reinterpret_cast<const sc3::memory::Storage *>(ram);
