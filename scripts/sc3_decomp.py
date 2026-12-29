@@ -521,6 +521,19 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
             leaf.stores = previous.stores
         return leaf
 
+    def merge(joined, skipped):
+        if skipped is not None:
+            joined.constants = {k: v for k, v in joined.constants.items() if skipped.constants.get(k) == v}
+            joined.stores = max(skipped.stores, joined.stores)
+        return joined
+
+    def suffix(code, split, end, joined):
+        if split < end:
+            rest, joined = span(split + 1, end, joined)
+            if rest:
+                code.extend(['    {', indent(rest, '    '), '    }'])
+        return '\n'.join(code), joined
+
     def span(start, end, previous):
         prefix = block(previous)
         branch = next((i for i in range(start, end) if lines[i].startswith('{ const bool c = ')), None)
@@ -562,14 +575,7 @@ def conditional(lines, targets, symbols, dispatch=None, *, allow_link=False):
             joined.statements([likely])
             guard = 'else' if fallthrough else 'if (taken)'
             code.extend([f'    {guard}\n    {{', indent(joined.emit(), '    '), '    }'])
-        if skipped is not None:
-            joined.constants = {k: v for k, v in joined.constants.items() if skipped.constants.get(k) == v}
-            joined.stores = max(skipped.stores, joined.stores)
-        if split < end:
-            suffix, joined = span(split + 1, end, joined)
-            if suffix:
-                code.extend(['    {', indent(suffix, '    '), '    }'])
-        return '\n'.join(code), joined
+        return suffix(code, split, end, merge(joined, skipped))
 
     code, _ = span(0, len(lines), None)
     symbols.update(staged)
