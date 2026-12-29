@@ -33,7 +33,7 @@ namespace sc3::loads
 
         bool tracked() const
         {
-            return size >= 0x1000 && size < kRamBytes;
+            return size >= 0x1000 && size < kRamBytes && size <= kRamBytes - to && size <= kRamBytes - from;
         }
     };
 
@@ -55,14 +55,14 @@ namespace sc3::loads
 
         void locate(DiscRead read)
         {
-            if (firstSector < 0 && pending &&
+            if (firstSector < 0 && pending && read.sectors && read.fits() &&
                 read.buffer == (destination & kRamMask) && position % sectorBytes == 0)
                 firstSector = static_cast<int64_t>(read.lbn) - position / sectorBytes;
         }
 
         std::optional<uint64_t> offset(DiscRead read) const
         {
-            if (firstSector < 0 || read.lbn < firstSector || !read.sectors)
+            if (firstSector < 0 || read.lbn < firstSector || !read.sectors || !read.fits())
                 return {};
             return static_cast<uint64_t>(read.lbn - firstSector) * sectorBytes;
         }

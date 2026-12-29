@@ -42,17 +42,19 @@ namespace sc3::loads
             bozo::libs::Libraries &l = bozo::port::libraries(runtime);
             bozo::libs::CdState &cd = l.cd;
             static_assert(sectorBytes == bozo::libs::kSectorBytes);
-            bool ok = true;
-            if (!cd.disc.isOpen())
+            bool ok = read.fits();
+            if (ok && !cd.disc.isOpen())
             {
                 std::string error;
                 ok = !cd.imagePath.empty() && cd.disc.open(cd.imagePath, error);
             }
-            const size_t bytes = static_cast<size_t>(read.sectors) * sectorBytes;
-            std::vector<uint8_t> data(bytes);
-            ok = ok && read.fits() && cd.disc.read(read.lbn, read.sectors, data.data());
             if (ok)
-                memory::write(rdram, read.buffer, data.data(), read.bytes());
+            {
+                std::vector<uint8_t> data(read.bytes());
+                ok = cd.disc.read(read.lbn, read.sectors, data.data());
+                if (ok)
+                    memory::write(rdram, read.buffer, data.data(), read.bytes());
+            }
             cd.error = ok ? 0 : -1;
             cd.readBytes = ok ? read.bytes() : 0u;
             cd.readEnd = bozo::port::now(runtime);
