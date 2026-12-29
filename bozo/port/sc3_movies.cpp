@@ -375,6 +375,9 @@ namespace sc3::movies
                 // (28/12, bench) the playing state's vblank: the first tick's vblank a field back (cd.cpp sofdecEndTicks)
                 if (m_ticks == 1 && playVblankEe)
                     m_playVblank = playVblankEe - fieldEe;
+                if (m_ticks == 1)
+                    std::fprintf(stderr, "[sc3:movies] file %u: the first tick (EE cycle %llu)\n", m_file,
+                                 static_cast<unsigned long long>(nowEe));
                 std::unique_lock<std::mutex> lock(m_mutex);
                 if (!m_active)
                     return;
@@ -530,6 +533,9 @@ namespace sc3::movies
                 }
                 if (m_active && m_decoderDone && m_frames.empty() && soundDone)
                 {
+                    // (30/12, bench, A838) the film's end: its tick, where the comparison places it
+                    std::fprintf(stderr, "[sc3:movies] file %u ends at tick %llu (the sound's end at tick %llu)\n", m_file,
+                                 static_cast<unsigned long long>(m_ticks), static_cast<unsigned long long>(m_endTicks));
                     m_active = false;
                     clearBackdropLocked();
                 }
