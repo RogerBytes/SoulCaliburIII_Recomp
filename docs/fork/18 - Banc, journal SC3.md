@@ -3937,3 +3937,12 @@ Bilan le 21/12 à 20h, avec le planning.
   4. essai sur un deuxième jeu, pour montrer que le banc n'est pas propre à SC3 ;
   5. PR vers le moteur en plusieurs parties (point d'accroche sur `iopClock()`, modèle de l'IOP, modèle de l'IPU, banc) une fois la bêta prête ;
   6. présentation au mainteneur : vidéos courtes (installation, lancement avec choix de l'ISO, du portage et du BIOS, puis remontée d'un écart avec les planches PCSX2 / portage), avec les liens vers la PR et la doc.
+- Vitesse des tests (30/12, passe de profilage A872, films jusqu'à la vsync 3 700, `PS2X_PROFILE_SECONDS=15:75` et `PS2X_BENCH_IOP_PROFILE=1`) :
+  - fil du jeu : IOP environ 34 % (dont `Iop::advanceTo` 24,5 %, gonflé par la mesure elle-même : avec `PS2X_BENCH_IOP_PROFILE`, trois lectures du compteur TSC par instruction de l'IOP), moteur EE (ordonnanceur, événements) 17 %, code du jeu 14 %, journaux et allocations 13 %, IPU 8 % ; fil de la fenêtre : 99 % en attente (le rendu ne coûte rien) ;
+  - par 50 trames : environ 1 s, dont 0,31 s dans l'IOP ; 5,5 millions d'instructions de l'IOP, 25 millions de cycles d'attente sautés, 120 000 passages EE → IOP (le pas de l'IOP, réglage de fidélité, non touché) ;
+  - le journal du portage : 78 Mo, dont 64 Mo de lignes `sif IOP->EE`, à 90 % des paquets de données qu'aucune comparaison ne lit ;
+  - le portage a tourné jusqu'à sa trame 20 796 (404 s) malgré `--until 3700` (`--quit-after` compte les trames du jeu, pas les vblanks : pendant les films, le jeu en finit peu), puis la passe des planches est allée jusqu'à l'image de PCSX2 de la vsync 18 600 (plus de 6 min) ;
+  - corrections (moteur de65f5d, `replay.py`) : le portage s'arrête une fois la référence comparée jusqu'à `--until` (plus 100 trames pour les comparaisons des journaux) ; les planches se limitent à la fenêtre comparée ; `PS2X_BENCH_IOP_SIFLOG=1` n'écrit plus que les paquets de commandes (`=2` : tout, comme avant). Rien ne change dans l'exécution de l'IOP ;
+  - les sauvegardes d'état : déjà utilisées pour la remontée (états du portage toutes les 4 000 trames, états de PCSX2) ; une passe complète repart du boot, car chaque build change le code ;
+  - A873 lancé : la passe d'A872 sans profilage, pour mesurer le gain et vérifier que les résultats restent identiques (lectures du disque, paquets SIF, appels RPC jusqu'à 3 700).
+  - Règle 5 : l'arrêt à `--until` et la vblank où le portage s'arrête sont dans la remontée (« the port stopped at its vblank … »).
