@@ -310,7 +310,10 @@ namespace sc3::frame
         void adxmVsyncSleep(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t caller = memory::savedCaller(rdram, getRegU32(ctx, 29));
-            if (getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
+            // (30/12, bench, A844) with the game's own Sofdec (SC3_BENCH_REAL_SOFDEC=1) its own vsync sleep: the frame
+            // ended here without one, the film's loop ran 30 frames a field and Sofdec's server never read its film
+            static const bool realSofdec = [] { const char *e = std::getenv("SC3_BENCH_REAL_SOFDEC"); return e && *e == '1'; }();
+            if (!realSofdec && getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
             {
                 ot::presentAlone();
                 endOfFrame(rdram, ctx, runtime);
