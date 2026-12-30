@@ -26,10 +26,6 @@ namespace sc3::loads
         {
             notePending(); // a read still to note belongs to the file before
             const FileRequest file{getRegU32(ctx, 5), getRegU32(ctx, 6), getRegU32(ctx, 8)};
-            static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
-            if (trace)
-                std::fprintf(stderr, "[sc3:cd] f%u request partition %u position %#x to %#x\n", memory::frameState(rdram).number,
-                             file.partition, file.position, file.destination);
             textures::noteRequest(file);
             meshes::noteRequest(file);
             twoD::noteRequest(rdram, file, runtime);
