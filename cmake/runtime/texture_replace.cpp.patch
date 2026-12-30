@@ -9,7 +9,7 @@
  #include "bozo/render/png_read.h"
  #include "bozo/render/texture_dump.h"
  #include "bozo/render/texture_upscale.h"
-@@ -137,58 +139,6 @@
+@@ -138,65 +140,6 @@
          {
              return path.size() >= 4u && (path.compare(path.size() - 4u, 4u, ".dds") == 0 || path.compare(path.size() - 4u, 4u, ".DDS") == 0);
          }
@@ -41,6 +41,13 @@
 -            }
 -            height = word(12);
 -            width = word(16);
+-            if (width > kUpscaleMaxSide || height > kUpscaleMaxSide) // before anything is allocated for it
+-            {
+-                char text[80];
+-                std::snprintf(text, sizeof(text), "%ux%u (at most %u each way)", width, height, kUpscaleMaxSide);
+-                why = text;
+-                return false;
+-            }
 -            const uint32_t count = std::max(1u, word(28));
 -            uint32_t chain = 1;
 -            for (uint32_t side = std::max(width, height); side > 1u; side >>= 1)
@@ -68,7 +75,7 @@
      }
  
      struct TextureReplacements::State
-@@ -208,6 +158,7 @@
+@@ -216,6 +159,7 @@
          struct Entry
          {
              Status status = Status::Queued;
@@ -76,7 +83,7 @@
              std::shared_ptr<const Texture> copy;
              size_t bytes = 0;
              std::list<uint64_t>::iterator recent;
-@@ -218,17 +169,23 @@
+@@ -226,17 +170,23 @@
              uint64_t generation = 0;
              std::string path;
              std::shared_ptr<const Texture> source;
@@ -101,7 +108,7 @@
          std::unordered_map<uint64_t, Entry> entries;
          std::list<uint64_t> recent; // ready copies, most recent first
          std::unordered_map<const Texture *, Known> known;
-@@ -244,12 +201,15 @@
+@@ -252,12 +202,15 @@
          std::string missingFile;
          std::unordered_set<uint64_t> missing; // setListMissing's, this run
  
@@ -119,7 +126,7 @@
                  if (known.size() > 65536u)
                  {
                      const Known keep = k;
-@@ -257,7 +217,7 @@
+@@ -265,7 +218,7 @@
                      known[texture.get()] = keep;
                  }
              }
@@ -128,7 +135,7 @@
          }
  
          void drop(uint64_t identity)
-@@ -284,25 +244,38 @@
+@@ -292,25 +245,38 @@
          bool list()
          {
              std::unordered_map<uint64_t, File> now;
@@ -172,7 +179,7 @@
                  {
                      changed = true;
                      drop(identity);
-@@ -311,26 +284,111 @@
+@@ -319,26 +285,111 @@
              files = std::move(now);
              stats.files = files.size();
              if (changed)
@@ -289,7 +296,7 @@
                                width, height, source.width, source.height);
                  why = text;
                  return nullptr;
-@@ -342,7 +400,7 @@
+@@ -350,7 +401,7 @@
              copy->version = source.version;
              copy->pages = source.pages;
              copy->asset = true;
@@ -298,7 +305,7 @@
              {
                  copy->compressedFormat = 0x8E8Cu; // GL_COMPRESSED_RGBA_BPTC_UNORM
                  copy->blocks = std::move(blocks);
-@@ -350,7 +408,18 @@
+@@ -358,7 +409,18 @@
              }
              restoreFlatAlpha(rgba, source.rgba);
              restoreFaintAlpha(rgba, width, height, source);
@@ -318,7 +325,7 @@
                  copy->levels = source.levels;
              else
              {
-@@ -368,7 +437,7 @@
+@@ -376,7 +438,7 @@
                  copy->levels.insert(copy->levels.end(), source.levels.begin(), source.levels.end());
              }
              copy->rgba = std::move(rgba);
@@ -327,7 +334,7 @@
          }
  
          void work()
-@@ -407,7 +476,7 @@
+@@ -423,7 +485,7 @@
                      {
                          it->second.status = Status::Refused;
                          ++stats.refused;
@@ -336,7 +343,7 @@
                      }
                  }
                  if (jobs.empty() && busy == 0u)
-@@ -431,6 +500,7 @@
+@@ -447,6 +509,7 @@
          std::lock_guard<std::mutex> lock(s.mutex);
          s.folder = folder;
          s.files.clear();
@@ -344,7 +351,7 @@
          while (!s.recent.empty())
              s.drop(s.recent.back());
          s.entries.clear();
-@@ -479,9 +549,12 @@
+@@ -495,9 +558,12 @@
          std::unique_lock<std::mutex> lock(s.mutex);
          if (s.files.empty() || !source || !source->asset || source->width == 0u)
              return nullptr;
@@ -360,7 +367,7 @@
          {
              const auto derived = s.derived;
              const bool list = s.listMissing;
-@@ -503,7 +576,6 @@
+@@ -519,7 +585,6 @@
              }
              return made;
          }
@@ -368,7 +375,7 @@
          if (found != s.entries.end())
          {
              State::Entry &e = found->second;
-@@ -516,8 +588,14 @@
+@@ -532,8 +597,14 @@
              loading = e.status == State::Status::Queued;
              return nullptr;
          }
