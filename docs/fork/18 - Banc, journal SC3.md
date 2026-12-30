@@ -3891,3 +3891,9 @@ Bilan le 21/12 à 20h, avec le planning.
     - Le comptage des RPC prenait tout le portage contre PCSX2 jusqu'à la limite. Il s'arrête maintenant au compteur de PCSX2 à cette vsync (moteur 83ff35e).
     - Règle 5 : la fin et le début de chaque film, ainsi que l'écran 0x31, sont dans la remontée (mot 0x54e718, première différence).
   - A864 lancé : la même passe jusqu'à la vsync 20 000, pour la première différence après l'intro.
+  - A864 (jusqu'à la vsync 20 000) : première différence à la vsync 18 461 (compteur 18 315). PCSX2 passe à l'écran 7 (fin du chargement de l'écran titre), le portage 21 trames plus tard.
+    - Lectures du disque appariées par secteur sur toute la passe (analyse à la main, script à ajouter au banc) : elles restent à une ou deux trames de PCSX2 pendant les deux films (lectures du flux par Sofdec), puis à 0 avant l'écran titre.
+    - L'écart vient d'une lecture d'un autre fichier. À la vsync 18 410, PCSX2 lit 33 secteurs à 1 762 103, le portage 33 secteurs à 1 763 896, 1 793 secteurs plus loin. Ensuite PCSX2 lit 14 secteurs à 1 762 136 (vsync 18 497), le portage 13 à 1 763 929 (vsync 18 466), puis 1 à 1 763 942. Même taille, autre place : sans doute le même fichier dans une autre langue.
+    - La langue : le portage donne celle de `SC3_LANGUAGE=fr` (le réglage console de l'OSD, 2). PCSX2 la prend de la NVM du BIOS du banc (`ReadOSDConfigParames` : config1 + 0xF, octet 2). Les octets 0x28F-0x291 de cette NVM valent 50 00 00, soit la langue 0 (japonais), que le jeu européen remplace sans doute par l'anglais.
+    - Règle 5 : à ajouter à la remontée : la langue de l'OSD des deux côtés (PCSX2 : sa NVM ; le portage : son réglage) et les lectures du disque appariées par secteur après le premier écart (aujourd'hui arrêtées au premier).
+  - A865 lancé : la même passe avec `SC3_LANGUAGE=en`, jusqu'à 18 600.
