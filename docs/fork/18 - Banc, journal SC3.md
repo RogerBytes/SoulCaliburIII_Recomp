@@ -3921,3 +3921,12 @@ Bilan le 21/12 à 20h, avec le planning.
     - Commande complète de la passe (à reprendre telle quelle) : `replay.py partie20 --port-follow --until 18600 --port-env PS2X_NO_NATIVE=libc,libm,sif,pad,cd,mc,snd,mpeg --port-env PS2X_BENCH_IOP=Z:/home/harry/sc3-bench/bios/SCPH-70004_BIOS_V12_PAL_200.BIN --port-env PS2X_BENCH_IOP_CDLOG=1 --port-env PS2X_BENCH_IOP_SIFLOG=1 --port-env PS2X_BENCH_IOP_SPULOG=1 --port-env PS2X_BENCH_IOP_DUMP=Z:/home/harry/sc3-bench/runs/sc3_pal/bench_iop/iopram.bin --port-env PS2X_CONSOLE_TIMING=1 --port-env PS2X_PCSX2_LIKE=1 --port-env PS2X_CYCLE_LOG=1 --port-env SC3_NO_LOGO_SKIP=1 --port-env SC3_BENCH_REAL_SOFDEC=1 --port-env PS2X_BENCH_IPU=1 --port-env PS2X_STALL_FIELDS=0 --port-env SC3_LANGUAGE=console`.
     - La phase de la première vblank proposée par STEPS alterne d'une passe à l'autre (1 315 406, puis 1 307 214, puis 1 315 406) sans changer la première différence : à regarder avant de la prendre comme réglage.
     - Règle 5 : le mot 0x54e718 et la première différence sont dans la remontée.
+- Réponse au mainteneur (suite de l'issue #318, 30/12) : points à lui dire, arrêtés avec Harry avant de l'écrire :
+  1. option 2 retenue et faite : composant séparé, option CMake `BOZO_BENCH` désactivée par défaut, dossiers et cibles à part ;
+  2. le point d'accroche sur `iopClock()` : lui expliquer qu'avec le modèle actif ce n'est pas seulement le temps qui change, les services IOP natifs (`sif`, `pad`, `cd`, `mc`, `snd`) laissent la place aux modules de Sony exécutés par le modèle ; la forme du point d'accroche est décrite dans la spec, à coder après sa relecture ;
+  3. la vérification CI (build du banc, modèle désactivé = mêmes résultats qu'une build normale) : faite avant de répondre (job `bench-models`) ;
+  4. la variante en plugin : pas nécessaire ;
+  5. exécution du code de l'IOP : la défendre pour la précision, avec les chiffres (règles mesurées : 0,2 trame près ; modèle : films exacts) ; le BIOS est de toute façon requis pour PCSX2 et fourni par l'utilisateur du banc, rien n'est redistribué ;
+  6. la spécification `docs/specs/bench-models.md` : écrite avant de répondre, jointe pour relecture ;
+  7. origine : doc du matériel, code de PCSX2 lu comme documentation et utilisé pour les comparaisons, sans en reprendre le code ; la première version de travail de l'IPU contenait des fichiers de PCSX2 copiés, remplacée et retirée de l'historique avant toute PR ;
+  8. annoncer l'IPU du banc (décodeur MPEG côté EE), sous la même option.
