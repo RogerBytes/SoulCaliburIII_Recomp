@@ -3881,3 +3881,13 @@ Bilan le 21/12 à 20h, avec le planning.
     - aucune différence de compteur sur 1 273 vsyncs ;
     - mais à partir de la vblank 1 155 (60 trames après le début de la lecture, première image affichée), le portage tombe à environ 0,7 trame par seconde (1,5 à 3 s par image présentée). Cause côté hôte à trouver : le dessin par le jeu des images du film (ses propres envois au GS, que le moteur traite) est probable.
   - A858 lancé : même passe avec le profileur de l'hôte sur les secondes 62 à 92 (`PS2X_PROFILE_SECONDS`, ajouté au moteur en 59d7f32 : les images du jeu restent figées pendant un film, la plage par images ne s'y prête pas).
+  - A859 (moteur 54862b0, stderr tamponné) : plus de lenteur, 1 716 vblanks en 55 s. Le moteur arrête le portage à la vblank 1 716 : « no game frame ended for 600 fields ». Pendant un film du vrai Sofdec, le portage ne termine aucune image de jeu. Ajouté (moteur 18987a7) : `PS2X_STALL_FIELDS=<n>` règle cette garde (0 : jamais).
+  - A860 et A862 : passes arrêtées à la main. Leur journal du portage montait à 1,35 Go : 1 160 paires `di`/`ei` et 514 interruptions masquées de l'IPU par trame, écrites sous `PS2X_CYCLE_LOG`. Rien dans le banc ne lit ces lignes : elles ne s'écrivent plus qu'avec `PS2X_CYCLE_LOG_DI=1` (moteur c8bbb64).
+  - **A863 (30/12, moteur c8bbb64, portage a97838c) : les deux films sont exacts.** Passe complète en 306 s (20 796 vblanks), avec le vrai Sofdec du jeu, l'IPU du banc, `PS2X_NO_NATIVE=…,mpeg` et `PS2X_STALL_FIELDS=0` :
+    - aucune différence de compteur ni d'écran sur 3 700 vsyncs (3 552 valeurs du compteur), écran 0x31 au compteur 3 210 comme PCSX2 ;
+    - l'état de Sofdec change au même compteur que dans PCSX2 à chaque fois : THX 1 à 1 053, 2 à 1 096, 3 à 3 202, 0 à 3 208 ; intro 1 à 3 486, 2 à 3 529, 3 à 18 138, 0 à 18 144 ;
+    - les RPC de l'EE vers l'IOP sont les mêmes jusqu'à la vsync 18 400. Seules restent les attentes d'état du cdvd (0x579a40 fonction 4 : 15 358 contre 15 228) et les écarts du démarrage déjà connus ;
+    - première différence du mot de Sofdec : le troisième film (après l'écran titre) commence au compteur 18 566 dans le portage, 18 544 dans PCSX2.
+    - Le comptage des RPC prenait tout le portage contre PCSX2 jusqu'à la limite. Il s'arrête maintenant au compteur de PCSX2 à cette vsync (moteur 83ff35e).
+    - Règle 5 : la fin et le début de chaque film, ainsi que l'écran 0x31, sont dans la remontée (mot 0x54e718, première différence).
+  - A864 lancé : la même passe jusqu'à la vsync 20 000, pour la première différence après l'intro.
