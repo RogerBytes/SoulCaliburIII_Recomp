@@ -4519,7 +4519,11 @@ namespace sc3
         if (!g_state.ready)
             return;
         prepare(rdram, runtime);
+        const bool before = g_state.index.firstSector >= 0;
         g_state.index.locate(read);
+        static const bool trace = std::getenv("SC3_TRACE_CD") != nullptr;
+        if (trace && !before && g_state.index.firstSector >= 0)
+            std::fprintf(stderr, "[sc3:2d] ROOT.OLK found at sector %#llx\n", static_cast<unsigned long long>(g_state.index.firstSector));
     }
 
     void twoD::noteReadAfter(loads::DiscRead read)
