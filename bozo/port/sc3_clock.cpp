@@ -143,6 +143,16 @@ namespace sc3::clock
 
     uint32_t lines(PS2Runtime *runtime, R5900Context *ctx)
     {
+        // (30/12, bench) the engine's own count of the console's lines when it keeps one (PS2X_HSYNC_PCSX2): timer 3 as
+        // the game would read it, the BIOS's time included
+        if (bozo::port::hsyncLines(runtime))
+        {
+            const uint32_t count = static_cast<uint32_t>(bozo::port::lineTimer(runtime)) & kCountMask;
+            if (count == g_lastLines)
+                charge(runtime, ctx, bozo::port::cyclesToNextHblank(runtime));
+            g_lastLines = count;
+            return count;
+        }
         const uint64_t line = bozo::port::kernel(runtime).hblank();
         const uint64_t at = clockNow(runtime);
         const uint32_t count = static_cast<uint32_t>(at / line) & kCountMask;
