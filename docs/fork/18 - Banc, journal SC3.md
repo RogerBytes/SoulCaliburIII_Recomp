@@ -3873,3 +3873,11 @@ Bilan le 21/12 à 20h, avec le planning.
   - A851 : le vrai Sofdec passe en lecture (état 2) au compteur 1 096, comme PCSX2, et l'IPU décode. Mais le portage n'avance plus qu'à environ une demi-trame par seconde (vblank 1 402 au bout de 8 minutes). Passe arrêtée.
     - A852 et A853 (même passe, jusqu'au compteur 1 150, journal de l'IPU) n'ont pas lancé le portage : aucun dossier de passe, arrêt « STALL » après 600 s. Le jeu d'A851 tourne probablement encore sous Wine.
     - Règle 5 : la vitesse du portage (trames par seconde) se lit dans les lignes « [window] » du journal ; à ajouter à la remontée : une passe dont le portage tombe sous une trame par seconde est signalée (et arrêtée), au lieu d'être découverte à la main.
+  - A854 : commande `kill-port` de la file. A855 (journal de l'IPU) : l'IPU décode. Il y a 1 120 transferts du canal 3 par image (640 × 448 = 1 120 macroblocs), un macrobloc toutes les 1 300 cycles de l'EE, soit environ 0,3 trame par image : le décodage va à la bonne vitesse dans le temps de l'EE.
+    - Le détecteur de lenteur (moteur 2d06876) a arrêté la passe : « SLOW, 39 fields in 60 s ».
+  - A856 (profil de l'IOP) : de 2,2 à 2,4 s pour 50 trames jusqu'à la vblank 1 150 ; l'IOP n'y prend que 0,22 s.
+  - A857 (portage a97838c : l'image du film encore présentée pendant le sommeil de Sofdec) :
+    - les lectures du film et toutes les RPC de l'EE vers l'IOP sont maintenant les mêmes que dans PCSX2 jusqu'à la vsync 1 273 (cdvd 0x579090 et 0x579a40 au même compte, à une près) ;
+    - aucune différence de compteur sur 1 273 vsyncs ;
+    - mais à partir de la vblank 1 155 (60 trames après le début de la lecture, première image affichée), le portage tombe à environ 0,7 trame par seconde (1,5 à 3 s par image présentée). Cause côté hôte à trouver : le dessin par le jeu des images du film (ses propres envois au GS, que le moteur traite) est probable.
+  - A858 lancé : même passe avec le profileur de l'hôte sur les secondes 62 à 92 (`PS2X_PROFILE_SECONDS`, ajouté au moteur en 59d7f32 : les images du jeu restent figées pendant un film, la plage par images ne s'y prête pas).
