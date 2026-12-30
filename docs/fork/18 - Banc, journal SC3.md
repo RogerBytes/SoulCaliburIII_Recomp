@@ -3932,7 +3932,7 @@ Bilan le 21/12 à 20h, avec le planning.
   8. annoncer l'IPU du banc (décodeur MPEG côté EE), sous la même option.
 - Feuille de route vers la bêta du banc (30/12, arrêtée avec Harry) :
   1. finir le banc sur ce portage (SC3) : écart de la vsync 18 461, puis menus, puis combats ;
-  2. installation simple : un installeur pour Linux qui déploie toute la pile (conteneurs ou non, à trancher : la manette virtuelle uinput, l'affichage et le GPU, le son et Proton doivent rester accessibles) et les outils (PCSX2 AppImage, Proton, dépendances) ;
+  2. installation simple, même pour quelqu'un qui n'a pas l'habitude de Linux : un script de bootstrap (provisioning) qui déploie toute la pile (conteneurs ou non, à trancher : la manette virtuelle uinput, l'affichage et le GPU, le son et Proton doivent rester accessibles) et les outils (PCSX2 AppImage, Proton, dépendances) ;
   3. lancement guidé : le banc demande lui-même l'ISO, le portage et le BIOS (aujourd'hui dans le TOML du jeu et les options de la ligne de commande) ;
   4. essai sur un deuxième jeu, pour montrer que le banc n'est pas propre à SC3 ;
   5. PR vers le moteur en plusieurs parties (point d'accroche sur `iopClock()`, modèle de l'IOP, modèle de l'IPU, banc) une fois la bêta prête ;
