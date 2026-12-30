@@ -3897,3 +3897,10 @@ Bilan le 21/12 à 20h, avec le planning.
     - La langue : le portage donne celle de `SC3_LANGUAGE=fr` (le réglage console de l'OSD, 2). PCSX2 la prend de la NVM du BIOS du banc (`ReadOSDConfigParames` : config1 + 0xF, octet 2). Les octets 0x28F-0x291 de cette NVM valent 50 00 00, soit la langue 0 (japonais), que le jeu européen remplace sans doute par l'anglais.
     - Règle 5 : à ajouter à la remontée : la langue de l'OSD des deux côtés (PCSX2 : sa NVM ; le portage : son réglage) et les lectures du disque appariées par secteur après le premier écart (aujourd'hui arrêtées au premier).
   - A865 lancé : la même passe avec `SC3_LANGUAGE=en`, jusqu'à 18 600.
+  - A865 (`SC3_LANGUAGE=en`) : même lecture à 1 763 896, même première différence.
+  - A866 (moteur 82802fd : réglages de l'OSD lus dans la NVM de la console, comme PCSX2 ; `SC3_LANGUAGE=console`) : le portage prend bien la langue 0 de la NVM (`0x00000a00`), mais lit toujours 1 763 896 et la première différence reste à la vsync 18 461.
+    - La langue n'est donc pas la cause : en français, en anglais et avec la langue de la NVM, le portage lit le même secteur.
+    - Le premier écart des lectures est plus tôt, à la vsync 436 : PCSX2 lit 37 secteurs à 595 325, le portage 34 à 595 290, juste avant (595 290 + 34 = 595 324). C'est une lecture en flux (RPC 0x579a40 fonction 4), découpée autrement : la taille d'un morceau dépend de la place libre dans le tampon au moment de la lecture, donc du temps de l'IOP. L'écart de la vsync 18 410 est sans doute de même nature (même fichier, morceau suivant ou précédent).
+    - Piste suivante : le temps de l'IOP pendant ces lectures en flux (les écarts de cycles avant les lectures 74 à 97 sont dans la remontée).
+    - `SC3_LANGUAGE` reste à `fr` dans la file : sans effet sur cet écart.
+    - Règle 5 : la langue lue dans la NVM est dans le journal du portage (« [bench] the OSD settings from the console's NVM ») ; les lectures présentes d'un seul côté sont dans la remontée (ligne « disc sectors »).
