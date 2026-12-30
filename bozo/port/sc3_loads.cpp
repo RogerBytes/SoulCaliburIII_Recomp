@@ -7,6 +7,7 @@
 #include "sc3_textures.h"
 
 #include "bozo/ee/kernel.h"
+#include "bozo/fills.h"
 #include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
 
@@ -82,11 +83,21 @@ namespace sc3::loads
             meshes::noteReadBefore(rdram, read);
             twoD::noteReadBefore(rdram, read, runtime);
             loading::noteDiscRead();
+            // (30/12, bench) a read whose sectors come after sceCdRead returns (the game's own libcdvd on the bench's
+            // IOP): what was read noted once the engine says the buffer has come (bozo/fills.h)
+            const bool later = bozo::fills::deviceWrites() && !bozo::port::realTime(runtime);
+            if (later)
+                bozo::fills::watch(read.buffer, read.bytes(), [read] {
+                    meshes::noteReadAfter(read);
+                    twoD::noteReadAfter(read);
+                });
             // In real time only: a headless or pinned run keeps the library's drive time (its checks against the reference).
             if (bozo::port::realTime(runtime))
                 readInstant(rdram, ctx, runtime, read);
             else
                 bozo::port::callLibrary(runtime, ctx, addr::CdRead);
+            if (later)
+                return;
             meshes::noteReadAfter(read);
             twoD::noteReadAfter(read);
         }
