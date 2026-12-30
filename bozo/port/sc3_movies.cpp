@@ -373,8 +373,13 @@ namespace sc3::movies
                 // (28/12, bench) Sofdec's clock is its sound's, started a little after the playing state (engine cd.cpp)
                 const double now = (static_cast<double>(++m_ticks) - bozo::libs::sofdecClockDelayFields()) * field;
                 // (28/12, bench) the playing state's vblank: the first tick's vblank a field back (cd.cpp sofdecEndTicks)
+                // (30/12, A841: the reference's own vsyncs) the playing state's vblank is the first tick's own: PCSX2
+                // writes 2 at vsync 1242 (counter 1096) and its THX ends (3) at 3348, 2106 fields on; the rule from
+                // vsync 1242's IOP cycle gives the block seen 2105 fields after it (end 2106), from a field back 2104
+                // (end 2105, A692-A700 and A840: the THX a field early)
                 if (m_ticks == 1 && playVblankEe)
-                    m_playVblank = playVblankEe - fieldEe;
+                    m_playVblank = playVblankEe;
+                (void)fieldEe;
                 if (m_ticks == 1)
                     std::fprintf(stderr, "[sc3:movies] file %u: the first tick (EE cycle %llu)\n", m_file,
                                  static_cast<unsigned long long>(nowEe));
