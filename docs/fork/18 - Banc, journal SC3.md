@@ -3857,3 +3857,13 @@ Bilan le 21/12 à 20h, avec le planning.
   - Voie retenue pour la suite : garder le vrai Sofdec (lecture du disque, son par l'IOP, temps, arrêt bloquant, tout comme PCSX2) et ne fournir que le décodage des images. Deux façons :
     - une IPU dans le moteur, écrite d'après la documentation du PS2 : décodage MPEG par macrobloc (BDEC, IDEC, VDEC, FDEC), conversion de couleur (CSC), FIFO et DMA 3/4. Le code de PCSX2 est sous GPL et ne peut pas être copié ;
     - remplacer seulement le décodeur d'images de Sofdec (couche MPV, 0x3c7a98-0x3c82a0 au-dessus des fonctions IPU 0x3e6000-0x3edc00) par FFmpeg.
+  - A846 (vrai Sofdec, jusqu'à 3 700) : aucune différence sur 1 799 vsyncs. Ensuite, la boucle principale du jeu reste bloquée dans le film : plus aucune image de jeu pendant 600 trames, arrêt du portage. Sofdec attend le décodage de l'IPU.
+  - IPU du banc (moteur 39b4840, `PS2X_BENCH_IPU=1`) : l'IPU de PCSX2 et ses deux canaux DMA (3 depuis l'IPU, 4 vers l'IPU), repris tels quels des fichiers de la version de PCSX2 du banc (`runtime/bench_ipu/pcsx2/`, licence GPL de PCSX2 conservée, réservés au banc, jamais proposés tels quels). Une couche de liaison (`ipu_device.cpp`, `pcsx2_compat.h`) branche ces fichiers sur le moteur :
+    - registres de l'IPU 0x10002000-0x10002030, registres des canaux 3 et 4 ;
+    - départ et arrêt des canaux comme le `DmaExec` de PCSX2 ;
+    - événements de l'EE de PCSX2 (`CPU_INT`) sur les échéances natives du noyau ;
+    - interruptions DMAC et INTC (IPU = 8) ;
+    - mémoire de l'EE.
+    - Le vrai Sofdec du jeu décode ainsi ses images comme PCSX2, à son rythme. Son et lectures du disque passent par l'IOP émulé ; seul l'affichage du film n'est pas fait (le portage ne dessine pas encore les textures que le jeu envoie au GS pendant le film).
+    - Pas encore dans les sauvegardes d'état : une sauvegarde prise pendant un film ne repart pas.
+  - A847 lancé : vrai Sofdec et IPU du banc, jusqu'au compteur 3 700.
