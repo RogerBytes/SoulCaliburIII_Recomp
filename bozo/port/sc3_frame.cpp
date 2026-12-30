@@ -405,7 +405,16 @@ namespace sc3::frame
     {
         runtime.registerFunction(addr::InitSys, &initSys);
         runtime.registerFunction(addr::GsDrainWait, &gsDrainWait);
-        runtime.registerFunction(addr::PadSetCallback, &padSetCallback);
+        // (30/12, bench, A899: the game's own pad library (PS2X_NO_NATIVE with pad) asked padman for its SIF command
+        // mode there (padman's request 0x18, then the IOP's command 0x80000019 to the EE at each vblank); answered
+        // here, padman stayed in its DMA mode, the game's pad calls another way from the boot on) left to the game's
+        // own code when its pad library is
+        static const bool gamePad = [] {
+            const char *e = std::getenv("PS2X_NO_NATIVE");
+            return e && std::string(",").append(e).append(",").find(",pad,") != std::string::npos;
+        }();
+        if (!gamePad)
+            runtime.registerFunction(addr::PadSetCallback, &padSetCallback);
         runtime.registerFunction(addr::GsExecStoreImage, &gsDrainWait);
         runtime.registerFunction(addr::FrameKick, &frameKick);
         runtime.registerFunction(addr::OtWalk, &answered);
