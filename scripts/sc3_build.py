@@ -500,7 +500,7 @@ class Build:
         if step == 'extract':
             return fingerprint(prev('verify'), DISC_FILES, self.game)
         if step == 'configure':
-            return fingerprint(self.find_toolchain(), a.build_type, a.debug_info, a.no_input_assist, a.fetch_cache, self.ffmpeg_root,
+            return fingerprint(self.find_toolchain(), a.build_type, a.debug_info, a.no_input_assist, getattr(a, 'bench', False), a.fetch_cache, self.ffmpeg_root,
                                self.toolchain_key(), cmake_rc_flags(), ROOT, ENGINE, sys.executable, prev('extract'),
                                [file_stamp(os.path.join(ROOT, p)) for p in ('CMakeLists.txt', 'cmake/bozo.cmake', 'cmake/sc3_audio.cmake')])
         if step == 'tools':
@@ -767,6 +767,7 @@ class Build:
                '-DSC3_ELF=' + fwd(self.elf()), '-DSC3_DISC_DIR=' + fwd(self.disc_dir),
                '-DSC3_IRX_DIR=' + fwd(os.path.join(self.disc_dir, 'IRX')), '-DSC3_ISO=',
                '-DBOZO_BUILD_TOOLS=OFF', '-DBUILD_TESTING=OFF', '-DSC3_GUI_SUBSYSTEM=ON',
+               '-DBOZO_BENCH=' + ('ON' if getattr(self.args, 'bench', False) else 'OFF'),
                '-DPython3_EXECUTABLE=' + fwd(sys.executable),
                '-DCMAKE_C_COMPILER=' + self.tool('gcc'), '-DCMAKE_CXX_COMPILER=' + self.tool('g++'),
                '-DCMAKE_MAKE_PROGRAM=' + self.tool('ninja')] + cmake_rc_flags()
@@ -1110,6 +1111,8 @@ def main():
                     'the build kit, a player build; yes without it)')
     ap.add_argument('--no-input-assist', action='store_true', help='the USA 1.01 disc: build without Input Assist '
                     '(the Cheats tab\'s wider input windows) and its two hooks (cmake/bozo.cmake\'s SC3_INPUT_ASSIST)')
+    ap.add_argument('--bench', action='store_true', help='the comparison bench\'s build: the engine\'s bench models '
+                    '(its IOP and IPU, BOZO_BENCH) compiled in')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     ap.add_argument('--redo', choices=STEPS, help='run this step and the ones after it again')
     ap.add_argument('--stop-after', choices=STEPS, help='stop once this step is done')

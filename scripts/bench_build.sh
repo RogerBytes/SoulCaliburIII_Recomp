@@ -10,4 +10,4 @@ test -d "$ENGINE/.git" || git clone -q https://github.com/RogerBytes/BozoEngine 
 git -C "$ENGINE" fetch -q origin bench
 git -C "$ENGINE" checkout -qf FETCH_HEAD
 ISO="/c/Users/harry/Desktop/SoulCalibur III Arcade Edition PS2 PAL v0.3.iso"
-python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-bench --engine C:/sc3/bench-engine
+python scripts/sc3_build.py --kit C:/sc3/kit2 --disc "$ISO" --out C:/sc3/build-bench --engine C:/sc3/bench-engine --bench
