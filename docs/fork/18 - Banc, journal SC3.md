@@ -36,6 +36,7 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 21. Suivre l'ordre de la feuille de route validée, de la base vers la suite : films, puis menus, puis combats.
 22. Noms des demandes de la file : A001 à A999, puis B001, etc.
 23. Tout ce qui touche au débogage et aux tests est en anglais (noms, journaux, onglet Debug). La documentation du fork est en français.
+24. Une correction pour le banc se fait dans le banc ou dans le moteur, pas dans le portage. Quand le portage doit en tenir compte, le moteur lui fournit un service général (une annonce, une fonction), et le portage n'en fait qu'un usage minimal (30/12, demandé par Harry).
 
 ## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
 
@@ -4037,3 +4038,6 @@ Bilan le 21/12 à 20h, avec le planning.
   - Cause trouvée : le portage dessine la 2D (logos, fonds, livre) depuis son paquet `sc3_2d.pack`, en reconnaissant ce que le jeu lit sur le disque (`sc3_loads.cpp`, `noteReadAfter` juste après `sceCdRead`). Avec `PS2X_NO_NATIVE=cd`, `sceCdRead` est celui du jeu, sur l'IOP du banc : la lecture n'est finie que plus tard, et le portage regardait un tampon où les secteurs n'étaient pas encore arrivés. Rien n'était reconnu, rien n'était dessiné.
   - Correction (portage add9ee9) : quand la lecture finit après le retour de `sceCdRead` (`PS2X_NO_NATIVE` avec `cd`, ou `PS2X_CD_TIMED`), elle est notée quand `sceCdSync` dit le lecteur libre (adresse `CdSync` ajoutée), ou au plus tard à la lecture ou à la demande de fichier suivante. Le portage était déjà à jour avec le projet d'origine.
   - A908 : jusqu'à 1 200, pour voir les logos.
+  - A908 et A910 (avec `SC3_STATS=1` et `SC3_TRACE_CD=1`) : toujours aucun logo ; ROOT.OLK est bien trouvé, mais aucune feuille du paquet 2D n'est reconnue (« leaves bound 0 »), et les sprites des logos sont perdus (« screen sprites 0x110258: 181 lost (no block 181) »).
+  - Correction déplacée dans le moteur (règle 24) : les deux commits du portage (add9ee9 et la trace) annulés. Le moteur fournit `bozo/fills.h` : un portage demande à être prévenu quand un tampon de la RAM de l'EE a été entièrement écrit par un périphérique ; l'IOP du banc signale chaque transfert SIF0 (`fills::wrote`). Le portage n'en fait qu'un usage : dans `sc3_loads.cpp`, la lecture est notée quand le moteur dit que son tampon est rempli, au lieu de juste après `sceCdRead` (moteur et portage 9e4d8ec).
+  - A911 : jusqu'à 1 200, avec les statistiques de la 2D.
