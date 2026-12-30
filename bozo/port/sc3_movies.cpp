@@ -1336,6 +1336,13 @@ namespace sc3::movies
 
     void install(Registry &runtime)
     {
+        // (30/12, bench, A844) SC3_BENCH_REAL_SOFDEC=1: the game's own Sofdec left to run (no override), to see where it
+        // stops without an IPU (the films' IOP side: their sound, their disc reads, the blocking destroy)
+        if (const char *e = std::getenv("SC3_BENCH_REAL_SOFDEC"); e && *e == '1')
+        {
+            std::fprintf(stderr, "[sc3:movies] the game's own Sofdec (SC3_BENCH_REAL_SOFDEC)\n");
+            return;
+        }
         for (uint32_t address : addr::MwPlyStarts)
             runtime.registerFunction(address, &start);
         runtime.registerFunction(addr::MwPlyGetStat, &getStat);
