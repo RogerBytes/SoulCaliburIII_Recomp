@@ -415,8 +415,15 @@ namespace sc3::movies
             }
 
             // (27/12, bench) Sofdec's preparation: the film's clock still until `until` (EE cycles), its state 1 meanwhile
-            void prepareUntil(uint64_t until) { m_prepUntil = until; }
+            void prepareUntil(uint64_t until, uint64_t from = 0)
+            {
+                m_prepUntil = until;
+                m_prepFrom = from;
+            }
             bool preparing(uint64_t nowEe) const { return m_prepUntil != 0 && nowEe < m_prepUntil; }
+            // (30/12, A841) Sofdec's state word still 0 (created) before its first vblank: PCSX2 created at vsync 1198,
+            // preparing (1) from 1199; the port wrote 1 in the start's own field (counter 1052 against 1053)
+            bool created(uint64_t nowEe) const { return m_prepFrom != 0 && nowEe < m_prepFrom; }
             uint64_t base() const { return m_base; }
 
             bool frameInfo(bool alphaMovie, uint32_t &width, uint32_t &height, uint32_t &number)
@@ -877,7 +884,7 @@ namespace sc3::movies
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
             uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
             bool m_adxSeen = false;
-            uint64_t m_playVblank = 0, m_fieldEe = 0, m_endTicks = 0; // (28/12) the playing state's vblank, a field, the end
+            uint64_t m_playVblank = 0, m_fieldEe = 0, m_endTicks = 0, m_prepFrom = 0; // (28/12) the playing state's vblank, a field, the end
             uint64_t m_adxLength = 0; // (28/12) the sound's length in its ADX header (samples), 0 if not read
             uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
             // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
@@ -929,7 +936,7 @@ namespace sc3::movies
         {
             if (!sofdecPrep())
                 return;
-            const uint32_t state = player.preparing(nowEe) ? 1u : player.active() ? 2u : 3u;
+            const uint32_t state = player.created(nowEe) ? 0u : player.preparing(nowEe) ? 1u : player.active() ? 2u : 3u;
             if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
                 std::memcpy(word, &state, 4);
         }
@@ -944,11 +951,15 @@ namespace sc3::movies
             const uint64_t ready = bozo::libs::sofdecReadyAt(l, lbn);
             if (!ready)
                 return;
-            player.prepareUntil(ready);
-            const uint32_t state = 1u;
+            const uint64_t field = l.dispatcher() ? l.dispatcher()->kernel().field() : 0u;
+            // (30/12, A841) preparing from the next vblank on (Sofdec's server moves its state at the vsyncs), 0 until it
+            uint64_t from = l.dispatcher() ? l.dispatcher()->kernel().nextVblankStart() : 0u;
+            while (field && from <= now)
+                from += field;
+            player.prepareUntil(ready, from);
+            const uint32_t state = 0u;
             if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
                 std::memcpy(word, &state, 4);
-            const uint64_t field = l.dispatcher() ? l.dispatcher()->kernel().field() : 0u;
             std::fprintf(stderr, "[sc3:movies] handle 0x%x: Sofdec's preparation, lbn %u, ready in %.2f fields\n", handle, lbn,
                          field ? static_cast<double>(ready - now) / static_cast<double>(field) : 0.0);
         }
