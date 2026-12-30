@@ -958,7 +958,9 @@ namespace sc3::movies
                 return;
             const uint64_t field = l.dispatcher() ? l.dispatcher()->kernel().field() : 0u;
             // (30/12, A841) preparing from the next vblank on (Sofdec's server moves its state at the vsyncs), 0 until it
-            uint64_t from = l.dispatcher() ? l.dispatcher()->kernel().nextVblankStart() : 0u;
+            // (A842: from the next vblank's start, 1 shown a field late, counter 1054) from the end of the vblank under
+            // way or next: the frame after it writes 1, seen at the vblank after (PCSX2: created 1198, 1 at 1199)
+            uint64_t from = l.dispatcher() ? l.dispatcher()->kernel().nextVblankEnd() : 0u;
             while (field && from <= now)
                 from += field;
             player.prepareUntil(ready, from);
@@ -1078,8 +1080,22 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
+        // (30/12, A842, bench) the stop and the destroy, with the game's counter (PCSX2: stop at vsync 3354, the
+        // destroy's ADX RPC 0x409 at 3355, the next screen at 3356)
+        void noteCall(PS2Runtime *runtime, const char *what, uint32_t handle)
+        {
+            if (!sofdecPrep())
+                return;
+            uint32_t counter = 0;
+            if (const uint8_t *w = runtime->memory.hostPointer(0x473E08u, 4u))
+                std::memcpy(&counter, w, 4);
+            std::fprintf(stderr, "[sc3:movies] %s handle 0x%x at counter %u (EE cycle %llu)\n", what, handle, counter,
+                         static_cast<unsigned long long>(eeNow(runtime)));
+        }
+
         void stopCall(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
         {
+            noteCall(runtime, "stop", getRegU32(ctx, 4));
             stopPlayer(getRegU32(ctx, 4));
             if (sofdecPrep()) // (27/12, bench) Sofdec's state word back to 0 (stopped)
                 if (uint8_t *word = runtime->memory.hostPointer(getRegU32(ctx, 4) + 4u, 4u))
@@ -1178,9 +1194,14 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void destroy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        void destroy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t handle = getRegU32(ctx, 4);
+#ifdef SC3_HAVE_FFMPEG
+            noteCall(runtime, "destroy", handle);
+#else
+            (void)runtime;
+#endif
             stopPlayer(handle);
             if (auto *slot = memory::movieSlots(rdram).find(handle))
                 *slot = {};
