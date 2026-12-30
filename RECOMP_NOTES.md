@@ -80,7 +80,10 @@ For a table base plus a variable index, the generator tracks the original index
 through register copies and constant adjustments. A lookup inside the same record
 uses the native field and a byte offset. An index that leaves the record or crosses
 its boundary uses the normal segmented view. Quadword and partial-word accesses
-apply alignment after the complete effective address is known.
+apply alignment after adding the low bits of the displacement to the base.
+The memory layer binds the aligned span and gives the merge helper its byte
+lane. This preserves carries across word boundaries and 32-bit wraparound.
+Bases loaded from memory also use the record binding with a signed displacement.
 
 Stack slots use signed offsets from the block's incoming stack pointer. A copied
 pointer to a local keeps its frame binding even if later code replaces the stack
@@ -91,7 +94,7 @@ Frames spanning pages use segmented views, and custom resolvers still see each
 access. Resuming through a new invocation starts with an empty binding.
 
 The generator handles straight-line code and leaf routines with nested or sequential forward
-integer and floating-point branches, including several guards sharing an exit. Crossing branches, loops, more than 16 resume
+integer and floating-point branches, including several guards sharing an exit. Crossing branches, more than 16 resume
 targets or more than 32 conditional branches keep the original implementation.
 It evaluates the condition before the delay slot. An ordinary slot executes on both paths,
 while a branch-likely slot executes only on the taken path. A forward jump over the
@@ -101,6 +104,24 @@ views. For example, the texture scroll routine at 0x10B2F8 skips all four scratc
 when the second argument is zero. At a join, a register keeps its constant binding only if
 every path reaching the join agrees on its value. An early return runs its own delay slot
 and skips the rest of the routine.
+
+When forward branches cross, the generator emits one scope per straight-line
+block and uses local labels for the joins. Each edge carries the known register
+values and pending store count into its destination. The same rules apply to
+checkpoint setup and return paths. Backward jumps require a recognized loop.
+
+Single loops with a conditional backward branch use separate trials for setup,
+each iteration and cleanup. An optional initial guard can jump to cleanup.
+The branch samples its condition before the delay slot. Each iteration commits
+before the scheduler charges a taken branch. A yield resumes at the loop header
+without repeating setup. The differential tests bound execution with a cycle
+limit and require ordinary entry, resumption, a yield and a normal exit. Guarded
+loops must also exercise a bypass and a direct resume at cleanup.
+
+An iteration can contain forward branches. The final test and delay slot inherit
+the largest pending store count from those paths. Resuming at a label inside the
+iteration runs the original suffix once. The next iteration starts at the native
+loop header, with the same scheduler charge as a normal pass.
 
 For a straight-line routine ending in a tail call, the generator lifts the setup through
 the jump's delay slot. The setup may save and reload the return register. The trial keeps
@@ -114,7 +135,7 @@ transfer from a return even if the caller's link happens to equal the current PC
 Comparison mode checks the choice before a single shared dispatch. A failed trial
 discards its selection along with its writes.
 
-Chains of up to 16 direct calls execute one trial per block. Each block
+Chains of up to 16 calls execute one trial per block. Each block
 computes its link from the current PC and the distance to the next resume point. It
 commits before the scheduler checkpoint. A yield, changed PC or leaving thread skips
 the remaining blocks. Resumption enters the selected block with fresh bindings. A
@@ -126,20 +147,62 @@ written. The link and delay slot execute once after the join. Resuming at a
 label inside that setup executes the original suffix from that label and goes
 straight to its checkpoint. The next block can use native bindings again.
 
+The original dispatcher handles both fixed and register-sourced destinations.
+For a register call, setup captures the low word before changing the link or
+executing the delay slot. The trial returns that destination without changing
+the current PC. A shared checkpoint and dispatch use the captured value. The
+verifier compares destinations and argument state in call order, including
+chains that mix direct and indirect calls.
+
 The final block may use forward branches and early returns. A normal call or a
 resume at the last checkpoint runs the lifted block. A resume at a label inside
 that block enters the original suffix at that exact label, skipping both the
 earlier calls and any preceding branch effects.
 
-An initial guard may skip all checkpoints and enter shared cleanup. The trial
-samples the condition before its delay slot. On the bypass path it leaves the
-caller's link intact and the scheduler receives no call charge. The verifier
-requires a bypass and a path through every checkpoint.
+A guard at entry or between calls may skip the remaining checkpoints and enter
+shared cleanup or the final resume point. The trial samples the condition before
+its delay slot. A bypass preserves the current link and any cycles already charged.
+Only calls that reach a checkpoint incur its charge. Several blocks may branch
+to the same cleanup. The verifier requires a bypass from each guarded block
+and a path through every checkpoint. It seeds inputs by routine and
+memory pattern so adding cases cannot change the inputs for existing routines.
+
+An indirect call can also be guarded. The trial returns either the full 32-bit
+destination or a separate skip value above that range. The driver checks for a
+bypass before narrowing the destination, charging the scheduler or dispatching.
+
+A guard can also skip just the next checkpoint. The driver records the skipped
+instruction span for the following link calculation. The PC stays unchanged on
+the bypass. A direct resume starts with no skipped span. In either case the
+following call sees the same link, including in its delay slot.
 
 When a chain ends in a tail call, the last trial keeps the resume PC and restores
 the caller's link before dispatch. The final transfer is shared by the native and
 original paths. A scheduler stop or an early exit skips it. The verifier checks the
 destination against the source and counts the transfer on both paths.
+
+A routine can end in a tail call on every path. The route is selected before
+dispatch, even when two branches supply different arguments to the same callee.
+The verifier checks both argument sets and ignores unreachable fallthrough stubs.
+
+The last block can also select a tail call or return conditionally. Each destination
+has a route number in source order. The selected call sees the last resume PC,
+even when the block restores the caller's link. A normal return uses that link.
+Resuming at an internal label enters the original suffix and dispatches its selected
+route once. The verifier compares routes, arguments and destination order and
+checks that scheduler exits never dispatch a tail call.
+
+After binding memory, the generator drops unused constants and pointer calculations.
+Loads, stores, calculations with side effects and values visible at a block exit
+remain. When a register must retain a data or scratchpad pointer, the field supplies
+the address at register writeback. A base used with a signed 16-bit displacement
+rounds up when the low half begins at 0x8000. A bitwise OR uses an unadjusted base.
+These substitutions require a known word value and preserve the upper 64 bits of
+the register. A 32-bit store of a reconstructed pointer passes the data or scratchpad
+field to the memory layer. Only the store encodes the address in the record. Copies
+retain this binding until reassignment. Other store widths keep the scalar value.
+The generator recognizes BozoEngine's inert vector no-op, immediate Q wait
+and cache synchronization markers. Unrecognized statements keep the original code.
 
 Each path supports integer operations, signed shifts, conditional moves and up to 128 stores,
 including the return delay slot. Integer products and division use BozoEngine's helpers with
@@ -148,7 +211,9 @@ comparison bit and division flag. A branch samples the comparison bit before any
 in its delay slot. Each general or floating-point register definition becomes a local value.
 Loads see the bytes from earlier stores in the same trial, including reads spanning several writes.
 A later write inside a pending write replaces just those bytes. A wider store retires any writes it covers
-completely. A partial overlap with neither write containing the other discards the trial.
+completely. When a new write overlaps just one end of an earlier write, the trial
+retains the uncovered bytes at their original location. The pending pieces stay
+disjoint even when writes use different mirrors of the same memory.
 Left and right word and doubleword operations bind the aligned word and pass its contents
 and byte offset to BozoEngine's merge helpers. Both halves of a copy see pending writes,
 even when the two words lie on different heap pages. Quadword transfers round the effective

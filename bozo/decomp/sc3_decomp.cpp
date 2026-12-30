@@ -57,7 +57,12 @@ namespace sc3::decomp
 
     Memory::View Memory::record(const R5900Context &cpu, unsigned reg, int32_t displacement, uint32_t size)
     {
-        const uint32_t address = getRegU32(&cpu, reg) + displacement;
+        return record(getRegU32(&cpu, reg), displacement, size);
+    }
+
+    Memory::View Memory::record(uint32_t base, int32_t displacement, uint32_t size)
+    {
+        const uint32_t address = base + displacement;
         return bindings ? cached(bindings->record, address, size) : view(address, size);
     }
 
@@ -177,10 +182,16 @@ namespace sc3::decomp
                     store = stores[count];
                 continue;
             }
-            if (start < prior + store.size && prior < start + size)
+            if (prior < start && start < prior + store.size)
             {
-                valid = false;
-                return;
+                store.size = static_cast<uint32_t>(start - prior);
+            }
+            else if (start < prior && prior < start + size)
+            {
+                const auto covered = static_cast<uint32_t>(start + size - prior);
+                store.target = View::shifted(store.target, covered);
+                store.size -= covered;
+                std::memmove(store.bytes, store.bytes + covered, store.size);
             }
         }
         if (count == PendingStores::capacity)
@@ -230,8 +241,8 @@ namespace sc3::decomp
         const auto srcDirections = memory.view<sizeof(MeshSetup::lightDirections)>(Scratchpad<directions>{});
         const auto srcColours = memory.view<sizeof(MeshSetup::lightColours)>(Scratchpad<colours>{});
         const uint32_t header = getRegU32(&cpu, 4);
-        const auto dstDirections = memory.view(header + 0x40u, sizeof(MeshSetup::lightDirections));
-        const auto dstColours = memory.view((header + 0x80u) & ~15u, sizeof(MeshSetup::lightColours));
+        const auto dstDirections = memory.record(cpu, 4, 0x40, sizeof(MeshSetup::lightDirections));
+        const auto dstColours = memory.aligned<16>(cpu, 4, 0, 0x80, sizeof(MeshSetup::lightColours));
         for (uint32_t i = 0; i < sizeof(MeshSetup::lightDirections); i += 8)
         {
             const auto pair = memory.read<uint64_t>(srcDirections, i);
@@ -246,9 +257,9 @@ namespace sc3::decomp
             memory.write(dstColours, i * 16, row);
         }
         setRegU32(&cpu, 4, header + 0x80u);
-        setRegU32(&cpu, 6, bozo::kScratchpadAt + directions);
+        Scratchpad<directions>::writeAddress(cpu, 6);
         setRegU32(&cpu, 7, header + 0x40u);
-        setRegU32(&cpu, 8, bozo::kScratchpadAt + colours);
+        Scratchpad<colours>::writeAddress(cpu, 8);
     }
 
     struct RingHeader
@@ -260,31 +271,31 @@ namespace sc3::decomp
 
     void pushRing16(Memory &memory, R5900Context &cpu)
     {
-        const auto ring = memory.view(getRegU32(&cpu, 4), sizeof(RingHeader));
+        const auto ring = memory.record(cpu, 4, 0, sizeof(RingHeader));
         const auto cursor = memory.read<uint16_t>(ring, offsetof(RingHeader, cursor));
         const auto mask = memory.read<uint16_t>(ring, offsetof(RingHeader, mask));
         const auto data = memory.read<uint32_t>(ring, offsetof(RingHeader, data));
         const auto previous = static_cast<int16_t>((cursor - 1u) & mask);
-        const uint32_t slot = data + previous * 2;
-        memory.write<uint16_t>(memory.view(slot, 2), 0, getRegU32(&cpu, 5));
+        const auto displacement = previous * 2;
+        memory.write<uint16_t>(memory.record(data, displacement, sizeof(uint16_t)), 0, getRegU32(&cpu, 5));
         memory.write<uint16_t>(ring, offsetof(RingHeader, cursor), previous);
-        setReturnU32(&cpu, slot);
+        setReturnU32(&cpu, data + displacement);
         setRegU32(&cpu, 3, previous);
         setRegU32(&cpu, 6, data);
     }
 
     void popRing16(Memory &memory, R5900Context &cpu)
     {
-        const auto ring = memory.view(getRegU32(&cpu, 4), sizeof(RingHeader));
+        const auto ring = memory.record(cpu, 4, 0, sizeof(RingHeader));
         const auto cursor = memory.read<int16_t>(ring, offsetof(RingHeader, cursor));
         const auto data = memory.read<uint32_t>(ring, offsetof(RingHeader, data));
         const auto mask = memory.read<uint16_t>(ring, offsetof(RingHeader, mask));
-        const uint32_t slot = data + cursor * 2;
+        const auto displacement = cursor * 2;
         const auto next = static_cast<uint16_t>((cursor + 1) & mask);
-        const auto value = memory.read<int16_t>(memory.view(slot, 2), 0);
+        const auto value = memory.read<int16_t>(memory.record(data, displacement, sizeof(int16_t)), 0);
         memory.write(ring, offsetof(RingHeader, cursor), next);
         setReturnS32(&cpu, value);
-        setRegU32(&cpu, 3, slot);
+        setRegU32(&cpu, 3, data + displacement);
         setRegU32(&cpu, 5, next);
         setRegU32(&cpu, 6, cursor + 1);
     }
@@ -295,7 +306,7 @@ namespace sc3::decomp
         const uint32_t block = getRegU32(&cpu, 4);
         const uint32_t payload = block + sizeof(HeapBlock);
         const uint32_t previous = getRegU32(&cpu, 8);
-        const auto header = memory.view(block, sizeof(HeapBlock));
+        const auto header = memory.record(cpu, 4, 0, sizeof(HeapBlock));
         setReturnU64(&cpu, tag);
         cpu.r[3].ud[0] = bozo::sx32(payload);
         memory.write(header, offsetof(HeapBlock, tag), tag);
@@ -306,19 +317,19 @@ namespace sc3::decomp
         memory.write(header, offsetof(HeapBlock, previous), previous);
         memory.write(header, offsetof(HeapBlock, next), 0u);
         if (getRegU64(&cpu, 8))
-            memory.write(memory.view(previous, sizeof(HeapBlock)), offsetof(HeapBlock, next), block);
+            memory.write(memory.record(cpu, 8, 0, sizeof(HeapBlock)), offsetof(HeapBlock, next), block);
     }
 
     void unlinkHeapBlock(Memory &memory, R5900Context &cpu)
     {
         using sc3::memory::HeapBlock;
-        const auto block = memory.view(getRegU32(&cpu, 4), sizeof(HeapBlock));
+        const auto block = memory.record(cpu, 4, 0, sizeof(HeapBlock));
         const auto previous = memory.read<uint32_t>(block, offsetof(HeapBlock, previous));
         if (previous)
         {
             const auto next = memory.read<uint32_t>(block, offsetof(HeapBlock, next));
             setReturnU32(&cpu, next);
-            memory.write(memory.view(previous, sizeof(HeapBlock)), offsetof(HeapBlock, next), next);
+            memory.write(memory.record(previous, 0, sizeof(HeapBlock)), offsetof(HeapBlock, next), next);
         }
         const auto next = memory.read<uint32_t>(block, offsetof(HeapBlock, next));
         setRegU32(&cpu, 3, next);
@@ -326,7 +337,7 @@ namespace sc3::decomp
         {
             const auto link = memory.read<uint32_t>(block, offsetof(HeapBlock, previous));
             setReturnU32(&cpu, link);
-            memory.write(memory.view(next, sizeof(HeapBlock)), offsetof(HeapBlock, previous), link);
+            memory.write(memory.record(next, 0, sizeof(HeapBlock)), offsetof(HeapBlock, previous), link);
         }
     }
 
@@ -343,13 +354,13 @@ namespace sc3::decomp
     {
         using memory::HeapState;
         constexpr HeapField<offsetof(HeapState, cursor)> cursor;
-        const auto heap = trial.view(getRegU32(&cpu, 4), sizeof(HeapState));
+        const auto heap = trial.record(cpu, 4, 0, sizeof(HeapState));
         const uint32_t start = trial.read<uint32_t>(heap, offsetof(HeapState, top))
                                    ? trial.read<uint32_t>(cursor)
                                    : trial.read<uint32_t>(heap, offsetof(HeapState, begin));
         const uint32_t end = start + getRegU32(&cpu, 5);
         setReturnU32(&cpu, start);
-        setRegU32(&cpu, 3, cursor.guestAddress());
+        cursor.writeAddress(cpu, 3);
         setRegU32(&cpu, 4, end);
         trial.write(cursor, end);
     }
@@ -360,12 +371,12 @@ namespace sc3::decomp
         if (getRegU64(&cpu, 5) != 0xffffu)
             return;
         constexpr HeapField<0> allocator;
-        setReturnU32(&cpu, allocator.guestAddress() & 0xffff0000u);
+        allocator.writeBase(cpu, 2);
         if (getRegU64(&cpu, 4) != 1)
             return;
 
-        setReturnU32(&cpu, allocator.guestAddress());
-        setRegU32(&cpu, 3, allocator.guestAddress() - 0x60u);
+        allocator.writeAddress(cpu, 2);
+        DataField<memory::heapStateBase - memory::dataBase - 0x60>::writeAddress(cpu, 3);
         if (auto *state = nativeHeap(trial))
         {
             state->reset([&]<typename T>(T &field, uint32_t value) { trial.assign(field, static_cast<T>(value)); });
@@ -381,8 +392,8 @@ namespace sc3::decomp
 
     void colourLerp(Memory &memory, R5900Context &cpu)
     {
-        const auto first = memory.read<Vu0Vector>(getRegU32(&cpu, 5) & ~15u);
-        const auto second = memory.read<Vu0Vector>(getRegU32(&cpu, 6) & ~15u);
+        const auto first = memory.read<Vu0Vector>(memory.aligned<16>(cpu, 5, 0, 0, sizeof(Vu0Vector)), 0);
+        const auto second = memory.read<Vu0Vector>(memory.aligned<16>(cpu, 6, 0, 0, sizeof(Vu0Vector)), 0);
         const auto weight = bozo::vu0::broadcast(cpu.fu[12]);
         setReturnU64(&cpu, getRegU64(&cpu, 4));
         setRegU32(&cpu, 3, cpu.fu[12]);
@@ -391,13 +402,13 @@ namespace sc3::decomp
         bozo::vu0::mul(&cpu, cpu.vu0_acc, first, bozo::vu0::bc(cpu.vu0_vf[0], 3), 15);
         bozo::vu0::msub(&cpu, cpu.vu0_acc, cpu.vu0_acc, first, weight, 15);
         bozo::vu0::madd(&cpu, cpu.vu0_vf[1], cpu.vu0_acc, second, weight, 15);
-        memory.write(getRegU32(&cpu, 4) & ~15u, cpu.vu0_vf[1]);
+        memory.write(memory.aligned<16>(cpu, 4, 0, 0, sizeof(Vu0Vector)), 0, cpu.vu0_vf[1]);
     }
 
-    static unsigned execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+    static uint64_t execute(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                             Original original, Guarded guarded, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
-        const auto reference = [&]() -> unsigned {
+        const auto reference = [&]() -> uint64_t {
             if (guarded)
                 return guarded(ram, ctx, rt, entry);
             original(ram, ctx, rt, entry);
@@ -412,9 +423,9 @@ namespace sc3::decomp
         Memory memory{ram};
         memory.bindings = bindings;
         leaf(memory, result);
-        if (memory.transfer || exit == Exit::Tail)
+        if (exit == Exit::Tail || (exit == Exit::Return && memory.transfer))
             result.pc = address;
-        else if (exit == Exit::Return)
+        else if (exit == Exit::Return || (exit == Exit::Dispatch && !memory.transfer))
             result.pc = getRegU32(&result, 31);
         if (selected == Mode::Check)
         {
@@ -449,7 +460,7 @@ namespace sc3::decomp
         execute(address, ram, ctx, rt, entry, original, nullptr, leaf, exit, bindings);
     }
 
-    unsigned runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
+    uint64_t runGuarded(uint32_t address, uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t entry,
                         Guarded original, Leaf leaf, Exit exit, Memory::Bindings *bindings)
     {
         return execute(address, ram, ctx, rt, entry, nullptr, original, leaf, exit, bindings);
