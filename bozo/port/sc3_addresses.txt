@@ -175,7 +175,6 @@ AdxmVsyncSleepReturn   0x003F0F60 0x003F6500 0x003F6630
 GsExecStoreImage       0x00420370 0x00425860 0x00425990
 PadSetCallback         0x00422F20 0x00428410 0x00428540
 CdRead                 0x00424E28 0x0042A318 0x0042A448
-CdSync                 0x004243F0 0x004298E0 0x00429A10  # sceCdSync(mode): 0 once the last read has ended
 InitSysRest            0x00440610 0x00445AD0 0x00445C10  # the guest part of _InitSys
 InitThread             0x00437D78 0x0043D238 0x0043D378  # libkernel's: its topThread (thread 2), the main thread at priority 1
 InitSys                0x00440860 0x00445D20 0x00445E60
