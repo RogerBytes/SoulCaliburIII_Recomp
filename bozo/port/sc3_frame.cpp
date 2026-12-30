@@ -313,6 +313,10 @@ namespace sc3::frame
             // (30/12, bench, A844) with the game's own Sofdec (SC3_BENCH_REAL_SOFDEC=1) its own vsync sleep: the frame
             // ended here without one, the film's loop ran 30 frames a field and Sofdec's server never read its film
             static const bool realSofdec = [] { const char *e = std::getenv("SC3_BENCH_REAL_SOFDEC"); return e && *e == '1'; }();
+            // (30/12, A851-A856) the picture still presented there: without it the renderer held each film picture a
+            // second (its present hold), half a field a second
+            if (realSofdec && getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
+                ot::presentAlone();
             if (!realSofdec && getRegU32(ctx, 31) == addr::AdxmVsyncSleepReturn && caller == addr::MovieFrameWaitReturn)
             {
                 ot::presentAlone();
