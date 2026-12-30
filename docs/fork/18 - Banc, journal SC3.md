@@ -3866,6 +3866,7 @@ Bilan le 21/12 à 20h, avec le planning.
     - mémoire de l'EE.
     - Le vrai Sofdec du jeu décode ainsi ses images comme PCSX2, à son rythme. Son et lectures du disque passent par l'IOP émulé ; seul l'affichage du film n'est pas fait (le portage ne dessine pas encore les textures que le jeu envoie au GS pendant le film).
     - Pas encore dans les sauvegardes d'état : une sauvegarde prise pendant un film ne repart pas.
+    - (30/12) Cette première version contenait du code GPL copié de PCSX2 : elle a été remplacée (voir A867-A870) et retirée de l'historique de la branche bench du moteur.
   - A847 lancé : vrai Sofdec et IPU du banc, jusqu'au compteur 3 700.
   - A847 (IPU du banc) : même blocage qu'A846. A848, avec le journal de l'IPU (`PS2X_BENCH_IPU_LOG=1`) : le thread de Sofdec attend dans la bibliothèque MPEG du SDK (`sceMpeg*`, `sceIpuInit`), que le moteur remplace (attente « mpeg » du noyau). Le CRI de SC3 décode par la libmpeg de Sony.
   - A849 (`PS2X_NO_NATIVE` avec `mpeg` et `io`) : la libdma du jeu écrit des registres que le moteur ne connaît pas (0x10008080, `sceDmaReset`), arrêt au démarrage. libdma reste native : ses appels sur les canaux 3 et 4 vont maintenant à l'IPU du banc (moteur 1ecda7b).
@@ -3904,3 +3905,14 @@ Bilan le 21/12 à 20h, avec le planning.
     - Piste suivante : le temps de l'IOP pendant ces lectures en flux (les écarts de cycles avant les lectures 74 à 97 sont dans la remontée).
     - `SC3_LANGUAGE` reste à `fr` dans la file : sans effet sur cet écart.
     - Règle 5 : la langue lue dans la NVM est dans le journal du portage (« [bench] the OSD settings from the console's NVM ») ; les lectures présentes d'un seul côté sont dans la remontée (ligne « disc sectors »).
+
+- Licence (30/12) : du code GPL de PCSX2 avait été copié dans la branche bench du moteur (MIT) : `runtime/bench_ipu/pcsx2/` et sa couche de liaison. Nettoyage :
+  - l'IPU du banc est réécrite (`runtime/bench_ipu/ipu_device.cpp`, `ipu_vlc.cpp`) : tables de la norme MPEG-2 (annexe B), code de PCSX2 lu comme documentation pour le comportement et les temps, aucun passage recopié. Comparée à l'ancienne sur environ 1 600 scénarios aléatoires (commandes, DMA, FIFO, réinitialisations) : registres, événements, interruptions et images décodées identiques ;
+  - les parties de l'IOP trop proches de PCSX2 sont réécrites de la même façon : temps du lecteur (`iop_cdvd`), manette et authentification de la carte mémoire (`iop_sio2`), processeur de son (`iop_spu2`). Résultats identiques (tests différentiels) ;
+  - comparaison de code avec les sources de PCSX2 (séquences de 14 éléments) : plus rien en commun, hormis des constantes (tables de la norme, coefficients du matériel) et des tournures banales ;
+  - l'ancien code GPL est retiré de tout l'historique de la branche bench du moteur (push forcé). Les numéros de commits du moteur cités dans cette doc entre 39b4840 et 286e267 ne correspondent plus.
+- Composant séparé (30/12, demande du mainteneur) : l'IOP et l'IPU du banc ne sont compilés qu'avec l'option CMake `BOZO_BENCH` (désactivée par défaut). Le script de build du portage a l'option `--bench`, que la build du banc utilise (`scripts/bench_build.sh`).
+- Mises à jour d'origine (30/12) : moteur 0.7.120 (20 commits) et portage (64 commits) fusionnés dans les branches bench. Les patchs du portage sur `panel.cpp` et `texture_replace.cpp` sont réalignés sur 0.7.120, et les sources du moteur recopiées par le portage trouvent les en-têtes voisins de leur original (`panel_layout.h`).
+  - A867 et A868 : build du jeu en échec (patchs du portage, puis `panel_layout.h` introuvable). A869 : récupération du journal de compilation du VM (`build.py --get`).
+  - A870 lancé : la passe des films (jusqu'à 18 600) avec la nouvelle IPU, pour vérifier que les films restent exacts (première différence attendue à la vsync 18 461, comme A866).
+  - Règle 5 : les échecs de build sont dans la remontée de la file ; le journal complet du VM se récupère par `build.py --get`.
