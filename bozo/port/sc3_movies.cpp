@@ -16,7 +16,6 @@
 
 
 #include "bozo/audio/port_stream.h"
-#include "bozo/ee/dispatcher.h"
 #include "bozo/libs/cd.h"
 #include "bozo/libs/libraries.h"
 #include "bozo/render/renderer.h"
@@ -77,7 +76,6 @@ namespace sc3::movies
 #ifdef SC3_HAVE_FFMPEG
         PS2Runtime *g_runtime = nullptr;
 
-        constexpr int32_t kMwPlyStatPrep = 1; // (27/12, bench) Sofdec's MWE_PLY_STAT_PREP
         constexpr int32_t kMwPlyStatPlaying = 2;
         constexpr uint32_t kMovieAfsPartition = 1u;
 
@@ -365,24 +363,9 @@ namespace sc3::movies
             // full-screen film, wait for the decoder to be ahead; in real time a preview (a movie in a texture) does not: the
             // mode menu starts one at each move of the cursor, and the game waited for 8 pictures and half a second of sound
             // each time (frames of 20 to 30 ms, the game's sound starved: it crackled while the cursor was held).
-            void setField(uint64_t fieldEe) { m_fieldEe = fieldEe; }
-            void update(double field, bool realTime, uint64_t nowEe, uint64_t playVblankEe = 0, uint64_t fieldEe = 0)
+            void update(double field, bool realTime)
             {
-                if (preparing(nowEe))
-                    return; // (27/12, bench) Sofdec still filling its buffer: no picture, the film's clock not started
-                // (28/12, bench) Sofdec's clock is its sound's, started a little after the playing state (engine cd.cpp)
-                const double now = (static_cast<double>(++m_ticks) - bozo::libs::sofdecClockDelayFields()) * field;
-                // (28/12, bench) the playing state's vblank: the first tick's vblank a field back (cd.cpp sofdecEndTicks)
-                // (30/12, A841: the reference's own vsyncs) the playing state's vblank is the first tick's own: PCSX2
-                // writes 2 at vsync 1242 (counter 1096) and its THX ends (3) at 3348, 2106 fields on; the rule from
-                // vsync 1242's IOP cycle gives the block seen 2105 fields after it (end 2106), from a field back 2104
-                // (end 2105, A692-A700 and A840: the THX a field early)
-                if (m_ticks == 1 && playVblankEe)
-                    m_playVblank = playVblankEe;
-                (void)fieldEe;
-                if (m_ticks == 1)
-                    std::fprintf(stderr, "[sc3:movies] file %u: the first tick (EE cycle %llu)\n", m_file,
-                                 static_cast<unsigned long long>(nowEe));
+                const double now = static_cast<double>(++m_ticks) * field;
                 std::unique_lock<std::mutex> lock(m_mutex);
                 if (!m_active)
                     return;
@@ -418,18 +401,6 @@ namespace sc3::movies
                 updateEndLocked();
                 return m_active;
             }
-
-            // (27/12, bench) Sofdec's preparation: the film's clock still until `until` (EE cycles), its state 1 meanwhile
-            void prepareUntil(uint64_t until, uint64_t from = 0)
-            {
-                m_prepUntil = until;
-                m_prepFrom = from;
-            }
-            bool preparing(uint64_t nowEe) const { return m_prepUntil != 0 && nowEe < m_prepUntil; }
-            // (30/12, A841) Sofdec's state word still 0 (created) before its first vblank: PCSX2 created at vsync 1198,
-            // preparing (1) from 1199; the port wrote 1 in the start's own field (counter 1052 against 1053)
-            bool created(uint64_t nowEe) const { return m_prepFrom != 0 && nowEe < m_prepFrom; }
-            uint64_t base() const { return m_base; }
 
             bool frameInfo(bool alphaMovie, uint32_t &width, uint32_t &height, uint32_t &number)
             {
@@ -491,10 +462,9 @@ namespace sc3::movies
                 if (m_reported)
                     return;
                 m_reported = true;
-                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s), %llu fields, sound %llu frames (%llu decoded)\n", m_file, m_width,
-                             m_height, m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
-                             m_now > 0.0 ? m_number / m_now : 0.0, static_cast<unsigned long long>(m_ticks),
-                             static_cast<unsigned long long>(m_audioTotal), static_cast<unsigned long long>(m_audioRaw));
+                std::fprintf(stderr, "[sc3:movies] file %u %ux%u%s%s: %u pictures, clock %.2f s (%.2f/s)\n", m_file, m_width, m_height,
+                             m_fullScreen ? " full screen" : " texture", m_loop ? " loop" : "", m_number, m_now,
+                             m_now > 0.0 ? m_number / m_now : 0.0);
             }
 
             bool fullLocked() const
@@ -523,31 +493,8 @@ namespace sc3::movies
 
             void updateEndLocked()
             {
-                // (28/12, bench) with Sofdec's preparation, its end: the film's clock past its sound's length (Sofdec's clock
-                // is the sound's), not the mixer's last sample taken
-                // Sofdec's length: its ADX header's samples (else those decoded), past by a margin (engine cd.cpp)
-                // (28/12, A684-A690) the IOP driver's last block seen: the field Sofdec ends at (engine cd.cpp), the
-                // blocks' grid set from the driver's start; without it (no grid yet) the clock past the length by its
-                // margin as before
-                bool soundDone = m_audio.empty();
-                if (bozo::libs::sofdecPreparation() && m_hasAudio)
+                if (m_active && m_decoderDone && m_frames.empty() && m_audio.empty())
                 {
-                    const uint64_t length = m_adxLength ? m_adxLength : m_audioTotal;
-                    if (!m_endTicks && m_playVblank)
-                    {
-                        m_endTicks = bozo::libs::sofdecEndTicks(m_playVblank, m_fieldEe, length);
-                        if (m_endTicks)
-                            std::fprintf(stderr, "[sc3:movies] file %u: the sound's last block seen %llu fields after the playing state\n",
-                                         m_file, static_cast<unsigned long long>(m_endTicks));
-                    }
-                    soundDone = m_endTicks ? m_ticks >= m_endTicks
-                                           : m_now * kRate >= static_cast<double>(length) + bozo::libs::sofdecEndMarginSamples();
-                }
-                if (m_active && m_decoderDone && m_frames.empty() && soundDone)
-                {
-                    // (30/12, bench, A838) the film's end: its tick, where the comparison places it
-                    std::fprintf(stderr, "[sc3:movies] file %u ends at tick %llu (the sound's end at tick %llu)\n", m_file,
-                                 static_cast<unsigned long long>(m_ticks), static_cast<unsigned long long>(m_endTicks));
                     m_active = false;
                     clearBackdropLocked();
                 }
@@ -681,29 +628,6 @@ namespace sc3::movies
                             swr_init(resampler) < 0)
                             swr_free(&resampler);
                     }
-                    if (audio && bozo::libs::sofdecPreparation())
-                    {
-                        const AVStream *as = format->streams[audioIndex];
-                        const AVStream *vs = videoIndex >= 0 ? format->streams[videoIndex] : nullptr;
-                        std::fprintf(stderr, "[sc3:movies] file %u sound: %d Hz, %d channel(s), start %lld duration %lld (%d/%d), "
-                                             "pictures start %lld duration %lld (%d/%d)\n", m_file, audio->sample_rate,
-                                     audio->ch_layout.nb_channels, static_cast<long long>(as->start_time),
-                                     static_cast<long long>(as->duration), as->time_base.num, as->time_base.den,
-                                     vs ? static_cast<long long>(vs->start_time) : -1LL, vs ? static_cast<long long>(vs->duration) : -1LL,
-                                     vs ? vs->time_base.num : 0, vs ? vs->time_base.den : 0);
-                        // its ADX header (the codec's extradata): the sound's length in samples at 0x0C, big-endian
-                        const AVCodecParameters *ap = as->codecpar;
-                        if (ap->extradata && ap->extradata_size >= 16)
-                        {
-                            const uint8_t *h = ap->extradata;
-                            std::fprintf(stderr, "[sc3:movies] file %u ADX header: %d bytes, offset %u, samples %u\n", m_file,
-                                         ap->extradata_size, (h[2] << 8u) | h[3],
-                                         (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15]);
-                        }
-                        else
-                            std::fprintf(stderr, "[sc3:movies] file %u ADX header: none (%d bytes)\n", m_file,
-                                         ap->extradata_size);
-                    }
                     std::lock_guard<std::mutex> lock(m_mutex);
                     m_hasAudio = resampler != nullptr;
                     m_opened = true;
@@ -778,7 +702,6 @@ namespace sc3::movies
                 {
                     while (avcodec_receive_frame(audio, frame) == 0)
                     {
-                        m_audioRaw += static_cast<uint64_t>(frame->nb_samples);
                         const int capacity = swr_get_out_samples(resampler, frame->nb_samples);
                         std::vector<int16_t> pcm(static_cast<size_t>(std::max(capacity, 0)) * 2u);
                         uint8_t *planes[1] = {reinterpret_cast<uint8_t *>(pcm.data())};
@@ -796,7 +719,6 @@ namespace sc3::movies
                             continue;
                         std::lock_guard<std::mutex> lock(m_mutex);
                         m_audio.insert(m_audio.end(), pcm.begin() + from * 2, pcm.begin() + produced * 2);
-                        m_audioTotal += static_cast<uint64_t>(produced - from);
                     }
                 };
                 while (video && waitForRoom() && av_read_frame(format, packet) >= 0)
@@ -804,48 +726,13 @@ namespace sc3::movies
                     if (packet->stream_index == videoIndex && avcodec_send_packet(video, packet) >= 0)
                         drainVideo();
                     else if (resampler && packet->stream_index == audioIndex && avcodec_send_packet(audio, packet) >= 0)
-                    {
-                        // (28/12, bench) the ADX header at the sound's start (0x8000, its length in samples at 0x0C)
-                        if (!m_adxSeen && bozo::libs::sofdecPreparation() && packet->size >= 16)
-                        {
-                            const uint8_t *h = packet->data;
-                            if (h[0] == 0x80 && h[1] == 0x00)
-                            {
-                                std::lock_guard<std::mutex> lock(m_mutex);
-                                m_adxLength = (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15];
-                            }
-                            std::fprintf(stderr, "[sc3:movies] file %u first sound packet: %02x%02x, samples %u\n", m_file, h[0], h[1],
-                                         (static_cast<uint32_t>(h[12]) << 24) | (h[13] << 16) | (h[14] << 8) | h[15]);
-                        }
-                        m_adxSeen = true;
                         drainAudio();
-                    }
                     av_packet_unref(packet);
                 }
                 if (video && !m_quit)
                 {
                     avcodec_send_packet(video, nullptr);
                     drainVideo();
-                }
-                // (28/12) the sound's end too: what the decoder and the resampler still held (the film's last samples were
-                // left out: THX 1 683 232 frames here, more than 1 683 783 played by Sofdec in PCSX2)
-                if (resampler && !m_quit)
-                {
-                    avcodec_send_packet(audio, nullptr);
-                    drainAudio();
-                    const int capacity = swr_get_out_samples(resampler, 0);
-                    if (capacity > 0)
-                    {
-                        std::vector<int16_t> pcm(static_cast<size_t>(capacity) * 2u);
-                        uint8_t *planes[1] = {reinterpret_cast<uint8_t *>(pcm.data())};
-                        const int produced = swr_convert(resampler, planes, capacity, nullptr, 0);
-                        if (produced > 0)
-                        {
-                            std::lock_guard<std::mutex> lock(m_mutex);
-                            m_audio.insert(m_audio.end(), pcm.begin(), pcm.begin() + produced * 2);
-                            m_audioTotal += static_cast<uint64_t>(produced);
-                        }
-                    }
                 }
                 if (!video)
                     std::fprintf(stderr, "[sc3:movies] file %u: cannot decode the SFD\n", m_file);
@@ -887,14 +774,6 @@ namespace sc3::movies
             std::mutex m_mutex;
             std::condition_variable m_wake;
             uint64_t m_base = 0, m_size = 0, m_position = 0, m_decoded = 0, m_ticks = 0, m_backdropVersion = 0;
-            uint64_t m_audioTotal = 0; // (28/12) the sound frames decoded in all (48 kHz)
-            bool m_adxSeen = false;
-            uint64_t m_playVblank = 0, m_fieldEe = 0, m_endTicks = 0, m_prepFrom = 0; // (28/12) the playing state's vblank, a field, the end
-            uint64_t m_adxLength = 0; // (28/12) the sound's length in its ADX header (samples), 0 if not read
-            uint64_t m_audioRaw = 0;   // (28/12) the same at the sound's own rate, before the resampler
-            // (27/12, bench: PS2X_SOFDEC_PREP=1) the EE cycle Sofdec would be ready at (its preparation: its first reads on
-            // the disc, then its first pictures decoded); 0: playing from the start
-            uint64_t m_prepUntil = 0;
             uint32_t m_skipPictures = 0; // pictures left out at its start
             uint64_t m_skipSamples = 0;  // and its sound's stereo samples
             double m_now = 0.0;
@@ -922,53 +801,6 @@ namespace sc3::movies
         bool playing()
         {
             return std::any_of(g_players.begin(), g_players.end(), [](const auto &player) { return bool(player); });
-        }
-
-        // (27/12, bench: PS2X_SOFDEC_PREP=1) Sofdec's preparation as PCSX2 shows it: the rule is the engine's
-        // (bozo::libs::sofdecReadyAt, cd.cpp: the input buffer read through PCSX2's drive, then the decoder); here the
-        // player holds its film's clock until then and keeps Sofdec's state word (handle +4: 1 preparing, 2 playing, 3 at
-        // its end, 0 stopped) as Sofdec does.
-        bool sofdecPrep() { return bozo::libs::sofdecPreparation(); }
-
-        uint64_t eeNow(PS2Runtime *runtime)
-        {
-            auto *d = bozo::port::libraries(runtime).dispatcher();
-            return d ? d->now() : 0u;
-        }
-
-        // The player's state word (handle +4) as Sofdec keeps it: 1 preparing, 2 playing, 3 at its end.
-        void writeSofdecState(PS2Runtime *runtime, uint32_t handle, SfdPlayer &player, uint64_t nowEe)
-        {
-            if (!sofdecPrep())
-                return;
-            const uint32_t state = player.created(nowEe) ? 0u : player.preparing(nowEe) ? 1u : player.active() ? 2u : 3u;
-            if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
-                std::memcpy(word, &state, 4);
-        }
-
-        void startPreparation(PS2Runtime *runtime, uint32_t handle, SfdPlayer &player)
-        {
-            if (!sofdecPrep())
-                return;
-            bozo::libs::Libraries &l = bozo::port::libraries(runtime);
-            const uint64_t now = eeNow(runtime);
-            const uint32_t lbn = static_cast<uint32_t>(player.base() / kSector);
-            const uint64_t ready = bozo::libs::sofdecReadyAt(l, lbn);
-            if (!ready)
-                return;
-            const uint64_t field = l.dispatcher() ? l.dispatcher()->kernel().field() : 0u;
-            // (30/12, A841) preparing from the next vblank on (Sofdec's server moves its state at the vsyncs), 0 until it
-            // (A842: from the next vblank's start, 1 shown a field late, counter 1054) from the end of the vblank under
-            // way or next: the frame after it writes 1, seen at the vblank after (PCSX2: created 1198, 1 at 1199)
-            uint64_t from = l.dispatcher() ? l.dispatcher()->kernel().nextVblankEnd() : 0u;
-            while (field && from <= now)
-                from += field;
-            player.prepareUntil(ready, from);
-            const uint32_t state = 0u;
-            if (uint8_t *word = runtime->memory.hostPointer(handle + 4u, 4u))
-                std::memcpy(word, &state, 4);
-            std::fprintf(stderr, "[sc3:movies] handle 0x%x: Sofdec's preparation, lbn %u, ready in %.2f fields\n", handle, lbn,
-                         field ? static_cast<double>(ready - now) / static_cast<double>(field) : 0.0);
         }
 
         // What the soundtracks owe the stream by the clock, plus a lead that outlasts a slow frame on the host's clock and the
@@ -1028,16 +860,13 @@ namespace sc3::movies
             }
             retire(std::move(g_players[*slot]));
             static const bool noOneShots = std::getenv("SC3_NO_MOVIES") != nullptr;
-            // (26/12, bench) SC3_THX_FILM=1: the THX film played as on the PS2 (the port leaves it out by default)
-            static const bool benchThx = std::getenv("SC3_THX_FILM") != nullptr;
             // File 4 in scene 0x1E: the THX film at start-up.
             const bool thx = !loop && getRegU32(ctx, 6) == 4u && memory::sceneState(runtime->memory.ram()).id == 0x1Eu;
-            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm() || benchThx))
+            if (getRegU32(ctx, 5) == kMovieAfsPartition && (loop || !noOneShots) && (!thx || options::thxFilm()))
             {
                 auto player = std::make_shared<SfdPlayer>();
                 if (player->start(bozo::port::libraries(runtime).cd.disc.path(), getRegU32(ctx, 6), loop))
                 {
-                    startPreparation(runtime, handle, *player);
                     g_players[*slot] = std::move(player);
                     std::fprintf(stderr, "[sc3:movies] handle 0x%x plays file %u\n", handle, getRegU32(ctx, 6));
                 }
@@ -1048,28 +877,16 @@ namespace sc3::movies
         void startAfs(uint8_t *, R5900Context *ctx, PS2Runtime *runtime) { startFromAfs(ctx, runtime, false); }
         void startAfsLp(uint8_t *, R5900Context *ctx, PS2Runtime *runtime) { startFromAfs(ctx, runtime, true); }
 
-        void getStat(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
+        void getStat(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
             const auto player = find(getRegU32(ctx, 4));
-            if (player && sofdecPrep() && player->preparing(eeNow(runtime)))
-            {
-                setReturnS32(ctx, kMwPlyStatPrep);
-                ctx->pc = getRegU32(ctx, 31);
-                return;
-            }
             setReturnS32(ctx, player && player->active() ? kMwPlyStatPlaying : kMwPlyStatPlayEnd);
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void playStat(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
+        void playStat(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
             const auto player = find(getRegU32(ctx, 4));
-            if (player && sofdecPrep() && player->preparing(eeNow(runtime)))
-            {
-                setReturnS32(ctx, kMwPlyStatPrep);
-                ctx->pc = getRegU32(ctx, 31);
-                return;
-            }
             setReturnS32(ctx, !player ? kMoviePlayStatFinished : player->active() ? kMwPlyStatPlaying : kMwPlyStatPlayEnd);
             ctx->pc = getRegU32(ctx, 31);
         }
@@ -1080,26 +897,9 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        // (30/12, A842, bench) the stop and the destroy, with the game's counter (PCSX2: stop at vsync 3354, the
-        // destroy's ADX RPC 0x409 at 3355, the next screen at 3356)
-        void noteCall(PS2Runtime *runtime, const char *what, uint32_t handle)
+        void stopCall(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
-            if (!sofdecPrep())
-                return;
-            uint32_t counter = 0;
-            if (const uint8_t *w = runtime->memory.hostPointer(0x473E08u, 4u))
-                std::memcpy(&counter, w, 4);
-            std::fprintf(stderr, "[sc3:movies] %s handle 0x%x at counter %u (EE cycle %llu)\n", what, handle, counter,
-                         static_cast<unsigned long long>(eeNow(runtime)));
-        }
-
-        void stopCall(uint8_t *, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            noteCall(runtime, "stop", getRegU32(ctx, 4));
             stopPlayer(getRegU32(ctx, 4));
-            if (sofdecPrep()) // (27/12, bench) Sofdec's state word back to 0 (stopped)
-                if (uint8_t *word = runtime->memory.hostPointer(getRegU32(ctx, 4) + 4u, 4u))
-                    std::memset(word, 0, 4);
             ctx->pc = getRegU32(ctx, 31);
         }
 #else
@@ -1194,14 +994,9 @@ namespace sc3::movies
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        void destroy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        void destroy(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t handle = getRegU32(ctx, 4);
-#ifdef SC3_HAVE_FFMPEG
-            noteCall(runtime, "destroy", handle);
-#else
-            (void)runtime;
-#endif
             stopPlayer(handle);
             if (auto *slot = memory::movieSlots(rdram).find(handle))
                 *slot = {};
@@ -1234,22 +1029,9 @@ namespace sc3::movies
         g_runtime = runtime;
         const bool realTime = bozo::port::host(runtime).realTime();
         const double field = clock::fieldSeconds(runtime);
-        const uint64_t nowEe = eeNow(runtime);
-        for (unsigned i = 0; i < g_players.size(); ++i)
-        {
-            const auto &player = g_players[i];
-            if (!player)
-                continue;
-            {
-                // (28/12, bench) the vblank start of this field and a field's length, for Sofdec's end (cd.cpp)
-                auto *d = bozo::port::libraries(runtime).dispatcher();
-                const uint64_t f = d ? d->kernel().field() : 0u, next = d ? d->kernel().nextVblankStart() : 0u;
-                player->setField(f);
-                player->update(field, realTime, nowEe, next > f ? next - f : 0, f);
-            }
-            // the slot's handle, as the game holds it (Sofdec's state word at handle +4)
-            writeSofdecState(runtime, addr::MwPlySlots + i * static_cast<uint32_t>(sizeof(memory::MovieSlot)), *player, nowEe);
-        }
+        for (const auto &player : g_players)
+            if (player)
+                player->update(field, realTime);
         pushAudio(runtime, realTime, field);
 #else
         (void)runtime;
@@ -1285,15 +1067,6 @@ namespace sc3::movies
             return "a movie is playing";
 #endif
         return {};
-    }
-
-    bool anyPlaying()
-    {
-#ifdef SC3_HAVE_FFMPEG
-        return playing();
-#else
-        return false;
-#endif
     }
 
     std::shared_ptr<const bozo::render::Texture> fullScreenPicture(const float *placement, float rect[4], float view[4])
@@ -1336,8 +1109,8 @@ namespace sc3::movies
 
     void install(Registry &runtime)
     {
-        // (30/12, bench, A844) SC3_BENCH_REAL_SOFDEC=1: the game's own Sofdec left to run (no override), to see where it
-        // stops without an IPU (the films' IOP side: their sound, their disc reads, the blocking destroy)
+        // (the bench) SC3_BENCH_REAL_SOFDEC=1: the game's own Sofdec left to run (no override), its films decoded by the
+        // console's IPU as the bench models it
         if (const char *e = std::getenv("SC3_BENCH_REAL_SOFDEC"); e && *e == '1')
         {
             std::fprintf(stderr, "[sc3:movies] the game's own Sofdec (SC3_BENCH_REAL_SOFDEC)\n");
