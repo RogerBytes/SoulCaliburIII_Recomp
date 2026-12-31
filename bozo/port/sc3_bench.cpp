@@ -1,6 +1,7 @@
 // The comparison bench's options (tools/bench of the engine's fork), off without their variables: the game's random
 // calls logged (PS2X_RANDOM_LOG) and game functions made to return at once (PS2X_SKIP). Plain addresses of the PAL
 // disc: the bench runs that build (sc3_overrides_list.py lists this file's registrations with sc3_rae.cpp's).
+#include "bozo/port.h"
 #include "sc3_draw.h"
 
 #include <cstdio>
@@ -133,6 +134,14 @@ namespace sc3::bench
             if (!g_seedLogged)
             {
                 g_seedLogged = true;
+                // (31/12) the recording's seed given by the bench (made in PCSX2: PCSX2's own, through the engine's
+                // givenArgument), set before the game's own is logged: the same random state on both sides
+                if (const auto given = bozo::port::givenArgument(g_seedAddress))
+                {
+                    std::fprintf(stderr, "[bench] seed %#x given %#x (the game's own %#x)\n", g_seedAddress, *given,
+                                 getRegU32(ctx, 4));
+                    setRegU32(ctx, 4, *given);
+                }
                 std::fprintf(stderr, "[bench] seed %#x a0 %#x\n", g_seedAddress, getRegU32(ctx, 4));
             }
             g_seedInner(rdram, ctx, runtime);
