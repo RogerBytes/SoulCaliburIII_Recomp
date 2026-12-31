@@ -38,6 +38,7 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 23. Tout ce qui touche au débogage et aux tests est en anglais (noms, journaux, onglet Debug). La documentation du fork est en français.
 24. Une correction pour le banc se fait dans le banc ou dans le moteur, pas dans le portage. Quand le portage doit en tenir compte, le moteur lui fournit un service général (une annonce, une fonction), et le portage n'en fait qu'un usage minimal (30/12, demandé par Harry).
 25. Avant toute correction, chercher d'abord si elle peut se faire dans le moteur : tous les portages en profitent, pas un seul. Le portage ne garde que ce qui est vraiment propre au jeu (31/12, demandé par Harry).
+26. Chaque sorte de ligne de `state.txt` a son chercheur dans `autostate.py` : le banc la trouve seul et la vérifie à chaque suivi. Une sorte nouvelle s'ajoute aux deux en même temps, jamais à `state.txt` seul.
 
 ## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
 
