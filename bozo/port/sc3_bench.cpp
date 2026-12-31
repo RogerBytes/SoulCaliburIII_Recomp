@@ -118,58 +118,13 @@ namespace sc3::bench
         }
     }
 
-    namespace
-    {
-        // The bench (tools/bench, PS2X_SEED_LOG=<address>, "seed" lines of its state.txt): the first argument of the
-        // game's seeding function at its first call, in the log ("[bench] seed <address> a0 <value>"). 26/12: the game
-        // seeds its random state once at the boot from the CPU's performance counters and timer 3 (0x12d5dc-0x12d604,
-        // then 0x154208), a time the port cannot share with PCSX2 (no BIOS before the game); the bench gives PCSX2 the
-        // port's value there (a patch of the instruction making it), the recording's own seed on both sides.
-        RecompiledFunction g_seedInner = nullptr;
-        uint32_t g_seedAddress = 0;
-        bool g_seedLogged = false;
-
-        void loggedSeed(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            if (!g_seedLogged)
-            {
-                g_seedLogged = true;
-                // (31/12) the recording's seed given by the bench (made in PCSX2: PCSX2's own, through the engine's
-                // givenArgument), set before the game's own is logged: the same random state on both sides
-                if (const auto given = bozo::port::givenArgument(g_seedAddress))
-                {
-                    std::fprintf(stderr, "[bench] seed %#x given %#x (the game's own %#x)\n", g_seedAddress, *given,
-                                 getRegU32(ctx, 4));
-                    setRegU32(ctx, 4, *given);
-                }
-                std::fprintf(stderr, "[bench] seed %#x a0 %#x\n", g_seedAddress, getRegU32(ctx, 4));
-            }
-            g_seedInner(rdram, ctx, runtime);
-        }
-    }
-
     void installSeedLog(Registry &runtime)
     {
-        const char *text = std::getenv("PS2X_SEED_LOG");
-        if (!text)
-            return;
-        g_seedAddress = static_cast<uint32_t>(std::strtoul(text, nullptr, 16));
-        RecompiledFunction inner = runtime.find(g_seedAddress);
-        if (!inner)
-            for (size_t k = 0; k < sc3_function_count; ++k)
-                if (sc3_function_table[k].address == g_seedAddress)
-                    inner = sc3_function_table[k].function;
-        if (!inner)
-        {
-            std::fprintf(stderr, "[bench] seed %#x: no such function\n", g_seedAddress);
-            return;
-        }
-        g_seedInner = inner;
-        // a plain address for the build's list of overrides (sc3_overrides_list.py): the game's one seeding function
-        if (g_seedAddress == 0x154208u)
-            runtime.registerFunction(0x154208u, &loggedSeed);
-        else
-            std::fprintf(stderr, "[bench] seed %#x: not the game's seeding function (0x154208)\n", g_seedAddress);
+        // (31/12) the game's seeding function (0x154208, the "seed" line of the bench's state.txt), wrapped by the
+        // engine's seedHook: the seed logged and the one the bench gives set there. The plain address is for the
+        // build's list of overrides (sc3_overrides_list.py).
+        if (std::getenv("PS2X_SEED_LOG") || std::getenv("PS2X_ARG_SET"))
+            runtime.registerFunction(0x154208u, &bozo::port::seedHook);
     }
 
     void install(Registry &runtime)
