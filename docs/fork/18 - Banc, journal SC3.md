@@ -4158,3 +4158,4 @@ D4   Packs PCSX2 du moteur 0.7.126 : correctif SC3       ░░░░░░░�
 N1   Déterminisme sur un autre PC (netplay)             █████████░  90 %
 M1   Étude de R-AE (mods)                               ░░░░░░░░░░   0 %
 ```
+  - Suite (31/12, 21h) : A993, A998 et B002 identiques sur 22 252 valeurs (prise, SIF1, copie du scratchpad : aucune régression). Les fausses origines (VIF, GIF, SIF1, scratchpad) mises à part seulement tant que le jeu n'a aucun gestionnaire activé dessus (ligne `enabled` des act). Piste nouvelle pour VOICE.AFS à 21238 : l'état du hasard (`*0x579de0+0xa8`) diffère déjà à l'état de la vsync 20000 (identique à 18000). Compilation Docker sans Wine (mingw-w64 GCC, B007/B008) ; proposé : un GCC 16.2 fait dans l'image, aux versions du kit officiel.
