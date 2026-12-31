@@ -4123,3 +4123,38 @@ Bilan le 21/12 à 20h, avec le planning.
   - Prise faite (31/12, branche `bench-seam` du moteur) : le code du banc rangé dans ses propres fichiers, compilés seulement avec `BOZO_BENCH` (`host/free_host_bench.cpp`, `ee/kernel_bench.cpp`, `ee/dispatcher_bench.cpp`, `ee/watch_bench.cpp`, `libs/io_bench.cpp`, `port/port_bench.cpp`, plus `bench_iop/` et `bench_ipu/`) ; dans le moteur, seulement des appels d'une ligne et des versions vides en ligne pour la version joueur (`bozo/bench_seam.h`, `bozo/bench_env.h`). Tous les réglages du banc passent par `bench::env`, constant nul dans la version joueur ; les surveillances mémoire (`ops_mem.h`) et le modèle de temps console (`recomp.h`) y sont des constantes, aucun test dans le code du jeu.
   - Retiré en même temps : les anciennes règles des bibliothèques natives (CD, SIF, carte mémoire, minuteries, son, modules IOP compilés, pilote de la manette, préparation des films de Sofdec) — le banc fait tourner les bibliothèques du jeu contre son IOP (`PS2X_NO_NATIVE`) ; le modèle du lecteur CD de `cd.cpp`, écrit trop près du code de PCSX2, part avec elles. Réglages sans usage retirés : `PS2X_BOOT_INTC`, `FIELD_INVERT`, `CLOCK_DRIFT`, `CONSOLE_TIMING_DIE`, `CYCLE_LOG_DI`, `THREAD_LOG`, `GAME_KERNEL`, les journaux d'événements non lus. `hsync.cpp` : la part dessinée d'une ligne écrite à partir du minutage vidéo du GS (718 points d'horloge sur 858), même valeur.
   - Restent dans le moteur, volontairement : les corrections de justesse utiles à tous, à proposer à part au moteur d'origine — arrondis du FPU et du VU0 vers zéro (`ops_fpu.h`, `ops_vu0.h`, `recomp.h`), compteurs de performance qui ne comptent que sur un évènement d'horloge (`perfCounter`), interruptions tenues pendant une section DI, lecture du disque remise au jeu (`fills.h`, service général), entrées brutes et horloge du jeu du script de manette, captures en mode pas à pas nommées par l'image présentée (`window.cpp`, `renderer.cpp`).
+
+### Avancement (mis à jour le 31/12/2026, 19h)
+
+Remplace le tableau du 22/12 (l'ancienne méthode image par image, qu'il suivait, est retirée).
+
+```
+Partie A — SC3, la partie20 suivie de bout en bout (22 400 vsyncs)
+A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 252 valeurs identiques ; reste : VOICE.AFS à 21238)
+A2   Son identique                                      ██████░░░░  60 %   (84 % des champs ; écarts dès la vsync 558)
+A3   Enregistrement PCSX2 rejoué par le portage         ████████░░  80 %   (A983 fait ; A984 : SE.AFS jamais lu, écart à 297)
+
+Partie B — Briques du banc
+B1   IOP du banc (lecteur, SIF, SPU2, manette)          █████████░  95 %   (SIF1 lève sa cause DMAC à chaque fin : A998)
+B2   IPU du banc                                        ██████████ 100 %
+B3   Temps de l'EE (horloge de démarrage, compteurs)    ███████░░░  70 %   (compteurs posés 565 000 cycles plus tard)
+B4   Vérifications de ce que le jeu joue (règle 27)     ██████████ 100 %   (films, sons, disque, appels IOP, image figée)
+B5   Remontée jusqu'au composant (règle 28)             ███████░░░  75 %   (fausses origines VIF/GIF et SIF1 corrigées ; A994)
+B6   Remontée dans le composant (commande, calcul)      ░░░░░░░░░░   0 %
+B7   Essai seul des règles du composant (TRIAL_RULES)   ░░░░░░░░░░   0 %
+
+Partie C — Outil
+C1   Ancienne méthode retirée                           ██████████ 100 %
+C2   Prise dans le moteur (issue #441)                  █████████░  95 %   (rangée, A993 identique ; A998, puis la PR)
+C3   autostate : state.txt fait seul                    ███████░░░  70 %   (seed, trace, random, skip trouvés ; decided, timer, loaded : A996)
+C4   Compilation par Docker                             █████░░░░░  50 %   (A986/A990 : FFmpeg sous Wine ; A995)
+C5   Bêta : installation guidée (ISO, portage, BIOS)    ░░░░░░░░░░   0 %
+
+Partie D — Après
+D1   Deuxième jeu (Steambot Chronicles)                 █░░░░░░░░░   5 %
+D2   PR du banc (découpées)                             ░░░░░░░░░░   0 %
+D3   PR arrondi vers 0 (FPU, VU0)                       █████████░  90 %
+D4   Packs PCSX2 du moteur 0.7.126 : correctif SC3       ░░░░░░░░░░   0 %   (mis de côté sur la branche bench)
+N1   Déterminisme sur un autre PC (netplay)             █████████░  90 %
+M1   Étude de R-AE (mods)                               ░░░░░░░░░░   0 %
+```
