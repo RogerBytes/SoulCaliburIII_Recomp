@@ -1,6 +1,6 @@
 # Banc, journal SC3
 
-Journal des écarts trouvés par le banc dans SC3 (R-AE 0.3 PAL) : tests, mesures, adresses du jeu, décisions. Repris de « 14 - À faire » le 26/12/2026. Le fonctionnement du banc, sa méthode et ses règles sont documentés dans le fork du moteur (BozoEngine, branche `bench`, dossier `docs/bench`).
+Journal des écarts trouvés par le banc dans SC3 (R-AE 0.3 PAL) : tests, mesures, adresses du jeu, décisions. Repris de « 14 - À faire » le 26/12/2026. Le fonctionnement du banc, sa méthode et ses règles sont documentés dans le fork du moteur (BozoEngine, branche `bench`, dossier `docs/bench` ; installation et fonctionnement actuels en tête de « 02 - Fonctionnement de l'outil »).
 
 ## Règles et méthode du banc (liste unique, à relire avant chaque série de tests)
 
@@ -15,7 +15,7 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 6. **Aucune tolérance.** Aucun seuil ni aucune exclusion ne fait taire un écart. Ce qui diffère par construction est compté à part et dit dans le résultat.
 
 **Référence et comparaison**
-7. PCSX2 est la référence et tourne en premier. Les enregistrements sont faits dans PCSX2, et le portage les suit. Le PCSX2 du banc est toujours le dernier compilé de sa branche.
+7. PCSX2 est la référence et tourne en premier. Les enregistrements sont faits dans PCSX2, et le portage les suit. Le PCSX2 du banc est aujourd'hui le dernier publié de sa branche ; après M2 (feuille de route), une version fixée, changée seulement par décision et avec une non-régression.
 8. Les deux côtés partent du même état dès le démarrage. L'aléatoire ne se cale jamais en copiant l'état du portage dans PCSX2 à un appui.
 9. Pour un écart dans un domaine que PCSX2 imite, lire d'abord le code du fork de PCSX2 et reproduire ses règles dans le moteur, puis vérifier par un test court. Pas de recherche à l'aveugle. Regarder aussi le code du portage et du moteur.
 10. Les réglages qui imitent PCSX2 sont réunis sous `PS2X_PCSX2_LIKE`. Ils restent optionnels, réservés au banc, et ne ralentissent pas le portage normal. Une passe dont le portage a coupé un réglage demandé est « NOT VALID ».
