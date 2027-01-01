@@ -53,6 +53,10 @@ M2   Rangement du fork de PCSX2 du banc                  ░░░░░░░�
                                                                              liste des versions disponibles et choix manuel, avec
                                                                              non-régression avant d'adopter ; plus tard, un menu dans
                                                                              l'interface ImGui du banc)
+M3   Prise pour les IA : résultats JSON et serveur MCP    ░░░░░░░░░░   0 %   (chaque test écrit aussi un résumé lisible par une machine ;
+                                                                             un serveur MCP pour lancer un test, voir la file, lire un
+                                                                             résultat, les planches : Claude ou une IA locale pilotent le
+                                                                             banc directement, sans fichiers déposés à la main)
 
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
