@@ -491,7 +491,10 @@ class Release:
         text = open(os.path.join(self.source, 'scripts', 'make_build_kit.py'), encoding='utf-8').read()
         m = self.manifest
         wrong = []
-        for what, ver in (('FFMPEG', m['ffmpeg']['version']), ('PYTHON', m['python']['version'])):
+        pins = [('FFMPEG', m['ffmpeg']['version']), ('PYTHON', m['python']['version'])]
+        if 'pypy' in m:  # (kit 3) PyPy for the packs' scripts
+            pins.append(('PYPY', m['pypy']['version']))
+        for what, ver in pins:
             pinned = re.search(r"^%s = \{\s*'version': '([^']+)'" % what, text, re.M)
             if not pinned or pinned.group(1) != ver:
                 wrong.append('%s %s (pinned %s)' % (what.lower(), ver, pinned.group(1) if pinned else '?'))
@@ -673,6 +676,8 @@ class Release:
             '   configured: %s' % ' '.join(ff['configure']),
             '',
             '3. Python %s (PSF-2.0, not copyleft): %s' % (m['python']['version'], m['python']['url']),
+        ] + (['   PyPy %s (MIT, not copyleft), for the packs\' scripts: %s' % (m['pypy']['version'], m['pypy']['url'])]
+             if 'pypy' in m else []) + [
             '',
             '4. Libraries built from source on your PC (kit\\deps, the sources themselves):',
         ]

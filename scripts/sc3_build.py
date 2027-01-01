@@ -491,6 +491,13 @@ class Build:
 
     # -- steps
 
+    def build_python(self):
+        """The kit's PyPy (kit 3), for the packs BozoEngine runs (BOZO_PYPY_DIR): the same packs, several times quicker, no
+        network. '' without it (BozoEngine then fetches its own PyPy, else uses Python 3)."""
+        kit = getattr(self, 'kit', None)
+        pypy = os.path.join(kit, 'pypy', 'pypy3' + EXE) if kit else ''
+        return pypy if pypy and os.path.isfile(pypy) else ''
+
     def key(self, step):
         """What a step's result depends on (its inputs and the earlier steps' keys)."""
         a = self.args
@@ -501,7 +508,7 @@ class Build:
             return fingerprint(prev('verify'), DISC_FILES, self.game)
         if step == 'configure':
             return fingerprint(self.find_toolchain(), a.build_type, a.debug_info, a.no_input_assist, a.fetch_cache, self.ffmpeg_root,
-                               self.toolchain_key(), cmake_rc_flags(), ROOT, ENGINE, sys.executable, prev('extract'),
+                               self.toolchain_key(), cmake_rc_flags(), ROOT, ENGINE, sys.executable, Build.build_python(self), prev('extract'),
                                [file_stamp(os.path.join(ROOT, p)) for p in ('CMakeLists.txt', 'cmake/bozo.cmake', 'cmake/sc3_audio.cmake')])
         if step == 'tools':
             return fingerprint(prev('configure'), tree_stamp(os.path.join(ENGINE, 'recompiler'), SOURCE_EXTS),
@@ -774,6 +781,8 @@ class Build:
             # The configuration's own flags without -g: the same code (GCC's -g never changes it).
             flags = {'RelWithDebInfo': '-O2 -DNDEBUG', 'Debug': '-O0'}[self.args.build_type]
             cmd += ['-DCMAKE_%s_FLAGS_%s=%s' % (lang, self.args.build_type.upper(), flags) for lang in ('C', 'CXX')]
+        if self.build_python():  # the kit's PyPy, as its SDL3: BozoEngine fetches nothing
+            cmd.append('-DBOZO_PYPY_DIR=' + fwd(os.path.dirname(self.build_python())))
         if self.ffmpeg_root:
             cmd.append('-DBOZO_FFMPEG_ROOT=' + fwd(self.ffmpeg_root))
         else:

@@ -22,11 +22,13 @@ The kit (sc3_build uses it when it sits in <SoulCaliburIII_Recomp>/kit or next t
   deps/        <name>-src: the FetchContent sources BozoEngine's CMake files pin (the same release archives, the same
                SHA-256), unpacked: sdl3-src (SDL 3.4.20) and imgui-src (Dear ImGui v1.92.7-docking, b1bcb12a)
   python/      the Windows embeddable Python (python.org, pinned, SHA-256 checked)
+  pypy/        PyPy for Windows (pypy.org, pinned, SHA-256 checked): the packs' scripts, the same packs several times
+               quicker (BozoEngine's BOZO_PYPY_DIR, given by sc3_build.py)
   sources/     the FFmpeg tarball the kit's FFmpeg is built from (LGPL: its corresponding source)
   licenses/    each package's license files (licenses/deps/<name>: SDL3's zlib licence, ImGui's MIT)
   kit_manifest.json   versions, sources, hashes, licenses, sizes
 
-Steps (--only <step> runs one): toolchain, python, deps, ffmpeg, manifest; then --zip.
+Steps (--only <step> runs one): toolchain, python, pypy, deps, ffmpeg, manifest; then --zip.
 
 The toolchain's MSYS2 packages are pinned in scripts/build_kit_packages.json (committed): the packages the kit is made of
 and every package they depend on, each with its exact version, its file on repo.msys2.org and that file's SHA-256. The
@@ -57,7 +59,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 from sc3_build import pe_imports, cmake_rc_flags  # noqa: E402
 
-KIT_VERSION = 2  # 2: BozoEngine (SDL3 and ImGui sources, no prebuilt recompilers, no swscale)
+KIT_VERSION = 3  # 2: BozoEngine (SDL3 and ImGui sources, no prebuilt recompilers, no swscale); 3: PyPy for the packs
 
 # ---- pinned downloads (official upstream; a mirror of ours only as a fallback, held to the same SHA-256) ----
 FFMPEG = {
@@ -76,6 +78,15 @@ PYTHON = {
     'url': 'https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip',
     'sha256': '90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159',
     'license': 'PSF-2.0',
+}
+# (the packs' scripts: pure Python on the standard library) PyPy, for BozoEngine's BOZO_PYPY_DIR (the version it pins): the same packs, byte
+# for byte, several times quicker (the texture pack: 24 minutes with Python, under 3 with PyPy). Its checksum from
+# https://pypy.org/checksums.html.
+PYPY = {
+    'version': '3.12-v8.1.1',
+    'url': 'https://downloads.python.org/pypy/pypy3.12-v8.1.1-win64.zip',
+    'sha256': '39b99a9d44966eb7e3daddb62263667d36015d8a6cb781f66a98e9e5c6791db7',
+    'license': 'MIT',
 }
 # FetchContent sources: the release archives BozoEngine's CMake files pin (runtime/CMakeLists.txt: URL and URL_HASH),
 # unpacked as deps/<name>-src for sc3_build's FETCHCONTENT_SOURCE_DIR_<NAME>. 'top': the archive's top folder.
@@ -608,6 +619,30 @@ class Kit:
         self.part('python', dict(PYTHON, file=os.path.basename(z)))
         log('  python %s' % out.strip())
 
+    # -- pypy
+
+    def step_pypy(self):
+        z = download(PYPY, self.downloads)
+        dst = os.path.join(self.out, 'pypy')
+        rmtree(dst)
+        part = dst + '.part'
+        rmtree(part)
+        with zipfile.ZipFile(z) as zf:
+            zf.extractall(part)
+        top = [d for d in os.listdir(part) if os.path.isdir(os.path.join(part, d))]
+        if len(top) != 1:
+            raise SystemExit('%s: one top folder expected, found %s' % (os.path.basename(z), top))
+        os.replace(os.path.join(part, top[0]), dst)
+        rmtree(part)
+        lic = self.licenses_dir('pypy')
+        shutil.copy2(os.path.join(dst, 'LICENSE'), lic)
+        # what BozoEngine checks before using it (cmake/build_python.cmake), and its version
+        out = run([os.path.join(dst, 'pypy3.exe'), '-I', '-c', 'import sys, multiprocessing, struct, zlib, array; '
+                   'multiprocessing.Pool(1).close(); print(sys.version.split()[0], sys.pypy_version_info[:3])'],
+                  env=clean_env())
+        self.part('pypy', dict(PYPY, file=os.path.basename(z)))
+        log('  pypy %s' % out.strip())
+
     # -- deps
 
     def step_deps(self):
@@ -723,9 +758,9 @@ class Kit:
     # -- manifest
 
     def step_manifest(self):
-        parts = {n: self.part(n) for n in ('toolchain', 'python', 'deps', 'ffmpeg')}
+        parts = {n: self.part(n) for n in ('toolchain', 'python', 'pypy', 'deps', 'ffmpeg')}
         sizes = {}
-        for d in ('ucrt64', 'ffmpeg', 'deps', 'python', 'sources', 'licenses'):
+        for d in ('ucrt64', 'ffmpeg', 'deps', 'python', 'pypy', 'sources', 'licenses'):
             sizes[d] = dir_size(os.path.join(self.out, d))[0]
         manifest = {
             'kit': 'SoulCaliburIII_Recomp build kit', 'kit_version': KIT_VERSION, 'engine': 'BozoEngine',
@@ -737,9 +772,10 @@ class Kit:
                           'avformat, avcodec, swresample, swscale, avutil',
                 'deps': '<name>-src FetchContent sources: sdl3 (SDL 3.4.20), imgui (Dear ImGui b1bcb12a)',
                 'python': 'Windows embeddable Python',
+                'pypy': 'PyPy for Windows: the packs\' scripts (BozoEngine\'s BOZO_PYPY_DIR)',
                 'sources': 'FFmpeg source tarball',
                 'licenses': 'license files per component'},
-            'toolchain': parts['toolchain'], 'ffmpeg': parts['ffmpeg'], 'python': parts['python'],
+            'toolchain': parts['toolchain'], 'ffmpeg': parts['ffmpeg'], 'python': parts['python'], 'pypy': parts['pypy'],
             'deps': parts['deps'], 'bytes': sizes, 'total_bytes': sum(sizes.values()),
             'licenses': {
                 'gcc': 'GPL-3.0-or-later; the runtime libraries it links into a program (libgcc, libstdc++, '
@@ -752,6 +788,7 @@ class Kit:
                 'ffmpeg': 'LGPL-2.1-or-later, configured without --enable-gpl / --enable-version3 / '
                           '--enable-nonfree; its source in sources/',
                 'python': 'PSF-2.0',
+                'pypy': 'MIT',
                 'deps': {d['name']: d['license'] for d in DEPS},
                 'gpl_source_note': 'GCC, binutils and the other MSYS2 binaries are redistributed unmodified: their '
                                    'corresponding sources are the MSYS2 source packages of the versions listed in '
@@ -1092,7 +1129,7 @@ def write_pc(path, lib, version, mk):
                 % (lib, lib, version, lib, private))
 
 
-STEPS = ['toolchain', 'python', 'deps', 'ffmpeg', 'manifest']
+STEPS = ['toolchain', 'python', 'pypy', 'deps', 'ffmpeg', 'manifest']
 
 
 def main():
