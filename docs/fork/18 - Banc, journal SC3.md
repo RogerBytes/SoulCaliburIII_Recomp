@@ -49,7 +49,10 @@ d'avancement (22/12, 31/12) restent plus bas, remplacés par celui-ci.
 Maintenant
 M1   Outil de compilation du moteur (docker-windows-build) ██████████ 100 %   (PR ouverte ; B057/B058 validés)
 M2   Rangement du fork de PCSX2 du banc                  ░░░░░░░░░░   0 %   (nos ajouts dans leurs fichiers, prises d'une ligne à notre nom ;
-                                                                             releases publiées seules, le banc sur une release fixée)
+                                                                             releases publiées seules, le banc sur une release fixée ;
+                                                                             liste des versions disponibles et choix manuel, avec
+                                                                             non-régression avant d'adopter ; plus tard, un menu dans
+                                                                             l'interface ImGui du banc)
 
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
