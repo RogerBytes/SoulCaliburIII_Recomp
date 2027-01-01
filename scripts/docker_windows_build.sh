@@ -6,7 +6,7 @@
 # build), by the port's cross route (cmake/mingw-cross.cmake):
 #   $BOZO_WORK/disc    the disc's files the build reads (the boot ELF, ROOT.OLK, the three sound modules)
 #   $BOZO_WORK/game    the game's build (CMake, Ninja): the generated code, the objects, the packs
-#   $BOZO_OUT          the game folder: sc3.exe, packs/, built_from.ini, built_dev.ini, sc3_build.json
+#   $BOZO_OUT          the game folder: sc3.exe, sc3_symbols.txt, packs/, built_from.ini, built_dev.ini, sc3_build.json
 set -euo pipefail
 
 # ---- the disc's files the build reads (as sc3_build.py's extract): the boot ELF named by SYSTEM.CNF, ROOT.OLK and
@@ -71,6 +71,10 @@ mv "$BOZO_OUT/sc3.exe.part" "$BOZO_OUT/sc3.exe"
 for p in sc3_textures.pack sc3_textures.keys sc3_meshes.pack sc3_meshes.leaves sc3_2d.pack sc3_2d.leaves sc3_2d_textures.pack; do
     if ! cmp -s "$BOZO_WORK/game/packs/$p" "$BOZO_OUT/packs/$p"; then cp -p "$BOZO_WORK/game/packs/$p" "$BOZO_OUT/packs/$p"; fi
 done
+# the symbol map the build used, beside the program (the game reads it there: bozo/sc3_main.h useSymbolMap), as
+# sc3_build.py's stage puts it
+map=$(sed -n 's/^SC3_SYMBOL_MAP:FILEPATH=//p' "$BOZO_WORK/game/CMakeCache.txt")
+if [ -n "$map" ] && ! cmp -s "$map" "$BOZO_OUT/sc3_symbols.txt"; then cp -p "$map" "$BOZO_OUT/sc3_symbols.txt"; fi
 for f in built_from.ini built_dev.ini; do
     printf '# The SoulCaliburIII_Recomp code this game folder was built from (docker-windows-build).\nversion = dev\ncommit = %s\nengine_commit = %s\n' \
         "${BOZO_SOURCE_COMMIT:-unknown}" "${BOZO_ENGINE_COMMIT:-unknown}" > "$BOZO_OUT/$f"
