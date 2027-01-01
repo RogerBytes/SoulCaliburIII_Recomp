@@ -82,6 +82,8 @@ C4   Banc indépendant du PC                             ███████�
 C5   PyPy par défaut pour les paquets (PR moteur)       █████████░  90 %   (PR ouverte)
 C6   Installeur simple du banc                          ░░░░░░░░░░   0 %
 C7   Bêta : lancement guidé (ISO, portage, BIOS)        ░░░░░░░░░░   0 %
+C8   Interface graphique du banc (ImGui)                ░░░░░░░░░░   0 %   (lancer les tests, suivre la file, voir les planches,
+                                                                             choisir la version de PCSX2 ; validé le 31/12)
 
 Partie D — Après
 D1   Deuxième jeu (Steambot Chronicles)                 █░░░░░░░░░   5 %
