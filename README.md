@@ -114,7 +114,7 @@ You build the game yourself, on your PC, from **your own disc**: nothing of the 
 [releases](https://github.com/TheBozos/SoulCaliburIII_Recomp/releases/latest) have a Windows zip and a Linux archive.
 
 **Windows.** `SoulCaliburIII_Recomp-<version>.zip` holds `SC3 Launcher.exe`, our code with BozoEngine's, and the
-build kit (compiler, CMake, Ninja, a static FFmpeg, Python). Unzip it outside `Program Files` with about 15 GB free,
+build kit (compiler, CMake, Ninja, a static FFmpeg, Python, and PyPy for the packs). Unzip it outside `Program Files` with about 15 GB free,
 start the launcher, pick your USA, European or Korean disc image or the Arcade Edition mod's (`.iso`, or `.bin` with its `.cue`), click **Prepare the game**
 (about 20 minutes on 4 cores, most of it the packs), then **Play**. With the European disc, the launcher's settings
 choose the game's language (Windows' by default). Requires Windows 10 1903 or newer, a 64-bit CPU and
@@ -122,7 +122,8 @@ OpenGL 3.3.
 
 **Linux.** `SoulCaliburIII_Recomp-<version>-linux.tar.gz` holds `sc3-launcher`, the same code and the SDL3 and Dear
 ImGui sources; the compiler, Python and FFmpeg are your system's. The build needs GCC, CMake 3.21+, Ninja, pkg-config,
-Python 3 and the development files of FFmpeg (`libavcodec`, `libavformat`, `libavutil`, `libswresample`, `libswscale`),
+Python 3 (with PyPy installed, `pypy3`, BozoEngine runs the packs' scripts with it: the same packs, several times
+quicker) and the development files of FFmpeg (`libavcodec`, `libavformat`, `libavutil`, `libswresample`, `libswscale`),
 X11 (with its extensions) or Wayland, OpenGL and PipeWire, PulseAudio or ALSA; **Prepare the game** names the packages
 to install for Debian, Ubuntu, Fedora, Arch and openSUSE when one is missing. Extract it anywhere with about 15 GB free
 and run `SoulCaliburIII_Recomp/sc3-launcher`; the disc picker uses your desktop's file dialog (xdg-desktop-portal) or
