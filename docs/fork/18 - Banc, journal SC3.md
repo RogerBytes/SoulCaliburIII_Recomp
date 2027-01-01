@@ -63,7 +63,10 @@ M2c  Passe complète plus rapide                       ░░░░░░░░�
                                                                              aujourd'hui ~44 vsyncs/s) ; 2. PCSX2 plus rapide pour la
                                                                              référence (~36 vsyncs/s, pas à pas du banc) ; 3. référence et
                                                                              portage lancés en parallèle, plus tard plusieurs
-                                                                             enregistrements ensemble (16 cœurs))
+                                                                             enregistrements ensemble (16 cœurs) ; 4. pendant une recherche
+                                                                             de cause, chaque relance du même build repart du point de
+                                                                             sauvegarde le plus proche, pas de l'allumage (point validé
+                                                                             laissé de côté : vérifier partout))
 M3   Prise pour les IA : résultats JSON et serveur MCP    ░░░░░░░░░░   0 %   (chaque test écrit aussi un résumé lisible par une machine ;
                                                                              un serveur MCP pour lancer un test, voir la file, lire un
                                                                              résultat, les planches : Claude ou une IA locale pilotent le
@@ -4270,4 +4273,4 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - Une release de trop, `bench-v2.9.0-74a1f4f40` (premier essai, mauvaise version détectée), est à supprimer à la main sur GitHub.
     - B059 : partie20 complète avec le PCSX2 rangé (`bench-v2.8.2-1c67fa0ce`), même version de PCSX2 qu'avant : la référence refaite doit être identique à l'ancienne.
     - Ajouté à la feuille de route (validé avec Harry) : M2a, les prises reposées automatiquement par repères (les conflits de base réglés sans intervention) ; M2b, une compilation d'alerte chaque semaine sur le développement de PCSX2 (une fonction interne changée vue avant la version stable ; une casse ne se répare pas toute seule).
-    - Ajouté aussi (validé avec Harry) : M2c, la passe complète (obligatoire après chaque correction, elle recrée les points de sauvegarde) rendue plus rapide : portage en vitesse libre, PCSX2 plus rapide pour la référence, exécutions en parallèle. On ne peut pas sauter la passe : la suite dépend du nouveau code, même si l'état est identique à un moment.
+    - Ajouté aussi (validé avec Harry) : M2c, la passe complète (obligatoire après chaque correction, elle recrée les points de sauvegarde) rendue plus rapide : portage en vitesse libre, PCSX2 plus rapide pour la référence, exécutions en parallèle. On ne peut pas sauter la passe : la suite dépend du nouveau code, même si l'état est identique à un moment. Puis le point 4 de M2c : les relances d'une recherche de cause repartent du point de sauvegarde le plus proche (point validé plus tôt et laissé de côté, à vérifier dans toute la remontée automatique).
