@@ -71,10 +71,10 @@ M2d  Rangement du banc (replay.py en modules)          ░░░░░░░░�
                                                                              rapport ; des dossiers propres à chaque test, pour en faire
                                                                              tourner plusieurs à la fois (M2c point 3) ; les compteurs coupés
                                                                              à la limite comparée, pas à l'arrêt du portage)
-M2e  Recompilateur de l'IOP émulé (en attente)        ░░░░░░░░░░   0 %   (le code de l'IOP traduit en code du PC, comme PCSX2 : le plus
-                                                                             gros gain de vitesse, plusieurs nuits, risque qu'une erreur
-                                                                             passe les tests (cas que partie20 n'emprunte pas) ; décidé
-                                                                             seulement si les tests restent trop lents après le cache de M2c)
+M2e  Recompilateur de l'IOP émulé : abandonné       ----------   —     (décidé le 1er janv. 2027 : on ne le fait pas. L'IOP ne prend
+                                                                             que 24 % du temps ; un recompilateur en gagnerait ~15 %, pour
+                                                                             plusieurs nuits et le risque qu'une erreur passe les tests ;
+                                                                             les petits gains sûrs de M2c passent avant)
 M3   Prise pour les IA : résultats JSON et serveur MCP    ░░░░░░░░░░   0 %   (chaque test écrit aussi un résumé lisible par une machine ;
                                                                              un serveur MCP pour lancer un test, voir la file, lire un
                                                                              résultat, les planches : Claude ou une IA locale pilotent le
