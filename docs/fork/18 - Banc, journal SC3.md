@@ -58,7 +58,7 @@ M2a  Prises du PCSX2 du banc posées automatiquement    ████████
                                                                              ticket seulement si un repère a disparu ; après B059)
 M2b  Compilation d'alerte sur le développement de PCSX2 ██████████ 100 %   (chaque semaine, notre code compilé sur la version en cours
                                                                              de PCSX2, sans release : une casse vue avant la version stable)
-M2c  Passe complète plus rapide                       ░░░░░░░░░░   0 %   (après M2 : 1. le portage en vitesse libre pendant un test
+M2c  Passe complète plus rapide                       ████░░░░░░  40 %   (après M2 : 1. le portage en vitesse libre pendant un test
                                                                              (mesurer d'abord où passe son temps : cadence, rendu, son ;
                                                                              aujourd'hui ~44 vsyncs/s) ; 2. PCSX2 plus rapide pour la
                                                                              référence (~36 vsyncs/s, pas à pas du banc) ; 3. référence et
@@ -67,6 +67,10 @@ M2c  Passe complète plus rapide                       ░░░░░░░░�
                                                                              de cause, chaque relance du même build repart du point de
                                                                              sauvegarde le plus proche, pas de l'allumage (point validé
                                                                              laissé de côté : vérifier partout))
+M2d  Rangement du banc (replay.py en modules)          ░░░░░░░░░░   0 %   (déplacement à l'identique, non-régression ligne à ligne du
+                                                                             rapport ; des dossiers propres à chaque test, pour en faire
+                                                                             tourner plusieurs à la fois (M2c point 3) ; les compteurs coupés
+                                                                             à la limite comparée, pas à l'arrêt du portage)
 M2e  Recompilateur de l'IOP émulé (en attente)        ░░░░░░░░░░   0 %   (le code de l'IOP traduit en code du PC, comme PCSX2 : le plus
                                                                              gros gain de vitesse, plusieurs nuits, risque qu'une erreur
                                                                              passe les tests (cas que partie20 n'emprunte pas) ; décidé
