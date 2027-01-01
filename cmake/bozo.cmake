@@ -453,24 +453,25 @@ set(pack_dir "${CMAKE_BINARY_DIR}/packs")
 file(SHA1 "${SC3_ELF}" sc3_pack_elf_sha1)
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/sc3_disc.txt" CONTENT "${sc3_boot} ${sc3_pack_elf_sha1} ${SC3_DISC_DIR}\n")
 set(sc3_pack_disc "${CMAKE_BINARY_DIR}/sc3_disc.txt")
-set(pack_env ${CMAKE_COMMAND} -E env "BOZO_ENGINE_TOOLS=${BOZO_ENGINE_DIR}/tools")
-add_custom_command(
+# The packs: build steps BozoEngine runs (bozo_add_build_script), with PyPy when it is there (the same packs byte for byte,
+# several times quicker), else this build's Python 3.
+bozo_add_build_script(
     OUTPUT ${pack_dir}/sc3_textures.pack ${pack_dir}/sc3_textures.keys
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${pack_dir}
-    COMMAND ${pack_env} ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_pack.py" "${SC3_DISC_DIR}" ${pack_dir}/sc3_textures.pack
-    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_pack.py" "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_extra.txt" ${sc3_pack_disc}
+    SCRIPT "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_pack.py"
+    ARGS "${SC3_DISC_DIR}" ${pack_dir}/sc3_textures.pack
+    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_extra.txt" ${sc3_pack_disc}
     COMMENT "Building the texture pack from the disc")
-add_custom_command(
+bozo_add_build_script(
     OUTPUT ${pack_dir}/sc3_meshes.pack
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${pack_dir}
-    COMMAND ${pack_env} ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/scripts/sc3_mesh_pack.py" "${SC3_DISC_DIR}" ${pack_dir}/sc3_meshes.pack
-    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_mesh_pack.py" ${sc3_pack_disc}
+    SCRIPT "${CMAKE_SOURCE_DIR}/scripts/sc3_mesh_pack.py"
+    ARGS "${SC3_DISC_DIR}" ${pack_dir}/sc3_meshes.pack
+    DEPENDS ${sc3_pack_disc}
     COMMENT "Building the mesh pack from the disc")
-add_custom_command(
+bozo_add_build_script(
     OUTPUT ${pack_dir}/sc3_2d.pack
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${pack_dir}
-    COMMAND ${pack_env} ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/scripts/sc3_2d_pack.py" "${SC3_DISC_DIR}" ${pack_dir}/sc3_2d.pack --boot ${sc3_boot}
-    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_2d_pack.py" "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_pack.py" "${CMAKE_SOURCE_DIR}/scripts/sc3_mesh_pack.py"
+    SCRIPT "${CMAKE_SOURCE_DIR}/scripts/sc3_2d_pack.py"
+    ARGS "${SC3_DISC_DIR}" ${pack_dir}/sc3_2d.pack --boot ${sc3_boot}
+    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/sc3_texture_pack.py" "${CMAKE_SOURCE_DIR}/scripts/sc3_mesh_pack.py"
             "${CMAKE_SOURCE_DIR}/scripts/sc3_region_map.py" "${CMAKE_SOURCE_DIR}/bozo/port/sc3_addresses.txt" ${sc3_pack_disc}
     COMMENT "Building the 2D pack from the disc")
 add_custom_target(sc3_packs DEPENDS ${pack_dir}/sc3_textures.pack ${pack_dir}/sc3_meshes.pack ${pack_dir}/sc3_2d.pack)
