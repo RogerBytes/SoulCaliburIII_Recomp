@@ -93,6 +93,10 @@ D4   Packs PCSX2 du moteur 0.7.126 : correctif SC3       ░░░░░░░�
 D5   Petite partie PINE du fork proposée à PCSX2        ░░░░░░░░░░   0 %   (plus tard, après M2)
 N1   Déterminisme sur un autre PC (netplay)             █████████░  90 %
 R1   Étude de R-AE (mods)                               ░░░░░░░░░░   0 %
+I1   Idée (pas un chantier) : le banc comme juge pour une IA spécialisée BozoEngine   (une petite IA locale propose des corrections,
+                                                                             le banc les note, une IA plus forte audite ; à terme, s'entraîner sur
+                                                                             les essais notés. Premier pas qui ne coûte rien : garder une trace
+                                                                             de chaque essai de correction et de sa note, avec B9)
 ```
 
 ## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
