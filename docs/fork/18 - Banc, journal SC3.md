@@ -56,7 +56,7 @@ M2   Rangement du fork de PCSX2 du banc                  ███████�
 M2a  Prises du PCSX2 du banc posées automatiquement    ██████████ 100 %   (liste des prises : fichier, fonction, ligne repère ; un script
                                                                              les repose sur chaque nouvelle version même si le code a bougé ;
                                                                              ticket seulement si un repère a disparu ; après B059)
-M2b  Compilation d'alerte sur le développement de PCSX2 █████████░  90 %   (chaque semaine, notre code compilé sur la version en cours
+M2b  Compilation d'alerte sur le développement de PCSX2 ██████████ 100 %   (chaque semaine, notre code compilé sur la version en cours
                                                                              de PCSX2, sans release : une casse vue avant la version stable)
 M2c  Passe complète plus rapide                       ░░░░░░░░░░   0 %   (après M2 : 1. le portage en vitesse libre pendant un test
                                                                              (mesurer d'abord où passe son temps : cadence, rendu, son ;
@@ -4285,3 +4285,4 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - Corrigé dans le banc : la première vsync mesurée pendant un test n'est plus qu'une proposition (`boot_phase.proposed.txt`), jamais reprise par le test suivant : la même valeur de départ donnait 233 860 cycles à un passage, 2 269 572 au suivant, la mesure ne tient pas.
     - B062 (même PCSX2, valeurs de départ remises) : la référence complète (22 465 vsyncs) et le portage identiques jusqu'à la vsync 19 355 (écran 8 d'un côté, b de l'autre), l'état du hasard du jeu identique à toutes les sauvegardes jusqu'à 18 000. Avec la partie rejouée en entier, l'écart connu de A1 (le compteur du hasard entre les vsyncs 18 000 et 20 000) se voit maintenant comme une différence d'écran à 19 355 ; avant, les images sautées de l'enregistrement décalaient les appuis, et l'écart n'apparaissait qu'à VOICE.AFS 21 238. C'est la nouvelle base de non-régression de partie20 : identique jusqu'à 19 355.
     - M2 terminé : le banc est fixé sur `bench-v2.8.2-380427ff9`.
+    - M2b terminé : la compilation d'alerte passe sur le développement de PCSX2 du 31/12 (`dev-check`, les 68 prises posées, notre code compilé). Deux corrections du workflow pour y arriver : les scripts de dépendances de la version visée (gardés dans `.bench-ci/scripts`), et rien de poussé dans `.github/workflows` (GitHub le refuse au jeton du workflow). Le ticket d'alerte n°2, ouvert automatiquement lors du premier échec, est fermé. M2, M2a, M2b : terminés ; suite : M2c.
