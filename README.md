@@ -4,7 +4,8 @@
 
 # SoulCaliburIII_Recomp
 
-**A native Linux and Windows port of *Soulcalibur III* (NTSC-U `SLUS-21216`, PAL `SCES-53312`, Korea `SCKA-20059`, and the *Arcade Edition* fan mod v1.20), made by statically recompiling the game's PlayStation 2 code to C++ on BozoEngine.**<br>
+**A native Linux and Windows port of *Soulcalibur III*, built by recompiling the PlayStation 2 game to C++ with BozoEngine.**<br>
+The port supports the US, European and Korean discs, *Arcade Edition* and *Resurrected Arcade Edition*.<br>
 The game's own MIPS R5900 code runs as a PC program. Its 2D, meshes, textures, effects, sound and movies go through
 native PC services. There is no GS, VIF, VU, DMAC, IOP or SPU2 model in the build, and no interpreter.
 
@@ -13,9 +14,11 @@ native PC services. There is no GS, VIF, VU, DMAC, IOP or SPU2 model in the buil
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
 ![Status](https://img.shields.io/badge/status-in%20testing-e8a33c)
 
-<img src="docs/screenshots/title_screen.jpg" width="70%" alt="Soulcalibur III's title screen">
+<img src="docs/screenshots/title_screen.jpg" width="49%" alt="Soulcalibur III title screen"> <img src="docs/screenshots/mode_select.jpg" width="49%" alt="Single Player Modes highlighted in Mode Select">
+<img src="docs/screenshots/character_select.jpg" width="49%" alt="Choosing Zasalamel and Tira on the character selection screen"> <img src="docs/screenshots/versus.jpg" width="49%" alt="Zasalamel and Tira face off before Free Training">
+<img src="docs/screenshots/fight.jpg" width="49%" alt="Zasalamel and Tira in Free Training"> <img src="docs/screenshots/fight_2.jpg" width="49%" alt="Zasalamel attacks with his scythe in Free Training">
 
-<sub>Captured from the earlier PS2Recomp build of the port.</sub>
+<sub>Captured on Linux with the BozoEngine build and the US disc in 16:9.</sub>
 
 </div>
 
@@ -45,11 +48,11 @@ native PC services. There is no GS, VIF, VU, DMAC, IOP or SPU2 model in the buil
 
 ## Status
 
-**In testing on BozoEngine, not released yet.** Every check below was made with scripted input; no human play session
-has been run on the BozoEngine build yet. The earlier PS2Recomp build (main up to `da8a761`) was played by a human
-and through every mode; its history is in [RECOMP_NOTES.md](RECOMP_NOTES.md#the-ps2recomp-build).
+[Download the launcher for Windows or Linux](https://github.com/TheBozos/SoulCaliburIII_Recomp/releases/latest)
+and [prepare the game](#for-players) with your own disc image. See the [changelog](CHANGELOG.md) for fixes in each release.
 
-What has been run, on Linux unless said:
+The table records scripted tests of the BozoEngine port on Linux unless marked otherwise.
+[Earlier test results](RECOMP_NOTES.md#the-ps2recomp-build) cover the PS2Recomp build.
 
 | | Result |
 |---|---|
@@ -59,7 +62,7 @@ What has been run, on Linux unless said:
 | Full-screen movies (CRI Sofdec) | The boot's MOVIE.AFS file 4: 1051 pictures in 35.10 s (29.95/s), then file 0 at 29.98/s; menu preview loops play |
 | Music, voices and effects (CRI ADX through the game's own sound modules) | Route against the PS2Recomp build, per 10 s window: level median 0.64 dB, max 4.21 dB apart; spectrum cosine min 0.885, median 0.984 |
 | Device registers touched by the game's code (`[sc3:acknowledged]`) | 0 on the route, the boot and the nine modes |
-| Frame rate in a window, development PC (Ryzen 7 7800X3D) | 59.5 to 60.0 game frames a second, held by the frame pacer |
+| Frame rate in the original window test (Ryzen 7 7800X3D) | 59.5 to 60.0 game frames a second. [Check performance on your PC](#running) with F3. |
 | Windows 11 (VM, 4 cores, Mesa llvmpipe, no GPU) | Built natively with the kit and cross-built from Linux; route, boot and stills agree with Linux (headless game state equal on every frame); 53-56 frames/s in menus, 28-51 in fights on the software renderer |
 | The European disc (SCES-53312) | In a window: the PAL50 / PAL60 choice, 50 and 60 game frames a second; logos, the opening movie, title, Mode Select; a Tales of Souls fight to Game Over and its save (PAL60); Practice, Free Training and attacks, booted with that card in (PAL50; the load itself not watched); French and German menus. 0 device registers touched |
 | The Korean disc (SCKA-20059) | In a window at 60 game frames a second: logos, the opening movie (1051 pictures at 30.00/s), title, Mode Select and the menus in Korean; a Tales of Souls story, its fight to Game Over and its save; booted again with that card, the save loaded and the route (Practice, Free Training, attacks, pause). 0 device registers touched |
@@ -80,7 +83,7 @@ How each layer of the game is answered:
 | Movies decoded with FFmpeg from your disc image, pictures on the renderer, soundtracks in the mixer | ✅ |
 | Frame timing from the EE clock (no timer registers); frames paced by the PC's clock | ✅ |
 | Windows and Linux builds, the build kit and the launcher | ✅ |
-| A human play session, a real sound device, a real GPU on Windows | ⏳ |
+| Physical audio output and a hardware GPU on Windows in the scripted tests above | ⏳ |
 | 16:9 widescreen (a loaded save can restore 4:3) | ✅ |
 
 ✅ works · ⏳ not checked or not done
@@ -98,15 +101,16 @@ How each layer of the game is answered:
   but not yet run on a model part. Nine entries (A:0xDA8, A:0x2098, A:0x2140, A:0x2330, B:0x10F0, B:0x21E0, B:0x2290,
   B:0x24F8, B:0x2740) are not written: none was reached in 302 million program calls recorded over every
   mode. A part that needs one is counted in the log (`[sc3:mesh] ... routine`) and not drawn.
-- **Sound device.** Every test run used SDL's dummy audio driver; sound was measured from the mixer's output (`--wav`).
-  Playback on a real device has not been checked.
+- **Sound device.** The audio comparisons used SDL's dummy driver and measured the mixer's output (`--wav`).
+  They do not test playback through speakers or headphones.
 - **A fault at 0x117808** (`unhandled device read at 0xfffffffc`, frame 2680 of the route) was seen in 4 of 15 runs
   early in the migration and in none of the more than 100 runs logged since. Not explained; a run that meets it prints
   `[sc3:frame] 0x1177E0 file ... has no entries`.
 - **Timing on the EE clock.** The pause menu can show a fading "HIGH" label that main has already hidden (the game
   pauses one step earlier); the silence between the boot's two movie files is 4.6 s here against 4.7-5.0 s on main.
 - **`mwPlyPause`** does not freeze a movie's picture.
-- **Windows**: not run on a real GPU or with a gamepad; on llvmpipe the fight is below 60 frames a second.
+- **Windows.** Fights ran below 60 frames per second in the Windows VM with software rendering. That test used
+  scripted input and did not cover a physical gamepad or GPU.
 
 ## For players
 
@@ -115,7 +119,7 @@ You build the game yourself, on your PC, from **your own disc**: nothing of the 
 
 **Windows.** `SoulCaliburIII_Recomp-<version>.zip` holds `SC3 Launcher.exe`, our code with BozoEngine's, and the
 build kit (compiler, CMake, Ninja, a static FFmpeg, Python). Unzip it outside `Program Files` with about 15 GB free,
-start the launcher, pick your USA, European or Korean disc image or the Arcade Edition mod's (`.iso`, or `.bin` with its `.cue`), click **Prepare the game**
+start the launcher, pick a supported disc or mod image (`.iso`, or `.bin` with its `.cue`), click **Prepare the game**
 (about 20 minutes on 4 cores, most of it the packs), then **Play**. With the European disc, the launcher's settings
 choose the game's language (Windows' by default). Requires Windows 10 1903 or newer, a 64-bit CPU and
 OpenGL 3.3.
@@ -386,7 +390,7 @@ are read from `IRX/` beside the ELF (`SC3_IRX_DIR`), the packs' inputs from the 
 | CMake option | |
 |---|---|
 | `BOZO_ENGINE_DIR` | Another BozoEngine tree (default: the release `cmake/bozo_engine.json` pins, in `BozoEngine/`) |
-| `SC3_REGION` | `NTSC`, `PAL`, `KOR` or `AE` (the Arcade Edition mod): the release `SC3_ELF` is (default: from its SHA-1) |
+| `SC3_REGION` | CMake detects the release from the SHA-1 of `SC3_ELF` by default. Overrides are `NTSC`, `PAL`, `KOR`, `AE` for Arcade Edition, `RAE` for Resurrected Arcade Edition v0.2 and `RAE03` for v0.3a. |
 | `SC3_SYMBOL_MAP` | The library names of the stripped ELF (default `recomp/sc3_symbols.txt`, `recomp/pal/sc3_symbols.txt` for PAL, `recomp/kor/sc3_symbols.txt` for KOR) |
 | `SC3_EXTERNALS` | An externals list to generate with (`bozo-calllog-tool externals`: what `sc3-check --pinned` needs) |
 | `SC3_WINDOW=OFF` | No `sc3` and no SDL3 |
