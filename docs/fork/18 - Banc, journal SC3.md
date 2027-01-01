@@ -40,6 +40,56 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 25. Avant toute correction, chercher d'abord si elle peut se faire dans le moteur : tous les portages en profitent, pas un seul. Le portage ne garde que ce qui est vraiment propre au jeu (31/12, demandé par Harry).
 26. Chaque sorte de ligne de `state.txt` a son chercheur dans `autostate.py` : le banc la trouve seul et la vérifie à chaque suivi. Une sorte nouvelle s'ajoute aux deux en même temps, jamais à `state.txt` seul.
 
+## Feuille de route (liste unique, tenue à jour ; mise à jour le 1er janv. 2027, 13h45)
+
+Tous les chantiers, dans l'ordre où ils se font. Le journal, en dessous, en garde l'historique ; les anciens tableaux
+d'avancement (22/12, 31/12) restent plus bas, remplacés par celui-ci.
+
+```
+Maintenant
+M1   Outil de compilation du moteur (docker-windows-build) █████████░  95 %   (PR ouverte ; B057/B058 : versions lues dans le moteur)
+M2   Rangement du fork de PCSX2 du banc                  ░░░░░░░░░░   0 %   (nos ajouts dans leurs fichiers, prises d'une ligne à notre nom ;
+                                                                             releases publiées seules, le banc sur une release fixée)
+
+Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
+A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
+                                                                             entre les vsyncs 18 000 et 20 000, VOICE.AFS à 21 238)
+A2   Son identique                                      ██████░░░░  60 %   (écarts dès la vsync 558)
+A3   Enregistrement PCSX2 rejoué par le portage         ████████░░  80 %   (SE.AFS jamais lu, écart à 297)
+A4   Deuxième enregistrement, avec des combats          ░░░░░░░░░░   0 %
+A5   Aperçu du menu Combats d'arènes (vsync 18 846)     ░░░░░░░░░░   0 %   (à ajouter à la remontée automatique, règle 5)
+
+Partie B — Briques du banc
+B1   IOP du banc (lecteur, SIF, SPU2, manette)          █████████░  95 %
+B2   IPU du banc                                        ██████████ 100 %
+B3   Temps de l'EE (horloge de démarrage, compteurs)    ███████░░░  70 %
+B4   Vérifications de ce que le jeu joue (règle 27)     ██████████ 100 %
+B5   Remontée jusqu'au composant (règle 28)             ███████░░░  75 %
+B6   Remontée dans le composant (commande, calcul)      ░░░░░░░░░░   0 %
+B7   Essai seul des règles du composant (TRIAL_RULES)   ░░░░░░░░░░   0 %
+B8   Comparaison avec et sans les modèles (IOP, IPU)    ░░░░░░░░░░   0 %   (l'écart = ce que le moteur doit corriger pour les joueurs)
+B9   Essais de corrections                              ░░░░░░░░░░   0 %   (dossiers locaux, essais A/B/C, recherche du commit fautif)
+
+Partie C — Outil
+C1   Ancienne méthode retirée                           ██████████ 100 %
+C2   Prise dans le moteur (issue #441)                  █████████░  95 %   (spec écrite ; la PR)
+C3   autostate : state.txt fait seul                    ███████░░░  70 %
+C4   Banc indépendant du PC                             ██████████ 100 %   (ni Lutris ni VM : Proton, umu, runtime Steam, préfixe,
+                                                                             PCSX2 et ses réglages, langue, tout fixé par le banc)
+C5   PyPy par défaut pour les paquets (PR moteur)       █████████░  90 %   (PR ouverte)
+C6   Installeur simple du banc                          ░░░░░░░░░░   0 %
+C7   Bêta : lancement guidé (ISO, portage, BIOS)        ░░░░░░░░░░   0 %
+
+Partie D — Après
+D1   Deuxième jeu (Steambot Chronicles)                 █░░░░░░░░░   5 %
+D2   PR du banc (découpées)                             ░░░░░░░░░░   0 %
+D3   PR arrondi vers 0 (FPU, VU0)                       █████████░  90 %
+D4   Packs PCSX2 du moteur 0.7.126 : correctif SC3       ░░░░░░░░░░   0 %   (mis de côté sur la branche bench)
+D5   Petite partie PINE du fork proposée à PCSX2        ░░░░░░░░░░   0 %   (plus tard, après M2)
+N1   Déterminisme sur un autre PC (netplay)             █████████░  90 %
+R1   Étude de R-AE (mods)                               ░░░░░░░░░░   0 %
+```
+
 ## Banc d'essai : des données pour trouver la cause, le portage qui suit PCSX2 (11/12)
 
 Le rapport du test `solo_menu` du 11/12 au soir ne comparait pas les mêmes moments :
@@ -957,6 +1007,8 @@ passe stricte ; attente de phase arrêtée si le jeu ne bouge plus (4096 : PCSX2
 
 
 ### Avancement (mis à jour le 22/12/2026, 3h15)
+
+(Historique : la feuille de route à jour est en tête du document.)
 
 Estimations revues à la baisse le 22/12 : les chiffres du 20/12 étaient trop optimistes (aucun combat ne passe sans
 écart ; plusieurs défauts du banc trouvés le 21/12).
@@ -4125,6 +4177,8 @@ Bilan le 21/12 à 20h, avec le planning.
   - Restent dans le moteur, volontairement : les corrections de justesse utiles à tous, à proposer à part au moteur d'origine — arrondis du FPU et du VU0 vers zéro (`ops_fpu.h`, `ops_vu0.h`, `recomp.h`), compteurs de performance qui ne comptent que sur un évènement d'horloge (`perfCounter`), interruptions tenues pendant une section DI, lecture du disque remise au jeu (`fills.h`, service général), entrées brutes et horloge du jeu du script de manette, captures en mode pas à pas nommées par l'image présentée (`window.cpp`, `renderer.cpp`).
 
 ### Avancement (mis à jour le 31/12/2026, 19h)
+
+(Historique : la feuille de route à jour est en tête du document.)
 
 Remplace le tableau du 22/12 (l'ancienne méthode image par image, qu'il suivait, est retirée).
 
