@@ -71,7 +71,7 @@ M2d  Rangement du banc (replay.py en modules)          ░░░░░░░░�
                                                                              rapport ; des dossiers propres à chaque test, pour en faire
                                                                              tourner plusieurs à la fois (M2c point 3) ; les compteurs coupés
                                                                              à la limite comparée, pas à l'arrêt du portage)
-M2e  Recompilateur de l'IOP émulé : abandonné       ----------   —     (décidé le 1er janv. 2027 : on ne le fait pas. L'IOP ne prend
+M2e  Recompilateur de l'IOP émulé : abandonné             ──────────   —     (décidé le 1er janv. 2027 : on ne le fait pas. L'IOP ne prend
                                                                              que 24 % du temps ; un recompilateur en gagnerait ~15 %, pour
                                                                              plusieurs nuits et le risque qu'une erreur passe les tests ;
                                                                              les petits gains sûrs de M2c passent avant)
