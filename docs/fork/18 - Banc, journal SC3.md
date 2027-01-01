@@ -53,6 +53,11 @@ M2   Rangement du fork de PCSX2 du banc                  ███████�
                                                                              liste des versions disponibles et choix manuel, avec
                                                                              non-régression avant d'adopter ; plus tard, un menu dans
                                                                              l'interface ImGui du banc)
+M2a  Prises du PCSX2 du banc posées automatiquement    ░░░░░░░░░░   0 %   (liste des prises : fichier, fonction, ligne repère ; un script
+                                                                             les repose sur chaque nouvelle version même si le code a bougé ;
+                                                                             ticket seulement si un repère a disparu ; après B059)
+M2b  Compilation d'alerte sur le développement de PCSX2 ░░░░░░░░░░   0 %   (chaque semaine, notre code compilé sur la version en cours
+                                                                             de PCSX2, sans release : une casse vue avant la version stable)
 M3   Prise pour les IA : résultats JSON et serveur MCP    ░░░░░░░░░░   0 %   (chaque test écrit aussi un résumé lisible par une machine ;
                                                                              un serveur MCP pour lancer un test, voir la file, lire un
                                                                              résultat, les planches : Claude ou une IA locale pilotent le
@@ -4258,3 +4263,4 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - Le banc : `pcsx2_version.txt` nomme la release utilisée (aujourd'hui encore `bench-4dd485507`, celle de `bench-pine`) ; `fetch_pcsx2.py --list` liste les releases, `--use TAG` en prend une et la fixe ; `--pcsx2-version TAG` de `replay.py` pour un seul test. Le banc ne prend plus jamais la dernière release tout seul.
     - Une release de trop, `bench-v2.9.0-74a1f4f40` (premier essai, mauvaise version détectée), est à supprimer à la main sur GitHub.
     - B059 : partie20 complète avec le PCSX2 rangé (`bench-v2.8.2-1c67fa0ce`), même version de PCSX2 qu'avant : la référence refaite doit être identique à l'ancienne.
+    - Ajouté à la feuille de route (validé avec Harry) : M2a, les prises reposées automatiquement par repères (les conflits de base réglés sans intervention) ; M2b, une compilation d'alerte chaque semaine sur le développement de PCSX2 (une fonction interne changée vue avant la version stable ; une casse ne se répare pas toute seule).
