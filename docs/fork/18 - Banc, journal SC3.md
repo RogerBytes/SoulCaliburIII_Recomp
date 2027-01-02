@@ -84,8 +84,10 @@ M4   Premier passage de PCSX2 plus rapide               ████████
                                                                              moins de 4 % ; PCSX2 émule partie20 à environ 40 vsyncs/s quoi
                                                                              qu'on retire ; ses performances ne peuvent plus être améliorées
                                                                              en restant fidèle : sujet fermé, on n'y revient pas)
-M5   Points de reprise placés intelligemment             ████████░░  80 %   (points serrés posés par les fenêtres, vérifiés ; reste : rendre
-                                                                             fidèle le chargement d'un point de PCSX2, puis la mesure finale)
+M5   Points de reprise placés intelligemment             ██████████ 100 %   (fini le 2 janv. 2027 : points tous les 50 vsyncs posés par les
+                                                                             fenêtres ; chargement d'un point de PCSX2 rendu fidèle (code
+                                                                             compilé jeté aux mêmes vsyncs partout, 0 mot d'écart) ; test de
+                                                                             remontée 732 s → 502 s, trajets de PCSX2 ~200 s → 6 s)
 M7   Passages du portage de la remontée plus courts      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027, juste après M5 : les passages du portage
                                                                              de la remontée (trace, causes) repartent d'un point proche de
                                                                              l'écart au lieu de rejouer une bonne partie de la partie ; le plus
@@ -4430,4 +4432,5 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - B151 (vsync 18 500) : depuis le point 18 000 contre depuis le point 16 000 : **0 mot** (917 avant la correction). Un passage repris d'un point refait exactement le passage qui l'a posé.
     - B152 (non-régression, partie20 complète) : première différence identique (vsync 19 355, écran 8 contre b), graine identique, image de la différence au même pourcentage (38,1 %), 27 points serrés posés sans refus ni désaccord ; test en 546 s (B106 : 732 s). La ligne « CAUSE 0 … the two passes differ: CHECK » reste : elle compare deux passages du portage, pas de PCSX2 (à voir en M7).
     - Version adoptée : `pcsx2_version.txt` = bench-v2.8.2-688a56a2c.
+    - B153 (mesure finale de M5, fenêtres rejouées) : toutes les fenêtres partent d'un point serré (19 200 et 19 250), 2 s de trajet chacune ; test en 502 s (B106 : 732 s, B152 : 546 s en posant ses points). Rapport identique (vsync 19 355, image à 38,1 %). M5 fini.
     - Règle 5 : rien de plus.
