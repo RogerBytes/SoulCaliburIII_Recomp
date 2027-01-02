@@ -88,6 +88,16 @@ M5   Points de reprise placés intelligemment             ███████�
                                                                              fenêtres ; chargement d'un point de PCSX2 rendu fidèle (code
                                                                              compilé jeté aux mêmes vsyncs partout, 0 mot d'écart) ; test de
                                                                              remontée 732 s → 502 s, trajets de PCSX2 ~200 s → 6 s)
+M9   Auto-test du banc et rapport étalon                ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027, fait avant la suite de M7 : 1. auto-test
+                                                                             sans jeu, quelques secondes : de petits exemples figés (journaux
+                                                                             de PCSX2 et du portage, fenêtres, mémoires) repassés dans le code
+                                                                             du banc, rapport attendu à l'identique ; indépendant de tout
+                                                                             portage, lancé aussi par GitHub à chaque modification ; 2. régression
+                                                                             sur un vrai jeu (~8 min) : le rapport complet comparé ligne par ligne
+                                                                             à un étalon gardé (durées, dates, chemins et noms ignorés), lignes
+                                                                             changées, disparues ou nouvelles dites ; un changement voulu accepté
+                                                                             par une commande qui remplace l'étalon et le note ici ; un étalon
+                                                                             par portage et enregistrement, fait au premier passage)
 M7   Temps de chaque étape d'un test, puis gains        ░░░░░░░░░░   0 %   (revu le 2 janv. 2027 : les passages du portage de la remontée
                                                                              partent déjà d'un point proche (18 900, 19 200) ; le suivi complet
                                                                              du portage (275 s) est gardé tel quel, avec affichage, pour pouvoir
