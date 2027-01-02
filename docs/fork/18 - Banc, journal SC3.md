@@ -83,6 +83,9 @@ M3   Prise pour les IA : résultats JSON et serveur MCP    ███████
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
                                                                              entre les vsyncs 18 000 et 20 000, VOICE.AFS à 21 238)
+A1b  Banc sans fichier propre à un jeu (tout portage)   ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027, après A1 : le banc marche tout de suite
+                                                                          sur n'importe quel portage de BozoEngine, aucun fichier par jeu, aucune PR
+                                                                          pour ajouter un portage ; voir « A1b » plus bas)
 A2   Son identique                                      ██████░░░░  60 %   (écarts dès la vsync 558)
 A3   Enregistrement PCSX2 rejoué par le portage         ████████░░  80 %   (SE.AFS jamais lu, écart à 297)
 A4   Deuxième enregistrement, avec des combats          ░░░░░░░░░░   0 %
@@ -4348,3 +4351,11 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - Choix : serveur écrit avec la seule bibliothèque standard de Python, sans la bibliothèque officielle de MCP (`mcp`, licence MIT, donc sans problème de licence). Raisons : elle apporte une dizaine d'autres paquets (pydantic, anyio, httpx…), que le pip de Linux Mint refuse d'installer dans le Python du système (il faudrait un environnement à part pour le banc), et leurs mises à jour peuvent le casser ; le serveur n'utilise que la partie « outils » de MCP (initialize, tools/list, tools/call), qui change peu. À revoir seulement si le banc a besoin des autres parties de MCP (ressources, modèles de requêtes, notifications) ou si une version du protocole change ces messages.
     - B103 (non-régression du PCSX2 du banc avec la trace vidée à chaque vsync, release bench-v2.8.2-c1ff3b1f3) : arrêté au bout de 7 s, test faussé. La file lancée par le serveur MCP n'avait pas l'environnement de la session (`XDG_RUNTIME_DIR` absent), et le PCSX2 caché n'a pas pu démarrer son compositeur. Corrigé : le serveur donne à la file l'environnement de la session (celui du gestionnaire systemd de l'utilisateur : affichage, son, bus de session), et arrête puis relance une file démarrée sans lui quand elle est au repos. Le test est refait (B104).
     - Règle 5 : rien (défaut de lancement, pas de comparaison).
+
+    - A1b décidé (2 janv. 2027, matin), placé juste après A1. But : le banc marche tout de suite sur n'importe quel portage fait avec BozoEngine, sans fichier propre à un jeu dans le banc et sans PR à faire pour ajouter un portage. Ce que contient aujourd'hui `games/sc3_pal.toml` est réparti ainsi :
+      1. Un mode « comme le disque » dans le moteur : les portages déclarent leurs options au moteur (système d'options du moteur) au lieu de lire leurs propres variables ; une seule option du moteur les remet toutes à leur valeur d'origine, pour tous les portages (remplace la liste des `SC3_…` du fichier). Le banc liste de lui-même les réglages qu'un portage lit sans les avoir déclarés et le signale (assurance sans surveillance à la main). Sur les portages validés par l'équipe, la règle s'applique partout une fois ce système adopté par le moteur.
+      2. Un service du moteur pour annoncer l'écran où est le jeu (aujourd'hui une ligne de journal propre à SC3, `[sc3:scene]`, et le mot 0x4F3808).
+      3. Les causes connues (réglages du moteur essayés d'abord devant un écart) déplacées du fichier du jeu dans le banc.
+      4. Le reste trouvé par le banc lui-même, vite (quelques minutes, une fois par jeu) et gardé dans son cache local, jamais dans un dépôt : nom et code du jeu et nom de l'ELF (lus dans `SYSTEM.CNF` du disque), compteur de trames (le mot qui augmente de 1 à chaque trame des deux côtés), sources de la compilation (dépôts git), état du hasard (déjà fait : autostate, discover).
+      5. Le chemin de l'ISO et la carte mémoire : un petit fichier local sur la machine de l'utilisateur, demandé une fois.
+    - Règle 5 : rien.
