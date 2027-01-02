@@ -102,7 +102,11 @@ M7   Temps de chaque étape d'un test, puis gains        ░░░░░░░�
                                                                              partent déjà d'un point proche (18 900, 19 200) ; le suivi complet
                                                                              du portage (275 s) est gardé tel quel, avec affichage, pour pouvoir
                                                                              un jour comparer toutes les images ; le banc note le temps de chaque
-                                                                             étape, puis on cherche le gain dans les ~225 s restantes)
+                                                                             étape, puis on cherche le gain dans les ~225 s restantes ;
+                                                                             mesuré (B155) : l'étude du moment dans la trame, « TIMING »
+                                                                             (follow_timing), 115 s, faite deux fois (un mot suivi chaque fois,
+                                                                             0x473e08 et 0x4f3808) : les deux mots étudiés en un seul passage
+                                                                             du portage et une seule fenêtre de PCSX2, ~50 s ; juste après M9)
 M6   Premier passage et passage du portage ensemble      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027 : le portage suit PCSX2 au fur et à
                                                                              mesure au lieu d'attendre la fin de son premier passage ; environ
                                                                              5 min gagnées quand la référence est à refaire ; après M5)
