@@ -18,6 +18,7 @@
 
 #include "build_model.h"
 #include "config.h"
+#include "disc_storage.h"
 #include "platform.h"
 #include "ui.h"
 
@@ -33,6 +34,7 @@
 #include <fstream>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -366,6 +368,7 @@ struct App
     plat::Process checker;
     bool checking = false;
     std::string checkingPath, discError, discErrorDetail;
+    std::optional<DiscStorage> storage;
 
     // The build.
     plat::Process builder;
@@ -1555,8 +1558,17 @@ static void drawMaintenance(App &app, float inner)
                                             "Après une mise à jour : reconstruit le jeu (seulement ce qui a changé)."),
             idle))
         app.startBuild();
-    if (row(L("Change disc image", "Changer d'image disque"), L("Use another copy of your disc.", "Utiliser une autre copie de votre disque."),
-            !app.building))
+    if (!app.building && !app.storage)
+        app.storage = discStorage(plat::path(app.cfg.disc), plat::path(app.p.iso));
+    const char *disc = L("Keep game/disc.iso for play and your image for rebuilds.",
+                         "Gardez game/disc.iso pour jouer et votre image pour reconstruire le jeu.");
+    if (app.storage == DiscStorage::Shared)
+        disc = L("Your image and game/disc.iso are the same file. Keep both paths.",
+                 "Votre image et game/disc.iso sont le même fichier. Gardez les deux chemins.");
+    else if (app.storage == DiscStorage::Separate)
+        disc = L("Play uses game/disc.iso. Rebuild uses your separate disc image.",
+                 "Le jeu lit game/disc.iso. La reconstruction utilise votre image disque séparée.");
+    if (row(L("Change disc image", "Changer d'image disque"), disc, !app.building))
         app.pickDisc();
     std::string saves = std::string(L("Memory cards and settings: ", "Cartes mémoire et réglages : ")) + app.p.user;
     if (row(L("Open saves folder", "Dossier des sauvegardes"), saves.c_str(), true))
@@ -1614,6 +1626,8 @@ static void drawFrame(App &app)
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoBringToFrontOnFocus);
     drawHeader(app, W);
+    if (app.tab != Tab::Maintenance || app.building)
+        app.storage.reset();
     const float gutter = S(44);
     drawTitle(gutter, S(100));
 
