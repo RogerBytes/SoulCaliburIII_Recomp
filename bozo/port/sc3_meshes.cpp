@@ -11,6 +11,7 @@
 #include "sc3_mesh_input.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_mesh_tracking.h"
+#include "sc3_mesh_workers.h"
 #include "sc3_state.h"
 #include "sc3_textures.h"
 
@@ -20,7 +21,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,7 +28,6 @@
 #include <fstream>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -1467,128 +1466,7 @@ namespace sc3
             }
         }
 
-        // The threads that make the jobs' vertices. A job not taken yet when the game's thread needs it is made there.
-        // The game's thread never waits for the workers' lock: it hands parts over a few at a time, when the lock is free,
-        // and wakes a worker only when they all sleep (a worker that takes parts and leaves some wakes the next). The rare
-        // wait for a part a worker is making (meshes::frameStart) spins.
-        class PartWorkers
-        {
-        public:
-            explicit PartWorkers(unsigned count)
-            {
-                for (unsigned i = 0; i < count; ++i)
-                    m_threads.emplace_back([this] { run(); });
-            }
-            PartWorkers(const PartWorkers &) = delete;
-            PartWorkers &operator=(const PartWorkers &) = delete;
-            ~PartWorkers()
-            {
-                {
-                    std::lock_guard<std::mutex> lock(m_mutex);
-                    m_stopping = true;
-                }
-                m_work.notify_all();
-                for (std::thread &thread : m_threads)
-                    thread.join();
-            }
-            size_t count() const { return m_threads.size(); }
-
-            void submit(Job job)
-            {
-                m_held.push_back(std::move(job));
-                if (m_held.size() >= kHandOver)
-                    handOver(false);
-            }
-
-            // The parts held back given to the workers: when the lock is free, or (now) however long it takes.
-            void handOver(bool now)
-            {
-                if (m_held.empty())
-                    return;
-                std::unique_lock<std::mutex> lock(m_mutex, std::defer_lock);
-                if (now)
-                    lock.lock();
-                else if (!lock.try_lock())
-                    return;
-                for (Job &job : m_held)
-                    m_queue.push_back(std::move(job));
-                m_held.clear();
-                const bool allAsleep = m_sleeping == m_threads.size();
-                lock.unlock();
-                if (allAsleep)
-                    m_work.notify_one();
-            }
-
-            // The job's vertices made here if no worker has taken it (true).
-            static bool help(PartJob &job)
-            {
-                if (job.claimed.exchange(true, std::memory_order_acq_rel))
-                    return false;
-                computePart(job, false);
-                job.computed.store(true, std::memory_order_release);
-                return true;
-            }
-
-            // The job's vertices made (by this thread when no worker has taken it). True when it waited for a worker.
-            static bool wait(PartJob &job)
-            {
-                help(job);
-                if (job.computed.load(std::memory_order_acquire))
-                    return false;
-                while (!job.computed.load(std::memory_order_acquire))
-                    std::this_thread::yield();
-                return true;
-            }
-
-        private:
-            static constexpr size_t kHandOver = 8; // parts handed over at once
-            static constexpr size_t kTake = 8;     // parts a worker takes at once
-
-            void run()
-            {
-                std::vector<Job> taken;
-                for (;;)
-                {
-                    bool more = false;
-                    {
-                        std::unique_lock<std::mutex> lock(m_mutex);
-                        while (!m_stopping && m_queue.empty())
-                        {
-                            ++m_sleeping;
-                            m_work.wait(lock);
-                            --m_sleeping;
-                        }
-                        if (m_queue.empty())
-                            return;
-                        const size_t take = std::min(m_queue.size(), kTake);
-                        for (size_t i = 0; i < take; ++i)
-                        {
-                            taken.push_back(std::move(m_queue.front()));
-                            m_queue.pop_front();
-                        }
-                        more = !m_queue.empty() && m_sleeping != 0u;
-                    }
-                    if (more)
-                        m_work.notify_one();
-                    for (Job &job : taken)
-                        if (!job->claimed.exchange(true, std::memory_order_acq_rel))
-                        {
-                            computePart(*job, false);
-                            job->computed.store(true, std::memory_order_release);
-                        }
-                    taken.clear();
-                }
-            }
-
-            std::vector<Job> m_held; // the game's thread's, not handed over yet
-            std::mutex m_mutex;
-            std::condition_variable m_work;
-            std::deque<Job> m_queue;
-            size_t m_sleeping = 0;
-            bool m_stopping = false;
-            std::vector<std::thread> m_threads;
-        };
-
+        using PartWorkers = MeshWorkers<PartJob>;
         std::unique_ptr<PartWorkers> g_workers;
         std::deque<Job> g_unfinished; // the parts given to the workers and not finished, in the parts' order
 
