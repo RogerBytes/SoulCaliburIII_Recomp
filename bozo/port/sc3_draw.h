@@ -127,6 +127,16 @@ namespace sc3
         // The Renderer's material and triangles of a GS draw: the sprites and lines as two triangles.
         void toRenderer(GsMaterial &material, const GsVertex *vertices, uint32_t count, bozo::render::Material &out,
                         std::vector<bozo::render::Vertex> &triangles);
+        // toRenderer in its two halves. The material's, on the game's thread (a texture window it makes is cached), with how
+        // the texture coordinates map to the texture it chose; then the vertices'. For triangles the vertices' half reads
+        // nothing else and may run on another thread (sc3_meshes.cpp's workers); sprites also read setExactEdges's setting.
+        struct VertexMapping
+        {
+            float scaleU = 1.0f, scaleV = 1.0f, offsetU = 0.0f, offsetV = 0.0f;
+        };
+        VertexMapping toRendererMaterial(GsMaterial &material, bozo::render::Material &out);
+        void toRendererVertices(const GsMaterial &material, const bozo::render::Material &out, const VertexMapping &map,
+                                const GsVertex *vertices, uint32_t count, std::vector<bozo::render::Vertex> &triangles);
         extern const float kIdentity[16];
     }
 
