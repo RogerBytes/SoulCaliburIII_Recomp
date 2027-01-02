@@ -1,6 +1,9 @@
 #include "../bozo/port/sc3_mesh_workers.h"
 
 #include <cassert>
+#include <chrono>
+#include <functional>
+#include <stdexcept>
 #include <semaphore>
 #include <system_error>
 
@@ -9,12 +12,15 @@ namespace
     struct Part : sc3::meshes::MeshJob
     {
         int calls = 0;
+        std::function<void()> work;
     };
 
     void computePart(Part &part, bool atHook)
     {
         assert(!atHook);
         ++part.calls;
+        if (part.work)
+            part.work();
     }
 
     std::binary_semaphore resume{0};
@@ -75,18 +81,62 @@ int main()
     resume.release();
     delayed.reset();
 
-    auto workers = MeshWorkers<Part>::start(3);
+    using namespace std::chrono_literals;
+    std::binary_semaphore entered{0}, release{0}, second{0};
+    auto workers = MeshWorkers<Part>::start(2);
     assert(workers);
     std::deque<std::shared_ptr<Part>> jobs;
-    for (int i = 0; i < 200; ++i)
-    {
-        jobs.push_back(std::make_shared<Part>());
-        workers->submit(jobs.back());
-    }
-    int finished = 0;
+    auto submit = [&](std::function<void()> work = {}) {
+        auto job = std::make_shared<Part>();
+        job->work = std::move(work);
+        jobs.push_back(job);
+        workers->submit(job);
+    };
+    auto awaitBatch = [&](std::binary_semaphore &started) {
+        // A busy queue lock defers the handoff until another submission.
+        for (int batch = 0; batch < 50; ++batch)
+        {
+            for (int i = 0; i < 7; ++i)
+                submit();
+            if (started.try_acquire_for(100ms))
+                return true;
+        }
+        return false;
+    };
+    submit([&] {
+        entered.release();
+        release.acquire();
+    });
+    if (!awaitBatch(entered))
+        return 1;
+    submit([&] { second.release(); });
+    const bool concurrent = awaitBatch(second);
+    submit([&] { release.release(); });
+    const size_t total = jobs.size();
+    size_t finished = 0;
     workers->drain(jobs, [&](Part &part) {
-        assert(part.calls == 1);
+        assert(&part == jobs[finished].get() && part.calls == 1);
         ++finished;
     });
-    assert(finished == 200);
+    assert(concurrent && finished == total);
+
+    for (bool onWorker : {false, true})
+    {
+        submit([&] {
+            if (onWorker)
+                entered.release();
+            throw std::runtime_error("vertex failure");
+        });
+        if (onWorker && !awaitBatch(entered))
+            return 1;
+        try
+        {
+            workers->drain(jobs, [](Part &) { assert(false); });
+            return 1;
+        }
+        catch (const std::runtime_error &)
+        {
+            assert(jobs.empty());
+        }
+    }
 }
