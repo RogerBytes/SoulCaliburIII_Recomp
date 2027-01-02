@@ -88,13 +88,17 @@ M5   Points de reprise placés intelligemment             ███████�
                                                                              fenêtres ; chargement d'un point de PCSX2 rendu fidèle (code
                                                                              compilé jeté aux mêmes vsyncs partout, 0 mot d'écart) ; test de
                                                                              remontée 732 s → 502 s, trajets de PCSX2 ~200 s → 6 s)
-M7   Passages du portage de la remontée plus courts      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027, juste après M5 : les passages du portage
-                                                                             de la remontée (trace, causes) repartent d'un point proche de
-                                                                             l'écart au lieu de rejouer une bonne partie de la partie ; le plus
-                                                                             gros gain restant sur chaque test, environ 450 s sur 550-600)
+M7   Temps de chaque étape d'un test, puis gains        ░░░░░░░░░░   0 %   (revu le 2 janv. 2027 : les passages du portage de la remontée
+                                                                             partent déjà d'un point proche (18 900, 19 200) ; le suivi complet
+                                                                             du portage (275 s) est gardé tel quel, avec affichage, pour pouvoir
+                                                                             un jour comparer toutes les images ; le banc note le temps de chaque
+                                                                             étape, puis on cherche le gain dans les ~225 s restantes)
 M6   Premier passage et passage du portage ensemble      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027 : le portage suit PCSX2 au fur et à
                                                                              mesure au lieu d'attendre la fin de son premier passage ; environ
                                                                              5 min gagnées quand la référence est à refaire ; après M5)
+M8   Rangement complet du code du banc                  ░░░░░░░░░░   0 %   (après M7 et M6, avant le retour à A1 : outils de déterminisme et
+                                                                             d'essai dans leur module, replay_follow.py découpé ; non-régression
+                                                                             identique)
 
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
