@@ -19,7 +19,6 @@
 #include "bozo/render/texture_replace.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1202,7 +1201,7 @@ namespace sc3
             float m[256][16];
         };
 
-        struct PartJob
+        struct PartJob : MeshJob
         {
             enum class Source : uint8_t
             {
@@ -1232,7 +1231,6 @@ namespace sc3
             Sc3Draw draw;
             size_t triangles = 0; // the triangles' vertices
             float nearest = 0.0f; // their largest 1 / w (A:0xC18, the sky)
-            std::atomic<bool> claimed{false}, computed{false};
             bool finished = false; // finishPart done, on the game's thread
         };
 
@@ -1469,15 +1467,9 @@ namespace sc3
             if (g_unfinished.empty())
                 return;
             // The parts no worker has taken made here first, from the last (the workers take the first), then all finished.
-            Stats &stats = g_state.stats;
-            stats.madeByGame += g_workers->helpRemaining(g_unfinished);
-            while (!g_unfinished.empty())
-            {
-                const Job job = std::move(g_unfinished.front());
-                g_unfinished.pop_front();
-                stats.waited += PartWorkers::wait(*job) ? 1u : 0u;
-                finishPart(*job);
-            }
+            const auto [made, waited] = g_workers->drain(g_unfinished, finishPart);
+            g_state.stats.madeByGame += made;
+            g_state.stats.waited += waited;
         }
 
         // The parts whose vertices the game's thread must see as they are made: the 16:9 screens that move the fighters by them

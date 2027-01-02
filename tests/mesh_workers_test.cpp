@@ -1,15 +1,13 @@
 #include "../bozo/port/sc3_mesh_workers.h"
 
-#include <atomic>
 #include <cassert>
 #include <semaphore>
 #include <system_error>
 
 namespace
 {
-    struct Part
+    struct Part : sc3::meshes::MeshJob
     {
-        std::atomic<bool> claimed{false}, computed{false};
         int calls = 0;
     };
 
@@ -69,14 +67,10 @@ int main()
             jobs.push_back(std::make_shared<Part>());
             delayed->submit(jobs.back());
         }
-        const auto made = delayed->helpRemaining(jobs);
-        assert(made == jobs.size());
-        for (auto &job : jobs)
-        {
-            const bool waited = delayed->wait(*job);
-            assert(!waited);
-            assert(job->calls == 1 && job.use_count() == 1);
-        }
+        const std::weak_ptr<Part> first = jobs.front(), last = jobs.back();
+        const auto [made, waited] = delayed->drain(jobs, [](Part &job) { assert(job.calls == 1); });
+        assert(made == 19 && waited == 0);
+        assert(jobs.empty() && first.expired() && last.expired());
     }
     resume.release();
     delayed.reset();
@@ -89,10 +83,10 @@ int main()
         jobs.push_back(std::make_shared<Part>());
         workers->submit(jobs.back());
     }
-    workers->helpRemaining(jobs);
-    for (auto &job : jobs)
-    {
-        workers->wait(*job);
-        assert(job->calls == 1);
-    }
+    int finished = 0;
+    workers->drain(jobs, [&](Part &part) {
+        assert(part.calls == 1);
+        ++finished;
+    });
+    assert(finished == 200);
 }

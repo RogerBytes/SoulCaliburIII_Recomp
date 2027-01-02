@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <system_error>
@@ -14,10 +15,12 @@
 
 namespace sc3::meshes
 {
-    // The threads that make the jobs' vertices. A job not taken yet when the game's thread needs it is made there.
-    // The game's thread hands parts over a few at a time, when the lock is free,
-    // and wakes a worker only when they all sleep (a worker that takes parts and leaves some wakes the next). The rare
-    // wait for a part a worker is making (meshes::frameStart) spins.
+    struct MeshJob
+    {
+        std::atomic<bool> claimed{false}, computed{false};
+        std::exception_ptr failure;
+    };
+
     template <class PartJob, class Thread = std::thread>
     class MeshWorkers
     {
@@ -66,12 +69,36 @@ namespace sc3::meshes
             for (Job &job : m_held)
                 m_queue.push_back(std::move(job));
             m_held.clear();
-            const bool allAsleep = m_sleeping == m_threads.size();
+            const bool wake = m_sleeping != 0;
             lock.unlock();
-            if (allAsleep)
+            if (wake)
                 m_work.notify_one();
         }
 
+        template <class Finish>
+        std::pair<size_t, size_t> drain(std::deque<Job> &jobs, Finish finish)
+        {
+            const size_t made = helpRemaining(jobs);
+            size_t waited = 0;
+            std::exception_ptr failure;
+            for (const Job &job : jobs)
+            {
+                waited += wait(*job) ? 1u : 0u;
+                if (!failure && job->failure)
+                    failure = job->failure;
+            }
+            if (failure)
+            {
+                jobs.clear();
+                std::rethrow_exception(failure);
+            }
+            for (const Job &job : jobs)
+                finish(*job);
+            jobs.clear();
+            return {made, waited};
+        }
+
+    private:
         size_t helpRemaining(const std::deque<Job> &jobs)
         {
             size_t made = 0;
@@ -94,13 +121,18 @@ namespace sc3::meshes
             return true;
         }
 
-    private:
-        // The job's vertices made here if no worker has taken it (true).
         static bool help(PartJob &job)
         {
             if (job.claimed.exchange(true, std::memory_order_acq_rel))
                 return false;
-            computePart(job, false);
+            try
+            {
+                computePart(job, false);
+            }
+            catch (...)
+            {
+                job.failure = std::current_exception();
+            }
             job.computed.store(true, std::memory_order_release);
             return true;
         }
