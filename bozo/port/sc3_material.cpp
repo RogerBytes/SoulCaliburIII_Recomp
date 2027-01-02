@@ -55,10 +55,7 @@ namespace sc3::draw
 
     namespace
     {
-        struct Mapping
-        {
-            float scaleU = 1.0f, scaleV = 1.0f, offsetU = 0.0f, offsetV = 0.0f;
-        };
+        using Mapping = VertexMapping;
 
         Vertex toVertex(const GsVertex &g, const Mapping &map, uint32_t rgba, uint32_t z)
         {
@@ -259,6 +256,12 @@ namespace sc3::draw
 
     void toRenderer(GsMaterial &gs, const GsVertex *in, uint32_t count, Material &m, std::vector<Vertex> &out)
     {
+        const Mapping map = toRendererMaterial(gs, m);
+        toRendererVertices(gs, m, map, in, count, out);
+    }
+
+    VertexMapping toRendererMaterial(GsMaterial &gs, Material &m)
+    {
         Mapping map;
         m.textured = gs.prim.tme && (gs.texture || gs.frameSource >= 0);
         m.blend = gs.prim.abe ? Material::Blend::Alpha : Material::Blend::Opaque;
@@ -336,6 +339,12 @@ namespace sc3::draw
             m.clampU = u.clamp;
             m.clampV = v.clamp;
         }
+        return map;
+    }
+
+    void toRendererVertices(const GsMaterial &gs, const Material &m, const VertexMapping &map, const GsVertex *in, uint32_t count,
+                            std::vector<Vertex> &out)
+    {
         out.clear();
         out.reserve(outputVertices(gs.prim.type, count));
         const bool shaded = gs.prim.iip;

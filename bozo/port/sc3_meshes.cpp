@@ -11,6 +11,7 @@
 #include "sc3_mesh_input.h"
 #include "sc3_packet_buffer.h"
 #include "sc3_mesh_tracking.h"
+#include "sc3_mesh_workers.h"
 #include "sc3_state.h"
 #include "sc3_textures.h"
 
@@ -22,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -29,6 +31,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -69,6 +72,10 @@ namespace sc3
             bool overlay = false; // a see-through far layer of the Egyptian arena: no depth written
         };
 
+        // A part's draw and the work that makes its vertices (see "a part's vertices on worker threads").
+        struct PartJob;
+        using Job = std::shared_ptr<PartJob>;
+
         // The origin's move as the game last set it while making its parts (the screen origin's, see screenOffset).
         float g_submitOffset[2] = {0.0f, 0.0f};
         // Frames since the weapon select moved the screen origin to -160 -94 for its weapon (see screenOffset).
@@ -95,6 +102,9 @@ namespace sc3
             uint64_t clipped = 0, clippedNative = 0, clippedToVu1 = 0, clippedDropped = 0;
             uint64_t mipOwn = 0, mipMade = 0;
             uint64_t packDropped = 0;
+            // The vertex workers' (SC3_MESH_THREADS): parts given to them, made at the hook, made by the game's thread when
+            // it needed them before a worker had taken them, and waited for.
+            uint64_t onWorkers = 0, atHook = 0, madeByGame = 0, waited = 0;
             std::map<uint32_t, uint64_t> routinesLeft, routinesDrawn;
             std::map<std::string, uint64_t> refused; // "<routine> <reason>"
             std::map<uint64_t, uint64_t> textureMisses;
@@ -139,7 +149,7 @@ namespace sc3
             std::vector<Copy> copies; // copies of a loaded leaf's model (0x12FE98's), newest last
             std::vector<size_t> unflushed; // indices into the draws since the last packet flush
             MeshTracking tracking;
-            std::vector<Sc3Draw> pendingDraws;
+            std::vector<Job> pendingDraws;
             Stats stats;
             uint64_t frames = 0;
         };
@@ -168,7 +178,7 @@ namespace sc3
         }
 
         void packetFlush(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
-        void queueDraw(Sc3Draw &&draw);
+        void queueDraw(Job draw);
 
         void dropCopies(uint32_t address, uint32_t size)
         {
@@ -545,19 +555,27 @@ namespace sc3
             }
         }
 
-        bool readVertices(const packs::MeshObject &object, std::vector<In> &in, uint32_t tag[4])
+        const uint8_t *vertexHead(const packs::MeshObject &object, uint32_t tag[4], uint32_t &count)
         {
             const packs::MeshSection *section = object.section(packs::fourcc("SC3V"));
             if (!section || section->size < 24u)
-                return false;
+                return nullptr;
             uint32_t head[6];
             std::memcpy(head, section->data, sizeof(head));
-            const uint32_t count = head[0];
-            if (section->size < 24u + count * 64u)
-                return false;
+            count = head[0];
+            if (count > (section->size - 24u) / 64u)
+                return nullptr;
             std::memcpy(tag, head + 2, 16);
+            return section->data + 24u;
+        }
+
+        bool readVertices(const packs::MeshObject &object, std::vector<In> &in, uint32_t tag[4])
+        {
+            uint32_t count;
+            const uint8_t *at = vertexHead(object, tag, count);
+            if (!at)
+                return false;
             in.resize(count);
-            const uint8_t *at = section->data + 24u;
             for (uint32_t k = 0; k < count; ++k, at += 64u)
             {
                 float w[16];
@@ -985,148 +1003,6 @@ namespace sc3
             }
         }
 
-        // A part's draw from its vertices as its routine finds them in VU memory (the GIF tag, four quadwords a vertex), under
-        // the header and material the game sent last. False: nothing drawn, the reason counted.
-        bool drawVertices(uint32_t routine, const Material &part, const Shade &mode, const uint32_t tag[4], const std::vector<In> &in, const PartSource &source, Sc3Draw &draw,
-                          const std::vector<Out> *shaded = nullptr)
-        {
-            State &s = g_state;
-            const uint32_t prim = ((tag[1] >> 15) & 0x7FFu) & (source.noFog ? ~0x20u : ~0u);
-            if (!part.known || (((prim >> 4) & 1u) != 0u && part.tex0 == 0u))
-            {
-                ++s.stats.noMaterial;
-                return false;
-            }
-            GsMaterial material;
-            material.prim = decodePrim(prim);
-            if (material.prim.tme)
-                material.tex0 = decodeTex0(part.tex0);
-            material.tex1 = part.tex1;
-            material.clamp = part.clamp;
-            if (material.prim.tme)
-            {
-                const auto used = [](uint32_t size, uint32_t log2)
-                {
-                    const uint32_t whole = 1u << std::min<uint32_t>(log2, 10u);
-                    return size != 0u && size < whole ? size : whole;
-                };
-                const uint32_t width = used(static_cast<uint32_t>(part.tagRegs >> 32) & 0xFFFFu, material.tex0.tw);
-                const uint32_t height = used(static_cast<uint32_t>(part.tagRegs >> 48) & 0xFFFFu, material.tex0.th);
-                material.texture = textures::atHook(part.tex0, width, height, source.object);
-                if (!material.texture)
-                {
-                    ++s.stats.noTexture;
-                    ++s.stats.textureMisses[part.tex0 & ((0x3FFFull) | (0x3Full << 20) | (0x3FFFull << 37))];
-                    ++s.stats.packDropped;
-                    draw = Sc3Draw{};
-                    return true;
-                }
-                if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
-                {
-                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object);
-                    ++(joined ? s.stats.mipOwn : s.stats.mipMade);
-                    if (joined)
-                        material.texture = std::move(joined);
-                }
-            }
-            static std::vector<Out> own;
-            const std::vector<Out> *out = shaded;
-            if (!out)
-            {
-                shade(s.header, mode, tag, in, own);
-                out = &own;
-            }
-            material.alpha = part.setsAlpha ? part.alpha : s.gameAlphaKnown ? s.gameAlpha : material.alpha;
-            material.test = part.setsTest ? part.test : s.gameTestKnown ? s.gameTest : material.test;
-            if (!part.setsAlpha)
-                ++(s.gameAlphaKnown ? s.stats.inheritedAlpha : s.stats.unknownAlpha);
-            if (!part.setsTest)
-                ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
-            static std::vector<GsVertex> triangles;
-            uint64_t partId = 0;
-            if (routine != addr::StrandPart && bozo::render::Renderer::instance().interpolating())
-                partId = s.tracking.beginPart(source.file, source.object, out->size());
-            toTriangles(prim, *out, triangles, partId, draw.triangleIds);
-            widenBackdrop(routine, source.model, triangles);
-            widenVersus(source.model, triangles);
-            widenSelect(source.model, triangles);
-            if (dumping2d() && !triangles.empty())
-            {
-                float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
-                for (const GsVertex &v : triangles)
-                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
-                std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f q %.4f..%.4f routine %#x n %zu tex %#llx\n", x0 - 1728.0f, x1 - 1728.0f,
-                             y0 - 1824.0f, y1 - 1824.0f, q0, q1, routine, triangles.size(), static_cast<unsigned long long>(part.tex0));
-            }
-            s.stats.triangles += triangles.size() / 3u;
-            material.prim.type = GS_PRIM_TRIANGLE;
-            toRenderer(material, triangles.data(), static_cast<uint32_t>(triangles.size()), draw.material, draw.vertices);
-            draw.texture = material.texture;
-            draw.secondContext = material.prim.ctxt;
-            // The dark temple's floor: black over it all (its alpha 0), then pools of light that write only the frame's alpha (a
-            // disc stack, soft-edged), then the lit floor blended by that alpha, (Cs - Cd) * Ad + Cd, in layers.
-            // TEST with ATST NEVER and AFAIL FB_ONLY or RGB_ONLY: every pixel fails, the frame written, never Z (the black, the
-            // discs). Their depth written, the lit floor failed its depth test against them: wedges cut out of the light,
-            // flickering as the camera moved, and the tiles' bevels black lines.
-            {
-                const uint64_t t = material.test;
-                draw.colourOnly = (t & 1u) && ((t >> 1) & 7u) == 0u && (((t >> 12) & 3u) == 1u || ((t >> 12) & 3u) == 3u);
-            }
-            // The lit floor leaves the frame's alpha as it is: its own written, each layer lit the next everywhere (the whole
-            // floor lit). A little nearer too, over the black at the same depth.
-            if (material.prim.abe && (material.alpha & 0xFFu) == 0x54u)
-            {
-                for (bozo::render::Vertex &v : draw.vertices)
-                    v.z += 256.0f; // the GS's Z: larger nearer
-                draw.material.colourMask &= 7u;
-            }
-            draw.offset[0] = g_submitOffset[0], draw.offset[1] = g_submitOffset[1];
-            if (routine == 0xC18u && !triangles.empty())
-            {
-                constexpr float kFarQ = 0.004f;
-                float q1 = 0.0f;
-                for (const GsVertex &v : triangles)
-                    q1 = std::max(q1, v.q);
-                constexpr uint64_t kEgyptSky = 0xa756957417be142dull;
-                static uint64_t skyFrame = ~0ull, skyTexture = 0u;
-                static TexturePtr skyImage;
-                static bool egyptSky = false;
-                if (q1 < kFarQ && skyFrame != s.frames)
-                {
-                    skyFrame = s.frames, skyTexture = part.tex0;
-                    if (material.texture != skyImage)
-                        skyImage = material.texture, egyptSky = skyImage && bozo::render::textureIdentity(*skyImage) == kEgyptSky;
-                }
-                draw.far = q1 < kFarQ && skyFrame == s.frames && part.tex0 == skyTexture;
-                draw.overlay = !draw.far && q1 < kFarQ && material.prim.abe && egyptSky && skyFrame == s.frames;
-                if (draw.overlay)
-                    for (bozo::render::Vertex &v : draw.vertices)
-                        v.z += 32.0f;
-            }
-            draw.material.fogColour = fogColour();
-            static const uint64_t dumpFrame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
-            if (s.frames == dumpFrame && !draw.vertices.empty())
-            {
-                float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f, q0 = 1e9f, q1 = -1e9f;
-                for (const bozo::render::Vertex &v : draw.vertices)
-                    u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
-                uint64_t sum[4] = {};
-                if (draw.texture)
-                    for (uint32_t texel : draw.texture->rgba)
-                        for (int c = 0; c < 4; ++c)
-                            sum[c] += (texel >> (c * 8)) & 0xFFu;
-                const size_t texels = draw.texture && !draw.texture->rgba.empty() ? draw.texture->rgba.size() : 1u;
-                std::fprintf(stderr, "[sc3:mesh] dump object %#x file %s avg %llu %llu %llu %llu key %#llx\n", source.object, s.pack.files().size() > source.file ? s.pack.files()[source.file].name.c_str() : "?",
-                             static_cast<unsigned long long>(sum[0] / texels), static_cast<unsigned long long>(sum[1] / texels), static_cast<unsigned long long>(sum[2] / texels), static_cast<unsigned long long>(sum[3] / texels),
-                             static_cast<unsigned long long>(draw.texture ? draw.texture->key : 0u));
-                std::fprintf(stderr, "[sc3:mesh] dump routine %#x prim %#x tex0 %#llx tw %u th %u psm %#x tex %ux%u clamp %#llx tex1 %#llx alpha %#llx test %#llx u %g..%g v %g..%g q %g..%g verts %zu\n", routine, prim,
-                             static_cast<unsigned long long>(part.tex0), material.tex0.tw, material.tex0.th, material.tex0.psm, draw.texture ? draw.texture->width : 0u, draw.texture ? draw.texture->height : 0u,
-                             static_cast<unsigned long long>(material.clamp), static_cast<unsigned long long>(material.tex1), static_cast<unsigned long long>(material.alpha), static_cast<unsigned long long>(material.test),
-                             u0, u1, v0, v1, q0, q1, draw.vertices.size());
-            }
-            return true;
-        }
-
         // B:0x1388 in plain C++. A vertex in its block: per bone influence a position quadword (x, y, z, weight) and a
         // normal quadword (x, y, z, the VU address of the bone's matrix, bit 15 on the last influence), then the texture
         // coordinates (w: the vertex flags) and the colour. Position and normal are the influences' sum through their bone
@@ -1171,10 +1047,10 @@ namespace sc3
             return static_cast<uint32_t>(ftoi(std::max(std::min(guard, most), least), 16.0f)) & 0xFFFFu;
         }
 
-        bool skinBlock(const Header &h, const uint8_t *data, uint32_t qwords, uint32_t tag[4], std::vector<Out> &out, Skinning kind)
+        bool skinBlock(const Header &h, const uint8_t *data, uint32_t qwords, uint32_t tag[4], std::vector<Out> &out, Skinning kind,
+                       const float (*bones)[16])
         {
             const Header::Floats hf = h.floats();
-            State &s = g_state;
             const auto word = [&](uint32_t q, int lane) { uint32_t w; std::memcpy(&w, data + 16u * q + 4u * static_cast<uint32_t>(lane), 4); return w; };
             const auto flt = [&](uint32_t q, int lane) { float f; std::memcpy(&f, data + 16u * q + 4u * static_cast<uint32_t>(lane), 4); return f; };
             if (qwords < 1u)
@@ -1219,7 +1095,7 @@ namespace sc3
                     if (q + 2u > qwords || influence > 16)
                         return false;
                     const uint32_t pointer = word(q + 1u, 3) & 0xFFFFu;
-                    const float *m = s.bones[(pointer & 0x3FFu) >> 2];
+                    const float *m = bones[(pointer & 0x3FFu) >> 2];
                     for (int c = 0; c < 4; ++c)
                     {
                         pos[c] = pos[c] + m[c] * flt(q, 0) + m[4 + c] * flt(q, 1) + m[8 + c] * flt(q, 2) + m[12 + c] * flt(q, 3);
@@ -1308,7 +1184,376 @@ namespace sc3
             return true;
         }
 
-        void queueDraw(Sc3Draw &&draw)
+        // ---- a part's vertices on worker threads (SC3_MESH_THREADS)
+        //
+        // A part's vertex work (its routine's arithmetic: skinning, lights, fog, the guard; its triangles in the Renderer's
+        // terms) reads nothing of the game's once the hook has taken what it needs: the header, the bones, the pack's data.
+        // On the PS2 it ran on VU1 while the EE went on with the game; here it runs on workers while the game's thread does.
+        // The hook still makes every choice the game's state decides (the part drawn or left to the game, its texture and
+        // material, its place in the packet), and what a part's vertices decide for the parts after it (the sky's depth, the
+        // counters) is done on the game's thread, in the parts' order, before the frame's ordering table is played: the same
+        // draws and the same game as with all of it at the hook. Left at the hook: the 16:9 character select and VS screen
+        // (the fighters moved by their vertices, which the 2D reads as it is drawn), a strand's triangle (shaded by the game),
+        // the 2D and mesh dumps, and everything with SC3_MESH_THREADS=0.
+
+        struct BoneSet
+        {
+            float m[256][16];
+        };
+
+        struct PartJob : MeshJob
+        {
+            enum class Source : uint8_t
+            {
+                Pack,    // a rigid part's vertices in the pack (SC3V), shaded by its routine
+                Given,   // vertices taken at the hook (the clipper's), shaded likewise
+                Skinned, // a block of program B's in the pack, skinned through the bones
+                Shaded   // the screen's vertices already (a strand's triangle)
+            };
+            Source source = Source::Given;
+            Header header;
+            Shade mode;
+            Skinning kind;
+            const packs::MeshObject *object = nullptr; // Pack
+            const uint8_t *block = nullptr;            // Skinned: its block
+            uint32_t qwords = 0;
+            std::shared_ptr<const BoneSet> bones;      // Skinned
+            std::vector<In> in;                        // Given
+            std::vector<Out> out;                      // Shaded
+            // Taken at the hook (preparePart).
+            uint32_t tag[4] = {};
+            uint32_t routine = 0, prim = 0, model = 0, file = 0, address = 0;
+            uint64_t partId = 0, tex0 = 0, frame = 0;
+            GsMaterial material;
+            VertexMapping mapping;
+            bool raised = false; // the dark temple's lit floor (alpha 0x54): a little nearer
+            // Made from the vertices (computePart).
+            Sc3Draw draw;
+            size_t triangles = 0; // the triangles' vertices
+            float nearest = 0.0f; // their largest 1 / w (A:0xC18, the sky)
+            bool finished = false; // finishPart done, on the game's thread
+        };
+
+        Job emptyDraw()
+        {
+            Job job = std::make_shared<PartJob>();
+            job->finished = true;
+            return job;
+        }
+
+        // The bones as the parts since noteBones last read them see them, shared by their jobs.
+        std::shared_ptr<const BoneSet> g_boneSet;
+
+        std::shared_ptr<const BoneSet> bonesNow()
+        {
+            if (!g_boneSet)
+            {
+                auto bones = std::make_shared<BoneSet>();
+                std::memcpy(bones->m, g_state.bones, sizeof(bones->m));
+                g_boneSet = std::move(bones);
+            }
+            return g_boneSet;
+        }
+
+        uint64_t meshDumpFrame()
+        {
+            static const uint64_t frame = std::getenv("SC3_MESH_DUMP") ? std::strtoull(std::getenv("SC3_MESH_DUMP"), nullptr, 10) : ~0ull;
+            return frame;
+        }
+
+        enum class Prepared
+        {
+            Refused, // nothing drawn, the reason counted (the part left to the game)
+            Empty,   // an empty draw (its texture not in the pack)
+            Ready    // the vertices to make
+        };
+
+        // What drawVertices chose before the vertices, at the hook: the part's draw from its routine's vertices (the GIF tag,
+        // `vertices` of them) under the header and material the game sent last.
+        Prepared preparePart(uint32_t routine, const Material &part, const uint32_t tag[4], size_t vertices, const PartSource &source, PartJob &job)
+        {
+            State &s = g_state;
+            const uint32_t prim = ((tag[1] >> 15) & 0x7FFu) & (source.noFog ? ~0x20u : ~0u);
+            if (!part.known || (((prim >> 4) & 1u) != 0u && part.tex0 == 0u))
+            {
+                ++s.stats.noMaterial;
+                return Prepared::Refused;
+            }
+            GsMaterial material;
+            material.prim = decodePrim(prim);
+            if (material.prim.tme)
+                material.tex0 = decodeTex0(part.tex0);
+            material.tex1 = part.tex1;
+            material.clamp = part.clamp;
+            if (material.prim.tme)
+            {
+                const auto used = [](uint32_t size, uint32_t log2)
+                {
+                    const uint32_t whole = 1u << std::min<uint32_t>(log2, 10u);
+                    return size != 0u && size < whole ? size : whole;
+                };
+                const uint32_t width = used(static_cast<uint32_t>(part.tagRegs >> 32) & 0xFFFFu, material.tex0.tw);
+                const uint32_t height = used(static_cast<uint32_t>(part.tagRegs >> 48) & 0xFFFFu, material.tex0.th);
+                material.texture = textures::atHook(part.tex0, width, height, source.object);
+                if (!material.texture)
+                {
+                    ++s.stats.noTexture;
+                    ++s.stats.textureMisses[part.tex0 & ((0x3FFFull) | (0x3Full << 20) | (0x3FFFull << 37))];
+                    ++s.stats.packDropped;
+                    return Prepared::Empty;
+                }
+                if (options::mipmaps() && bozo::render::mipmapOf(part.tex1).levels != 0u)
+                {
+                    TexturePtr joined = withLevels(material.texture, part.tex0, part.tex1, part.miptbp1, width, height, source.object);
+                    ++(joined ? s.stats.mipOwn : s.stats.mipMade);
+                    if (joined)
+                        material.texture = std::move(joined);
+                }
+            }
+            material.alpha = part.setsAlpha ? part.alpha : s.gameAlphaKnown ? s.gameAlpha : material.alpha;
+            material.test = part.setsTest ? part.test : s.gameTestKnown ? s.gameTest : material.test;
+            if (!part.setsAlpha)
+                ++(s.gameAlphaKnown ? s.stats.inheritedAlpha : s.stats.unknownAlpha);
+            if (!part.setsTest)
+                ++(s.gameTestKnown ? s.stats.inheritedTest : s.stats.unknownTest);
+            if (routine != addr::StrandPart && bozo::render::Renderer::instance().interpolating())
+                job.partId = s.tracking.beginPart(source.file, source.object, vertices);
+            material.prim.type = GS_PRIM_TRIANGLE;
+            Sc3Draw &out = job.draw;
+            job.mapping = toRendererMaterial(material, out.material);
+            out.texture = material.texture;
+            out.secondContext = material.prim.ctxt;
+            // The dark temple's floor: black over it all (its alpha 0), then pools of light that write only the frame's alpha (a
+            // disc stack, soft-edged), then the lit floor blended by that alpha, (Cs - Cd) * Ad + Cd, in layers.
+            // TEST with ATST NEVER and AFAIL FB_ONLY or RGB_ONLY: every pixel fails, the frame written, never Z (the black, the
+            // discs). Their depth written, the lit floor failed its depth test against them: wedges cut out of the light,
+            // flickering as the camera moved, and the tiles' bevels black lines.
+            {
+                const uint64_t t = material.test;
+                out.colourOnly = (t & 1u) && ((t >> 1) & 7u) == 0u && (((t >> 12) & 3u) == 1u || ((t >> 12) & 3u) == 3u);
+            }
+            // The lit floor leaves the frame's alpha as it is: its own written, each layer lit the next everywhere (the whole
+            // floor lit). A little nearer too (computePart), over the black at the same depth.
+            job.raised = material.prim.abe && (material.alpha & 0xFFu) == 0x54u;
+            if (job.raised)
+                out.material.colourMask &= 7u;
+            out.offset[0] = g_submitOffset[0], out.offset[1] = g_submitOffset[1];
+            out.material.fogColour = fogColour();
+            std::memcpy(job.tag, tag, sizeof(job.tag));
+            job.routine = routine;
+            job.prim = prim;
+            job.model = source.model;
+            job.file = source.file;
+            job.address = source.object;
+            job.tex0 = part.tex0;
+            job.frame = s.frames;
+            job.material = std::move(material);
+            return Prepared::Ready;
+        }
+
+        // The part's vertices and its triangles in the Renderer's terms. On a worker (atHook false) it reads the job alone;
+        // at the hook it also moves the 16:9 screens' fighters and backdrop, as the vertices are made.
+        void computePart(PartJob &job, bool atHook)
+        {
+            thread_local std::vector<In> in;
+            thread_local std::vector<Out> shaded;
+            thread_local std::vector<GsVertex> triangles;
+            const std::vector<Out> *out = &shaded;
+            switch (job.source)
+            {
+            case PartJob::Source::Pack:
+            {
+                uint32_t tag[4];
+                if (!readVertices(*job.object, in, tag)) // (vertexHead found it whole at the hook)
+                    in.clear();
+                shade(job.header, job.mode, job.tag, in, shaded);
+                break;
+            }
+            case PartJob::Source::Given:
+                shade(job.header, job.mode, job.tag, job.in, shaded);
+                break;
+            case PartJob::Source::Skinned:
+            {
+                uint32_t tag[4];
+                if (!skinBlock(job.header, job.block, job.qwords, tag, shaded, job.kind, job.bones->m)) // (skinnedCount: never)
+                    shaded.clear();
+                break;
+            }
+            case PartJob::Source::Shaded:
+                out = &job.out;
+                break;
+            }
+            toTriangles(job.prim, *out, triangles, job.partId, job.draw.triangleIds);
+            if (atHook)
+            {
+                widenBackdrop(job.routine, job.model, triangles);
+                widenVersus(job.model, triangles);
+                widenSelect(job.model, triangles);
+                if (dumping2d() && !triangles.empty())
+                {
+                    float x0 = triangles[0].x, x1 = x0, y0 = triangles[0].y, y1 = y0, q0 = triangles[0].q, q1 = q0;
+                    for (const GsVertex &v : triangles)
+                        x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
+                    std::fprintf(stderr, "[sc3:2ddump] mesh x %.0f..%.0f y %.0f..%.0f q %.4f..%.4f routine %#x n %zu tex %#llx\n", x0 - 1728.0f, x1 - 1728.0f,
+                                 y0 - 1824.0f, y1 - 1824.0f, q0, q1, job.routine, triangles.size(), static_cast<unsigned long long>(job.tex0));
+                }
+            }
+            job.triangles = triangles.size();
+            if (job.routine == 0xC18u)
+                for (const GsVertex &v : triangles)
+                    job.nearest = std::max(job.nearest, v.q);
+            toRendererVertices(job.material, job.draw.material, job.mapping, triangles.data(), static_cast<uint32_t>(triangles.size()), job.draw.vertices);
+            if (job.raised)
+                for (bozo::render::Vertex &v : job.draw.vertices)
+                    v.z += 256.0f; // the GS's Z: larger nearer
+        }
+
+        // What a part's vertices decide for the parts after it: on the game's thread, in the parts' order.
+        void finishPart(PartJob &job)
+        {
+            State &s = g_state;
+            job.finished = true;
+            s.stats.triangles += job.triangles / 3u;
+            Sc3Draw &draw = job.draw;
+            if (job.routine == 0xC18u && job.triangles != 0u)
+            {
+                constexpr float kFarQ = 0.004f;
+                const float q1 = job.nearest;
+                constexpr uint64_t kEgyptSky = 0xa756957417be142dull;
+                static uint64_t skyFrame = ~0ull, skyTexture = 0u;
+                static TexturePtr skyImage;
+                static bool egyptSky = false;
+                if (q1 < kFarQ && skyFrame != job.frame)
+                {
+                    skyFrame = job.frame, skyTexture = job.tex0;
+                    if (draw.texture != skyImage)
+                        skyImage = draw.texture, egyptSky = skyImage && bozo::render::textureIdentity(*skyImage) == kEgyptSky;
+                }
+                draw.far = q1 < kFarQ && skyFrame == job.frame && job.tex0 == skyTexture;
+                draw.overlay = !draw.far && q1 < kFarQ && job.material.prim.abe && egyptSky && skyFrame == job.frame;
+                if (draw.overlay)
+                    for (bozo::render::Vertex &v : draw.vertices)
+                        v.z += 32.0f;
+            }
+            if (job.frame == meshDumpFrame() && !draw.vertices.empty())
+            {
+                const GsMaterial &material = job.material;
+                float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f, q0 = 1e9f, q1 = -1e9f;
+                for (const bozo::render::Vertex &v : draw.vertices)
+                    u0 = std::min(u0, v.u), u1 = std::max(u1, v.u), v0 = std::min(v0, v.v), v1 = std::max(v1, v.v), q0 = std::min(q0, v.q), q1 = std::max(q1, v.q);
+                uint64_t sum[4] = {};
+                if (draw.texture)
+                    for (uint32_t texel : draw.texture->rgba)
+                        for (int c = 0; c < 4; ++c)
+                            sum[c] += (texel >> (c * 8)) & 0xFFu;
+                const size_t texels = draw.texture && !draw.texture->rgba.empty() ? draw.texture->rgba.size() : 1u;
+                std::fprintf(stderr, "[sc3:mesh] dump object %#x file %s avg %llu %llu %llu %llu key %#llx\n", job.address, s.pack.files().size() > job.file ? s.pack.files()[job.file].name.c_str() : "?",
+                             static_cast<unsigned long long>(sum[0] / texels), static_cast<unsigned long long>(sum[1] / texels), static_cast<unsigned long long>(sum[2] / texels), static_cast<unsigned long long>(sum[3] / texels),
+                             static_cast<unsigned long long>(draw.texture ? draw.texture->key : 0u));
+                std::fprintf(stderr, "[sc3:mesh] dump routine %#x prim %#x tex0 %#llx tw %u th %u psm %#x tex %ux%u clamp %#llx tex1 %#llx alpha %#llx test %#llx u %g..%g v %g..%g q %g..%g verts %zu\n", job.routine, job.prim,
+                             static_cast<unsigned long long>(job.tex0), material.tex0.tw, material.tex0.th, material.tex0.psm, draw.texture ? draw.texture->width : 0u, draw.texture ? draw.texture->height : 0u,
+                             static_cast<unsigned long long>(material.clamp), static_cast<unsigned long long>(material.tex1), static_cast<unsigned long long>(material.alpha), static_cast<unsigned long long>(material.test),
+                             u0, u1, v0, v1, q0, q1, draw.vertices.size());
+            }
+        }
+
+        using PartWorkers = MeshWorkers<PartJob>;
+        std::unique_ptr<PartWorkers> g_workers;
+        std::deque<Job> g_unfinished; // the parts given to the workers and not finished, in the parts' order
+
+        // Every part so far finished, in order (before the ordering table is played; before a part made at the hook).
+        void drainParts()
+        {
+            if (g_unfinished.empty())
+                return;
+            // The parts no worker has taken made here first, from the last (the workers take the first), then all finished.
+            const auto [made, waited] = g_workers->drain(g_unfinished, finishPart);
+            g_state.stats.madeByGame += made;
+            g_state.stats.waited += waited;
+        }
+
+        // The parts whose vertices the game's thread must see as they are made: the 16:9 screens that move the fighters by them
+        // (the 2D reads where they went), the dumps.
+        bool vertsAtHook()
+        {
+            const State &s = g_state;
+            return !g_workers || dumping2d() || s.frames == meshDumpFrame() || versusScreen() ||
+                   (twoD::screenWide() && memory::sceneState(s.rdram).id == 0xBu);
+        }
+
+        // A prepared part's vertices: at the hook as drawVertices made them, or by a worker.
+        void makePart(const Job &job)
+        {
+            if (vertsAtHook())
+            {
+                drainParts();
+                computePart(*job, true);
+                finishPart(*job);
+                ++g_state.stats.atHook;
+                return;
+            }
+            ++g_state.stats.onWorkers;
+            // What the 16:9 screens' moves do away from them, at the part as drawVertices did (sc3_wide and sc3_standard
+            // read them as the 2D is drawn).
+            g_backdropHeld = 1.0f;
+            g_versusShiftSet[0] = g_versusShiftSet[1] = false;
+            g_selectSide.clear();
+            g_unfinished.push_back(job);
+            g_workers->submit(job);
+        }
+
+        // A part's draw (drawVertices): false when it is refused (the reason counted, nothing drawn). The caller has set the
+        // job's source of vertices; `vertices` is how many its routine makes.
+        bool drawPart(uint32_t routine, const Material &part, const uint32_t tag[4], size_t vertices, const PartSource &source, const Job &job)
+        {
+            switch (preparePart(routine, part, tag, vertices, source, *job))
+            {
+            case Prepared::Refused:
+                return false;
+            case Prepared::Empty:
+                job->draw = Sc3Draw{};
+                job->finished = true;
+                return true;
+            case Prepared::Ready:
+                break;
+            }
+            makePart(job);
+            return true;
+        }
+
+        // How many vertices skinBlock makes of a block, 0 where it fails: its walk through the block without the arithmetic.
+        uint32_t skinnedCount(const Header &h, const uint8_t *data, uint32_t qwords, Skinning kind, uint32_t tag[4])
+        {
+            const auto word = [&](uint32_t q, int lane) { uint32_t w; std::memcpy(&w, data + 16u * q + 4u * static_cast<uint32_t>(lane), 4); return w; };
+            if (qwords < 1u)
+                return 0;
+            for (int i = 0; i < 4; ++i)
+                tag[i] = word(0, i);
+            const int control = kind.environment ? 14 : 17;
+            const uint32_t vi12 = h.q[control][0] & 0xFFFFu;
+            const int count = static_cast<int16_t>(tag[0] & 0xFFFFu) - static_cast<int16_t>(vi12);
+            if (count <= 0)
+                return 0;
+            uint32_t q = 1u;
+            for (int k = 0; k < count; ++k)
+            {
+                for (int influence = 0;; ++influence)
+                {
+                    if (q + 2u > qwords || influence > 16)
+                        return 0;
+                    const uint32_t pointer = word(q + 1u, 3) & 0xFFFFu;
+                    q += 2u;
+                    if (pointer & 0x8000u)
+                        break;
+                }
+                if (q + 2u > qwords)
+                    return 0;
+                q += 2u;
+            }
+            return static_cast<uint32_t>(count);
+        }
+
+        void queueDraw(Job draw)
         {
             State &s = g_state;
             s.unflushed.push_back(s.pendingDraws.size());
@@ -1317,7 +1562,7 @@ namespace sc3
 
         // The part's place: its scratchpad packet is linked by the game after it, and only then is it known where the draw
         // goes. A CNT stands for the part's data so that the game's flush has a packet to move.
-        void place(uint8_t *rdram, R5900Context *ctx, Runtime *runtime, std::vector<Sc3Draw> &&draws, bool part)
+        void place(uint8_t *rdram, R5900Context *ctx, Runtime *runtime, std::vector<Job> &&draws, bool part)
         {
             State &s = g_state;
             auto &state = transfer(s.scratchpad);
@@ -1332,7 +1577,7 @@ namespace sc3
                 state.start = state.cursor = packet::buffer(s.scratchpad).writeAt;
             }
             memory::MeshMarker marker(rdram, state.cursor);
-            for (Sc3Draw &draw : draws)
+            for (Job &draw : draws)
             {
                 marker.append();
                 queueDraw(std::move(draw));
@@ -1356,6 +1601,7 @@ namespace sc3
                 const auto matrix = palette.matrix(i);
                 std::memcpy(s.bones[i], matrix.data(), sizeof(s.bones[i]));
             }
+            g_boneSet.reset();
         }
 
         const char *refusal(uint32_t flags, Shade &mode, bool header)
@@ -1379,7 +1625,10 @@ namespace sc3
         bool dropPart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, size_t draws)
         {
             g_state.stats.packDropped += draws;
-            place(rdram, ctx, runtime, std::vector<Sc3Draw>(draws), true);
+            std::vector<Job> empty(draws);
+            for (Job &draw : empty)
+                draw = emptyDraw();
+            place(rdram, ctx, runtime, std::move(empty), true);
             return true;
         }
 
@@ -1421,19 +1670,22 @@ namespace sc3
                                  getRegU32(ctx, 31), object ? "yes" : "no", object ? object->kind : 0u, object ? object->attribute<uint32_t>(0) : 0u);
                 return loaded ? dropPart(rdram, ctx, runtime, 1u) : false;
             }
-            static std::vector<In> in;
-            uint32_t tag[4];
-            if (!readVertices(*object, in, tag))
+            uint32_t tag[4], count = 0;
+            if (!vertexHead(*object, tag, count))
             {
                 ++s.stats.notInPack;
                 return dropPart(rdram, ctx, runtime, 1u);
             }
-            Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, address, address), draw))
+            Job draw = std::make_shared<PartJob>();
+            draw->source = PartJob::Source::Pack;
+            draw->object = object;
+            draw->header = s.header;
+            draw->mode = mode;
+            if (!drawPart(routine, s.material, tag, count, partSource(image, address, address), draw))
                 return false;
             ++s.stats.native;
             ++s.stats.routinesDrawn[routine];
-            std::vector<Sc3Draw> draws;
+            std::vector<Job> draws;
             draws.push_back(std::move(draw));
             place(rdram, ctx, runtime, std::move(draws), true);
             return true;
@@ -1474,7 +1726,8 @@ namespace sc3
             const packs::MeshObject *object = nullptr;
             if (findImage(s.clip.address, image) && image.file)
                 object = image.file->object(s.clip.address - image.base);
-            static std::vector<In> in;
+            Job draw = std::make_shared<PartJob>();
+            std::vector<In> &in = draw->in;
             uint32_t tag[4];
             if (!object || object->kind != kRawPartKind || object->attribute<uint32_t>(0) != s.clip.qwc * 16u || !readVertices(*object, in, tag))
                 return false;
@@ -1484,10 +1737,12 @@ namespace sc3
             const memory::ClippedVertices clipped(rdram, vertices);
             for (uint32_t k = 0; k < count; ++k)
                 clipped.read(k, in[k]);
-            Sc3Draw draw;
-            if (!drawVertices(routine, s.material, mode, tag, in, partSource(image, s.clip.address, s.clip.address), draw))
+            draw->source = PartJob::Source::Given;
+            draw->header = s.header;
+            draw->mode = mode;
+            if (!drawPart(routine, s.material, tag, in.size(), partSource(image, s.clip.address, s.clip.address), draw))
                 return false;
-            std::vector<Sc3Draw> draws;
+            std::vector<Job> draws;
             draws.push_back(std::move(draw));
             place(rdram, ctx, runtime, std::move(draws), false);
             return true;
@@ -1552,7 +1807,7 @@ namespace sc3
                 return loaded ? dropPart(rdram, ctx, runtime, 1u) : false;
             }
             const size_t n = batches->size / 8u;
-            std::vector<Sc3Draw> draws(n);
+            std::vector<Job> draws(n);
             for (size_t i = 0; i < n; ++i)
             {
                 uint32_t entry[2];
@@ -1565,10 +1820,17 @@ namespace sc3
                     return dropPart(rdram, ctx, runtime, n);
                 }
                 uint32_t tag[4];
-                static std::vector<Out> out;
-                if (!skinBlock(s.header, block->data, block->size / 16u, tag, out, kind))
+                const uint32_t count = skinnedCount(s.header, block->data, block->size / 16u, kind, tag);
+                if (count == 0u)
                     return false;
-                if (!drawVertices(routine, s.material, Shade{}, tag, {}, partSource(image, image.base + entry[0], list), draws[i], &out))
+                Job &draw = draws[i] = std::make_shared<PartJob>();
+                draw->source = PartJob::Source::Skinned;
+                draw->header = s.header;
+                draw->kind = kind;
+                draw->block = block->data;
+                draw->qwords = block->size / 16u;
+                draw->bones = bonesNow();
+                if (!drawPart(routine, s.material, tag, count, partSource(image, image.base + entry[0], list), draw))
                     return false;
             }
             ++s.stats.chainNative;
@@ -1612,8 +1874,9 @@ namespace sc3
             }
             struct Batch
             {
-                std::vector<In> in;
+                const packs::MeshObject *object;
                 uint32_t tag[4];
+                uint32_t count;
                 uint32_t offset;
             };
             static std::vector<Batch> parts;
@@ -1624,17 +1887,25 @@ namespace sc3
                 std::memcpy(entry, batches->data + 8u * i, 8);
                 const packs::MeshObject *object = image.file->object(entry[0]);
                 if (!object || object->kind != kRawPartKind || object->attribute<uint32_t>(0) != entry[1] * 16u ||
-                    !readVertices(*object, parts[i].in, parts[i].tag))
+                    !vertexHead(*object, parts[i].tag, parts[i].count))
                 {
                     ++s.stats.chainNotInPack;
                     return dropPart(rdram, ctx, runtime, parts.size());
                 }
+                parts[i].object = object;
                 parts[i].offset = entry[0];
             }
-            std::vector<Sc3Draw> draws(parts.size());
+            std::vector<Job> draws(parts.size());
             for (size_t i = 0; i < parts.size(); ++i)
-                if (!drawVertices(routine, s.material, mode, parts[i].tag, parts[i].in, partSource(image, image.base + parts[i].offset, list), draws[i]))
+            {
+                Job &draw = draws[i] = std::make_shared<PartJob>();
+                draw->source = PartJob::Source::Pack;
+                draw->object = parts[i].object;
+                draw->header = s.header;
+                draw->mode = mode;
+                if (!drawPart(routine, s.material, parts[i].tag, parts[i].count, partSource(image, image.base + parts[i].offset, list), draw))
                     return false;
+            }
             ++s.stats.chainNative;
             ++s.stats.routinesDrawn[routine];
             s.stats.chainBatches += parts.size();
@@ -1698,11 +1969,14 @@ namespace sc3
         // A part is played with the origin the game had set when it was made, not the one the list has reached: a part sorted
         // by depth, or in the second VIF1 list (a created face's eyebrows, lips and beard), is played after the first list has
         // put the origin back, and would be drawn unmoved, in the middle of the screen.
-        ot::Draw asDraw(Sc3Draw &&part)
+        ot::Draw asDraw(Job part)
         {
-            auto held = std::make_shared<Sc3Draw>(std::move(part));
-            return [held](bozo::render::Renderer &renderer)
+            return [part](bozo::render::Renderer &renderer)
             {
+                // (The frame's kick finished its parts before its ordering table: meshes::frameStart.)
+                if (!part->finished)
+                    drainParts();
+                Sc3Draw *const held = &part->draw;
                 if (held->vertices.empty())
                     return;
                 held->material.depthWrite = !held->secondContext && !held->colourOnly && !held->far && !held->overlay && !g_depthMasked;
@@ -1789,7 +2063,10 @@ namespace sc3
             const auto tag = packet.tag();
             const uint32_t loops = tag[0] & 0x7FFFu, nreg = (tag[1] >> 28) != 0u ? tag[1] >> 28 : 16u;
             const uint64_t regs = tag[2] | (static_cast<uint64_t>(tag[3]) << 32);
-            std::vector<Out> out(loops);
+            Job draw = std::make_shared<PartJob>();
+            draw->source = PartJob::Source::Shaded;
+            std::vector<Out> &out = draw->out;
+            out.resize(loops);
             uint32_t index = 0;
             for (Out &o : out)
             {
@@ -1824,11 +2101,22 @@ namespace sc3
             packs::LoadedImages::Image image;
             if (findImage(source.object, image))
                 source.file = image.index, source.model = image.base;
-            Sc3Draw draw;
-            if (drawVertices(addr::StrandPart, material, Shade{}, tag.data(), {}, source, draw, &out))
-                queueDraw(std::move(draw));
-            else
+            // At the hook: a triangle the game shaded is little work, and its order among the parts' changes nothing.
+            switch (preparePart(addr::StrandPart, material, tag.data(), out.size(), source, *draw))
+            {
+            case Prepared::Refused:
                 ++s.stats.strandRefused;
+                return;
+            case Prepared::Empty:
+                draw->draw = Sc3Draw{};
+                draw->finished = true;
+                break;
+            case Prepared::Ready:
+                computePart(*draw, true);
+                finishPart(*draw);
+                break;
+            }
+            queueDraw(std::move(draw));
         }
 
         void otInsertFixed(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -1885,6 +2173,10 @@ namespace sc3
             if (t.mipOwn + t.mipMade != 0u)
                 statsLine("[sc3:mesh] 250 frames: mipmapped parts %llu, the game's own levels %llu, made from level 0 %llu\n",
                           static_cast<unsigned long long>(t.mipOwn + t.mipMade), static_cast<unsigned long long>(t.mipOwn), static_cast<unsigned long long>(t.mipMade));
+            if (g_workers)
+                statsLine("[sc3:mesh] 250 frames: vertex workers %zu: parts on them %llu (made by the game's thread %llu, waited for %llu), at the hook %llu\n",
+                          g_workers->count(), static_cast<unsigned long long>(t.onWorkers), static_cast<unsigned long long>(t.madeByGame),
+                          static_cast<unsigned long long>(t.waited), static_cast<unsigned long long>(t.atHook));
             const uint64_t bound = t.bound, bad = t.boundBad;
             t = Stats{};
             t.bound = bound;
@@ -1926,6 +2218,8 @@ namespace sc3
 
     void meshes::frameStart()
     {
+        // The frame's kick, before its ordering table is played: every part's vertices made and finished.
+        drainParts();
         if (g_weaponAgo < 1000u)
             ++g_weaponAgo;
         g_depthMasked = false;
@@ -1956,6 +2250,7 @@ namespace sc3
     {
         if (g_ready)
         {
+            drainParts();
             g_state.tracking.endFrame();
             report();
         }
@@ -1993,6 +2288,7 @@ namespace sc3
     void meshes::state(bozo::state::Archive &a, Runtime *runtime)
     {
         State &s = g_state;
+        drainParts();
         imagesState(a, s.loaded, s.pack);
         leavesState(a, s.leaves);
         bozo::state::fields(a, s.index.firstSector, s.index.destination, s.index.position, s.index.pending);
@@ -2023,6 +2319,7 @@ namespace sc3
             s.tracking.endFrame();
             s.unflushed.clear();
             s.pendingDraws.clear();
+            g_boneSet.reset();
         }
     }
 
@@ -2070,6 +2367,9 @@ namespace sc3
 
     void meshes::shutdown()
     {
+        if (g_ready)
+            drainParts();
+        g_workers.reset();
         g_ready = false;
         g_owner.reset();
     }
@@ -2104,6 +2404,15 @@ namespace sc3
             return;
         }
         g_ready = true;
+        // The vertex workers (see "a part's vertices on worker threads"): SC3_MESH_THREADS of them, 0 for none (every part's
+        // vertices at its hook); by default one (the PS2's VU1: it keeps up with the game, and more share the PC's cores with
+        // the game's thread and the window's).
+        unsigned workers = std::thread::hardware_concurrency() >= 2u ? 1u : 0u;
+        if (const char *count = std::getenv("SC3_MESH_THREADS"); count && *count)
+            workers = static_cast<unsigned>(std::min(std::strtoul(count, nullptr, 10), 16ul));
+        g_workers = PartWorkers::start(workers);
+        if (workers && !g_workers)
+            std::fprintf(stderr, "[sc3:mesh] could not start vertex workers, using the game thread\n");
         runtime.registerFunction(addr::RawPart, &hooked<rawPart>);
         runtime.registerFunction(addr::RawPartTail, &hooked<rawPartTail>);
         runtime.registerFunction(addr::ChainPart, &hooked<chainPart>);
@@ -2117,6 +2426,7 @@ namespace sc3
         runtime.registerFunction(addr::OtInsertFixed, &hooked<otInsertFixed>);
         runtime.registerFunction(addr::StrandPart, &hooked<strandPart>);
         runtime.registerFunction(addr::StrandBones, &hooked<strandBones>);
-        std::fprintf(stderr, "[sc3:mesh] native meshes: %s, %zu leaves, %zu objects\n", path, s.pack.files().size(), s.pack.objectCount());
+        std::fprintf(stderr, "[sc3:mesh] native meshes: %s, %zu leaves, %zu objects, %zu vertex workers\n", path, s.pack.files().size(), s.pack.objectCount(),
+                     g_workers ? g_workers->count() : size_t{0});
     }
 }
