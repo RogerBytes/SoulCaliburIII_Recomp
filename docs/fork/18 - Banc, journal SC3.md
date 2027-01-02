@@ -159,8 +159,8 @@ C6   Installeur simple du banc                          ░░░░░░░░
 C7   Bêta : lancement guidé (ISO, portage, BIOS)        ░░░░░░░░░░   0 %
 C8   Interface graphique du banc (ImGui)                ░░░░░░░░░░   0 %   (lancer les tests, suivre la file, voir les planches,
                                                                              choisir la version de PCSX2 ; validé le 31/12)
-C9   PR : PyPy dans l'outil Docker du moteur            ████████░░  80 %   (2 janv. 2027 : correction faite, mesurée (22,3 → 8,9 min),
-                                                                             PR ouverte ; en attente de la réponse du mainteneur)
+C9   PR : PyPy dans l'outil Docker du moteur            ██████████ 100 %   (2 janv. 2027 : correction faite, mesurée (22,3 → 8,9 min),
+                                                                             PR acceptée par le mainteneur le jour même)
 
 Partie D — Après
 D1   Deuxième jeu (Steambot Chronicles)                 █░░░░░░░░░   5 %
