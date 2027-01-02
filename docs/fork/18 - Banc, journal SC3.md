@@ -84,8 +84,11 @@ M4   Premier passage de PCSX2 plus rapide               ████████
                                                                              moins de 4 % ; PCSX2 émule partie20 à environ 40 vsyncs/s quoi
                                                                              qu'on retire ; ses performances ne peuvent plus être améliorées
                                                                              en restant fidèle : sujet fermé, on n'y revient pas)
-M5   Points de reprise placés intelligemment             ░░░░░░░░░░   0 %   (serrés autour de l'écart, puis plus tôt quand la remontée
-                                                                             recule ; côté PCSX2 et côté portage ; limite de disque)
+M5   Points de reprise placés intelligemment             ████████░░  80 %   (points serrés posés par les fenêtres, vérifiés ; reste : rendre
+                                                                             fidèle le chargement d'un point de PCSX2, puis la mesure finale)
+M6   Premier passage et passage du portage ensemble      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027 : le portage suit PCSX2 au fur et à
+                                                                             mesure au lieu d'attendre la fin de son premier passage ; environ
+                                                                             5 min gagnées quand la référence est à refaire ; après M5)
 
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
