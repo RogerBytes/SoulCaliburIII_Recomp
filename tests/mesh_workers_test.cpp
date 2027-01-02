@@ -3,8 +3,8 @@
 #include <cassert>
 #include <chrono>
 #include <functional>
-#include <stdexcept>
 #include <semaphore>
+#include <stdexcept>
 #include <system_error>
 
 namespace
@@ -108,7 +108,10 @@ int main()
         release.acquire();
     });
     if (!awaitBatch(entered))
+    {
+        release.release();
         return 1;
+    }
     submit([&] { second.release(); });
     const bool concurrent = awaitBatch(second);
     submit([&] { release.release(); });
@@ -122,7 +125,7 @@ int main()
 
     for (bool onWorker : {false, true})
     {
-        submit([&] {
+        submit([&entered, onWorker] {
             if (onWorker)
                 entered.release();
             throw std::runtime_error("vertex failure");
