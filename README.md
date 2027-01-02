@@ -146,6 +146,16 @@ ELF, `ROOT.OLK`, three sound modules), builds BozoEngine's recompiler, generates
 disc. On 8 threads (Ryzen 7 7800X3D) a build from nothing took 649 s, 550 of them the packs; the work folder takes
 8.9 GB.
 
+**Do I need both disc images?** Keep `game/disc.iso` after preparation. The game still reads sectors from it
+during play, for example when loading fighters. The launcher uses the image you selected for rebuilds, including
+after updates. Keep that path available and keep an independent backup outside the installation.
+
+On a fresh install, put the launcher and your ISO on the same filesystem if possible. Preparation tries to
+hard-link a standard ISO as `game/disc.iso`. Both names then show the full size but share one file. Removing
+one name frees no image space, and editing either in place changes both. If linking fails (for example across
+drives), preparation makes a separate copy. Raw sectors are converted to 2048-byte sectors for play.
+Open **Maintenance** to see whether the selected image and `game/disc.iso` are the same file when both are available.
+
 **Direct launch and Steam.** After the first build, open `sc3.exe` on Windows or `sc3` on Linux. You can also add
 that executable to Steam as a non-Steam game. Keep the boot ELF, `disc.iso` and `packs/` beside it. The game finds
 them even when Steam starts it from another working directory. An explicit `--elf` or `--iso` selects a different file.
