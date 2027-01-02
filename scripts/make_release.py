@@ -1365,6 +1365,11 @@ Install
      You can stop it; it continues later.
   5. Click "Play". In the game, F2 opens the settings (controls, video).
 
+Disc storage
+  Keep game\\disc.iso for play and the selected image for rebuilds after updates. Keep a separate backup.
+  On the same filesystem, the launcher tries to hard-link your ISO. Both names then share one file, so
+  editing either changes both. If linking fails, it makes a copy. Check Maintenance to see which you have.
+
 Game speed
   The game updates at 60 Hz; movies keep their original cadence.
 
@@ -1414,6 +1419,12 @@ Installation
   4. Cliquez sur « Préparer le jeu ». Cela prend un moment, une seule fois (conversion des textures et modèles, puis
      compilation). Vous pouvez l'arrêter ; la suite reprendra.
   5. Cliquez sur « Jouer ». En jeu, F2 ouvre les réglages (commandes, vidéo).
+
+Stockage de l'image disque
+  Gardez game\\disc.iso pour jouer et l'image choisie pour reconstruire le jeu après une mise à jour.
+  Conservez une sauvegarde indépendante. Sur le même système de fichiers, le lanceur essaie de créer un
+  lien physique vers l'ISO. Les deux noms désignent alors le même fichier et toute modification touche les
+  deux. Si le lien échoue, le lanceur crée une copie. L'onglet Maintenance indique le cas qui vous concerne.
 
 Vitesse
   Le jeu tourne à 60 Hz ; les vidéos conservent leur cadence d'origine.
@@ -1489,6 +1500,11 @@ Install
   5. Click "Play". In the game, F2 opens the settings (controls, video).
   Without the launcher: python3 source/scripts/sc3_build.py --disc <your image> --out build --game game, then
   game/play_sc3.sh.
+
+Disc storage
+  Keep game/disc.iso for play and the selected image for rebuilds after updates. Keep a separate backup.
+  On the same filesystem, the launcher tries to hard-link your ISO. Both names then share one file, so
+  editing either changes both. If linking fails, it makes a copy. Check Maintenance to see which you have.
 
 Your saves and settings
   ~/.local/share/soulcalibur3_recomp (the launcher's Maintenance tab opens it). They stay when you update.
