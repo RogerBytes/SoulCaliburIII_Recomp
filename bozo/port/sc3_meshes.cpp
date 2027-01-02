@@ -556,34 +556,27 @@ namespace sc3
             }
         }
 
-        // readVertices' check alone (false where it fails): the GIF tag and the vertex count, without the vertices.
-        bool vertexHead(const packs::MeshObject &object, uint32_t tag[4], uint32_t &count)
+        const uint8_t *vertexHead(const packs::MeshObject &object, uint32_t tag[4], uint32_t &count)
         {
             const packs::MeshSection *section = object.section(packs::fourcc("SC3V"));
             if (!section || section->size < 24u)
-                return false;
+                return nullptr;
             uint32_t head[6];
             std::memcpy(head, section->data, sizeof(head));
             count = head[0];
-            if (section->size < 24u + count * 64u)
-                return false;
+            if (count > (section->size - 24u) / 64u)
+                return nullptr;
             std::memcpy(tag, head + 2, 16);
-            return true;
+            return section->data + 24u;
         }
 
         bool readVertices(const packs::MeshObject &object, std::vector<In> &in, uint32_t tag[4])
         {
-            const packs::MeshSection *section = object.section(packs::fourcc("SC3V"));
-            if (!section || section->size < 24u)
+            uint32_t count;
+            const uint8_t *at = vertexHead(object, tag, count);
+            if (!at)
                 return false;
-            uint32_t head[6];
-            std::memcpy(head, section->data, sizeof(head));
-            const uint32_t count = head[0];
-            if (section->size < 24u + count * 64u)
-                return false;
-            std::memcpy(tag, head + 2, 16);
             in.resize(count);
-            const uint8_t *at = section->data + 24u;
             for (uint32_t k = 0; k < count; ++k, at += 64u)
             {
                 float w[16];
