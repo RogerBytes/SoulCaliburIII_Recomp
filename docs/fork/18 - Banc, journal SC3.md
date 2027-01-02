@@ -39,8 +39,9 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 24. Une correction pour le banc se fait dans le banc ou dans le moteur, pas dans le portage. Quand le portage doit en tenir compte, le moteur lui fournit un service général (une annonce, une fonction), et le portage n'en fait qu'un usage minimal (30/12, demandé par Harry).
 25. Avant toute correction, chercher d'abord si elle peut se faire dans le moteur : tous les portages en profitent, pas un seul. Le portage ne garde que ce qui est vraiment propre au jeu (31/12, demandé par Harry).
 26. Chaque sorte de ligne de `state.txt` a son chercheur dans `autostate.py` : le banc la trouve seul et la vérifie à chaque suivi. Une sorte nouvelle s'ajoute aux deux en même temps, jamais à `state.txt` seul.
+27. Les performances de PCSX2 ne peuvent plus être améliorées en restant fidèle (mesuré le 2 janv. 2027, B110-B119 : moins de 4 % à gagner sur le travail du banc, l'émulation fixe la vitesse). Sujet fermé : le gain de temps se cherche dans les points de reprise, pas dans PCSX2.
 
-## Feuille de route (liste unique, tenue à jour ; mise à jour le 2 janv. 2027, 1h30)
+## Feuille de route (liste unique, tenue à jour ; mise à jour le 2 janv. 2027, 11h)
 
 Tous les chantiers, dans l'ordre où ils se font. Le journal, en dessous, en garde l'historique ; les anciens tableaux
 d'avancement (22/12, 31/12) restent plus bas, remplacés par celui-ci.
@@ -79,6 +80,12 @@ M3   Prise pour les IA : résultats JSON et serveur MCP    ███████
                                                                              un serveur MCP pour lancer un test, voir la file, lire un
                                                                              résultat, les planches : Claude ou une IA locale pilotent le
                                                                              banc directement, sans fichiers déposés à la main)
+M4   Premier passage de PCSX2 plus rapide               ██████████ 100 %   (clos le 2 janv. 2027, B110-B119 : le travail du banc coûte
+                                                                             moins de 4 % ; PCSX2 émule partie20 à environ 40 vsyncs/s quoi
+                                                                             qu'on retire ; ses performances ne peuvent plus être améliorées
+                                                                             en restant fidèle : sujet fermé, on n'y revient pas)
+M5   Points de reprise placés intelligemment             ░░░░░░░░░░   0 %   (serrés autour de l'écart, puis plus tôt quand la remontée
+                                                                             recule ; côté PCSX2 et côté portage ; limite de disque)
 
 Partie A — SC3, la partie20 suivie de bout en bout (22 441 vsyncs)
 A1   Identique sur la partie (compteur du jeu)          █████████░  95 %   (22 293 valeurs identiques ; reste : le compteur rand
