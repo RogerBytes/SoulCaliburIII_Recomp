@@ -40,14 +40,14 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 25. Avant toute correction, chercher d'abord si elle peut se faire dans le moteur : tous les portages en profitent, pas un seul. Le portage ne garde que ce qui est vraiment propre au jeu (31/12, demandé par Harry).
 26. Chaque sorte de ligne de `state.txt` a son chercheur dans `autostate.py` : le banc la trouve seul et la vérifie à chaque suivi. Une sorte nouvelle s'ajoute aux deux en même temps, jamais à `state.txt` seul.
 
-## Feuille de route (liste unique, tenue à jour ; mise à jour le 1er janv. 2027, 13h45)
+## Feuille de route (liste unique, tenue à jour ; mise à jour le 2 janv. 2027, 1h30)
 
 Tous les chantiers, dans l'ordre où ils se font. Le journal, en dessous, en garde l'historique ; les anciens tableaux
 d'avancement (22/12, 31/12) restent plus bas, remplacés par celui-ci.
 
 ```
 Maintenant
-M1   Outil de compilation du moteur (docker-windows-build) ██████████ 100 %   (PR ouverte ; B057/B058 validés)
+M1   Outil de compilation du moteur (docker-windows-build) ██████████ 100 %   (PR #479 fusionnée le 2 janv. 2027 ; B081 validé)
 M2   Rangement du fork de PCSX2 du banc                  ██████████ 100 %   (nos ajouts dans leurs fichiers, prises d'une ligne à notre nom ;
                                                                              releases publiées seules, le banc sur une release fixée ;
                                                                              liste des versions disponibles et choix manuel, avec
@@ -67,7 +67,7 @@ M2c  Passe complète plus rapide                       ████████�
                                                                              de cause, chaque relance du même build repart du point de
                                                                              sauvegarde le plus proche, pas de l'allumage (point validé
                                                                              laissé de côté : vérifier partout))
-M2d  Rangement du banc (replay.py en modules)          ░░░░░░░░░░   0 %   (déplacement à l'identique, non-régression ligne à ligne du
+M2d  Rangement du banc (replay.py en modules)          ██████████ 100 %   (déplacement à l'identique, non-régression ligne à ligne du
                                                                              rapport ; des dossiers propres à chaque test, pour en faire
                                                                              tourner plusieurs à la fois (M2c point 3) ; les compteurs coupés
                                                                              à la limite comparée, pas à l'arrêt du portage)
@@ -75,7 +75,7 @@ M2e  Recompilateur de l'IOP émulé : abandonné             ──────�
                                                                              que 24 % du temps ; un recompilateur en gagnerait ~15 %, pour
                                                                              plusieurs nuits et le risque qu'une erreur passe les tests ;
                                                                              les petits gains sûrs de M2c passent avant)
-M3   Prise pour les IA : résultats JSON et serveur MCP    ░░░░░░░░░░   0 %   (chaque test écrit aussi un résumé lisible par une machine ;
+M3   Prise pour les IA : résultats JSON et serveur MCP    ██████████ 100 %   (chaque test écrit aussi un résumé lisible par une machine ;
                                                                              un serveur MCP pour lancer un test, voir la file, lire un
                                                                              résultat, les planches : Claude ou une IA locale pilotent le
                                                                              banc directement, sans fichiers déposés à la main)
@@ -108,7 +108,7 @@ C2   Prise dans le moteur (issue #441)                  ████████
 C3   autostate : state.txt fait seul                    ███████░░░  70 %
 C4   Banc indépendant du PC                             ██████████ 100 %   (ni Lutris ni VM : Proton, umu, runtime Steam, préfixe,
                                                                              PCSX2 et ses réglages, langue, tout fixé par le banc)
-C5   PyPy par défaut pour les paquets (PR moteur)       █████████░  90 %   (PR ouverte)
+C5   PyPy par défaut pour les paquets (PR moteur)       ██████████ 100 %   (PR #467 fusionnée le 2 janv. 2027)
 C6   Installeur simple du banc                          ░░░░░░░░░░   0 %
 C7   Bêta : lancement guidé (ISO, portage, BIOS)        ░░░░░░░░░░   0 %
 C8   Interface graphique du banc (ImGui)                ░░░░░░░░░░   0 %   (lancer les tests, suivre la file, voir les planches,
@@ -4309,3 +4309,8 @@ M1   Étude de R-AE (mods)                               ░░░░░░░�
     - B075/B075b (faux départs : une option oubliée, puis la commande sans les réglages habituels du banc : écart à 149, la « RÉGRESSION » du rapport n'en était pas une) ; B076 (compilation Windows ratée, `<x86intrin.h>` corrigé). B076b : passe du portage 299 s (334 s en B070), rapport identique à B073 (hors compteurs DRIVE, défaut connu). B077 : 535 s au lieu de 625 s (tous deux sous profileur). B078 (sans profileur, la fenêtre de PCSX2 rendue par le cache) : test entier 397 s dont 36 s de compilation, contre 564 s en B070 (−30 %) ; passe du portage 283 s (358 s en B066, −21 %) ; premier écart toujours à la vsync 19 355, rapport identique à B077. Lancés ensuite : B079a et B079b ensemble, pour le débit en parallèle. Reste pour M2c : le point 4 (relances d'une recherche de cause depuis le point de sauvegarde le plus proche).
     - B079a et B079b (partie20 deux fois ensemble, version finale) : finis en 348 s et 346 s, les deux en 5 min 48 s au lieu de 11 min 18 s (B073/B074), soit environ 3,4 fois plus de tests à l'heure qu'avec un test à la fois cet après-midi (593 s chacun) ; tous deux identiques à B078 (écart à 19 355, fenêtre de PCSX2 rendue par le cache). Une différence trouvée dans leurs réglages : `PS2X_PAD_RPC_TIMES` absent, parce que les appels de manette du démarrage se lisaient dans les trois derniers journaux de passe « timing », qui partent maintenant d'un état (sans démarrage) ; les appels gardés dans `runs/<jeu>/port_pad_calls.txt` (règle 1 : mesurés, gardés, pas retapés). Sans effet sur ce résultat (identique), mais réglage variable d'un test à l'autre : corrigé.
     - M2c point 4 (les passes de la remontée depuis l'état le plus proche) : vérifié partout. Repartaient déjà d'un état depuis le 30/12 : la chaîne de la cause (`-cause-`), la trace, la passe « timing », les planches. Corrigés (ils partaient de l'allumage) : les écritures du scratchpad (`--spr-writes`) et les registres aux écritures (`--store-regs`), qui ne regardent qu'une image, et la passe du portage de la recherche d'état (`--state-search`), depuis l'état le plus proche avant la première vsync demandée (paramètre `state_before` de `port_replay_run`). Laissés depuis l'allumage exprès : `--cause-when` (il compare tout l'historique des écritures), les essais des causes connues et le second passage d'autostate (ils changent un réglage dès le démarrage), les vérifications d'état (`port_state_check`, comparaison avec la passe complète). B080 (partie20 avec `--state-search`) : rapport identique à B078 (un compteur de lignes non appariées du journal 35 326 / 35 262, pris après l'arrêt du portage, comme ceux du disque : M2d) ; la recherche d'état a tourné (l'état de l'IOP apart dès la vsync 2001) ; sa passe du portage est partie de l'allumage, aucun état du suivi n'existant avant la vsync 2000 (les états sont gardés près de la fin) : le comportement attendu. M2c terminé.
+    - 2 janv. 2027, nuit. Moteur mis à jour avec TheBozos (les PR #479 et #467 fusionnées : merge 99d2c979, les fichiers de l'outil et de PyPy pris dans leur version fusionnée). L'outil fusionné a une autre étiquette d'image (le LABEL ajouté) : l'image a été refaite une fois sur le PC (B082, 40 min dont la compilation de GCC), en attendant l'image publique de TheBozos (rappel le 2 janv. à midi pour passer le registre du banc dessus).
+    - M2d fait. `replay.py` (7 962 lignes) découpé en parties, code déplacé à l'identique (vérifié fonction par fonction sur l'arbre du code : seules `step_done`, qui regarde aussi les parties, et les huit réglages changés en cours de test, lus dans `replay_common`, diffèrent) : `replay_common.py`, `replay_port.py`, `replay_timing.py`, `replay_cause.py`, `replay_compare.py`, `replay_pcsx2.py`, `replay_follow.py` ; `replay.py` garde la ligne de commande. Les dossiers propres à chaque test étaient déjà faits (M2c point 3). B082 (partie20 complète) : rapport identique ligne à ligne à B078, hormis les compteurs pris après l'arrêt du portage.
+    - M2d, compteurs : le journal (événements d'un seul côté) et le lecteur (recherches et secteurs appariés) sont maintenant coupés des deux côtés à la limite comparée (la vsync de PCSX2 et la vblank du portage au même moment), plus à l'arrêt du portage. B083a et B083b (lancés ensemble, portages arrêtés à 19 409 et 19 327 trames) : rapports identiques, compteurs compris ; seuls restent la durée, la longueur de la passe du portage et le nombre de fois où la cause connue a été vue. Nouveau, visible grâce à la coupe : l'ordre 0x80000000 de l'IOP, envoyé une fois par PCSX2 (vsync 449), jamais par le portage avant la limite.
+    - M3 fait. Chaque test écrit aussi son résultat pour un programme (`bench_result.py`) : `queue/<test>.json` et `result.json` dans son dossier (valide ou non, première différence, causes, lignes du rapport par rubrique, images des planches) ; le rapport texte reste la référence. Serveur MCP du banc (`mcp_bench.py`, bibliothèque standard seule) : état de la file, règles, derniers tests, résultat et images d'un test, sortie en cours, ajout d'un test à la file (seulement les outils du banc), arrêt. Vérifié avec B083a (JSON : valide, première différence à 19 355, 12 images) et localement (requêtes MCP, commande refusée hors des outils du banc, image refusée hors de `runs/`). Pour l'utiliser : ajouter `{"mcpServers": {"bozo-bench": {"command": "python3", "args": ["/home/harry/sc3-bench/mcp_bench.py"]}}}` à la configuration du client MCP (Claude pour ordinateur).
+    - Règle 5 : rien (les comparaisons faites à la main entre B078, B082 et B083 sont celles que fait déjà la non-régression du banc ; le résultat JSON permet maintenant de les faire par programme).
