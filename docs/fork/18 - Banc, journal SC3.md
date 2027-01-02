@@ -31,7 +31,7 @@ Cette liste rassemble toutes les règles du banc, à jour au 29/12/2026. Le dét
 **Façon de travailler**
 17. Lancer le test le plus court qui répond à la question : s'arrêter juste après la trame en cause.
 18. Déposer les outils (scripts du banc) avant la demande dans la file.
-19. Le banc ne remplit jamais le disque : le nettoyage automatique doit tenir.
+19. Le banc ne remplit jamais le disque : le nettoyage automatique doit tenir. Rien n'est effacé à cause de son âge (une pause ou une nuit ne fait rien perdre) : on garde les N plus récents (2 janv. 2027). Traces : celles des 2 derniers tests. Points de reprise serrés de PCSX2 : gardés tant que la version de PCSX2 et l'enregistrement ne changent pas, 3 zones au plus par enregistrement, la plus ancienne part en premier. Points serrés du portage : gardés jusqu'à la compilation suivante du jeu, 3 zones au plus. Garde-fou : sous 30 Go libres, les zones les plus anciennes sont effacées d'abord.
 20. Un résultat est toujours montré avec ses images (PCSX2 à gauche, la trame choisie du portage à droite), jamais par un verdict chiffré seul.
 21. Suivre l'ordre de la feuille de route validée, de la base vers la suite : films, puis menus, puis combats.
 22. Noms des demandes de la file : A001 à A999, puis B001, etc.
