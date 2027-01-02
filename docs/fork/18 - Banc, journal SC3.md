@@ -86,6 +86,10 @@ M4   Premier passage de PCSX2 plus rapide               ████████
                                                                              en restant fidèle : sujet fermé, on n'y revient pas)
 M5   Points de reprise placés intelligemment             ████████░░  80 %   (points serrés posés par les fenêtres, vérifiés ; reste : rendre
                                                                              fidèle le chargement d'un point de PCSX2, puis la mesure finale)
+M7   Passages du portage de la remontée plus courts      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027, juste après M5 : les passages du portage
+                                                                             de la remontée (trace, causes) repartent d'un point proche de
+                                                                             l'écart au lieu de rejouer une bonne partie de la partie ; le plus
+                                                                             gros gain restant sur chaque test, environ 450 s sur 550-600)
 M6   Premier passage et passage du portage ensemble      ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027 : le portage suit PCSX2 au fur et à
                                                                              mesure au lieu d'attendre la fin de son premier passage ; environ
                                                                              5 min gagnées quand la référence est à refaire ; après M5)
