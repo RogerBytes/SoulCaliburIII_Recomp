@@ -647,6 +647,16 @@ class LinuxBuildTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_disc_storage_distinguishes_a_hard_link_from_an_identical_copy(self):
+        compiler = shutil.which('g++') or shutil.which('clang++')
+        if not compiler:
+            self.skipTest('requires a C++20 compiler')
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / ('storage.exe' if os.name == 'nt' else 'storage')
+            subprocess.run([compiler, '-std=c++20', '-I', ROOT / 'launcher/src',
+                            ROOT / 'tests/disc_storage.cpp', '-o', exe], check=True)
+            subprocess.run([exe], cwd=folder, check=True)
+
     def test_language_variables_are_the_ones_the_game_reads(self):
         launcher = (ROOT / 'launcher' / 'src' / 'main.cpp').read_text(encoding='utf-8')
         options = (ROOT / 'bozo' / 'port' / 'sc3_options.cpp').read_text(encoding='utf-8')
