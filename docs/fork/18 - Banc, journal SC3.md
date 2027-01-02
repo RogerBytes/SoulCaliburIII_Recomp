@@ -143,6 +143,10 @@ B10  Comparaison des images sur toute la partie         ░░░░░░░░
                                                                              seul les effets manquants, les textures ratées, les images en
                                                                              trop ou en moins ; c'est pour cela que le suivi du portage garde
                                                                              l'affichage (pas de mode sans affichage))
+B11  Portage : deux passages pas toujours identiques     ░░░░░░░░░░   0 %   (vu le 2 janv. 2027 : « CAUSE 0 … the two passes differ: CHECK »
+                                                                             compare deux passages du portage (le suivi et celui de la cause) :
+                                                                             la règle 4 côté portage, à vérifier avec un outil comme celui de
+                                                                             PCSX2 (mémoire au même moment depuis deux départs))
 
 Partie C — Outil
 C1   Ancienne méthode retirée                           ██████████ 100 %
@@ -155,6 +159,8 @@ C6   Installeur simple du banc                          ░░░░░░░░
 C7   Bêta : lancement guidé (ISO, portage, BIOS)        ░░░░░░░░░░   0 %
 C8   Interface graphique du banc (ImGui)                ░░░░░░░░░░   0 %   (lancer les tests, suivre la file, voir les planches,
                                                                              choisir la version de PCSX2 ; validé le 31/12)
+C9   PR : PyPy dans l'outil Docker du moteur            ████████░░  80 %   (2 janv. 2027 : correction faite, mesurée (22,3 → 8,9 min),
+                                                                             PR ouverte ; en attente de la réponse du mainteneur)
 
 Partie D — Après
 D1   Deuxième jeu (Steambot Chronicles)                 █░░░░░░░░░   5 %
