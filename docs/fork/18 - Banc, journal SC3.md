@@ -138,6 +138,11 @@ B6   Remontée dans le composant (commande, calcul)      ░░░░░░░�
 B7   Essai seul des règles du composant (TRIAL_RULES)   ░░░░░░░░░░   0 %
 B8   Comparaison avec et sans les modèles (IOP, IPU)    ░░░░░░░░░░   0 %   (l'écart = ce que le moteur doit corriger pour les joueurs)
 B9   Essais de corrections                              ░░░░░░░░░░   0 %   (dossiers locaux, essais A/B/C, recherche du commit fautif)
+B10  Comparaison des images sur toute la partie         ░░░░░░░░░░   0 %   (décidé le 2 janv. 2027 : au-delà des 12 planches, comparer les
+                                                                             images de PCSX2 et du portage sur toute la partie pour trouver
+                                                                             seul les effets manquants, les textures ratées, les images en
+                                                                             trop ou en moins ; c'est pour cela que le suivi du portage garde
+                                                                             l'affichage (pas de mode sans affichage))
 
 Partie C — Outil
 C1   Ancienne méthode retirée                           ██████████ 100 %
