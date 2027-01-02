@@ -7,6 +7,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -14,7 +15,7 @@
 namespace sc3::meshes
 {
     // The threads that make the jobs' vertices. A job not taken yet when the game's thread needs it is made there.
-    // The game's thread never waits for the workers' lock: it hands parts over a few at a time, when the lock is free,
+    // The game's thread hands parts over a few at a time, when the lock is free,
     // and wakes a worker only when they all sleep (a worker that takes parts and leaves some wakes the next). The rare
     // wait for a part a worker is making (meshes::frameStart) spins.
     template <class PartJob, class Thread = std::thread>
@@ -23,10 +24,22 @@ namespace sc3::meshes
         using Job = std::shared_ptr<PartJob>;
 
     public:
-        explicit MeshWorkers(unsigned count)
+        MeshWorkers() = default;
+        static std::unique_ptr<MeshWorkers> start(unsigned count)
         {
-            for (unsigned i = 0; i < count; ++i)
-                m_threads.emplace_back([this] { run(); });
+            if (!count)
+                return {};
+            auto pool = std::make_unique<MeshWorkers>();
+            try
+            {
+                for (unsigned i = 0; i < count; ++i)
+                    pool->m_threads.emplace_back([self = pool.get()] { self->run(); });
+            }
+            catch (const std::system_error &)
+            {
+                return {};
+            }
+            return pool;
         }
         MeshWorkers(const MeshWorkers &) = delete;
         MeshWorkers &operator=(const MeshWorkers &) = delete;
@@ -45,19 +58,10 @@ namespace sc3::meshes
         void submit(Job job)
         {
             m_held.push_back(std::move(job));
-            if (m_held.size() >= kHandOver)
-                handOver(false);
-        }
-
-        // The parts held back given to the workers: when the lock is free, or (now) however long it takes.
-        void handOver(bool now)
-        {
-            if (m_held.empty())
+            if (m_held.size() < kHandOver)
                 return;
-            std::unique_lock<std::mutex> lock(m_mutex, std::defer_lock);
-            if (now)
-                lock.lock();
-            else if (!lock.try_lock())
+            std::unique_lock<std::mutex> lock(m_mutex, std::try_to_lock);
+            if (!lock)
                 return;
             for (Job &job : m_held)
                 m_queue.push_back(std::move(job));
@@ -68,6 +72,29 @@ namespace sc3::meshes
                 m_work.notify_one();
         }
 
+        size_t helpRemaining(const std::deque<Job> &jobs)
+        {
+            size_t made = 0;
+            for (auto job = jobs.rbegin(); job != jobs.rend(); ++job)
+                made += help(**job) ? 1u : 0u;
+
+            // All jobs are claimed. A delayed worker must not retain completed frames in its queue.
+            m_held.clear();
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_queue.clear();
+            return made;
+        }
+
+        static bool wait(const PartJob &job)
+        {
+            if (job.computed.load(std::memory_order_acquire))
+                return false;
+            while (!job.computed.load(std::memory_order_acquire))
+                std::this_thread::yield();
+            return true;
+        }
+
+    private:
         // The job's vertices made here if no worker has taken it (true).
         static bool help(PartJob &job)
         {
@@ -78,18 +105,6 @@ namespace sc3::meshes
             return true;
         }
 
-        // The job's vertices made (by this thread when no worker has taken it). True when it waited for a worker.
-        static bool wait(PartJob &job)
-        {
-            help(job);
-            if (job.computed.load(std::memory_order_acquire))
-                return false;
-            while (!job.computed.load(std::memory_order_acquire))
-                std::this_thread::yield();
-            return true;
-        }
-
-    private:
         static constexpr size_t kHandOver = 8; // parts handed over at once
         static constexpr size_t kTake = 8;     // parts a worker takes at once
 
@@ -120,11 +135,7 @@ namespace sc3::meshes
                 if (more)
                     m_work.notify_one();
                 for (Job &job : taken)
-                    if (!job->claimed.exchange(true, std::memory_order_acq_rel))
-                    {
-                        computePart(*job, false);
-                        job->computed.store(true, std::memory_order_release);
-                    }
+                    help(*job);
                 taken.clear();
             }
         }

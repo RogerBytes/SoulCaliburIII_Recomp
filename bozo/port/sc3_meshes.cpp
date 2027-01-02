@@ -1477,9 +1477,7 @@ namespace sc3
                 return;
             // The parts no worker has taken made here first, from the last (the workers take the first), then all finished.
             Stats &stats = g_state.stats;
-            g_workers->handOver(true);
-            for (auto job = g_unfinished.rbegin(); job != g_unfinished.rend(); ++job)
-                stats.madeByGame += PartWorkers::help(**job) ? 1u : 0u;
+            stats.madeByGame += g_workers->helpRemaining(g_unfinished);
             while (!g_unfinished.empty())
             {
                 const Job job = std::move(g_unfinished.front());
@@ -2427,8 +2425,9 @@ namespace sc3
         unsigned workers = std::thread::hardware_concurrency() >= 2u ? 1u : 0u;
         if (const char *count = std::getenv("SC3_MESH_THREADS"); count && *count)
             workers = static_cast<unsigned>(std::min(std::strtoul(count, nullptr, 10), 16ul));
-        if (workers != 0u)
-            g_workers = std::make_unique<PartWorkers>(workers);
+        g_workers = PartWorkers::start(workers);
+        if (workers && !g_workers)
+            std::fprintf(stderr, "[sc3:mesh] could not start vertex workers, using the game thread\n");
         runtime.registerFunction(addr::RawPart, &hooked<rawPart>);
         runtime.registerFunction(addr::RawPartTail, &hooked<rawPartTail>);
         runtime.registerFunction(addr::ChainPart, &hooked<chainPart>);
